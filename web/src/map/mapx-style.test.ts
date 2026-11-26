@@ -142,28 +142,20 @@ describe('label language', () => {
   });
 });
 
-/** A map double recording what MapxStyle does to it. */
+/** A map double recording what MapxStyle does to it (once/off as in MapLibre). */
 function fakeMap(layers: readonly string[], loaded = true) {
-  const handlers = new Map<string, Set<() => void>>();
+  const handlers = new Map<string, { fn: () => void; once: boolean }[]>();
   const layout = new Map<string, unknown>();
   const paint = new Map<string, unknown>();
   const filters = new Map<string, unknown>();
-  const calls = { projection: [] as unknown[], terrain: [] as unknown[] };
+  const calls = { projection: [] as unknown[], terrain: [] as unknown[], repaint: 0 };
   let styleLoaded = loaded;
   const known = new Set(layers);
+  const add = (type: string, fn: () => void, once: boolean) => handlers.set(type, [...(handlers.get(type) ?? []), { fn, once }]);
   const map = {
-    on: (type: string, fn: () => void) => {
-      const set = handlers.get(type) ?? new Set<() => void>();
-      handlers.set(type, set.add(fn));
-    },
-    off: (type: string, fn: () => void) => void handlers.get(type)?.delete(fn),
-    once: (type: string, fn: () => void) => {
-      const wrap = () => {
-        handlers.get(type)?.delete(wrap);
-        fn();
-      };
-      map.on(type, wrap);
-    },
+    on: (type: string, fn: () => void) => add(type, fn, false),
+    once: (type: string, fn: () => void) => add(type, fn, true),
+    off: (type: string, fn: () => void) => handlers.set(type, (handlers.get(type) ?? []).filter((h) => h.fn !== fn)),
     isStyleLoaded: () => styleLoaded,
     getLayer: (id: string) => (known.has(id) ? { id } : undefined),
     setPaintProperty: (id: string, k: string, v: unknown) => void paint.set(`${id}/${k}`, v),
@@ -172,8 +164,13 @@ function fakeMap(layers: readonly string[], loaded = true) {
     setFilter: (id: string, f: unknown) => void filters.set(id, f),
     setTerrain: (t: unknown) => void calls.terrain.push(t),
     setProjection: (p: unknown) => void calls.projection.push(p),
+    triggerRepaint: () => void (calls.repaint += 1),
   };
-  const emit = (type: string) => [...(handlers.get(type) ?? [])].forEach((fn) => fn());
+  const emit = (type: string) => {
+    const list = handlers.get(type) ?? [];
+    handlers.set(type, list.filter((h) => !h.once));
+    for (const h of list) h.fn();
+  };
   return {
     map: map as unknown as MapLike,
     layout,
@@ -181,6 +178,8 @@ function fakeMap(layers: readonly string[], loaded = true) {
     filters,
     calls,
     emit,
+    listeners: (type: string) => (handlers.get(type) ?? []).length,
+    setStyleLoaded: (v: boolean) => void (styleLoaded = v),
     load: () => {
       styleLoaded = true;
       emit('style.load');
@@ -240,8 +239,8 @@ describe('MapxStyle', () => {
     expect(f.layout.get('hillshade/visibility')).toBe('none');
     s.setGlobe(true);
     s.setTerrain(true);
-    expect(f.calls.projection).toEqual([{ type: 'globe' }]);
-    expect(f.calls.terrain).toEqual([{ source: 'terrain', exaggeration: 1 }]);
+    expect(f.calls.projection.at(-1)).toEqual({ type: 'globe' });
+    expect(f.calls.terrain.at(-1)).toEqual({ source: 'terrain', exaggeration: 1 });
   });
 
   it('restores label filters when the mask is turned off, and survives a failed fetch', async () => {
@@ -272,6 +271,105 @@ describe('MapxStyle', () => {
     expect(f.paint.size).toBe(0);
   });
 
+
+  it('applies changes at once after the first load, even while tiles load', async () => {
+    const f = fakeMap(ALL_LAYERS);
+    const s = new MapxStyle({ base: BASE, mask: false });
+    await s.attachMap(f.map);
+    f.setStyleLoaded(false); // MapLibre 6: false again while sources load
+    s.setTheme('tree_dark');
+    s.setTheme('water_light');
+    s.setLanguage('ru');
+    expect(f.paint.get('earth/fill-color')).toBe(getTheme('water_light').colors.mx_map_background.color);
+    expect(f.layout.get('road-label/text-field')).toEqual(labelExpression('ru'));
+  });
+
+  it('keeps changes made before the first load and applies them with it', async () => {
+    const f = fakeMap(ALL_LAYERS, false);
+    const s = new MapxStyle({ base: BASE, mask: false });
+    const attached = s.attachMap(f.map);
+    s.setTheme('classic_dark');
+    s.setGlobe(true);
+    expect(f.paint.size).toBe(0);
+    f.load();
+    await attached;
+    expect(f.paint.get('earth/fill-color')).toBe(getTheme('classic_dark').colors.mx_map_background.color);
+    expect(f.calls.projection.at(-1)).toEqual({ type: 'globe' });
+  });
+
+  it('settles attachMap and drops its listener when detached before the style loads', async () => {
+    const f = fakeMap(ALL_LAYERS, false);
+    const s = new MapxStyle({ base: BASE, mask: false });
+    const attached = s.attachMap(f.map);
+    s.detachMap();
+    await expect(attached).resolves.toBeUndefined();
+    expect(f.listeners('style.load')).toBe(0);
+    expect(f.listeners('idle')).toBe(0);
+  });
+
+  it('replays terrain and globe on a reattached map', async () => {
+    const s = new MapxStyle({ base: BASE, mask: false });
+    await s.attachMap(fakeMap(ALL_LAYERS).map);
+    s.setTerrain(true);
+    s.setGlobe(true);
+    const g = fakeMap(ALL_LAYERS);
+    await s.attachMap(g.map);
+    expect(g.calls.terrain.at(-1)).toEqual({ source: 'terrain', exaggeration: 1 });
+    expect(g.calls.projection.at(-1)).toEqual({ type: 'globe' });
+  });
+
+  it('waits for the mask before whenReady resolves; aborts it when the mask is turned off', async () => {
+    let release = () => {};
+    let aborted = false;
+    const slowFetch = ((_url: string, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          aborted = true;
+          reject(new DOMException('aborted', 'AbortError'));
+        });
+        release = () => resolve(new Response(JSON.stringify(mask)));
+      })) as typeof fetch;
+    const f = fakeMap(ALL_LAYERS);
+    const s = new MapxStyle({ base: BASE, fetch: slowFetch });
+    await s.attachMap(f.map);
+    let done = false;
+    void s.whenReady(1000).then(() => (done = true));
+    f.emit('idle');
+    await Promise.resolve();
+    expect(done, 'not before the mask').toBe(false);
+    release();
+    await vi.waitFor(() => expect(f.filters.get('places_locality_capital')).toBeDefined());
+    f.emit('idle');
+    await vi.waitFor(() => expect(done).toBe(true));
+    expect(f.calls.repaint).toBeGreaterThan(0);
+
+    const g = fakeMap(ALL_LAYERS);
+    const t = new MapxStyle({ base: BASE, fetch: slowFetch });
+    await t.attachMap(g.map);
+    t.setMask(false);
+    expect(aborted).toBe(true);
+  });
+
+  it('reports option changes to subscribers (attribution follows satellite)', () => {
+    const s = new MapxStyle({ base: BASE, mask: false });
+    const seen: boolean[] = [];
+    const off = s.subscribe((st) => seen.push(st.satellite));
+    s.setSatellite(true);
+    s.setSatellite(false);
+    off();
+    s.setSatellite(true);
+    expect(seen).toEqual([true, false]);
+  });
+
+  it('keeps its own copy of a custom theme', async () => {
+    const f = fakeMap(ALL_LAYERS);
+    const custom = structuredClone(getTheme('color_light')) as ReturnType<typeof getTheme>;
+    const s = new MapxStyle({ base: BASE, mask: false, theme: custom });
+    await s.attachMap(f.map);
+    custom.colors.mx_map_water = { ...custom.colors.mx_map_water, color: 'rgb(1,2,3)' };
+    expect(s.getTheme().colors.mx_map_water.color).toBe(getTheme('color_light').colors.mx_map_water.color);
+  });
+
   it('never loads the RTL text plugin (MapLibre 6 shapes RTL itself)', async () => {
     const src = await import('@/mapx-style/MapxStyle.ts?raw');
     expect(src.default).not.toMatch(/setRTLTextPlugin\(/);
@@ -280,5 +378,8 @@ describe('MapxStyle', () => {
   it('recognises the expected DEM miss over the sea', () => {
     expect(isExpectedDemMiss({ error: { status: 404, message: 'https://tiles.mapterhorn.com/3/4/2.webp' } })).toBe(true);
     expect(isExpectedDemMiss({ error: { status: 404, message: 'https://assets.test/s3/layers/x.pmtiles' } })).toBe(false);
+    expect(isExpectedDemMiss({ error: { status: 500, url: 'https://tiles.mapterhorn.com/404/4/2.webp' } })).toBe(false);
+    expect(isExpectedDemMiss({ error: { status: 404, url: 'https://tiles.mapterhorn.com/3/4/2.webp' } })).toBe(true);
+    expect(isExpectedDemMiss({ error: { message: 'Not Found (404): https://tiles.mapterhorn.com/3/4/2.webp' } })).toBe(true);
   });
 });

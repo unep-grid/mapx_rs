@@ -86,6 +86,7 @@ describe('theme controller', () => {
     expect(readPreference(memoryStorage({ [STORAGE_KEY]: 'dark' }))).toBe('color_dark');
     expect(readPreference(memoryStorage({ [STORAGE_KEY]: 'light' }))).toBe('color_light');
     expect(readPreference(memoryStorage({ [STORAGE_KEY]: 'sepia' }))).toBe('system');
+    for (const key of ['constructor', 'toString', '__proto__']) expect(readPreference(memoryStorage({ [STORAGE_KEY]: key }))).toBe('system');
     expect(readPreference({ getItem: () => { throw new Error('blocked'); }, setItem: () => undefined })).toBe('system');
     expect(readPreference(null)).toBe('system');
   });

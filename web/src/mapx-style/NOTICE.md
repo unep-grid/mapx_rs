@@ -39,7 +39,28 @@ Copyright (c) 2026 UNEP/GRID-Geneva. Released under the MIT licence:
 | `style.ts` | `build_style.js`, `getStyle` | DEM sources use MapLibre's native terrarium `raster-dem`; contours (maplibre-contour) left out. |
 | `MapxStyle.ts` | `mapx_style.js` | MapLibre 6: no RTL text plugin (native shaping), globe projection; sprite index helpers left for authoring. |
 
+## Differences from upstream
+
+Changed on purpose:
+
+| Upstream | Here |
+|---|---|
+| `setRTLTextPlugin(unpkg)` in the constructor | Removed: MapLibre 6 shapes RTL natively; no third-party script. |
+| `maplibregl` / `mlcontour` passed to the constructor; pmtiles registered there | `registerPmtilesProtocol()` in `protocol.ts`, once per page; no maplibre-contour. |
+| DEM through maplibre-contour (`build_style`) | Native `raster-dem` terrarium tiles (`style.ts`). |
+| `setTheme` also writes `<style id="mapx-theme-css">` (`* { --mx_ui_*… }`) | Interface CSS is generated once for all themes (`web/src/theme/themes.css`) and selected by `data-mx-theme`; `MapxStyle` only styles the map. |
+| Custom theme objects kept by reference, cloned on `getTheme()` | Copied on the way in (`structuredClone`); built-in themes are frozen and shared. |
+| `normalizeTheme`, `cloneTheme`, `getForIntegration` | `getTheme(id)` (frozen), `structuredClone`, `themeForIntegration(id)`. |
+| `onReady(fn)` callbacks, `getDiagnostics()` | `whenReady()`, `subscribe(fn)` (option changes) and `getState()`. |
+| Mask URL configurable (`setMaskUrl`), default under the asset base | Fixed under the asset base (`assets.ts`); `whenReady()` waits for the mask; `setMask(false)` aborts its fetch. |
+| Map changes wait for `style.load` whenever `isStyleLoaded()` is false | Wait only for the first load of each attachment; later changes apply at once (MapLibre 6 reports false while tiles load). A reattached map gets the whole state, terrain and projection included. |
+| Resolvers warn and return `''` / `[]` on empty colours | Typed: a theme always has every key (`validateThemeColors`). |
+| `enableX` / `disableX` / `toggleX` | `setX(on)` and `isXEnabled()`. |
+
 Not ported yet: contours and topography (need maplibre-contour), symbol
-picker and sprite index helpers (authoring, M5), the debug style.
+picker and sprite index helpers (`getSpriteIndex`, `getIcons`, `getIcon*`,
+`resolveSpriteName`, `getImageDataUrl`, `getSvgDataUrl`: authoring, M5),
+the debug style, UI font families other than Noto Sans (Roboto, Titillium
+Web, …: with the theme manager).
 
 Keep both copies in sync: fixes made here should go upstream.

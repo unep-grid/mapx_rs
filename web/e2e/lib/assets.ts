@@ -13,6 +13,8 @@ import { zxyToTileId } from 'pmtiles';
 
 export const E2E_ASSET_BASE = 'http://assets.mapx.test/s3';
 export const THIRD_PARTY_HOSTS = ['tiles.mapterhorn.com', 'tiles.maps.eox.at'];
+/** Asset paths deliberately absent offline: label glyphs and sprites. */
+export const OFFLINE_MISSES = ['style/v1/glyphs/', 'style/v1/sprites/'];
 const MAX_ZOOM = 4;
 
 type Feature = GeoFeature<Geometry, Record<string, string | number>>;
@@ -158,6 +160,9 @@ async function serveBytes(route: Route, bytes: Uint8Array): Promise<void> {
   const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range, content-length' };
   if (!range) return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/octet-stream' }, body: Buffer.from(bytes) });
   const start = Number(range[1]);
+  if (start >= bytes.length) {
+    return route.fulfill({ status: 416, headers: { ...cors, 'content-range': `bytes */${bytes.length}` }, body: '' });
+  }
   const end = Math.min(range[2] ? Number(range[2]) : bytes.length - 1, bytes.length - 1);
   return route.fulfill({
     status: 206,
@@ -178,8 +183,11 @@ export async function routeAssets(page: Page): Promise<void> {
     if (key.startsWith('masks/')) {
       return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: MASK });
     }
-    // Glyphs and sprites: absent offline (labels then draw nothing).
-    return notFound(route);
+    // Glyphs and sprites: absent offline (MapLibre draws labels locally).
+    if (OFFLINE_MISSES.some((p) => key.startsWith(p))) return notFound(route);
+    // Anything else is a request the app should not make: answer 500, so it
+    // surfaces as an error in appErrors().
+    return route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: `unexpected asset ${key}` });
   });
   for (const host of THIRD_PARTY_HOSTS) await page.route(`https://${host}/**`, notFound);
 }

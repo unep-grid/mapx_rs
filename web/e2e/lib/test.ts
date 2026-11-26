@@ -4,17 +4,20 @@
 // absent offline assets (glyphs, sprites, terrain) are told apart from app errors.
 import { test as base, type ConsoleMessage, expect, type Page } from '@playwright/test';
 
-import { E2E_ASSET_BASE, routeAssets, THIRD_PARTY_HOSTS } from './assets';
+import { E2E_ASSET_BASE, OFFLINE_MISSES, routeAssets, THIRD_PARTY_HOSTS } from './assets';
 
 export { expect };
 
-/** A 404 of an asset that is absent offline: logged by the browser, not by the app. */
+/**
+ * A 404 of an asset deliberately absent offline (glyphs, sprites, terrain and
+ * imagery tiles): logged by the browser, not by the app. Any other failure,
+ * including a 500 from the stand-in for an unexpected path, counts.
+ */
 export function isOfflineAssetMiss(msg: ConsoleMessage): boolean {
   const url = msg.location().url;
-  return (
-    msg.text().startsWith('Failed to load resource') &&
-    (url.startsWith(E2E_ASSET_BASE) || THIRD_PARTY_HOSTS.some((h) => url.startsWith(`https://${h}/`)))
-  );
+  if (!/status of 404/.test(msg.text())) return false;
+  if (THIRD_PARTY_HOSTS.some((h) => url.startsWith(`https://${h}/`))) return true;
+  return OFFLINE_MISSES.some((p) => url.startsWith(`${E2E_ASSET_BASE}/${p}`));
 }
 
 /** Collects console errors and page errors of the app (offline asset misses excluded). */

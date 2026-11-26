@@ -47,7 +47,7 @@ describe('index.html boot script', () => {
     for (const id of THEME_IDS) expect(inline[0]).toContain(`'${id}'`);
   });
 
-  const stored = ['system', ...THEME_IDS, 'light', 'dark', null, 'sepia', new Error('blocked')] as const;
+  const stored = ['system', ...THEME_IDS, 'light', 'dark', null, 'sepia', 'constructor', 'toString', '__proto__', new Error('blocked')] as const;
   it.each(stored.flatMap((s) => [false, true].map((dark) => [s, dark] as const)))(
     'stored %s, system dark %s: matches the controller',
     (value, dark) => {

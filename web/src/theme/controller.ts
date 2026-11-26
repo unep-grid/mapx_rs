@@ -17,8 +17,8 @@ export type ThemePreference = (typeof preferences)[number];
 
 export const STORAGE_KEY = 'mapx:theme';
 
-/** Values stored by the first M2 build (light / dark palette). */
-const LEGACY: Readonly<Record<string, ThemeId>> = { light: SYSTEM_LIGHT, dark: SYSTEM_DARK };
+/** Values stored by the first M2 build (light / dark palette), matched exactly. */
+const legacyPreference = (v: string): ThemeId | null => (v === 'light' ? SYSTEM_LIGHT : v === 'dark' ? SYSTEM_DARK : null);
 
 export interface ThemeState {
   preference: ThemePreference;
@@ -61,8 +61,8 @@ export const isPreference = (v: unknown): v is ThemePreference => v === 'system'
 export function readPreference(storage: ThemeEnv['storage']): ThemePreference {
   try {
     const v = storage?.getItem(STORAGE_KEY) ?? null;
-    if (v !== null && v in LEGACY) return LEGACY[v] ?? 'system';
-    return isPreference(v) ? v : 'system';
+    if (v === null) return 'system';
+    return legacyPreference(v) ?? (isPreference(v) ? v : 'system');
   } catch {
     return 'system';
   }

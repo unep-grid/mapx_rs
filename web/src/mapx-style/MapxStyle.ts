@@ -7,6 +7,9 @@
  * place (no setStyle, no reload). Interface colours are not handled here:
  * see `css.ts`.
  *
+ * State lives here, not in the map: changes made before the style has
+ * loaded are applied when it does, and a reattached map gets the full state.
+ *
  * MapLibre 6 adaptations: no RTL text plugin (MapLibre shapes Arabic and
  * bidirectional text itself); DEM read natively; globe via setProjection.
  */
@@ -32,6 +35,7 @@ export type MapLike = Pick<
   | 'setFilter'
   | 'setTerrain'
   | 'setProjection'
+  | 'triggerRepaint'
 >;
 
 export const BOUNDARY_TYPES = ['un', 'wmo', 'osm', 'none'] as const;
@@ -48,14 +52,23 @@ export const SATELLITE_LAYER = 'satellite';
 export const BUILDING_EXTRUSION_LAYER = 'building_extrusion';
 export const TERRAIN = { source: 'terrain', exaggeration: 1 } as const;
 
-const DEM_TILE_RE = /https:\/\/tiles\.mapterhorn\.com\/\d+\/\d+\/\d+\.webp/;
+const DEM_TILE_RE = /^https:\/\/tiles\.mapterhorn\.com\/\d+\/\d+\/\d+\.webp$/;
+const DEM_TILE_IN_TEXT = /https:\/\/tiles\.mapterhorn\.com\/\d+\/\d+\/\d+\.webp/;
 
-/** Mapterhorn answers 404 over the sea: an expected, silent miss. */
+/**
+ * Mapterhorn answers 404 over the sea: an expected, silent miss. Only a
+ * Mapterhorn tile with HTTP status 404 qualifies; the status, when given,
+ * decides (a 500 is never expected).
+ */
 export function isExpectedDemMiss(e: unknown): boolean {
-  const err = (e ?? {}) as { status?: number; message?: string; error?: { status?: number; message?: string; url?: string } };
-  const status = err.status ?? err.error?.status;
-  const text = `${err.message ?? ''} ${err.error?.message ?? ''} ${err.error?.url ?? ''}`;
-  return (status === 404 || /\b404\b/.test(text)) && DEM_TILE_RE.test(text);
+  const err = (e ?? {}) as { status?: number; message?: string; url?: string; error?: { status?: number; message?: string; url?: string } };
+  const status = err.error?.status ?? err.status;
+  const url = err.error?.url ?? err.url;
+  const text = `${err.message ?? ''} ${err.error?.message ?? ''}`;
+  const isDem = url ? DEM_TILE_RE.test(url) : DEM_TILE_IN_TEXT.test(text);
+  if (!isDem) return false;
+  if (status !== undefined) return status === 404;
+  return /\(404\)|\b404\b/.test(text);
 }
 
 export interface MapxStyleOptions extends StyleOptions {
@@ -66,6 +79,25 @@ export interface MapxStyleOptions extends StyleOptions {
   mask?: boolean;
   /** Fetch used for the mask GeoJSON (tests). */
   fetch?: typeof fetch;
+}
+
+/** Basemap options a caller may need to reflect (attribution, controls). */
+export interface MapxStyleState {
+  themeId: ThemeId;
+  language: string;
+  boundary: BoundaryType;
+  satellite: boolean;
+  hillshade: boolean;
+  terrain: boolean;
+  globe: boolean;
+  mask: boolean;
+}
+
+interface Attachment {
+  map: MapLike;
+  /** The initial style.load has been handled: changes now apply at once. */
+  ready: boolean;
+  cancel: () => void;
 }
 
 export class MapxStyle {
@@ -80,21 +112,23 @@ export class MapxStyle {
   private satellite = false;
   private terrain = false;
   private globe = false;
-  private map: MapLike | null = null;
+  private att: Attachment | null = null;
   private maskGeojson: unknown = null;
   private maskAbort: AbortController | null = null;
+  private maskPending = 0;
   private readonly originalFilters = new Map<string, FilterSpecification | null>();
   private dirty = false;
   private ready: { promise: Promise<void>; resolve: () => void } | null = null;
+  private readonly listeners = new Set<(state: MapxStyleState) => void>();
   private readonly onIdle = () => this.settle();
 
   constructor({ theme = DEFAULT_THEME_ID, language = 'en', boundary = 'un', mask = true, fetch: f, ...style }: MapxStyleOptions) {
     this.options = style;
     this.base = style.base.replace(/\/+$/, '');
     this.fetcher = f ?? ((...a) => fetch(...a));
-    this.theme = typeof theme === 'string' ? getTheme(theme) : theme;
+    this.theme = ownTheme(theme);
     this.language = language;
-    this.boundary = boundary;
+    this.boundary = BOUNDARY_TYPES.includes(boundary) ? boundary : 'un';
     this.maskEnabled = mask;
   }
 
@@ -103,35 +137,65 @@ export class MapxStyle {
     return buildStyle(this.options);
   }
 
+  getState(): MapxStyleState {
+    return {
+      themeId: this.theme.id,
+      language: this.language,
+      boundary: this.boundary,
+      satellite: this.satellite,
+      hillshade: this.hillshade,
+      terrain: this.terrain,
+      globe: this.globe,
+      mask: this.maskEnabled,
+    };
+  }
+
+  /** Listen to option changes (satellite, globe, …); returns the unsubscribe function. */
+  subscribe(listener: (state: MapxStyleState) => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  }
+
   // ── Map lifecycle ───────────────────────────────────────────────────────
 
-  /** Links the map and applies the current state once its style is loaded. */
+  /**
+   * Links the map and applies the whole state once its style has loaded.
+   * Resolves then, or when the map is detached first.
+   */
   attachMap(map: MapLike): Promise<void> {
     this.detachMap();
-    this.map = map;
-    map.on('idle', this.onIdle);
-    this.markDirty();
     return new Promise((resolve) => {
+      const att: Attachment = { map, ready: false, cancel: () => {} };
       const apply = () => {
-        if (this.map !== map) return resolve();
-        this.applyLayers();
-        this.applyRelief();
-        this.applyLanguage();
-        this.setBoundaryType(this.boundary);
-        if (this.maskEnabled) void this.applyMask();
+        if (this.att !== att) return resolve();
+        att.ready = true;
+        this.applyAll();
         resolve();
       };
+      att.cancel = () => {
+        map.off('style.load', apply);
+        resolve();
+      };
+      this.att = att;
+      map.on('idle', this.onIdle);
+      this.markDirty();
       if (map.isStyleLoaded()) apply();
       else map.once('style.load', apply);
     });
   }
 
+  /** Unlinks the map; pending work is dropped and whenReady() settles. */
   detachMap(): void {
+    const att = this.att;
+    this.att = null;
     this.maskAbort?.abort();
     this.maskAbort = null;
-    this.map?.off('idle', this.onIdle);
-    this.map = null;
     this.originalFilters.clear();
+    if (att) {
+      att.map.off('idle', this.onIdle);
+      att.cancel();
+    }
+    this.maskPending = 0;
     this.settle();
   }
 
@@ -156,14 +220,15 @@ export class MapxStyle {
 
   /** Applies a theme to the map in place; false when its colours are invalid. */
   setTheme(theme: ThemeId | Theme): boolean {
-    const next = typeof theme === 'string' ? getTheme(theme) : theme;
+    const next = ownTheme(theme);
     if (!validateThemeColors(next.colors)) return false;
     this.theme = next;
     this.whenStyle(() => {
       this.applyLayers();
       this.applyRelief();
-      this.setBoundaryType(this.boundary);
+      this.applyBoundaries();
     });
+    this.emit();
     return true;
   }
 
@@ -174,6 +239,7 @@ export class MapxStyle {
   setLanguage(lang: string): void {
     this.language = lang;
     this.whenStyle(() => this.applyLanguage());
+    this.emit();
   }
 
   // ── Boundaries ──────────────────────────────────────────────────────────
@@ -185,14 +251,8 @@ export class MapxStyle {
   /** Shows one boundary set (UN Geospatial by default); the others are hidden. */
   setBoundaryType(type: BoundaryType): void {
     this.boundary = BOUNDARY_TYPES.includes(type) ? type : 'un';
-    const map = this.map;
-    if (!map) return;
-    this.markDirty();
-    const shown = this.boundary === 'none' ? [] : BOUNDARY_LAYERS[this.boundary];
-    for (const id of Object.values(BOUNDARY_LAYERS).flat()) {
-      if (!map.getLayer(id)) continue;
-      map.setLayoutProperty(id, 'visibility', shown.includes(id) ? this.boundaryVisibility(id) : 'none');
-    }
+    this.whenStyle(() => this.applyBoundaries());
+    this.emit();
   }
 
   // ── Relief, imagery, projection ─────────────────────────────────────────
@@ -200,29 +260,31 @@ export class MapxStyle {
   isHillshadeEnabled = (): boolean => this.hillshade;
   setHillshade(on: boolean): void {
     this.hillshade = on;
-    this.setVisibility([HILLSHADE_LAYER], on);
+    this.whenStyle(() => this.applyRelief());
+    this.emit();
   }
 
   isSatelliteEnabled = (): boolean => this.satellite;
   /** Satellite imagery (EOX Sentinel-2 cloudless); hides the hillshade while on. */
   setSatellite(on: boolean): void {
     this.satellite = on;
-    this.setVisibility([SATELLITE_LAYER], on);
-    this.setHillshade(!on);
+    this.hillshade = !on;
+    this.whenStyle(() => this.applyRelief());
+    this.emit();
   }
 
   isTerrainEnabled = (): boolean => this.terrain;
   setTerrain(on: boolean): void {
     this.terrain = on;
-    if (!this.map) return;
-    this.markDirty();
-    this.map.setTerrain(on ? { ...TERRAIN } : null);
+    this.whenStyle(() => this.applyTerrain());
+    this.emit();
   }
 
   isGlobeEnabled = (): boolean => this.globe;
   setGlobe(on: boolean): void {
     this.globe = on;
-    this.whenStyle(() => this.map?.setProjection({ type: on ? 'globe' : 'mercator' }));
+    this.whenStyle(() => this.applyProjection());
+    this.emit();
   }
 
   // ── Mask ────────────────────────────────────────────────────────────────
@@ -230,19 +292,37 @@ export class MapxStyle {
   isMaskEnabled = (): boolean => this.maskEnabled;
   setMask(on: boolean): void {
     this.maskEnabled = on;
-    if (!this.map) return;
-    if (on) void this.applyMask();
-    else this.removeMask();
+    if (!on) {
+      this.maskAbort?.abort();
+      this.maskAbort = null;
+    }
+    this.whenStyle(() => (on ? void this.applyMask() : this.removeMask()));
+    this.emit();
   }
 
   // ── Internals ───────────────────────────────────────────────────────────
 
+  /** Runs `fn` now when the style has loaded; otherwise the load applies the whole state. */
   private whenStyle(fn: () => void): void {
-    const map = this.map;
-    if (!map) return;
+    const att = this.att;
+    if (!att) return;
     this.markDirty();
-    if (map.isStyleLoaded()) fn();
-    else map.once('style.load', () => this.map === map && fn());
+    if (att.ready) fn();
+  }
+
+  private applyAll(): void {
+    this.applyLayers();
+    this.applyRelief();
+    this.applyLanguage();
+    this.applyBoundaries();
+    this.applyTerrain();
+    this.applyProjection();
+    if (this.maskEnabled) void this.applyMask();
+  }
+
+  private emit(): void {
+    const state = this.getState();
+    for (const l of this.listeners) l(state);
   }
 
   private markDirty(): void {
@@ -255,14 +335,14 @@ export class MapxStyle {
   }
 
   private settle(): void {
-    if (!this.dirty) return;
+    if (!this.dirty || this.maskPending > 0) return;
     this.dirty = false;
     this.ready?.resolve();
     this.ready = null;
   }
 
   private applyLayers(): void {
-    const map = this.map;
+    const map = this.att?.map;
     if (!map) return;
     for (const { ids, paint, layout } of resolveLayers(this.theme.colors)) {
       for (const id of ids) {
@@ -279,17 +359,34 @@ export class MapxStyle {
     this.setVisibility([BUILDING_EXTRUSION_LAYER], false);
   }
 
+  private applyTerrain(): void {
+    this.att?.map.setTerrain(this.terrain ? { ...TERRAIN } : null);
+  }
+
+  private applyProjection(): void {
+    this.att?.map.setProjection({ type: this.globe ? 'globe' : 'mercator' });
+  }
+
   private applyLanguage(): void {
-    const map = this.map;
+    const map = this.att?.map;
     if (!map) return;
     const expr = labelExpression(this.language);
     for (const id of LABEL_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', expr);
   }
 
-  private setVisibility(ids: readonly string[], on: boolean): void {
-    const map = this.map;
+  private applyBoundaries(): void {
+    const map = this.att?.map;
     if (!map) return;
-    this.markDirty();
+    const shown = this.boundary === 'none' ? [] : BOUNDARY_LAYERS[this.boundary];
+    for (const id of Object.values(BOUNDARY_LAYERS).flat()) {
+      if (!map.getLayer(id)) continue;
+      map.setLayoutProperty(id, 'visibility', shown.includes(id) ? this.boundaryVisibility(id) : 'none');
+    }
+  }
+
+  private setVisibility(ids: readonly string[], on: boolean): void {
+    const map = this.att?.map;
+    if (!map) return;
     for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   }
 
@@ -304,39 +401,54 @@ export class MapxStyle {
     return c.mx_map_boundary_un_1.visibility;
   }
 
+  /** Fetches the mask once, then filters the place labels; whenReady() waits for it. */
   private async applyMask(): Promise<void> {
-    const map = this.map;
-    if (!map) return;
-    this.markDirty();
-    if (!this.maskGeojson) {
-      this.maskAbort?.abort();
-      const abort = new AbortController();
-      this.maskAbort = abort;
-      try {
-        const res = await this.fetcher(maskUrl(this.base), { signal: abort.signal });
-        if (!res.ok) return;
-        this.maskGeojson = await res.json();
-      } catch {
-        return; // Offline or aborted: labels stay unmasked.
-      } finally {
-        if (this.maskAbort === abort) this.maskAbort = null;
+    const att = this.att;
+    if (!att) return;
+    this.maskPending += 1;
+    try {
+      if (!this.maskGeojson) {
+        this.maskAbort?.abort();
+        const abort = new AbortController();
+        this.maskAbort = abort;
+        try {
+          const res = await this.fetcher(maskUrl(this.base), { signal: abort.signal });
+          if (!res.ok) return;
+          this.maskGeojson = await res.json();
+        } catch {
+          return; // Offline or aborted: labels stay unmasked.
+        } finally {
+          if (this.maskAbort === abort) this.maskAbort = null;
+        }
       }
-    }
-    if (this.map !== map || !this.maskEnabled) return;
-    for (const id of PLACE_LABEL_LAYERS) {
-      if (!map.getLayer(id)) continue;
-      if (!this.originalFilters.has(id)) this.originalFilters.set(id, (map.getFilter(id) ?? null) as FilterSpecification | null);
-      const base = this.originalFilters.get(id);
-      const conditions = Array.isArray(base) && base[0] === 'all' ? base.slice(1) : base ? [base] : [];
-      map.setFilter(id, ['all', ...conditions, ['!', ['within', this.maskGeojson]]] as FilterSpecification);
+      if (this.att !== att || !this.maskEnabled) return;
+      const map = att.map;
+      for (const id of PLACE_LABEL_LAYERS) {
+        if (!map.getLayer(id)) continue;
+        if (!this.originalFilters.has(id)) this.originalFilters.set(id, (map.getFilter(id) ?? null) as FilterSpecification | null);
+        const base = this.originalFilters.get(id);
+        const conditions = Array.isArray(base) && base[0] === 'all' ? base.slice(1) : base ? [base] : [];
+        map.setFilter(id, ['all', ...conditions, ['!', ['within', this.maskGeojson]]] as FilterSpecification);
+      }
+    } finally {
+      if (this.att === att) {
+        this.maskPending = Math.max(0, this.maskPending - 1);
+        this.markDirty();
+        // A render follows, then idle settles whenReady().
+        att.map.triggerRepaint();
+      }
     }
   }
 
   private removeMask(): void {
-    const map = this.map;
+    const map = this.att?.map;
     if (!map) return;
-    this.markDirty();
     for (const [id, filter] of this.originalFilters) if (map.getLayer(id)) map.setFilter(id, filter);
     this.originalFilters.clear();
   }
+}
+
+/** A built-in theme by id, or a private copy of a custom theme (callers keep theirs). */
+function ownTheme(theme: ThemeId | Theme): Theme {
+  return typeof theme === 'string' ? getTheme(theme) : (structuredClone(theme) as Theme);
 }

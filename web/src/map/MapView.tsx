@@ -88,7 +88,9 @@ export default function MapView({ onMap }: MapViewProps) {
     styleRef.current = mx;
     void mx.attachMap(m);
     m.once('load', () => setLoaded(true));
-    queueMicrotask(() => setCredits(attributionsOf(style)));
+    const updateCredits = () => setCredits(attributionsOf(style, { satellite: mx.getState().satellite }));
+    queueMicrotask(updateCredits);
+    const unsubscribeStyle = mx.subscribe(updateCredits);
 
     const unsubscribe = controller.subscribe(({ theme }) => mx.setTheme(theme));
 
@@ -113,10 +115,10 @@ export default function MapView({ onMap }: MapViewProps) {
     m.on('moveend', onMoveEnd);
     window.addEventListener('hashchange', onHashChange);
 
-    // A listener keeps MapLibre from logging every tile miss as a console
-    // error; terrain tiles are expected to be missing over the sea.
+    // Terrain tiles are expected to be missing over the sea (Mapterhorn
+    // 404): silent. Every other map error is reported, in every build.
     m.on('error', (e) => {
-      if (!isExpectedDemMiss(e) && import.meta.env.DEV) console.warn('map:', e.error?.message ?? e);
+      if (!isExpectedDemMiss(e)) console.warn('map:', e.error?.message ?? e);
     });
 
     if (TEST_HOOKS) {
@@ -127,6 +129,7 @@ export default function MapView({ onMap }: MapViewProps) {
     onMap(m, mx);
     return () => {
       unsubscribe();
+      unsubscribeStyle();
       window.removeEventListener('hashchange', onHashChange);
       onMap(null, null);
       if (TEST_HOOKS && window.__mapx_map === m) {

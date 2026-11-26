@@ -65,6 +65,17 @@ const fake = vi.hoisted(() => {
     detachMap = vi.fn();
     setTheme = vi.fn(() => true);
     setLanguage = vi.fn();
+    satellite = false;
+    listeners = new Set<() => void>();
+    getState = () => ({ satellite: this.satellite });
+    subscribe = (fn: () => void) => {
+      this.listeners.add(fn);
+      return () => void this.listeners.delete(fn);
+    };
+    setSatellite(on: boolean) {
+      this.satellite = on;
+      for (const l of this.listeners) l();
+    }
     constructor(options: Record<string, unknown>) {
       this.options = options;
       FakeStyle.instances.push(this);
@@ -75,6 +86,7 @@ const fake = vi.hoisted(() => {
         sources: {
           a: { type: 'vector', attribution: "<a href='https://openstreetmap.org/about'>© OpenStreetMap contributors</a>" },
           b: { type: 'vector', attribution: "<a href='https://www.un.org/geospatial/'>© UN Geospatial</a>" },
+          satellite: { type: 'raster', attribution: "<a href='https://s2maps.eu'>© Sentinel-2/EOX</a>" },
         },
         layers: [],
       };
@@ -196,6 +208,17 @@ describe('MapView', () => {
     const line = document.querySelector('[data-slot="map-attribution"]');
     expect(line).toHaveTextContent('© UNEP/GRID MapX | © OpenStreetMap contributors | © UN Geospatial');
     expect(screen.getByRole('link', { name: '© UN Geospatial' })).toHaveAttribute('href', 'https://www.un.org/geospatial/');
+  });
+
+  it('credits the satellite imagery only while it is shown', async () => {
+    renderMap();
+    await act(async () => {});
+    const line = () => document.querySelector('[data-slot="map-attribution"]')?.textContent ?? '';
+    expect(line()).not.toContain('EOX');
+    act(() => lastStyle().setSatellite(true));
+    expect(line()).toContain('© Sentinel-2/EOX');
+    act(() => lastStyle().setSatellite(false));
+    expect(line()).not.toContain('EOX');
   });
 
   it('detaches the style and removes the map and listeners on unmount', () => {

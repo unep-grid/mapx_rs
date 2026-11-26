@@ -79,6 +79,12 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
 - API `/s3/*` read-only proxy to the MapX HCP store (D-14); needs the HCP public base URL.
 - Report upstream to mapx-style: unpkg RTL plugin call is obsolete with MapLibre 6.
+- Contrast of the MapX palette (deferred by the user, 2026-11-26): faded text
+  (`--mx_ui_text_faded`, 2.8:1 light / 3.9:1 dark) and MapX blue link text on
+  white (2.4:1) are below WCAG AA in every theme. Fix the themes (here and
+  upstream), then re-enable `color-contrast` in `web/e2e/lib/axe.ts`.
+- "Follow the system" theme choice in the Toolbox theme section (the map
+  control toggles always store an explicit theme).
 - CSP hash for the theme boot script in `index.html`.
 - Rust crate notices for the API binary at the first release build.
 - Production import needs a dedicated read-only legacy role (D-13).
