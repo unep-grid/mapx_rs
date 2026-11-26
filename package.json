@@ -14,6 +14,8 @@
     "check": "sh scripts/check.sh",
     "stack:up": "docker compose -p mapx-rs -f docker/compose.yml up -d --build --wait",
     "stack:down": "docker compose -p mapx-rs -f docker/compose.yml down",
-    "stack:smoke": "sh scripts/stack-smoke.sh"
+    "stack:smoke": "sh scripts/stack-smoke.sh",
+    "legacy:restore": "sh scripts/legacy-restore.sh",
+    "legacy:inventory": "sh scripts/legacy-inventory.sh"
   }
 }
