@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[env]
+# sqlx macros check queries against the committed `.sqlx/` cache, so builds
+# (and the gate) need no database. `cargo sqlx prepare` overrides this to
+# refresh the cache (docs/schema.md). Set SQLX_OFFLINE=false in the shell to
+# check against DATABASE_URL instead.
+SQLX_OFFLINE = "true"

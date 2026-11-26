@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared domain types and logic for MapX 2.0.
 
+pub mod db;
+
 /// Crate version, shared by the API and the importer.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
