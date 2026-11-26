@@ -51,7 +51,7 @@ npm run stack:down     # stop the stack (data volumes are kept)
 Develop outside docker, each in its own terminal:
 
 ```sh
-npm run basemap:fetch            # once: dev basemap and glyphs in web/public/basemap/ (docs/map.md)
+npm run basemap:fetch            # once: dev basemap and glyphs in .basemap/ (docs/map.md)
 npm run dev                      # web app (Vite, hot reload), http://localhost:5173
 cargo run -p mapx-api            # API on 127.0.0.1:3000 (MAPX_API_ADDR overrides);
                                  # restart it after Rust changes

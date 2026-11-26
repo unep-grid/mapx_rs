@@ -43,4 +43,6 @@ archive and glyph files hosted by the MapX operator (`docs/map.md`).
   (https://www.openstreetmap.org/copyright), in the Protomaps basemap schema
   (https://protomaps.com). The map shows this attribution.
 - Glyphs: Noto Sans, SIL Open Font License 1.1 (https://openfontlicense.org),
-  from https://github.com/protomaps/basemaps-assets.
+  from https://github.com/protomaps/basemaps-assets; its copyright notice
+  (The Noto Project Authors) and the licence text are hosted next to the
+  glyphs as `fonts/OFL.txt`.

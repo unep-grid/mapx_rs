@@ -58,9 +58,12 @@ non-JSON answer throws. Specs that need Mailpit skip with
 ## Map
 
 `shell.spec.ts` drives the real MapLibre map (WebGL through Chromium's
-SwiftShader) and reads it through `window.__mapx_map`, present in the dev
-server and in builds made with `VITE_MAPX_TEST_HOOKS=true` (docs/map.md). It
-passes with or without the development basemap (`npm run basemap:fetch`).
+SwiftShader) and reads it through `window.__mapx_map`, set only when Vite
+runs with `--mode e2e` (the Playwright dev server). `e2e/global-setup.ts`
+writes a generated PMTiles fixture into a temporary folder that this server
+serves at `/basemap/` (`MAPX_BASEMAP_DIR`), so results do not depend on
+`npm run basemap:fetch` (docs/map.md). With `MAPX_E2E_BASE_URL` set the
+spec is skipped: a production build has neither hook nor fixture.
 
 ## Gate
 

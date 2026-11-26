@@ -1,5 +1,5 @@
 ---
-updated_date: '2026-11-26T17:33:52Z'
+updated_date: '2026-11-26T17:49:01Z'
 id: decision-14
 title: Protomaps PMTiles basemap, self-hosted, token-driven style
 date: '2026-11-26T17:33:49Z'
@@ -17,9 +17,10 @@ The map shell (TASK-13) needs a base map that MapX can host itself, recolour wit
 - Data: Protomaps basemap (vector tiles, Protomaps basemap schema: earth, landcover, landuse, water, boundaries, roads, buildings, places, pois) built from OpenStreetMap. Licence: ODbL 1.0; attribution "© OpenStreetMap contributors" plus Protomaps, shown on the map.
 - Format and transport: one PMTiles archive read with HTTP range requests by the `pmtiles` npm package (BSD-3-Clause), registered as a MapLibre protocol (`pmtiles://`). No tile server.
 - Style: written in MapX TypeScript (`web/src/map/style.ts`) from the `map` colour tokens; no dependency on `@protomaps/basemaps`. One table maps layer paint colours to tokens; the theme switch applies it with `setPaintProperty` (no `setStyle`, no new map).
-- Glyphs: Noto Sans Regular PBF ranges (SIL OFL 1.1, from protomaps/basemaps-assets), self-hosted. No sprite yet. A missing archive or glyph range degrades to background-only or unlabelled map without errors.
-- Configuration: `VITE_MAPX_BASEMAP_URL`, `VITE_MAPX_GLYPHS_URL` (build time). Default `/basemap/world.pmtiles` and `/basemap/fonts/{fontstack}/{range}.pbf` under `web/public/basemap/`, git-ignored, filled by `npm run basemap:fetch` (pmtiles CLI `extract` of a Protomaps daily build, zoom 0-6, ~45 MB, plus 256 glyph ranges). Data is never committed.
-- Production hosting: the archive and glyphs on a public-read prefix of the S3 store (e.g. `basemap/`), or a CDN in front of it, with CORS allowing GET/HEAD and the `Range` header and exposing `Content-Range`, `Content-Length`, `ETag`. Serving it through the API comes later; a planet build (z0-15, ~120 GB) or a regional extract replaces the dev extract.
+- Glyphs: Noto Sans Regular PBF ranges (SIL OFL 1.1, from protomaps/basemaps-assets), self-hosted together with `fonts/OFL.txt` (Noto copyright notice and the full OFL text, required next to every copy). No sprite yet. A missing archive or glyph range degrades to a background-only or unlabelled map without errors.
+- Configuration: `VITE_MAPX_BASEMAP_URL`, `VITE_MAPX_GLYPHS_URL` (build time; docker build arguments of the `app` image). Default `/basemap/world.pmtiles` and `/basemap/fonts/{fontstack}/{range}.pbf` of the app.
+- Development: files in `.basemap/` at the repository root (git-ignored, docker-ignored, never in `web/public`, so never in a build), filled by `npm run basemap:fetch` (pmtiles CLI `extract` of a Protomaps daily build, zoom 0-6, ~45 MB, 256 glyph ranges, OFL.txt). Served at `/basemap/` by a Vite middleware with range support (dev and preview) and, in the docker stack, by nginx from a read-only bind mount; missing files answer 404, never the app page. The gate checks that a build holds no `basemap/`.
+- Production hosting: the archive and the glyph folder (with OFL.txt) on a public-read prefix of the S3 store (e.g. `basemap/`), or a CDN in front of it, with CORS allowing GET/HEAD and the `Range` header and exposing `Content-Range`, `Content-Length`, `ETag`. Serving it through the API comes later; a planet build (z0-15, ~120 GB) or a regional extract replaces the dev extract.
 <!-- SECTION:DECISION:END -->
 
 ## Consequences
@@ -27,9 +28,9 @@ The map shell (TASK-13) needs a base map that MapX can host itself, recolour wit
 <!-- SECTION:CONSEQUENCES:BEGIN -->
 - No keys, quotas or terms of a tile vendor; works offline in development; one static file per basemap version (cacheable, versioned by file name).
 - MapX maintains its own compact style; new Protomaps schema versions may need style updates (pin the build date).
-- Attribution must stay visible on every map view and in exports (ODbL).
+- Attribution must stay visible on every map view and in exports (ODbL); OFL.txt must travel with the glyphs.
 - The style uses only the self-hosted font stack; labels in scripts missing from the glyph ranges are skipped. Complex-script shaping (Arabic, Bengali) needs the MapLibre RTL text plugin later.
-- Range requests must be allowed by the host and any CDN; `npm run e2e` passes with or without the dev files.
+- Range requests must be allowed by the host and any CDN. e2e tests use a generated PMTiles fixture, not the dev files.
 <!-- SECTION:CONSEQUENCES:END -->
 
 ## Alternatives

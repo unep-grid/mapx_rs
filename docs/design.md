@@ -169,7 +169,7 @@ adapted to the tokens. Icons come from `lucide-react`.
 | Menu         | `web/src/components/ui/dropdown-menu.tsx`     | MIT     | non-modal by default (see below)              |
 | Toast        | `web/src/components/ui/toast.tsx`, `toaster.tsx`, `web/src/lib/toast.ts` | MIT / GPL | Radix Toast; `toast()` queue |
 | Panel        | `web/src/components/panel.tsx`                | GPL     | titled region, optional collapse (map panels); `bodyClassName` for a scrolling body |
-| Splitter     | `web/src/components/splitter.tsx`             | GPL     | WAI-ARIA window splitter: drag, arrows, Home/End; follows RTL |
+| Splitter     | `web/src/components/splitter.tsx`             | GPL     | WAI-ARIA window splitter: drag, arrows, Home/End; follows RTL. `SplitterButtons`: narrower / wider buttons, the single-pointer alternative to dragging (WCAG 2.5.7) |
 
 `web/src/app-providers.tsx` wraps the app: theme, Radix `Direction.Provider`
 following the active language (Arabic, Persian and Pashto are right to left,
@@ -262,15 +262,17 @@ so the theme switch recolours the shell through tokens alone. Map details:
 
 **Wide screens (> 640 px).** Side panels dock left and right under the menu
 bar; the controls column sits at the end edge. Each panel folds from its
-title (Panel collapse) and is resized by a Splitter on its map side
-(240 px to 560 px, and at most 36 % of the viewport so both panels, the
+title (Panel collapse) and is resized by a Splitter on its map side, or
+by the narrower / wider buttons in its header (64 px per click, no
+dragging needed) (240 px to 560 px, and at most 36 % of the viewport so both panels, the
 toolbox and some map stay visible). Panels never push the map: it keeps the
 full page, so no `map.resize()` is needed (MapLibre tracks its container).
 
 **Narrow screens (≤ 640 px, `NARROW_QUERY`).** The side panels become sheets
 under the menu bar, full width, one open at a time, opened by the toggles in
 the menu bar (`aria-expanded`, `aria-controls`); the close button or Escape
-closes a sheet and returns focus to its toggle. Theme and language move into
+closes a sheet and returns focus to its toggle; an opened sheet takes focus,
+so Enter then Escape on a toggle round-trips. Theme and language move into
 a settings popover. Every target is at least 24 × 24 px, and nothing scrolls
 horizontally at 400 px.
 
