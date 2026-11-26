@@ -1,9 +1,9 @@
 ---
-updated_date: '2026-11-26T13:32:36Z'
+updated_date: '2026-11-26T14:33:31Z'
 id: decision-12
 title: rust-s3 as S3 client, user-data key layout
 date: '2026-11-26T13:24:00Z'
-status: proposed
+status: accepted
 ---
 ## Context
 

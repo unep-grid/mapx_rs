@@ -1,9 +1,9 @@
 ---
-updated_date: '2026-11-26T14:10:46Z'
+updated_date: '2026-11-26T14:33:32Z'
 id: decision-13
 title: New core schema (first slice)
 date: '2026-11-26T13:38:45Z'
-status: proposed
+status: accepted
 ---
 ## Context
 
