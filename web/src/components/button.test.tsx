@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { buttonVariants } from './button';
+import { buttonVariants } from './ui/button';
 
 const classes = (variant: Parameters<typeof buttonVariants>[0]) => buttonVariants(variant).split(/\s+/);
 
