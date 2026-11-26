@@ -5,9 +5,9 @@ import { Toaster } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
-import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ThemeToggle } from '@/theme/ThemeToggle';
 
+import { AppProviders } from './app-providers';
 import { routeFor } from './routes';
 
 // Developer page, its own chunk: never loaded by the app itself.
@@ -27,7 +27,7 @@ function Home() {
 
 export function App({ pathname = window.location.pathname }: { pathname?: string }) {
   return (
-    <ThemeProvider>
+    <AppProviders>
       {routeFor(pathname) === 'gallery' ? (
         <Suspense fallback={null}>
           <Gallery />
@@ -36,6 +36,6 @@ export function App({ pathname = window.location.pathname }: { pathname?: string
         <Home />
       )}
       <Toaster />
-    </ThemeProvider>
+    </AppProviders>
   );
 }

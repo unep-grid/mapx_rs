@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { axeViolations } from '@/test/axe';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import { Gallery } from './Gallery';
@@ -10,7 +11,9 @@ import { GALLERY_SECTIONS } from './sections';
 const renderGallery = () =>
   render(
     <ThemeProvider>
-      <Gallery />
+      <TooltipProvider>
+        <Gallery />
+      </TooltipProvider>
     </ThemeProvider>,
   );
 

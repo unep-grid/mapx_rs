@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { axeViolations } from '@/test/axe';
 
 import { Button } from './ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
 function Example() {
   return (
@@ -18,8 +18,14 @@ function Example() {
 }
 
 describe('Tooltip', () => {
+  it('uses the enclosing provider instead of its own', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<Example />)).toThrow(/TooltipProvider/);
+    vi.restoreAllMocks();
+  });
+
   it('shows on keyboard focus, describes the trigger and hides on Escape', () => {
-    render(<Example />);
+    render(<Example />, { wrapper: TooltipProvider });
     const trigger = screen.getByRole('button', { name: 'Zoom in' });
     act(() => trigger.focus());
     const tip = screen.getByRole('tooltip');
@@ -30,7 +36,7 @@ describe('Tooltip', () => {
   });
 
   it('has no axe violations when shown', async () => {
-    render(<Example />);
+    render(<Example />, { wrapper: TooltipProvider });
     act(() => screen.getByRole('button', { name: 'Zoom in' }).focus());
     expect(await axeViolations()).toEqual([]);
   });
