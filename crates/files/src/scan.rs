@@ -13,6 +13,23 @@ pub struct Scan {
     pub skipped: usize,
 }
 
+/// Resolve the directory given by the operator (it may be a symlink, e.g. to
+/// an exported copy) to its canonical path, once, before the walk. Links
+/// below the root are still never followed (`scan`).
+///
+/// # Errors
+/// Returns an error when the path does not exist or is not a directory.
+pub fn resolve_root(dir: &Path) -> io::Result<PathBuf> {
+    let root = std::fs::canonicalize(dir)?;
+    if !std::fs::metadata(&root)?.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "user_data path is not a directory",
+        ));
+    }
+    Ok(root)
+}
+
 /// Walk `root` recursively without following symlinks: a symlink root is
 /// refused, symlinks and special files below it are counted and skipped.
 /// Assumes a trusted source with no concurrent writer (docs/storage.md).
@@ -87,6 +104,20 @@ mod tests {
         assert!(scan(&dir.path().join("link")).is_err());
         assert!(scan(&dir.path().join("real/1/a")).is_err());
         assert!(scan(&dir.path().join("real")).is_ok());
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolves_operator_symlink_root_once() -> io::Result<()> {
+        let dir = TestDir::new("scan-resolve")?;
+        dir.write("real/1/a", b"a")?;
+        std::os::unix::fs::symlink(dir.path().join("real"), dir.path().join("link"))?;
+        let root = resolve_root(&dir.path().join("link"))?;
+        assert_eq!(root, std::fs::canonicalize(dir.path().join("real"))?);
+        assert_eq!(scan(&root)?.files, vec![PathBuf::from("1/a")]);
+        assert!(resolve_root(&dir.path().join("real/1/a")).is_err());
+        assert!(resolve_root(&dir.path().join("missing")).is_err());
         Ok(())
     }
 }

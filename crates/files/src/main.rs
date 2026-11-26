@@ -66,7 +66,14 @@ async fn main() -> ExitCode {
         return finish(2);
     };
     let database_url = env_value("MAPX_LEGACY_DATABASE_URL");
-    let files = match scan::scan(&args.dir) {
+    let dir = match scan::resolve_root(&args.dir) {
+        Ok(d) => d,
+        Err(e) => {
+            println!("FAIL user_data directory unreadable: {}", e.kind());
+            return finish(2);
+        }
+    };
+    let files = match scan::scan(&dir) {
         Ok(s) => s,
         Err(e) => {
             println!("FAIL user_data directory unreadable: {}", e.kind());
@@ -99,7 +106,7 @@ async fn main() -> ExitCode {
             }
         }
     }
-    let st = migrate::run(&store, &args.dir, &files.files, &args.prefix, args.dry_run).await;
+    let st = migrate::run(&store, &dir, &files.files, &args.prefix, args.dry_run).await;
     println!(
         "scan files={} bytes={} skipped_special={} nonstandard={} name_md5_mismatch={}",
         st.files, st.bytes, files.skipped, st.nonstandard, st.name_md5_mismatch

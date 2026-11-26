@@ -56,7 +56,8 @@ The bucket is created when missing. A `409` answer is accepted only with
 
 **Trust assumptions.** The source directory is trusted and has a single
 writer: nobody changes it while the migration runs. The walk never follows
-symlinks (a symlink root is refused; symlinks and special files below it are
+symlinks (the directory given by the operator, which may itself be a symlink
+to an exported copy, is resolved once to its real path; symlinks and special files below it are
 counted as `skipped_special` and not uploaded), and each file is checked to
 be a regular file before it is opened, but there is no handle-based
 traversal against concurrent swaps. Likewise the bucket has a single writer
