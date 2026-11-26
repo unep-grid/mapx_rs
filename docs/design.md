@@ -29,7 +29,7 @@ components use ordinary utilities.
 | ----------- | ------------------------------- | ------------------------- | ------ |
 | `color`     | `--mx-color-muted-foreground`   | `text-muted-foreground`   | yes    |
 | `chart`     | `--mx-chart-1` … `--mx-chart-5` | `bg-chart-1`              | yes    |
-| `map`       | `--mx-map-water`                | (MapLibre style, TASK-13) | yes    |
+| `map`       | `--mx-map-water`                | (MapLibre style, [map.md](map.md)) | yes |
 | `elevation` | `--mx-elevation-1` … `-3`       | `shadow-xs/sm`, `-md`, `-lg` | yes |
 | `space`     | `--mx-space-inset`              | `p-4` (unit), `p-(--mx-space-inset)` | no |
 | `radius`    | `--mx-radius-lg`                | `rounded-lg`              | no     |
@@ -168,7 +168,8 @@ adapted to the tokens. Icons come from `lucide-react`.
 | Tooltip      | `web/src/components/ui/tooltip.tsx`           | MIT     | needs the app-root `TooltipProvider`          |
 | Menu         | `web/src/components/ui/dropdown-menu.tsx`     | MIT     | non-modal by default (see below)              |
 | Toast        | `web/src/components/ui/toast.tsx`, `toaster.tsx`, `web/src/lib/toast.ts` | MIT / GPL | Radix Toast; `toast()` queue |
-| Panel        | `web/src/components/panel.tsx`                | GPL     | titled region, optional collapse (map panels) |
+| Panel        | `web/src/components/panel.tsx`                | GPL     | titled region, optional collapse (map panels); `bodyClassName` for a scrolling body |
+| Splitter     | `web/src/components/splitter.tsx`             | GPL     | WAI-ARIA window splitter: drag, arrows, Home/End; follows RTL |
 
 `web/src/app-providers.tsx` wraps the app: theme, Radix `Direction.Provider`
 following the active language (Arabic, Persian and Pashto are right to left,
@@ -179,7 +180,7 @@ one `TooltipProvider` for shared delays.
 shadcn/ui and keep the MIT header and provenance line
 (`provenance.test.ts`, `scripts/spdx.sh`, notice in
 `web/public/THIRD_PARTY_NOTICES.md`). MapX's own components (icon button,
-panel, toaster) and every test live outside `ui/` under GPL.
+panel, splitter, toaster) and every test live outside `ui/` under GPL.
 
 **Tokens only.** `web/src/components/tokens-only.test.ts` scans the `.tsx`,
 `.ts` and `.css` files of `web/src/components/` and `web/src/gallery/` and
@@ -243,3 +244,46 @@ viewport, and attaches full-page screenshots to the test report.
 4. Add the section and its states to `web/src/gallery/sections.ts`, then a
    sample per state in `web/src/gallery/Specimens.tsx` (`sid(...)`).
 5. A new npm package needs `node scripts/npm-licenses.mts --write`.
+
+## Layout
+
+The map shell (`web/src/shell/`, route `/`) keeps the map first: the MapLibre
+map fills the page (`<main>`), everything else floats over it at
+`space.inset` from the edges, on `card` surfaces with `elevation` 2 (`shadow-md`),
+so the theme switch recolours the shell through tokens alone. Map details:
+[map.md](map.md).
+
+| Region        | Component                    | Content                                               |
+| ------------- | ---------------------------- | ----------------------------------------------------- |
+| Menu bar      | `shell/MenuBar.tsx` (`<header>`) | brand (h1), sheet toggles (narrow), language, theme |
+| Left panel    | `shell/SidePanel.tsx` + Panel | "Project's views" (views list, TASK-14)              |
+| Right panel   | `shell/SidePanel.tsx` + Panel | "Toolbox" (tools and details)                        |
+| Toolbox frame | `shell/Toolbox.tsx` (region "Controls panel") | zoom in/out, reset north, fullscreen; tooltips |
+
+**Wide screens (> 640 px).** Side panels dock left and right under the menu
+bar; the controls column sits at the end edge. Each panel folds from its
+title (Panel collapse) and is resized by a Splitter on its map side
+(240 px to 560 px, and at most 36 % of the viewport so both panels, the
+toolbox and some map stay visible). Panels never push the map: it keeps the
+full page, so no `map.resize()` is needed (MapLibre tracks its container).
+
+**Narrow screens (≤ 640 px, `NARROW_QUERY`).** The side panels become sheets
+under the menu bar, full width, one open at a time, opened by the toggles in
+the menu bar (`aria-expanded`, `aria-controls`); the close button or Escape
+closes a sheet and returns focus to its toggle. Theme and language move into
+a settings popover. Every target is at least 24 × 24 px, and nothing scrolls
+horizontally at 400 px.
+
+**Persistence.** Panel sizes and collapsed state are stored per browser under
+`mapx:layout` (`{ version: 1, left: { size, collapsed }, right: … }`,
+`web/src/shell/layout.ts`): validated on read (wrong version, type or shape
+gives the default), sizes clamped, storage failures ignored. Open sheets are
+not persisted.
+
+**Checks.** `web/src/shell/Shell.test.tsx` (behaviour and axe, both widths)
+and `web/e2e/shell.spec.ts`: 400 × 800 and 1440 × 900 full-page screenshots
+attached to the report (no committed baselines), no horizontal overflow, the
+canvas filling the viewport, 24 px targets, keyboard resize and collapse
+persisted across reload, sheets, URL hash, the theme switch without reload,
+and axe (WCAG A/AA, contrast included) in light and dark.
+

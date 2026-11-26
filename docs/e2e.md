@@ -55,6 +55,13 @@ non-JSON answer throws. Specs that need Mailpit skip with
 `Mailpit unreachable at <url>; npm run stack:up` when it is down, unless
 `MAPX_E2E_REQUIRE_MAILPIT=1` (set by the gate), which makes them fail.
 
+## Map
+
+`shell.spec.ts` drives the real MapLibre map (WebGL through Chromium's
+SwiftShader) and reads it through `window.__mapx_map`, present in the dev
+server and in builds made with `VITE_MAPX_TEST_HOOKS=true` (docs/map.md). It
+passes with or without the development basemap (`npm run basemap:fetch`).
+
 ## Gate
 
 `npm run check` probes the app with `scripts/e2e-probe.sh`
