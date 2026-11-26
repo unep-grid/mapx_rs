@@ -20,6 +20,7 @@ export const GALLERY_SECTIONS = [
   'Menu',
   'Toast',
   'Panel',
+  'Splitter',
 ] as const;
 
 export type SectionName = (typeof GALLERY_SECTIONS)[number];
@@ -85,6 +86,7 @@ export const GALLERY_STATES: Readonly<Record<SectionName, readonly string[]>> = 
   ]),
   Toast: list('toast', ['trigger', 'default', 'destructive', 'with-action', 'action-hover', 'close-focus']),
   Panel: list('panel', ['static', 'actions', 'collapsible-open', 'collapsible-closed', 'toggle-focus']),
+  Splitter: list('splitter', ['rest', 'hover', 'active', 'focus', 'min', 'max']),
 };
 
 /** All state ids, flat. */

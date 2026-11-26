@@ -8,6 +8,7 @@ import type * as React from 'react';
 
 import { IconButton } from '@/components/icon-button';
 import { Panel } from '@/components/panel';
+import { Splitter } from '@/components/splitter';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -818,6 +819,46 @@ function PanelSection() {
   );
 }
 
+type SplitterState = 'rest' | 'hover' | 'active' | 'focus' | 'min' | 'max';
+
+/** A pane and its splitter; arrow keys and drag resize the live samples. */
+function SplitterSample({ state }: { state: SplitterState }) {
+  const pane = useId();
+  const [width, setWidth] = useState(state === 'min' ? 96 : state === 'max' ? 192 : 144);
+  const force = state === 'hover' ? 'hover' : state === 'active' ? 'active' : state === 'focus' ? 'focus-visible' : undefined;
+  return (
+    <div className="flex h-24 items-stretch rounded-lg border bg-muted p-1">
+      <div id={pane} style={{ width }} className="rounded-md border bg-card p-2 text-meta text-muted-foreground">
+        {state}
+      </div>
+      <Splitter
+        aria-label={`Resize ${state} pane`}
+        controls={pane}
+        side="start"
+        min={96}
+        max={192}
+        step={8}
+        value={width}
+        onValueChange={setWidth}
+        {...forced(force)}
+        {...sid(`splitter/${state}`)}
+      />
+    </div>
+  );
+}
+
+function SplitterSection() {
+  return (
+    <Section name="Splitter">
+      <Row label="Rest, hover, active (dragging), focus, at minimum, at maximum">
+        {(['rest', 'hover', 'active', 'focus', 'min', 'max'] as const).map((state) => (
+          <SplitterSample key={state} state={state} />
+        ))}
+      </Row>
+    </Section>
+  );
+}
+
 /** All component sections for the current theme scope. */
 export function Specimens() {
   return (
@@ -837,6 +878,7 @@ export function Specimens() {
       <MenuSection />
       <ToastSection />
       <PanelSection />
+      <SplitterSection />
     </div>
   );
 }

@@ -20,6 +20,8 @@ export interface PanelProps extends Omit<React.ComponentProps<'section'>, 'title
   onOpenChange?: (open: boolean) => void;
   /** Heading level in the page outline. */
   headingLevel?: 2 | 3 | 4;
+  /** Extra classes for the body (e.g. `min-h-0 overflow-auto` in a height-capped panel). */
+  bodyClassName?: string;
 }
 
 /**
@@ -34,6 +36,7 @@ export function Panel({
   defaultOpen = true,
   onOpenChange,
   headingLevel = 2,
+  bodyClassName,
   className,
   children,
   ...props
@@ -46,7 +49,7 @@ export function Panel({
   );
   const headerClass = 'flex min-h-11 items-center gap-2 border-b px-(--mx-space-gutter) py-1.5 group-data-[state=closed]:border-b-0';
   const titleClass = 'flex-1 text-body font-semibold';
-  const bodyClass = 'p-(--mx-space-gutter)';
+  const bodyClass = cn('p-(--mx-space-gutter)', bodyClassName);
   const actionBar = actions ? <div className="flex items-center gap-1">{actions}</div> : null;
 
   if (!collapsible) {
@@ -70,7 +73,7 @@ export function Panel({
           <Heading className={titleClass}>
             <Collapsible.Trigger
               id={headingId}
-              className={cn('flex w-full items-center gap-1.5 rounded-sm text-start', focusRing)}
+              className={cn('flex min-h-6 w-full items-center gap-1.5 rounded-sm text-start', focusRing)}
             >
               <ChevronDown
                 aria-hidden="true"
