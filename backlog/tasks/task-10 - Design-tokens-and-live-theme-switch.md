@@ -1,9 +1,11 @@
 ---
 id: TASK-10
 title: Design tokens and live theme switch
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-26T13:19:08Z'
+updated_date: '2026-11-26T14:55:30Z'
 labels:
   - frontend
   - design
@@ -29,3 +31,14 @@ Legacy MapX lets users and projects pick colour themes (mx_themes, theme manager
 - [ ] #4 Contrast of text and interactive tokens meets WCAG 2.2 AA, checked by a unit test
 - [ ] #5 docs/design.md explains tokens and how a project theme will plug in
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Token source of truth in typed TS (web/src/theme/tokens.ts): colour, spacing, radius, typography, elevation for light and dark; CSS variables generated/kept in sync and checked by a test.
+2. Palette inspired by _design_ref (colour, typography, themes boards), mapped onto shadcn semantic roles.
+3. ThemeProvider: system preference by default, persisted choice in localStorage, applies via a data-theme attribute on <html> without reload; exposes current tokens for map style and charts (subscribe API).
+4. WCAG 2.2 AA contrast unit test over all text/interactive token pairs in both themes.
+5. Theme toggle in the shell; tests for persistence and in-place switch.
+6. docs/design.md: tokens, usage, how a project theme plugs in.
+<!-- SECTION:PLAN:END -->

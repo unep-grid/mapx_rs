@@ -1,9 +1,11 @@
 ---
 id: TASK-12
 title: i18n foundation and language switch
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-26T13:19:08Z'
+updated_date: '2026-11-26T14:55:31Z'
 labels:
   - frontend
   - i18n
@@ -26,3 +28,14 @@ MapX serves users in 192 countries; legacy keeps translations in mx_dict_transla
 - [ ] #4 Right-to-left languages (Arabic) render with dir=rtl, checked by a test
 - [ ] #5 Only the active language bundle is loaded
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Choose a small i18n approach (own typed module or a vetted library); record as decision if a dependency is added.
+2. Script scripts/i18n-import.mts: convert legacy dictionaries (_mapx dict) into web/src/i18n/locales/<lang>.json, report missing translation counts per language.
+3. Typed keys derived from the English bundle; t() rejects unknown keys at typecheck.
+4. I18nProvider: language switch in place, persisted, fallback chain lang -> en; html lang and dir (rtl for ar, fa, ps).
+5. Lazy-load only the active bundle (dynamic import per language), tested.
+6. Tests: missing key, fallback, rtl dir, persistence, lazy loading.
+<!-- SECTION:PLAN:END -->
