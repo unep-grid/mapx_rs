@@ -1,40 +1,50 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Component gallery (/gallery): every section in both theme columns, and no
-// WCAG 2.x A/AA violation (colour contrast included) in light and dark,
-// with the floating components open.
+// Component gallery (/gallery): the full state inventory in both theme
+// columns, and no WCAG 2.x A/AA violation (colour contrast included) in light
+// and dark, with the floating components open.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-const SECTIONS = [
-  'Button',
-  'Icon button',
-  'Input',
-  'Select',
-  'Checkbox',
-  'Switch',
-  'Slider',
-  'Tabs',
-  'Badge',
-  'Dialog',
-  'Popover',
-  'Tooltip',
-  'Menu',
-  'Toast',
-  'Panel',
-];
+import { ALL_STATE_IDS, GALLERY_SECTIONS } from '../src/gallery/sections';
+
+type Theme = 'Light' | 'Dark';
+const THEMES: readonly Theme[] = ['Light', 'Dark'];
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-async function axe(page: Page, label: string, disabledRules: string[] = []): Promise<void> {
-  // Entry animations fade content in; contrast is measured once they end.
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).disableRules(disabledRules).analyze();
-  const lines = violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`));
-  expect(lines, `axe violations (${label})`).toEqual([]);
+/** Opaque token values the checks below expect (web/src/theme/tokens.ts). */
+const RGB = {
+  light: { background: 'rgb(255, 255, 255)', popover: 'rgb(255, 255, 255)', primary: 'rgb(11, 111, 174)' },
+  dark: { background: 'rgb(43, 43, 43)', popover: 'rgb(56, 56, 56)', primary: 'rgb(17, 176, 248)' },
+  lightPrimaryHover: 'rgb(9, 94, 148)',
+  destructive: { light: 'rgb(180, 35, 24)', dark: 'rgb(255, 122, 112)' },
+} as const;
+
+const tokens = (theme: Theme) => (theme === 'Light' ? RGB.light : RGB.dark);
+
+interface Violation {
+  id: string;
+  targets: string[];
 }
 
-const column = (page: Page, theme: 'Light' | 'Dark'): Locator =>
-  page.getByRole('region', { name: `${theme} theme` });
+async function settle(page: Page): Promise<void> {
+  // Entry animations fade content in; contrast is measured once they end.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+}
+
+async function violations(page: Page): Promise<Violation[]> {
+  await settle(page);
+  const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  return result.violations.flatMap((v) => v.nodes.map((n) => ({ id: v.id, targets: n.target.map(String) })));
+}
+
+const lines = (vs: Violation[]): string[] => vs.map((v) => `${v.id}: ${v.targets.join(' ')}`);
+
+async function axe(page: Page, label: string): Promise<void> {
+  expect(lines(await violations(page)), `axe violations (${label})`).toEqual([]);
+}
+
+const column = (page: Page, theme: Theme): Locator => page.getByRole('region', { name: `${theme} theme` });
 
 async function openGallery(page: Page): Promise<void> {
   const response = await page.goto('/gallery');
@@ -43,40 +53,121 @@ async function openGallery(page: Page): Promise<void> {
 }
 
 /** Switch the page theme with the theme switch (the columns keep their own). */
-async function pageTheme(page: Page, name: 'Light' | 'Dark'): Promise<void> {
+async function pageTheme(page: Page, name: Theme): Promise<void> {
   await page.getByRole('group', { name: 'Colour theme' }).getByRole('button', { name }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', name.toLowerCase());
 }
 
-test('every component section is shown in the light and the dark column', async ({ page }) => {
+const background = (loc: Locator): Promise<string> => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+test('every section and the full state inventory are shown in each theme column', async ({ page }) => {
   await openGallery(page);
-  for (const theme of ['Light', 'Dark'] as const) {
+  for (const theme of THEMES) {
     const col = column(page, theme);
     await expect(col).toHaveAttribute('data-theme', theme.toLowerCase());
-    for (const name of SECTIONS) {
+    for (const name of GALLERY_SECTIONS) {
       await expect(col.getByRole('heading', { level: 3, name, exact: true }), `${theme}: ${name}`).toBeVisible();
+    }
+    const ids = await col
+      .locator('[data-state-id]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-state-id') ?? ''));
+    expect([...ids].sort(), `${theme} state inventory`).toEqual([...ALL_STATE_IDS].sort());
+  }
+});
+
+test('each column is drawn with its own tokens, shadcn aliases included', async ({ page }) => {
+  await openGallery(page);
+  for (const pageThemeName of THEMES) {
+    await pageTheme(page, pageThemeName);
+    for (const theme of THEMES) {
+      const col = column(page, theme);
+      const where = `${theme} column on a ${pageThemeName} page`;
+      expect(await background(col), where).toBe(tokens(theme).background);
+      // var(--primary) must resolve inside the column, not at the root.
+      const alias = await col.evaluate((el) => {
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = 'var(--primary)';
+        el.append(probe);
+        const value = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return value;
+      });
+      expect(alias, `var(--primary), ${where}`).toBe(tokens(theme).primary);
     }
   }
 });
 
-test('the dark column is drawn with dark tokens inside a light page', async ({ page }) => {
+test('forced states draw component classes inside the gallery only', async ({ page }) => {
   await openGallery(page);
   await pageTheme(page, 'Light');
-  const bg = (theme: 'Light' | 'Dark') => column(page, theme).evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(await bg('Light')).toBe('rgb(255, 255, 255)');
-  expect(await bg('Dark')).toBe('rgb(43, 43, 43)');
-});
-
-test('forced states draw hover and focus from the component classes at rest', async ({ page }) => {
-  await openGallery(page);
   const col = column(page, 'Light');
-  const hover = col.locator('[data-slot=button][data-force-state=hover]').first();
-  expect(await hover.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(9, 94, 148)');
-  const focus = col.locator('[data-slot=input][data-force-state=focus-visible]');
+  expect(await background(col.locator('[data-state-id="button/default/hover"]'))).toBe(RGB.lightPrimaryHover);
+  const focus = col.locator('[data-state-id="input/focus"] input');
   expect(await focus.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+  // The same attribute outside [data-gallery] changes nothing.
+  const outside = await page.evaluate(() => {
+    const b = document.createElement('button');
+    b.className = 'bg-primary hover:bg-primary-hover';
+    b.dataset.forceState = 'hover';
+    document.body.append(b);
+    const value = getComputedStyle(b).backgroundColor;
+    b.remove();
+    return value;
+  });
+  expect(outside).toBe(RGB.light.primary);
 });
 
-for (const theme of ['Light', 'Dark'] as const) {
+test('the switch thumb stays distinct from its track in forced-colors mode', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openGallery(page);
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  const buttonText = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'background-color: ButtonText; forced-color-adjust: none';
+    document.body.append(probe);
+    const value = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return value;
+  });
+  for (const state of ['off', 'on']) {
+    const track = column(page, 'Light').locator(`[data-state-id="switch/${state}"] [role=switch]`);
+    const thumb = track.locator('[data-slot=switch-thumb]');
+    const [trackBg, thumbBg, border] = await Promise.all([
+      background(track),
+      background(thumb),
+      track.evaluate((el) => getComputedStyle(el).borderTopColor),
+    ]);
+    expect(thumbBg, `${state}: thumb in a system colour`).toBe(buttonText);
+    expect(thumbBg, `${state}: thumb against track`).not.toBe(trackBg);
+    expect(border, `${state}: track border`).not.toBe('rgba(0, 0, 0, 0)');
+  }
+});
+
+test('a dialog taller than the viewport scrolls, keeping every control reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 240 });
+  await openGallery(page);
+  await column(page, 'Light').getByRole('button', { name: 'Open dialog' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share view' });
+  await expect(dialog).toBeVisible();
+  await settle(page);
+  const box = await dialog.boundingBox();
+  expect(box !== null && box.y >= 0 && box.y + box.height <= 240, 'dialog fits the viewport').toBe(true);
+  expect(await dialog.evaluate((el) => el.scrollHeight > el.clientHeight), 'dialog scrolls').toBe(true);
+  const controls = [
+    dialog.getByRole('heading', { name: 'Share view' }),
+    dialog.getByRole('textbox', { name: 'Link' }),
+    dialog.getByRole('button', { name: 'Copy link' }),
+    dialog.getByRole('button', { name: 'Close' }),
+  ];
+  for (const control of controls) {
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport();
+  }
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+for (const theme of THEMES) {
   test(`no axe violations with the page in ${theme.toLowerCase()} theme`, async ({ page }, testInfo) => {
     await openGallery(page);
     await pageTheme(page, theme);
@@ -88,9 +179,21 @@ for (const theme of ['Light', 'Dark'] as const) {
   });
 }
 
-for (const theme of ['Light', 'Dark'] as const) {
-  test(`no axe violations with floating components open in the ${theme.toLowerCase()} column`, async ({ page }) => {
+/** Nodes an open Radix select hid itself (`data-aria-hidden`), by axe target. */
+async function hiddenByRadix(page: Page, v: Violation): Promise<boolean> {
+  if (v.id !== 'aria-hidden-focus' || v.targets.length !== 1) return false;
+  return page.evaluate(
+    (sel) => document.querySelector(sel)?.getAttribute('data-aria-hidden') === 'true',
+    v.targets[0] ?? '',
+  );
+}
+
+for (const theme of THEMES) {
+  test(`no axe violations with floating components open, ${theme.toLowerCase()} page and column`, async ({
+    page,
+  }) => {
     await openGallery(page);
+    await pageTheme(page, theme);
     const col = column(page, theme);
 
     // Dialog: modal, named, scrim inside the column's theme.
@@ -109,18 +212,21 @@ for (const theme of ['Light', 'Dark'] as const) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toBeHidden();
 
-    // Select.
+    // Select. An open Radix select hides the rest of the page with
+    // aria-hidden (it has no modal={false}) and traps focus: the rule stays on
+    // and only the nodes Radix marked data-aria-hidden may report
+    // aria-hidden-focus; focus containment is checked after every key.
     await col.getByRole('combobox', { name: 'Basemap' }).click();
-    const listbox = page.getByRole('listbox');
-    await expect(listbox).toBeVisible();
-    // An open Radix select hides the rest of the page with aria-hidden and
-    // traps focus (no modal={false} option). aria-hidden-focus flags the
-    // hidden controls; they are unreachable while it is open, checked here.
-    await axe(page, `${theme}: select`, ['aria-hidden-focus']);
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Shift+Tab');
     const content = page.locator('[data-slot=select-content]');
-    expect(await content.evaluate((el) => el.contains(document.activeElement)), 'focus stays in the select').toBe(true);
+    await expect(page.getByRole('listbox')).toBeVisible();
+    const found = await violations(page);
+    const known = await Promise.all(found.map((v) => hiddenByRadix(page, v)));
+    expect(lines(found.filter((_, i) => !known[i])), `axe violations (${theme}: select)`).toEqual([]);
+    for (const key of ['ArrowDown', 'ArrowUp', 'Tab', 'Shift+Tab', 'End', 'Home']) {
+      await page.keyboard.press(key);
+      const inside = await content.evaluate((el) => el.contains(document.activeElement));
+      expect(inside, `focus stays in the select after ${key}`).toBe(true);
+    }
     await page.keyboard.press('Escape');
     await expect(page.getByRole('listbox')).toBeHidden();
 
@@ -136,10 +242,19 @@ for (const theme of ['Light', 'Dark'] as const) {
     await axe(page, `${theme}: tooltip`);
     await page.keyboard.press('Escape');
 
-    // Toasts (rendered in the page theme).
+    // Toasts: the live ones in the notification region, in the page theme.
     await col.getByRole('button', { name: 'Show toast' }).click();
     await col.getByRole('button', { name: 'Destructive toast' }).click();
-    await expect(page.getByText('Upload failed', { exact: true }).last()).toBeVisible();
+    const live = page.getByRole('region', { name: /^Notifications/ }).locator('[data-slot=toast]');
+    const saved = live.filter({ hasText: 'View saved' });
+    const failed = live.filter({ hasText: 'Upload failed' });
+    await expect(saved).toBeVisible();
+    await expect(failed).toBeVisible();
+    await settle(page);
+    expect(await background(saved), 'default toast surface').toBe(tokens(theme).popover);
+    expect(await background(failed), 'destructive toast surface').toBe(
+      theme === 'Light' ? RGB.destructive.light : RGB.destructive.dark,
+    );
     await axe(page, `${theme}: toasts`);
   });
 }
@@ -150,5 +265,5 @@ test('floating content keeps the theme of the column it opens from', async ({ pa
   await column(page, 'Dark').getByRole('button', { name: 'Open menu' }).click();
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
-  expect(await menu.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(56, 56, 56)');
+  expect(await background(menu)).toBe(RGB.dark.popover);
 });
