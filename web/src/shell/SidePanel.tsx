@@ -24,6 +24,8 @@ export interface SidePanelProps {
   /** Largest size the viewport allows now. */
   maxSize: number;
   onLayoutChange: (layout: PanelLayout) => void;
+  /** Extra classes for the body, e.g. a content that scrolls by itself. */
+  bodyClassName?: string;
   children: React.ReactNode;
 }
 
@@ -35,7 +37,7 @@ const body = 'min-h-0 flex-1 overflow-auto';
  * with the splitter on its map side. Sheet: full width under the menu bar,
  * focused when opened, closed with its close button or Escape.
  */
-export function SidePanel({ id, side, title, sheet, open, onClose, layout, maxSize, onLayoutChange, children }: SidePanelProps) {
+export function SidePanel({ id, side, title, sheet, open, onClose, layout, maxSize, onLayoutChange, bodyClassName, children }: SidePanelProps) {
   const { t } = useI18n();
   const sheetRef = useRef<HTMLDivElement>(null);
   const sheetOpen = sheet && open;
@@ -65,7 +67,7 @@ export function SidePanel({ id, side, title, sheet, open, onClose, layout, maxSi
           id={id}
           title={title}
           className={cn('w-full', surface)}
-          bodyClassName={body}
+          bodyClassName={cn(body, bodyClassName)}
           actions={
             <IconButton aria-label={t('btn_close')} size="sm" onClick={onClose}>
               <X />
@@ -114,7 +116,7 @@ export function SidePanel({ id, side, title, sheet, open, onClose, layout, maxSi
         open={!layout.collapsed}
         onOpenChange={(isOpen) => onLayoutChange({ ...layout, collapsed: !isOpen })}
         className={surface}
-        bodyClassName={body}
+        bodyClassName={cn(body, bodyClassName)}
         style={{ width: size }}
       >
         {children}

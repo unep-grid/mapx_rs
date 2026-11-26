@@ -154,6 +154,11 @@ function ForestLayer() {
 ```
 
 - Never call `setStyle`: it would drop every other feature's layers.
+- `isStyleLoaded()` is also false while tiles load, so `once('style.load')`
+  may never fire after it; `getStyle()` is undefined only until the style
+  has loaded, which is the safer test.
+- The views panel does all of this for its placeholder layers:
+  `web/src/views/map-layers.ts`, see [views.md](views.md).
 - Insert data layers below the basemap labels (`beforeId` `'water-label'`)
   so place names stay readable.
 - Colours that follow the theme: subscribe like `MapView` (or `useTheme()`)

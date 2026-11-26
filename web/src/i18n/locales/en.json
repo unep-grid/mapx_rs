@@ -9,7 +9,9 @@
   "app_theme_light": "Light",
   "app_theme_system": "System",
   "app_tools_empty": "No tools yet.",
-  "app_views_empty": "No views yet.",
+  "app_views_count": "Views shown: {{count}} of {{total}}",
+  "app_views_other": "Other views",
+  "app_views_search": "Search views by title",
   "brand": "MapX",
   "btn_close": "Close",
   "btn_fullscreen": "Display the app in fullscreen mode",
@@ -20,7 +22,14 @@
   "btn_tab_views": "Project's views",
   "btn_zoom_in": "Zoom in",
   "btn_zoom_out": "Zoom out",
+  "cc": "Custom code",
   "mx_theme_manager_dark": "Dark",
+  "rt": "Raster",
+  "search_results_empty": "No views found",
+  "search_results_loading": "Loading...",
+  "sm": "Story map",
   "title_settings": "Settings",
-  "title_tools_map": "Map"
+  "title_tools_map": "Map",
+  "view_filter_input": "Filter views within current project...",
+  "vt": "Vector"
 }

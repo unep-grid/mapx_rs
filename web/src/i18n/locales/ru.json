@@ -9,7 +9,14 @@
   "btn_tab_views": "Просмотры проекта",
   "btn_zoom_in": "Приблизить",
   "btn_zoom_out": "Уменьшить",
+  "cc": "Пользовательский код",
   "mx_theme_manager_dark": "Темный",
+  "rt": "Растр",
+  "search_results_empty": "Просмотры не найдены",
+  "search_results_loading": "Загружается ...",
+  "sm": "Карта истории",
   "title_settings": "Настройки",
-  "title_tools_map": "карта"
+  "title_tools_map": "карта",
+  "view_filter_input": "Фильтровать представления в текущем проекте ...",
+  "vt": "Вектор"
 }

@@ -9,7 +9,14 @@
   "btn_tab_views": "Projektansichten",
   "btn_zoom_in": "Hineinzoomen",
   "btn_zoom_out": "Rauszoomen",
+  "cc": "Benutzerdefinierter Code",
   "mx_theme_manager_dark": "Dunkel",
+  "rt": "Raster",
+  "search_results_empty": "Keine Ansichten gefunden",
+  "search_results_loading": "Wird geladen...",
+  "sm": "Story Map",
   "title_settings": "die Einstellungen",
-  "title_tools_map": "Karte"
+  "title_tools_map": "Karte",
+  "view_filter_input": "Ansichten innerhalb des aktuellen Projekts filtern ...",
+  "vt": "Vektor"
 }

@@ -9,7 +9,14 @@
   "btn_tab_views": "项目的视图",
   "btn_zoom_in": "放大",
   "btn_zoom_out": "缩小",
+  "cc": "自定义代码",
   "mx_theme_manager_dark": "黑暗的",
+  "rt": "栅格",
+  "search_results_empty": "未找到任何视图",
+  "search_results_loading": "正在加载...",
+  "sm": "Story Map",
   "title_settings": "设置",
-  "title_tools_map": "地图"
+  "title_tools_map": "地图",
+  "view_filter_input": "筛选当前项目中的视图...",
+  "vt": "向量"
 }

@@ -63,7 +63,9 @@ runs with `--mode e2e` (the Playwright dev server). `e2e/global-setup.ts`
 writes a generated PMTiles fixture into a temporary folder that this server
 serves at `/basemap/` (`MAPX_BASEMAP_DIR`), so results do not depend on
 `npm run basemap:fetch` (docs/map.md). With `MAPX_E2E_BASE_URL` set the
-spec is skipped: a production build has neither hook nor fixture.
+spec is skipped: a production build has neither hook nor fixture. `views.spec.ts`
+(views panel, docs/views.md) uses the same hook and the `?views=1000`
+fixture of the dev server, and is skipped the same way.
 
 ## Gate
 

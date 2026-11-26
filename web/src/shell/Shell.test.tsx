@@ -9,7 +9,8 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 import { DEFAULT_LAYOUT, LAYOUT_KEY } from './layout';
 import { Shell } from './Shell';
 
-const fakeMap = vi.hoisted(() => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), resetNorthPitch: vi.fn() }));
+// getStyle: undefined, the style never loads here, so view layers wait (views/map-layers.ts).
+const fakeMap = vi.hoisted(() => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), resetNorthPitch: vi.fn(), getStyle: vi.fn(), once: vi.fn(), off: vi.fn() }));
 
 vi.mock('@/map/MapView', () => ({
   default: function FakeMapView({ onMap }: { onMap: (m: unknown) => void }) {
@@ -58,6 +59,8 @@ describe('Shell on wide screens', () => {
     expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: "Project's views" })).toBeVisible();
+    // The views list (views/ViewsPanel.tsx) fills the left panel.
+    expect(await within(screen.getByRole('region', { name: "Project's views" })).findByRole('tree', { name: "Project's views" })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Toolbox' })).toBeVisible();
     expect(screen.getByRole('region', { name: 'Controls panel' })).toBeInTheDocument();
     expect(screen.getByRole('main')).toContainElement(document.querySelector('[data-slot="map"]') as HTMLElement);

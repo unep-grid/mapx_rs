@@ -9,7 +9,14 @@
   "btn_tab_views": "Vistas del proyecto",
   "btn_zoom_in": "Hacer zoom",
   "btn_zoom_out": "Disminuir el zoom",
+  "cc": "Código personalizado",
   "mx_theme_manager_dark": "Oscuro",
+  "rt": "Raster",
+  "search_results_empty": "No se encontraron vistas",
+  "search_results_loading": "Cargando...",
+  "sm": "Mapa narrativo",
   "title_settings": "Preferencias",
-  "title_tools_map": "Mapa"
+  "title_tools_map": "Mapa",
+  "view_filter_input": "Filtrar vistas dentro del proyecto actual ...",
+  "vt": "Vector"
 }

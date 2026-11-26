@@ -15,13 +15,17 @@ export const switchClass = cn(
   focusRing,
 );
 
+/** The moving thumb inside the track. */
+export const switchThumbClass =
+  'pointer-events-none block size-4 rounded-full bg-background shadow-xs ring-0 transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0 rtl:data-[state=checked]:-translate-x-4 forced-colors:forced-color-adjust-none forced-colors:bg-[ButtonText]';
+
 /** On / off switch (`role="switch"`). The track carries the state; the thumb moves. */
 export function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {
   return (
     <SwitchPrimitive.Root data-slot="switch" className={cn(switchClass, className)} {...props}>
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block size-4 rounded-full bg-background shadow-xs ring-0 transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0 rtl:data-[state=checked]:-translate-x-4 forced-colors:forced-color-adjust-none forced-colors:bg-[ButtonText]"
+        className={switchThumbClass}
       />
     </SwitchPrimitive.Root>
   );

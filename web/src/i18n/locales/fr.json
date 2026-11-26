@@ -9,7 +9,14 @@
   "btn_tab_views": "Vues du projet",
   "btn_zoom_in": "Zoomer",
   "btn_zoom_out": "Dézoomer",
+  "cc": "Code personnalisé",
   "mx_theme_manager_dark": "Sombre",
+  "rt": "Raster",
+  "search_results_empty": "Aucune vue trouvée",
+  "search_results_loading": "Chargement...",
+  "sm": "Carte narrative",
   "title_settings": "Préférences",
-  "title_tools_map": "Carte"
+  "title_tools_map": "Carte",
+  "view_filter_input": "Filtrer les vues du projet courant...",
+  "vt": "Vecteur"
 }

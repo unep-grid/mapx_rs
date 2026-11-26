@@ -183,7 +183,8 @@ shadcn/ui and keep the MIT header and provenance line
 panel, splitter, toaster) and every test live outside `ui/` under GPL.
 
 **Tokens only.** `web/src/components/tokens-only.test.ts` scans the `.tsx`,
-`.ts` and `.css` files of `web/src/components/` and `web/src/gallery/` and
+`.ts` and `.css` files of `web/src/components/`, `web/src/gallery/` and
+`web/src/views/` and
 fails on hex colours, colour functions (`rgb()`, `hsl()`, `oklch()`,
 `color-mix()`, …), Tailwind palette classes (`bg-red-500`, `text-white`),
 arbitrary colour values (`bg-[#fff]`, `bg-[red]`) and properties
@@ -256,7 +257,7 @@ so the theme switch recolours the shell through tokens alone. Map details:
 | Region        | Component                    | Content                                               |
 | ------------- | ---------------------------- | ----------------------------------------------------- |
 | Menu bar      | `shell/MenuBar.tsx` (`<header>`) | brand (h1), sheet toggles (narrow), language, theme |
-| Left panel    | `shell/SidePanel.tsx` + Panel | "Project's views" (views list, TASK-14)              |
+| Left panel    | `shell/SidePanel.tsx` + Panel | "Project's views": views list ([views.md](views.md)) |
 | Right panel   | `shell/SidePanel.tsx` + Panel | "Toolbox" (tools and details)                        |
 | Toolbox frame | `shell/Toolbox.tsx` (region "Controls panel") | zoom in/out, reset north, fullscreen; tooltips |
 

@@ -9,7 +9,14 @@
   "btn_tab_views": "প্রকল্পের দৃশ্য",
   "btn_zoom_in": "প্রসারিত করো",
   "btn_zoom_out": "ছোট করা",
+  "cc": "প্রচলিত সংকেত",
   "mx_theme_manager_dark": "অন্ধকার",
+  "rt": "রাস্টার",
+  "search_results_empty": "কোনো ভিউ পাওয়া যায়নি",
+  "search_results_loading": "লোড হচ্ছে ...",
+  "sm": "গল্পের মানচিত্র",
   "title_settings": "সেটিংস",
-  "title_tools_map": "মানচিত্র"
+  "title_tools_map": "মানচিত্র",
+  "view_filter_input": "বর্তমান প্রকল্পের মধ্যে ফিল্টার দর্শনগুলি ...",
+  "vt": "ভেক্টর"
 }

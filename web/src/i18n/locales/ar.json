@@ -9,7 +9,14 @@
   "btn_tab_views": "عروض المشروع",
   "btn_zoom_in": "تكبير",
   "btn_zoom_out": "تصغير",
+  "cc": "التعليمات البرمجية المخصصة",
   "mx_theme_manager_dark": "مظلم",
+  "rt": "النقطية",
+  "search_results_empty": "لم يتم العثور على مشاهدات",
+  "search_results_loading": "تحميل...",
+  "sm": "قصه الخريطه",
   "title_settings": "إعدادات",
-  "title_tools_map": "خريطة"
+  "title_tools_map": "خريطة",
+  "view_filter_input": "تصفية العروض ضمن المشروع الحالي ...",
+  "vt": "المتجه"
 }

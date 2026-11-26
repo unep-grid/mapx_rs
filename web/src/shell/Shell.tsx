@@ -6,6 +6,8 @@ import type * as React from 'react';
 
 import { useI18n } from '@/i18n/context';
 import { MapContext, type MaplibreMap } from '@/map/context';
+import { ViewsPanel } from '@/views/ViewsPanel';
+import { ViewsProvider } from '@/views/ViewsProvider';
 
 import { browserStorage, type Layout, PANEL_MAX, PANEL_MIN, type PanelLayout, type PanelSide, readLayout, writeLayout } from './layout';
 import { MenuBar, type SheetToggle } from './MenuBar';
@@ -42,7 +44,7 @@ export function Shell() {
     setSheet(null);
     (side === 'left' ? leftToggle : rightToggle).current?.focus();
   };
-  const panel = (side: PanelSide, children: React.ReactNode) => (
+  const panel = (side: PanelSide, children: React.ReactNode, bodyClassName?: string) => (
     <SidePanel
       id={PANEL_IDS[side]}
       side={side}
@@ -53,6 +55,7 @@ export function Shell() {
       layout={layout[side]}
       maxSize={maxPanelSize(viewport)}
       onLayoutChange={(next: PanelLayout) => setLayout((l) => ({ ...l, [side]: next }))}
+      bodyClassName={bodyClassName}
     >
       {children}
     </SidePanel>
@@ -60,22 +63,25 @@ export function Shell() {
 
   return (
     <MapContext value={map}>
-      <div data-slot="shell" className="relative h-svh w-full overflow-hidden bg-background">
-        <main className="absolute inset-0">
-          <Suspense fallback={null}>
-            <MapView onMap={setMap} />
-          </Suspense>
-        </main>
-        <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 p-(--mx-space-inset) pb-8">
-          <MenuBar narrow={narrow} sheet={sheet} onSheet={setSheet} toggles={toggles} />
-          <div className="relative flex min-h-0 flex-1 items-start gap-2">
-            {panel('left', <p className="text-small text-muted-foreground">{t('app_views_empty')}</p>)}
-            <div className="min-w-0 flex-1" />
-            {panel('right', <p className="text-small text-muted-foreground">{t('app_tools_empty')}</p>)}
-            <Toolbox />
+      <ViewsProvider>
+        <div data-slot="shell" className="relative h-svh w-full overflow-hidden bg-background">
+          <main className="absolute inset-0">
+            <Suspense fallback={null}>
+              <MapView onMap={setMap} />
+            </Suspense>
+          </main>
+          <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 p-(--mx-space-inset) pb-8">
+            <MenuBar narrow={narrow} sheet={sheet} onSheet={setSheet} toggles={toggles} />
+            <div className="relative flex min-h-0 flex-1 items-start gap-2">
+              {/* The views list scrolls by itself, under its search box. */}
+              {panel('left', <ViewsPanel />, 'flex flex-col overflow-hidden')}
+              <div className="min-w-0 flex-1" />
+              {panel('right', <p className="text-small text-muted-foreground">{t('app_tools_empty')}</p>)}
+              <Toolbox />
+            </div>
           </div>
         </div>
-      </div>
+      </ViewsProvider>
     </MapContext>
   );
 }

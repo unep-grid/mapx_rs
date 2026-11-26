@@ -9,7 +9,14 @@
   "btn_tab_views": "نمایش‌های پروژه",
   "btn_zoom_in": "بزرگنمایی",
   "btn_zoom_out": "کوچک نمایی",
+  "cc": "کد سفارشی",
   "mx_theme_manager_dark": "تیره",
+  "rt": "رستر",
+  "search_results_empty": "هیچ نمایشی یافت نشد",
+  "search_results_loading": "بارگذاری...",
+  "sm": "تاریخچه",
   "title_settings": "تنظیمات",
-  "title_tools_map": "نقشه"
+  "title_tools_map": "نقشه",
+  "view_filter_input": "فیلتر کردن نمایش ها در پروژه فعلی ...",
+  "vt": "بردار"
 }

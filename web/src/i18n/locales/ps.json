@@ -9,7 +9,14 @@
   "btn_tab_views": "د پروژې ليدنې",
   "btn_zoom_in": "غټ ښودل",
   "btn_zoom_out": "کوچوني ښودل",
+  "cc": "دودیز کوډ",
   "mx_theme_manager_dark": "تیاره",
+  "rt": "راسټر",
+  "search_results_empty": "هیڅ لید ونه موندل شو",
+  "search_results_loading": "بارول ...",
+  "sm": "تاریخچه",
   "title_settings": "امستنې (تنظیمات)",
-  "title_tools_map": "نقشه"
+  "title_tools_map": "نقشه",
+  "view_filter_input": "د موجوده پروژې دننه د فلټر لیدونه ...",
+  "vt": "ویکتور"
 }

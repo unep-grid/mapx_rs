@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const src = path.resolve(import.meta.dirname, '..');
 /** Directories whose components must be token-only. */
-const scanned = ['components', 'gallery'];
+const scanned = ['components', 'gallery', 'views'];
 
 const PALETTE =
   'slate|gray|grey|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
