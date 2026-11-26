@@ -7,9 +7,13 @@
 #
 # dump defaults to _legacy_data/mapx_light.dump in this checkout, then in the
 # main checkout (worktrees); db defaults to $MAPX_LEGACY_DB or mapx_legacy.
+# The scratch database carries the comment 'mapx legacy scratch'; an existing
+# database without it is never dropped.
 # Credentials come from the running db container, never from env files.
 # Owners and privileges are dropped (--no-owner --no-privileges); restore
-# errors (missing extensions, roles...) are counted, never printed.
+# errors are counted, never printed. Only errors about the PostGIS tiger
+# geocoder (not packaged in the new image) are tolerated; any other error,
+# a pg_restore failure or a missing table makes the restore fail.
 # Prints a summary and ends with "restore exit=<code>".
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -34,7 +38,8 @@ case $db in
 esac
 
 dc exec -T db true 2>/dev/null || fail "db container not running (npm run stack:up)"
-app_db=$(dc exec -T db printenv POSTGRES_DB 2>/dev/null)
+app_db=$(dc exec -T db printenv POSTGRES_DB 2>/dev/null) || app_db=
+[ -n "$app_db" ] || fail "cannot read the app database name from the db container"
 case $db in
   "$app_db"|postgres|template0|template1) fail "refusing to overwrite database $db" 2 ;;
 esac
@@ -42,14 +47,31 @@ esac
 # Run a command in the db container as the stack's superuser.
 pg() { dc exec -T -e PGDB="$db" db sh -c "PGUSER=\"\$POSTGRES_USER\"; export PGUSER; $1"; }
 
+marker='mapx legacy scratch'
+# absent | marked | unmarked
+state=$(pg 'psql -qtAX -d postgres -v db="$PGDB"' 2>/dev/null <<'SQL'
+select coalesce((select case when shobj_description(oid, 'pg_database') = 'mapx legacy scratch'
+                             then 'marked' else 'unmarked' end
+                 from pg_database where datname = :'db'), 'absent');
+SQL
+)
+case $state in
+  absent|marked) ;;
+  unmarked) fail "database $db exists without the '$marker' marker; refusing to drop it" 2 ;;
+  *) fail "cannot inspect database $db" ;;
+esac
+
 log=$(mktemp "${TMPDIR:-/tmp}/legacy-restore.XXXXXX") || fail "mktemp failed" 2
-remote=/tmp/legacy-restore.dump
-cleanup() { rm -f "$log"; dc exec -T db rm -f "$remote" >/dev/null 2>&1; }
+remote=
+cleanup() {
+  rm -f "$log"
+  [ -n "$remote" ] && dc exec -T db rm -f "$remote" >/dev/null 2>&1
+}
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 echo "dump      $(basename "$dump") ($(du -h "$dump" | cut -f1))"
-echo "database  $db"
+echo "database  $db ($state)"
 
 toc_tables=$(pg 'pg_restore -l' < "$dump" 2>/dev/null \
   | awk '$4 == "TABLE" && $5 != "DATA" { n++ } END { print n + 0 }')
@@ -57,8 +79,17 @@ toc_tables=$(pg 'pg_restore -l' < "$dump" 2>/dev/null \
 
 pg 'dropdb --if-exists --force "$PGDB" && createdb "$PGDB"' >/dev/null 2>&1 \
   || fail "cannot recreate database $db"
+pg 'psql -qX -d postgres -v ON_ERROR_STOP=1 -v db="$PGDB"' >/dev/null 2>&1 <<'SQL' \
+  || fail "cannot mark database $db"
+comment on database :"db" is 'mapx legacy scratch';
+SQL
 
 # A file inside the container allows a parallel restore.
+remote=$(dc exec -T db mktemp /tmp/legacy-restore.XXXXXX 2>/dev/null | tr -d '\r') || remote=
+case $remote in
+  /tmp/legacy-restore.??????) ;;
+  *) remote=; fail "cannot create a temp file in the container" ;;
+esac
 dc cp "$dump" "db:$remote" >/dev/null 2>&1 || fail "cannot copy dump into the container"
 start=$(date +%s)
 pg "pg_restore --no-owner --no-privileges --jobs=4 --dbname=\"\$PGDB\" $remote" >"$log" 2>&1
@@ -66,9 +97,11 @@ rc=$?
 secs=$(( $(date +%s) - start ))
 
 errors=$(grep -c 'pg_restore: error:' "$log")
-echo "restore   pg_restore rc=$rc, ${secs}s, $errors errors"
+tolerated=$(grep 'pg_restore: error:' "$log" | grep -c -i 'tiger')
+unexpected=$((errors - tolerated))
+echo "restore   pg_restore rc=$rc, ${secs}s, $errors errors ($tolerated tiger geocoder, $unexpected unexpected)"
 # Classes of errors, counts only: messages may quote object definitions.
-for class in "tiger" "does not exist" "already exists" "extension" "role" "permission denied"; do
+for class in "does not exist" "already exists" "extension" "role" "permission denied" "copy"; do
   n=$(grep 'pg_restore: error:' "$log" | grep -c -i -- "$class")
   [ "$n" -gt 0 ] && echo "          $n mention \"$class\""
 done
@@ -94,8 +127,13 @@ echo "tables    $tables restored / $toc_tables in dump"
 echo "views     $views views, $mviews materialized"
 echo "size      $size"
 
+
 status=0
-# pg_restore exits 1 when it ignored errors; a missing table is a failure.
-if [ "$rc" -gt 1 ] || [ "$tables" -lt "$toc_tables" ]; then status=1; fi
+# pg_restore exits 1 when it ignored errors: only tiger geocoder ones are
+# acceptable. Any other error (including a failed table COPY) or a missing
+# table is a failure.
+if [ "$rc" -gt 1 ] || [ "$unexpected" -gt 0 ] || [ "$tables" -lt "$toc_tables" ]; then
+  status=1
+fi
 echo "restore exit=$status"
 exit "$status"
