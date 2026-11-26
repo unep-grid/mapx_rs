@@ -15,7 +15,8 @@ export interface MapPosition {
 /** View used when the hash holds no valid position. */
 export const DEFAULT_VIEW: MapPosition = { zoom: 2, lat: 20, lng: 10, bearing: 0, pitch: 0 };
 
-export const MAX_ZOOM = 22;
+/** MapLibre's largest zoom. */
+export const MAX_ZOOM = 24;
 export const MAX_PITCH = 85;
 
 const KEY = 'map';
@@ -42,10 +43,14 @@ export function parseMapHash(hash: string): MapPosition | null {
   return valid ? { zoom, lat, lng, bearing, pitch } : null;
 }
 
-/** Rounds to `digits` decimals, without trailing zeros or negative zero. */
+/**
+ * Rounds to `digits` decimals as a plain decimal string (never exponent
+ * notation such as 1e-7), without trailing zeros or negative zero.
+ */
 function fixed(value: number, digits: number): string {
-  const rounded = Number(value.toFixed(digits));
-  return String(rounded === 0 ? 0 : rounded);
+  const text = value.toFixed(digits);
+  const trimmed = text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+  return trimmed === '-0' ? '0' : trimmed;
 }
 
 /** Wraps a longitude into -180..180. */

@@ -24,7 +24,7 @@ describe('parseMapHash', () => {
     '#map=3/1/2/4/5/6',
     '#map=3//2',
     '#map=3/1/2/x',
-    '#map=30/1/2',
+    '#map=25/1/2',
     '#map=-1/1/2',
     '#map=3/91/2',
     '#map=3/-91/2',
@@ -75,4 +75,24 @@ describe('DEFAULT_VIEW', () => {
   it('is a valid position', () => {
     expect(parseMapHash(`#${formatMapHash(DEFAULT_VIEW)}`)).toEqual(DEFAULT_VIEW);
   });
+});
+
+describe('round trip at every zoom', () => {
+  // Near-zero values at high zoom must not turn into exponent notation (1e-7).
+  const samples = [0, 1e-7, -1e-7, 3e-9, 0.123456789, -45.000000049, 89.99999999, -179.9999999, 12.5];
+  for (let zoom = 0; zoom <= 24; zoom += 0.5) {
+    it(`formats plain decimals the parser accepts at zoom ${zoom}`, () => {
+      for (const lat of samples.filter((v) => Math.abs(v) <= 90)) {
+        for (const lng of samples) {
+          const text = formatMapHash({ zoom, lat, lng, bearing: lat, pitch: Math.abs(lng) % 85 });
+          expect(text, text).not.toMatch(/e/i);
+          const back = parseMapHash(`#${text}`);
+          expect(back, text).not.toBeNull();
+          expect(back?.zoom).toBeCloseTo(zoom, 2);
+          expect(back?.lat).toBeCloseTo(lat, 0);
+          expect(formatMapHash(back as NonNullable<typeof back>), text).toBe(text);
+        }
+      }
+    });
+  }
 });
