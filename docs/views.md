@@ -7,7 +7,8 @@ fixture and the map shows a placeholder per view. Code: `web/src/views/`.
 
 | File               | Role                                                                 |
 | ------------------ | -------------------------------------------------------------------- |
-| `types.ts`         | `View`: a row of `views_current` (docs/schema.md, "View shape")      |
+| `types.ts`         | `View`: a row of `views_current` as JSON (docs/schema.md); `ViewItem` |
+| `decode.ts`        | Untrusted rows → `ViewItem` (never throws)                           |
 | `fixture.ts`       | Hand-written views and the seeded generator; its own lazy chunk      |
 | `source.ts`        | Where the list comes from (`loadViews`), `?views=N` in dev           |
 | `model.ts`         | i18n text, search, grouping, flat row model, keyboard navigation     |
@@ -18,24 +19,50 @@ fixture and the map shows a placeholder per view. Code: `web/src/views/`.
 
 ## Types and the schema
 
-`View` mirrors one row of `views_current`: column names in camelCase
+`View` mirrors one row of `views_current` as JSON: column names in camelCase
 (`project_id` → `projectId`), with two renames, `view_id` → `id` (the stable
 id) and `id` → `versionId` (the version, legacy `pid`); `modified_at` is an
-ISO 8601 string. The `data` document keeps its stored keys (`title`,
-`abstract`, `classes`, `collections`, `projects`, `style`, `geometry`,
-`source`, `_legacy`). No API naming convention is documented yet; M4 either
-serves this shape or maps to it in `source.ts`.
+ISO 8601 string; bigint columns (`versionId`, `editorId`) are decimal
+strings, since ids may exceed `Number.MAX_SAFE_INTEGER`. The `data` document
+keeps its stored keys (`title`, `abstract`, `classes`, `collections`,
+`projects`, `style`, `geometry`, `source`, `_legacy`), all typed `unknown`:
+the importer guarantees a key's shape only when the key exists (the
+document may be `{}`) and does not check `title`, `geometry` or `source`.
+No API naming convention is documented yet; M4 either serves this shape or
+maps to it in `source.ts`.
 
-i18n fields (`title`, `abstract`) are `Partial<Record<Language, string>>`.
-`resolveText` follows the interface rule (language, then English) and then
-takes any other language with a text, since a view title may exist in one
-language only; the text keeps its language (`lang`, `dir="auto"` on the
+### Decoding
+
+`ViewsProvider` decodes whatever the source returns (`decodeViews`) into
+`ViewItem`s before anything indexes or draws them:
+
+| Input                                   | Result                                              |
+| --------------------------------------- | --------------------------------------------------- |
+| not an array                            | empty list                                          |
+| row not an object, id not a non-blank string, unknown type | row dropped                      |
+| repeated id                             | first row kept                                      |
+| `data` not an object                    | treated as `{}`                                     |
+| `title` not an object; entries not a non-blank string under a language tag | entries dropped; no text left: the panel shows the view id |
+| `collections` not an array; non-string or blank entries | dropped; none left: "Other views" |
+| `geometry.extent` missing, not four finite numbers in range, or reversed | `extent: null`: no placeholder on the map |
+| `versionId` not a decimal string or safe integer | `""`                                          |
+
+`decode.test.ts` runs the documents the importer produces (the
+`view_data` cases of `crates/importer/src/normalise.rs`, including `{}` and a
+document kept under `_legacy[""]`) and the unchecked shapes through it.
+
+i18n titles are text by language tag. `resolveText` follows the interface
+rule (language, then English), then the other interface languages, then any
+other tag with a text (sorted), since a title may exist in one language only
+(`{ "it": "Lago" }`); the text keeps its tag (`lang`, `dir="auto"` on the
 title), so an Arabic-only title reads right to left inside an English list.
 
 `types.test.ts` reads the two tables of the "View shape" section of
 docs/schema.md and compares them with `Required<View>` and `Required<ViewData>`
 samples: tsc rejects a sample that misses or adds a field, the test rejects a
-sample that differs from the documented columns and keys.
+sample that differs from the documented columns and keys, and checks that
+bigint columns are documented as decimal strings and which keys are
+unchecked.
 
 **Category.** The schema has no per-project category of a view (legacy
 "categories" were a user-made grouping saved in the project view states,
@@ -46,9 +73,9 @@ collation of the current language.
 
 ## Fixture
 
-- `HAND_WRITTEN`: 20 made-up views in five collections plus two without one,
-  the four view types, titles in one to four languages (including an
-  Arabic-only and a French-only title), each with a legacy extent.
+- `HAND_WRITTEN`: 21 made-up JSON rows in five collections plus two without
+  one, the four view types, titles in one to four languages (including
+  Arabic-only, French-only and Italian-only titles), each with a legacy extent.
 - `generateViews(n, seed = 1)`: `n` views from word lists (some with a French
   title), twelve collections and some without one, random extents;
   deterministic per seed (mulberry32).
@@ -63,24 +90,37 @@ answer will be.
 
 - **Search**: labelled search box ("Search views by title"); matches every
   word of the query against the title shown (current language with
-  fallback), ignoring case and diacritics (`foldText`). A polite live region
+  fallback), ignoring case and the combining diacritics of Latin, Greek and
+  Cyrillic (`foldText`: U+0300–U+036F after NFD; marks of other scripts, such
+  as Bengali vowel signs, are letters and stay). A polite live region
   announces "Views shown: n of total". No match shows "No views found".
 - **Groups**: header with the name and the number of views shown, folded and
-  unfolded by click or keyboard.
-- **Rows**: title (truncated, full text as tooltip), type badge, and a switch
-  drawn with the Switch classes. The row itself is the control.
+  unfolded by click or keyboard. While a query is active every group with a
+  match starts open; folding during a search is kept for that search only,
+  and clearing the query restores the folding chosen before it.
+- **Rows**: title, type badge, and a switch drawn with the Switch classes.
+  The row itself is the control. A title cut by the panel width shows in full
+  in a Tooltip when its row has focus or the pointer (only when clipped, so
+  screen readers do not hear it twice).
 - **Virtualised** with `@tanstack/react-virtual` (MIT): fixed 40 px rows,
   only the visible rows plus a margin are in the DOM. The list scrolls inside
   the panel under the search box (`SidePanel` `bodyClassName`).
 
 ### Accessibility
 
-A WAI-ARIA **tree**, flat in the DOM: group rows are `treeitem`s at
-`aria-level` 1 with `aria-expanded`, view rows at level 2 with `aria-checked`
-(on the map or not). Since only some rows are rendered, each row carries
-`aria-setsize` and `aria-posinset` for the whole list. Names come from the
-row text (title and type, or name and count), so the visible label is the
-accessible name.
+A WAI-ARIA **tree** (`aria-multiselectable="true"`: several views can be on
+the map): group headers are `treeitem`s at `aria-level` 1 with
+`aria-expanded`, view rows at level 2 with `aria-checked` (on the map or
+not). Under each rendered header, its rendered views sit in a `role="group"`
+element that the header owns with `aria-owns`: the rows are absolutely
+positioned by the virtualiser, so the group follows the header in the DOM
+instead of nesting inside it, and `aria-owns` gives the accessibility tree the
+parent-child relation. The range extractor renders the header of every
+rendered view, so no view is ever without its parent. Since only some rows
+are rendered, each row also carries `aria-setsize` and `aria-posinset` for
+the whole list. Views are named by their text (title and type); headers by
+their label (name and count) through `aria-labelledby`, since the owned views
+would otherwise join their name. Both equal the visible text (WCAG 2.5.3).
 
 Why a tree: the list is grouped and folded (tree semantics), each view has a
 binary state (`aria-checked` on `treeitem`), and a single composite with a
@@ -99,16 +139,20 @@ adds columns the panel does not have.
 | Space / Enter                | View: on or off the map. Group: fold or unfold          |
 
 The focused row is always rendered (custom `rangeExtractor`), so focus
-survives scrolling it out of view; keyboard moves scroll the row into view.
+survives scrolling it out of view. A keyboard move focuses a rendered row at
+once and scrolls it into view; a row not rendered yet gets focus right after
+the render that adds it.
 Right-to-left follows the language (ar, fa, ps).
 
 ## Map
 
 `map-layers.ts` keeps the map equal to the active views, in activation
-order: per view a GeoJSON source `mx-view-<id>` holding the view extent
-(`data.geometry.extent`, the world when absent) as a polygon, a fill layer
-`mx-view-<id>` and an outline layer `mx-view-<id>-outline`, inserted under
-the basemap labels. The colour is a `chart` token picked from a hash of the
+order: per view a GeoJSON source `mx-view-src:<id>` holding the view extent
+as a polygon, a fill layer `mx-view-fill:<id>` and an outline layer
+`mx-view-line:<id>`, inserted under the basemap labels. One prefix per kind,
+ended by a colon, so no view id can produce another view's id (`a` and
+`a-outline` would collide with plain suffixes). A view without a valid extent
+gets no placeholder. The colour is a `chart` token picked from a hash of the
 view id, so a view keeps the same slot in both themes; a theme switch sets
 the paint in place (no style reload). Calls before the style has loaded wait
 for `style.load`; unmounting removes every placeholder.
@@ -129,19 +173,27 @@ follow the store.
 
 ## Tests
 
-- `model.test.ts`: text fallback, folding, grouping and sorting, search,
+- `decode.test.ts`: importer outputs and unchecked shapes, bigint ids.
+- `model.test.ts`: text fallback (any tag), folding (Bengali kept), grouping and sorting, search,
   flat rows, keyboard actions (RTL included), fixtures, a 1000-view filter
   budget.
 - `types.test.ts`: the type against docs/schema.md.
 - `map-layers.test.ts`: fake map; add, remove, order under labels, recolour,
-  waiting for the style, dispose.
+  waiting for the style, dispose, no extent, ids that extend one another.
 - `ViewsPanel.test.tsx` (jsdom with mocked sizes): grouping, search, count,
-  empty and loading states, toggling with a fake map, keyboard, axe, and with
-  1000 views: fewer than 80 rows in the DOM, End reaches and toggles the last
-  view, the focused row survives scrolling, filtering time.
+  empty and loading states, broken rows, search-time folding, toggling with a
+  fake map, keyboard (re-entry from the search box), the clipped-title
+  tooltip, axe, and with 1000 views: fewer than 80 rows in the DOM, End
+  reaches and toggles the last view, the focused row survives scrolling,
+  every rendered view owned by its rendered header (two views on), filtering
+  time.
 - `web/e2e/views.spec.ts` (Chromium, real map): keyboard-only search,
   navigation and toggling with the layer and source checked on the map and
   the placeholder drawn; theme switch keeping layers and changing their
-  colour; 1000 views (bounded DOM, scrolling to the end, End and toggle,
-  focus kept, filter under 500 ms); the 400 px sheet; axe (contrast
-  included) in light and dark.
+  colour; 1000 views: bounded DOM, smoothness (the list scrolled to the end
+  one step per frame; frame times median under 50 ms and 95th percentile
+  under 120 ms, generous for headless software GL; about 17 / 28 ms locally),
+  End on the exact last generated view with its exact positions, toggling
+  it, focus kept once the list is back at the top, the exact "forest" count
+  within 500 ms; the 400 px sheet; axe (contrast included) in light and
+  dark.
