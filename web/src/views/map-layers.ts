@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Placeholder map layers of active views (docs/views.md): one GeoJSON source
+// and a fill plus outline layer per view, drawn from its extent in a chart
+// colour. Recoloured in place on a theme switch, like the basemap. Real view
+// layers (tiles, styles) replace this in M4.
+import type { Map as MaplibreMap } from 'maplibre-gl';
+
+import type { ChartColors, Hex } from '@/theme/tokens';
+
+import type { View } from './types';
+
+/**
+ * The map methods used here, narrowed to what this module calls (a fake
+ * implements it in tests; MapLibre's Map is assignable to it).
+ */
+export interface ViewLayerMap {
+  /** Undefined until the style has loaded. */
+  getStyle(): unknown;
+  addSource(id: string, source: Parameters<MaplibreMap['addSource']>[1]): unknown;
+  getSource(id: string): unknown;
+  removeSource(id: string): unknown;
+  addLayer(layer: Parameters<MaplibreMap['addLayer']>[0], beforeId?: string): unknown;
+  getLayer(id: string): unknown;
+  removeLayer(id: string): unknown;
+  setPaintProperty(layer: string, name: string, value: unknown): unknown;
+  once(type: 'style.load', listener: () => void): unknown;
+  off(type: 'style.load', listener: () => void): unknown;
+}
+
+/** Data layers go under the basemap labels (docs/map.md). */
+const LABELS_LAYER = 'water-label';
+const WORLD = { lng1: -180, lat1: -85, lng2: 180, lat2: 85 };
+
+export const viewSourceId = (id: string): string => `mx-view-${id}`;
+/** Fill layer, then outline layer. */
+export const viewLayerIds = (id: string): [fill: string, outline: string] => [`mx-view-${id}`, `mx-view-${id}-outline`];
+
+export interface PlaceholderFeature {
+  type: 'Feature';
+  properties: { id: string };
+  geometry: { type: 'Polygon'; coordinates: [number, number][][] };
+}
+
+/** The view extent as a polygon (the world when the view has none). */
+export function placeholderFeature(view: View): PlaceholderFeature {
+  const { lng1, lat1, lng2, lat2 } = view.data.geometry?.extent ?? WORLD;
+  return {
+    type: 'Feature',
+    properties: { id: view.id },
+    geometry: { type: 'Polygon', coordinates: [[[lng1, lat1], [lng2, lat1], [lng2, lat2], [lng1, lat2], [lng1, lat1]]] },
+  };
+}
+
+/** Chart colour of a view: stable per id, the same slot in every theme. */
+export function viewColor(id: string, chart: ChartColors): Hex {
+  let h = 0;
+  for (const c of id) h = (Math.imul(h, 31) + (c.codePointAt(0) ?? 0)) >>> 0;
+  return chart[h % chart.length] as Hex;
+}
+
+/**
+ * Keeps the placeholder layers of the map equal to a list of active views.
+ * Calls before the style is in are applied once it is (`style.load`).
+ */
+export class ViewLayers {
+  private readonly map: ViewLayerMap;
+  private chart: ChartColors;
+  private wanted: readonly View[] = [];
+  private shown = new Set<string>();
+  private waiting = false;
+
+  constructor(map: ViewLayerMap, chart: ChartColors) {
+    this.map = map;
+    this.chart = chart;
+  }
+
+  private readonly onStyle = () => {
+    this.waiting = false;
+    this.apply();
+  };
+
+  private ready(): boolean {
+    if (this.map.getStyle() !== undefined) return true;
+    if (!this.waiting) {
+      this.waiting = true;
+      this.map.once('style.load', this.onStyle);
+    }
+    return false;
+  }
+
+  /** Show exactly `views`, in this order of addition. */
+  sync(views: readonly View[]): void {
+    this.wanted = views;
+    this.apply();
+  }
+
+  recolour(chart: ChartColors): void {
+    this.chart = chart;
+    if (!this.ready()) return;
+    for (const id of this.shown) {
+      const color = viewColor(id, chart);
+      const [fill, outline] = viewLayerIds(id);
+      this.map.setPaintProperty(fill, 'fill-color', color);
+      this.map.setPaintProperty(outline, 'line-color', color);
+    }
+  }
+
+  /** Remove every placeholder; safe when the map is already gone. */
+  dispose(): void {
+    if (this.waiting) this.map.off('style.load', this.onStyle);
+    this.waiting = false;
+    this.wanted = [];
+    try {
+      if (this.map.getStyle() !== undefined) this.apply();
+    } catch {
+      // The map was removed first: its layers went with it.
+    }
+    this.shown.clear();
+  }
+
+  private apply(): void {
+    if (!this.ready()) return;
+    const keep = new Set(this.wanted.map((v) => v.id));
+    for (const id of [...this.shown]) {
+      if (!keep.has(id)) this.remove(id);
+    }
+    for (const view of this.wanted) {
+      if (!this.shown.has(view.id)) this.add(view);
+    }
+  }
+
+  private add(view: View): void {
+    const source = viewSourceId(view.id);
+    const [fill, outline] = viewLayerIds(view.id);
+    const color = viewColor(view.id, this.chart);
+    const before = this.map.getLayer(LABELS_LAYER) ? LABELS_LAYER : undefined;
+    if (!this.map.getSource(source)) this.map.addSource(source, { type: 'geojson', data: placeholderFeature(view) });
+    if (!this.map.getLayer(fill)) {
+      this.map.addLayer({ id: fill, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': 0.25 } }, before);
+    }
+    if (!this.map.getLayer(outline)) {
+      this.map.addLayer({ id: outline, type: 'line', source, paint: { 'line-color': color, 'line-width': 2 } }, before);
+    }
+    this.shown.add(view.id);
+  }
+
+  private remove(id: string): void {
+    for (const layer of viewLayerIds(id)) {
+      if (this.map.getLayer(layer)) this.map.removeLayer(layer);
+    }
+    const source = viewSourceId(id);
+    if (this.map.getSource(source)) this.map.removeSource(source);
+    this.shown.delete(id);
+  }
+}
