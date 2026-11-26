@@ -19,8 +19,8 @@ them. The MapLibre worker is its own asset (`setWorkerUrl`).
 
 ## Basemap
 
-Decision: **decision-14, "Protomaps PMTiles basemap, self-hosted,
-token-driven style"** (`backlog decision view decision-14`).
+Superseded by D-14 in [decisions](decisions.md); this section is rewritten
+with the mapx-style port.
 
 - Data: Protomaps basemap schema built from OpenStreetMap (ODbL 1.0). The
   map shows "© OpenStreetMap contributors · Protomaps" at all times.

@@ -1,0 +1,89 @@
+# TODO
+
+Open work of MapX 2.0, per milestone ([PLAN.md](PLAN.md) §5). Take the first
+open item; tick it with a one-line outcome when it is merged. Decisions live
+in [docs/decisions.md](docs/decisions.md).
+
+## M0 — Foundations (done)
+
+- [x] Repo skeleton: Rust and npm workspaces — 662b2f0
+- [x] Docker stack with Traefik on `*.mapx.rs` — 443f152
+- [x] Gate `scripts/check.sh` — 59c39fd
+- [x] README for human hand-over — 553761d
+- [x] Feature inventory ([docs/feature-inventory.md](docs/feature-inventory.md)) — 59c39fd
+
+## M1 — Data (done)
+
+- [x] Legacy DB schema inventory ([docs/legacy-schema.md](docs/legacy-schema.md)) — 3ada261
+- [x] New schema and idempotent importer (D-13) — 5154c17
+- [x] user_data to S3 migration script (D-12) — 326a013
+
+## M2 — Shell & design system (reopened 2026-11-26)
+
+Done and kept:
+
+- [x] E2E harness with Playwright — e39bc0f
+- [x] i18n foundation and language switch (10 languages, RTL) — 411b924
+
+Closed too early and superseded below (review 2026-11-26, rated 2/10: invented
+palette and basemap, generic shell far from `_design_ref/`, map labels not UN
+compliant nor tied to the language switch):
+
+- [~] Design tokens and live theme switch — b06acfc; palette replaced by mapx-style themes
+- [~] Components library and gallery — 03f4a6a; restyled to the boards
+- [~] Map shell with MapLibre — 466b421; invented style and local extract removed
+- [~] Views panel skeleton with fixture data — fe4593c; model kept, re-skinned as view items
+
+Open, in order. UI items end with a screenshot of http://app.mapx.rs compared
+with the boards named.
+
+- [ ] **MapX style as a local TypeScript module** (D-14)
+  - `web/src/mapx-style/`: strict TS port of mapx-style (colour, themes,
+    CSS variables, layer resolver, style + assets, fonts, language,
+    `MapxStyle`) adapted to MapLibre 6; MIT headers and notice; upstream tests ported.
+  - Map built from it; assets from `VITE_MAPX_ASSET_BASE_URL`
+    (`https://api.mapx.org/s3`); UN boundaries and mask by default.
+  - 8 themes drive `--mx_ui_*` and the map; dark / vegetation / water toggles
+    switch theme without map reload; preference persisted.
+  - Map labels follow the language switch live.
+  - Removed: invented style, local basemap, fetch script, Vite middleware,
+    nginx/compose mount, invented palette.
+  - Checks: e2e with routed asset fixtures (no internet in the gate) for
+    requests, language, themes, persistence; opt-in live spec; boards 01, 06, 07.
+- [ ] **Interface grammar** (D-15)
+  - Noto Sans self-hosted, one weight, measured scale; cards r10 / shadow
+    `0 0 14px var(--mx_ui_shadow)` / padding 5; inputs, tabs, checkbox,
+    select, modal, list buttons, badges per board 04.
+  - New: map control circle button, 2-column control group, panel handle,
+    view item (ring toggle, title, badges; open: legend, description, action
+    bar), notification bell, feature popup; lucide icons mapped to board 03.
+  - Gallery `/gallery` as a design sheet in a light and a dark theme.
+  - Checks: axe and token tests; boards 02, 03, 04.
+- [ ] **Shell per layout board**
+  - Full-bleed map; 470 px side panel (HOME, login + language, Project's
+    views / Toolbox / Catalog, filter bar, view list) resizable and
+    collapsible by its 40 px handle; map controls top-right; bell
+    bottom-left; popup and attribution bottom-right; 15 px inset; 400 px usable.
+  - Checks: e2e metrics at 1600×1000 and 400 px, axe in light and dark; board 05.
+
+## M3 — Auth & projects
+
+- [ ] Email OTP login, sessions, roles, projects, members (items to be
+      written from the feature inventory when M3 starts).
+
+## M4 – M7
+
+Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
+
+## Follow-ups
+
+- API `/s3/*` read-only proxy to the MapX HCP store (D-14); needs the HCP public base URL.
+- Report upstream to mapx-style: unpkg RTL plugin call is obsolete with MapLibre 6.
+- CSP hash for the theme boot script in `index.html`.
+- Rust crate notices for the API binary at the first release build.
+- Production import needs a dedicated read-only legacy role (D-13).
+- M4 swaps the views fixture for the API; review the view shape in `docs/schema.md`.
+
+## Questions
+
+- (none open)

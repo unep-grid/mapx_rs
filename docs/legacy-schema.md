@@ -1,10 +1,5 @@
----
-id: doc-2
-title: Legacy DB schema inventory
-type: specification
-created_date: '2026-11-26T13:10:44Z'
-updated_date: '2026-11-26T13:10:44Z'
----
+# Legacy DB schema inventory
+
 Source: `_legacy_data/mapx_light.dump` (pg_dump 13.10 custom format, 1.0 GB,
 database `stage`), restored with `sh scripts/legacy-restore.sh` into the scratch
 database `mapx_legacy` of the dev stack (PostgreSQL 18 + PostGIS 3.7), then

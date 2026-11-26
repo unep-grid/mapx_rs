@@ -1,7 +1,7 @@
 # MapX 2.0 — Plan
 
-Single entry point for humans. Day-to-day work lives in the Backlog.md board
-(`backlog browser`), technical choices in Backlog decisions (`backlog decision list`).
+Single entry point for humans. Open work lives in [`TODO.md`](TODO.md),
+technical choices in [`docs/decisions.md`](docs/decisions.md).
 
 ## 1. Goal
 
@@ -63,8 +63,10 @@ code, foreign code, overblown context.
 - **API** — Rust: axum, tokio, tower, sqlx. Serves everything MapX needs
   itself: auth, projects, views, sources, vector tiles from PostGIS, queries,
   uploads, downloads, search indexing.
-- **App** — React + TypeScript + Vite, shadcn/ui (Radix + Tailwind), MapLibre GL,
-  lucide icons, Tabulator (data grid), ECharts (charts; d3 for bespoke visuals).
+- **App** — React + TypeScript + Vite, Radix + Tailwind styled after the design
+  boards (`_design_ref/`, D-15), MapLibre GL with the MapX style ported from
+  mapx-style (`web/src/mapx-style/`, D-14), lucide icons, Tabulator (data
+  grid), ECharts (charts; d3 for bespoke visuals).
 - **GeoServer** — optional sidecar: the API periodically publishes selected
   views to it for OGC compliance and external consumers. MapX never depends on it.
 - **Storage** — PostgreSQL/PostGIS for data; S3 for user files and large uploads.
@@ -76,14 +78,14 @@ crates/      api, core, importer, files (Rust workspace)
 web/         React app
 docker/      compose files, Traefik config
 scripts/     check.sh (gate), data/migration scripts
-backlog/     Backlog.md board: tasks, decisions, docs, milestones
+TODO.md      open work per milestone; docs/decisions.md: decisions
 _mapx/ _mapx_doc/ _design_ref/ _legacy_data/   references, git-ignored
 ```
 
 ## 4. Strategy: vertical slices
 
 1. **Foundations first** (M0–M1): stack, gate, importer of the legacy dump.
-2. Then **one feature = one slice = one Backlog task**:
+2. Then **one feature = one slice = one TODO item**:
    OpenAPI contract → Rust endpoint + tests → React screen → e2e test
    (Playwright; Mailpit API for OTP mails) → behaviour checked against the
    legacy doc (`_mapx_doc`) and legacy stack.
@@ -101,38 +103,40 @@ _mapx/ _mapx_doc/ _design_ref/ _legacy_data/   references, git-ignored
 | M6 | Stories, dashboards, tools| Story maps, dashboards, sharing manager, downloads, draw, area intersection, geocoder, SDK/static, GeoServer publisher |
 | M7 | Hardening & handover      | Prod-scale rehearsal (50 GB), performance, security review, migration runbook               |
 
-Tasks are created per milestone when it starts, from the feature inventory.
+Items are added to `TODO.md` per milestone when it starts, from the feature
+inventory (`docs/feature-inventory.md`).
 
 ## 6. Definition of done (every task)
 
-- Acceptance criteria checked in the task.
+- Acceptance checks of the item met (listed in `TODO.md`).
 - Tests written first where possible; all tests green.
 - Gate `scripts/check.sh` prints `gate exit=0` (fmt, clippy `-D warnings`,
   tests, `cargo deny`, npm lint/typecheck/licences).
-- Reviewed by a second agent (and a human for decisions).
-- Task notes + final summary written in Backlog; no stray TODOs.
+- UI work: screenshot of http://app.mapx.rs compared with the design boards.
+- Reviewed (Codex or a reviewer agent; a human for decisions).
+- Item ticked in `TODO.md` with a one-line outcome; no stray TODOs in code.
 
 ## 7. Workflow
 
-- Manager session picks the top **To Do** task of the current milestone.
-- One git worktree + branch per task → coder agent → reviewer agent → gate →
-  fast-forward merge to `main` → task **Done**.
-- Choices go to Backlog **decisions**, not chat. Questions that block are
-  recorded with a proposed default; work continues on something else.
+- The session takes the first open item of `TODO.md`.
+- One branch per item; the session writes the code itself (agents only
+  review) → review → gate → fast-forward merge to `main` → item ticked.
+- Choices go to `docs/decisions.md`, not chat. Questions that block go to
+  the "Questions" section of `TODO.md` with a default; work continues.
 - Ask a human before anything irreversible or outward (push, legacy stack,
   secrets, prod data).
 - Commits: one-line Conventional Commits, no trailer.
 
 ## 8. Settled choices
 
-See `backlog decision list`. Summary: vertical slices; React + shadcn/ui; Rust
+See [`docs/decisions.md`](docs/decisions.md). Summary: vertical slices; React + shadcn/ui; Rust
 axum + sqlx; Mailpit; GPL-3.0-or-later; clean-break schema + importer (no
-Redis); GeoServer as optional OGC sidecar; Tabulator; ECharts (+ d3).
+Redis); GeoServer as optional OGC sidecar; Tabulator; ECharts (+ d3); MapX style
+ported from mapx-style; design boards as the UI source of truth.
 
 ## 9. Open questions
 
-- Local S3-compatible implementation (licence and maintenance check).
-- From the feature inventory (TASK-5, backlog doc-1):
+- From the feature inventory (`docs/feature-inventory.md`):
   - Custom code views and dashboard widgets run user-written JavaScript: keep them (sandboxed iframe), restrict them, or drop them?
   - `/get/sql` and `/get/query` accept client-sent SQL: confirm we drop them and that no SDK, dashboard or external consumer depends on them.
   - Map composer, spotlight, code share, issue reporter and OGC API Records are not in PLAN M6 scope: confirm placement in M6.

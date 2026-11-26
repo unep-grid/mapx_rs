@@ -4,7 +4,7 @@ Port of [MapX](https://www.mapx.org) to a Rust API and a React UI.
 Licence: GPL-3.0-or-later ([docs/licensing.md](docs/licensing.md)).
 
 - **Plan** (goals, architecture, milestones): [PLAN.md](PLAN.md)
-- **Kanban, decisions, docs**: `backlog/` (Backlog.md)
+- **Open work**: [TODO.md](TODO.md) · **Decisions**: [docs/decisions.md](docs/decisions.md)
 - **Rules for agents**: [AGENTS.md](AGENTS.md)
 - **Dev stack details**: [docs/stack.md](docs/stack.md)
 - **End-to-end tests**: [docs/e2e.md](docs/e2e.md)
@@ -17,12 +17,10 @@ Licence: GPL-3.0-or-later ([docs/licensing.md](docs/licensing.md)).
 | [Rust](https://rustup.rs)                                 | 1.92+           | API and importer           |
 | [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | 0.21+           | licence and advisory check |
 | [Docker](https://docs.docker.com) with Compose v2         | recent          | dev stack                  |
-| [Backlog.md](https://github.com/MrLesk/Backlog.md)        | 1.57+           | kanban, decisions, docs    |
 | curl with `--aws-sigv4`                                   | 7.75+           | stack smoke test (S3)      |
 
 ```sh
 cargo install --locked cargo-deny
-npm install -g backlog.md
 npm ci                               # install the web and script dependencies
 npm run e2e:install                  # Playwright's Chromium for e2e tests (user cache, not the repo)
 ```
@@ -83,32 +81,21 @@ After a change to npm dependencies, regenerate the third-party notices:
 
 ## Follow the work
 
-```sh
-backlog browser                      # kanban in the browser, http://localhost:6420
-backlog board                        # kanban in the terminal
-backlog task list --plain            # all tasks
-backlog task view task-1 --plain     # one task with plan, notes, acceptance criteria
-backlog milestone list               # progress per milestone
-backlog decision list --plain        # technical decisions (ADR)
-backlog doc list --plain             # documents (feature inventory, ...)
-```
+- [TODO.md](TODO.md): milestones and open items, ticked when merged.
+- [docs/decisions.md](docs/decisions.md): technical decisions, newest last.
+- [docs/feature-inventory.md](docs/feature-inventory.md),
+  [docs/legacy-schema.md](docs/legacy-schema.md): inventories of the legacy app.
 
 ## Resume an agent session
 
 Start Claude Code in this folder and say `continue`. The agent follows the
-work loop in [AGENTS.md](AGENTS.md):
+work loop in [AGENTS.md](AGENTS.md): first open item of `TODO.md`, own
+branch, tests first, screenshot against the design boards for UI work,
+review, `npm run check` until `gate exit=0`, fast-forward merge, tick the
+item.
 
-1. resume the task **In Progress**, else take the top **To Do** task of the
-   current milestone whose dependencies are done and set it **In Progress**;
-2. plan it in the task, work in its own git worktree and branch, tests first;
-3. get a review by a second agent, fix, run `npm run check` until `gate exit=0`;
-4. fast-forward merge into `main` and remove the worktree;
-5. check the acceptance criteria, write the final summary, set the task
-   **Done**, compact context before the next task.
-
-Questions that block are recorded as **proposed** Backlog decisions with a
-default (`backlog decision list --plain`), and the agent moves on to another
-task; accept or edit the decision to unblock.
+Questions that block are added to `TODO.md` under "Questions" with a default,
+and the agent moves on.
 The agent asks before anything irreversible or outward (push, prod data,
 the legacy stack, secrets).
 

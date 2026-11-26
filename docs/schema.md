@@ -1,9 +1,9 @@
 # Database schema
 
-MapX 2.0 uses a clean-break schema (decision-6), designed in backlog
-decision-13 "New core schema (first slice)". The sqlx migrations in
+MapX 2.0 uses a clean-break schema (D-6), designed in D-13
+"New core schema (first slice)" ([decisions](decisions.md)). The sqlx migrations in
 `migrations/` create it; `mapx_core::db::migrator()` runs them. The legacy
-inventory is backlog doc-2.
+inventory is [legacy-schema.md](legacy-schema.md).
 
 ## Tables (first slice)
 

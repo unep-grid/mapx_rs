@@ -1,10 +1,5 @@
----
-id: doc-1
-title: Feature inventory
-type: specification
-created_date: '2026-11-26T13:01:35Z'
-updated_date: '2026-11-26T13:01:39Z'
----
+# Feature inventory
+
 Sources (read-only reference):
 
 - Doc pages: `find _mapx_doc/docs -type f \( -name '*.md' -o -name '*.rst' \) | wc -l` = **48** (all `.rst`; no `.md`).

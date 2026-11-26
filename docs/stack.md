@@ -32,8 +32,8 @@ Not routed through Traefik, published on 127.0.0.1 only:
 
 | Port  | Service                                   |
 |-------|-------------------------------------------|
-| 5460  | PostgreSQL 18 + PostGIS 3 (decision-11)   |
-| 8333  | SeaweedFS S3 gateway (decision-10)        |
+| 5460  | PostgreSQL 18 + PostGIS 3 (D-11)   |
+| 8333  | SeaweedFS S3 gateway (D-10)        |
 | 1025  | Mailpit SMTP                              |
 
 Bucket and key layout of the S3 store: [storage.md](storage.md).

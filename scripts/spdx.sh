@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.." || exit 2
 files=$(git ls-files --cached --others --exclude-standard -- \
   '*.rs' '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' \
   '*.css' '*.sql' '*.sh' '*.toml' '*.yml' '*.yaml' '*.html' \
-  'Dockerfile' '*/Dockerfile' ':!backlog/') || { echo "git ls-files failed"; exit 2; }
+  'Dockerfile' '*/Dockerfile') || { echo "git ls-files failed"; exit 2; }
 [ -n "$files" ] || { echo "no source files found"; exit 2; }
 
 bad=0

@@ -1,6 +1,6 @@
 # File storage
 
-User files live in an S3-compatible store (decision-10; SeaweedFS in the dev
+User files live in an S3-compatible store (D-10; SeaweedFS in the dev
 stack, any S3 service in production). Code speaks the plain S3 API only.
 
 ## Bucket and keys
