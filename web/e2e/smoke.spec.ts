@@ -15,7 +15,9 @@ test('app shell renders without console errors', async ({ page }) => {
   // Landmark, not copy: the shell content changes with other slices.
   await expect(page.locator('#root')).not.toBeEmpty();
   await expect(page.getByRole('main')).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  // Short settle for errors logged right after the first render (effects,
+  // lazy chunks). No networkidle: it never settles if the app polls.
+  await page.waitForTimeout(500);
 
   expect(errors, 'console errors').toEqual([]);
 });

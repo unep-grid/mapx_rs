@@ -43,15 +43,29 @@ Traces of failed tests are kept in `web/test-results/` (git-ignored):
 ## Mails
 
 `latestMailFor(address, { timeoutMs })` in `web/e2e/lib/mailpit.ts` polls the
-Mailpit API (stack service `mail`) until a mail to that exact address arrives
-and returns its sender, recipients, subject, text and HTML. Use a unique
-address per test (`e2e-<uuid>@mapx.test`) so parallel tests never read each
-other's mails. Specs that need Mailpit skip with
-`Mailpit unreachable at <url>; npm run stack:up` when it is down.
+Mailpit API (stack service `mail`) until a mail to that exact address (To,
+Cc or Bcc, case-insensitive) arrives and returns its sender, recipients,
+subject, text and HTML. It searches with `addressed:`, pages through all
+results, and `timeoutMs` bounds every request and poll together. Use a
+unique address per test (`e2e-<uuid>@mapx.test`) so parallel tests never
+read each other's mails.
+
+`mailpitReachable()` is false only when nothing answers; an HTTP error or a
+non-JSON answer throws. Specs that need Mailpit skip with
+`Mailpit unreachable at <url>; npm run stack:up` when it is down, unless
+`MAPX_E2E_REQUIRE_MAILPIT=1` (set by the gate), which makes them fail.
 
 ## Gate
 
-`npm run check` probes `MAPX_E2E_BASE_URL` (default `http://app.mapx.rs`).
-When it answers, the step `e2e` runs the whole suite and must pass (missing
-browsers fail it: `npm run e2e:install`); otherwise the gate prints
-`skip e2e (app.mapx.rs unreachable; npm run stack:up)`.
+`npm run check` probes the app with `scripts/e2e-probe.sh`
+(`MAPX_E2E_BASE_URL`, default `http://app.mapx.rs`):
+
+| Probe result                                   | Gate                                                   |
+|------------------------------------------------|--------------------------------------------------------|
+| answers below HTTP 400                         | step `e2e` runs the suite, Mailpit required          |
+| default URL, no connection                     | `skip e2e (app.mapx.rs unreachable; npm run stack:up)` |
+| HTTP 400 or more                               | `FAIL e2e (<host> answered HTTP <code>)`               |
+| `MAPX_E2E_BASE_URL` set, no connection         | `FAIL e2e (<host> unreachable; MAPX_E2E_BASE_URL is set)` |
+
+Lines name the host only, never credentials, path or query. Missing browsers
+fail the step: `npm run e2e:install`.
