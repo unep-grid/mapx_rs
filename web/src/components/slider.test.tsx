@@ -35,3 +35,31 @@ describe('Slider', () => {
     expect(await axeViolations()).toEqual([]);
   });
 });
+
+describe('Slider names', () => {
+  it('moves aria-label from the slider to its thumb', () => {
+    render(<Slider aria-label="Opacity" defaultValue={[30]} />);
+    expect(screen.getByRole('slider')).toHaveAccessibleName('Opacity');
+  });
+
+  it('moves aria-labelledby from the slider to its thumb', () => {
+    render(
+      <>
+        <span id="lbl">Year</span>
+        <Slider aria-labelledby="lbl" defaultValue={[30]} />
+      </>,
+    );
+    expect(screen.getByRole('slider')).toHaveAccessibleName('Year');
+  });
+
+  it('names every thumb of a range', () => {
+    render(<Slider defaultValue={[10, 80]} thumbLabels={['From', 'To']} />);
+    expect(screen.getAllByRole('slider').map((t) => t.getAttribute('aria-label'))).toEqual(['From', 'To']);
+  });
+
+  it('refuses a range without a name per thumb', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<Slider aria-label="Years" defaultValue={[10, 80]} />)).toThrow(/thumbLabels/);
+    vi.restoreAllMocks();
+  });
+});
