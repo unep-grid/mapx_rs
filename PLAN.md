@@ -132,4 +132,21 @@ Redis); GeoServer as optional OGC sidecar; Tabulator; ECharts (+ d3).
 ## 9. Open questions
 
 - Local S3-compatible implementation (licence and maintenance check).
-- Anything raised by the feature inventory (M0).
+- From the feature inventory (TASK-5, backlog doc-1):
+  - Custom code views and dashboard widgets run user-written JavaScript: keep them (sandboxed iframe), restrict them, or drop them?
+  - `/get/sql` and `/get/query` accept client-sent SQL: confirm we drop them and that no SDK, dashboard or external consumer depends on them.
+  - Map composer, spotlight, code share, issue reporter and OGC API Records are not in PLAN M6 scope: confirm placement in M6.
+  - OGC API Records (`ogc_meta`, pycsw): implement natively in the API, delegate to the GeoServer sidecar, or drop?
+  - URL mirror proxy for external WMS/WMTS: keep with an allowlist and SSRF guard, or require CORS-enabled sources?
+  - GeoIP table and client usage logs: keep analytics, and which GeoIP source and licence fit the privacy policy?
+  - GEMET thesaurus: import the legacy GEMET tables in M1, or query the EEA GEMET service live?
+  - Translations: keep DB-editable dictionaries as in legacy, or ship static JSON bundles with the app?
+  - Project deletion: keep the staged analyze/start/stop/commit flow, or use soft delete plus a background purge?
+  - Progress and notifications (upload, download, join) were socket.io pushes: use SSE or polling, given WebSocket only for vector edit?
+  - Large uploads: which resumable HTTP protocol (tus or S3 multipart) and what maximum file size?
+  - Source types pmtiles, raster, image and document exist in `source/browser.js`: which are in the legacy dump and need rendering in M4?
+  - SDK and URL parameters: must the new app stay API-compatible with existing external embeds?
+  - Legacy user-key authentication (id + key, used by the SDK and API): keep an equivalent API token, or OTP sessions only?
+  - Public search key (`/get/search/key`): keep exposing scoped Meilisearch keys to third parties?
+  - User documentation (`_mapx_doc`): port it into the new app or a docs site, and in which format?
+  - Legal pages (terms, privacy): who reviews and owns updated text for the new stack?

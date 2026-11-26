@@ -1,9 +1,11 @@
 ---
 id: TASK-6
 title: Legacy DB schema inventory
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-26T12:24:58Z'
+updated_date: '2026-11-26T12:55:19Z'
 labels:
   - data
 milestone: m-1
