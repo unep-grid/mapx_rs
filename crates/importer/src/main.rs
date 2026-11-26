@@ -33,6 +33,10 @@ struct Cli {
     /// Skip the per-row checksums of data layers (row counts still compared).
     #[arg(long)]
     no_layer_checksums: bool,
+    /// Merge accounts whose emails collide case-insensitively into the lowest
+    /// id (memberships, grants and authorship remapped). Default: refuse.
+    #[arg(long)]
+    merge_email_collisions: bool,
 }
 
 fn options(cli: Cli) -> Result<Options, mapx_importer::Error> {
@@ -42,6 +46,7 @@ fn options(cli: Cli) -> Result<Options, mapx_importer::Error> {
         fdw_host: cli.legacy_fdw_host,
         fdw_port: cli.legacy_fdw_port,
         layer_checksums: !cli.no_layer_checksums,
+        merge_email_collisions: cli.merge_email_collisions,
     })
 }
 

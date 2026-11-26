@@ -161,16 +161,53 @@ options (schema_name 'public', table_name 'mx_ip');
 create foreign table legacy.mx_pycsw_records () server mapx_legacy
 options (schema_name 'public', table_name 'mx_pycsw_records');
 
+-- Legacy catalog, read through the bridge: data tables, the database the
+-- bridge is connected to, and sessions (to prove the bridge and the direct
+-- legacy connection reach the same database).
+create foreign table legacy.pg_tables (
+    schemaname text,
+    tablename text
+) server mapx_legacy options (schema_name 'pg_catalog', table_name 'pg_tables');
+create foreign table legacy.catalog_name (
+    catalog_name text
+) server mapx_legacy
+options (schema_name 'information_schema', table_name 'information_schema_catalog_name');
+create foreign table legacy.pg_stat_activity (
+    datname text,
+    application_name text
+) server mapx_legacy options (schema_name 'pg_catalog', table_name 'pg_stat_activity');
+
+-- One row per import run. Consumers use a target only when its latest run
+-- is 'ok'; a run left 'running' is marked 'failed' by the next start.
+create table importer.import_runs (
+    id bigint generated always as identity primary key,
+    started_at timestamptz not null default now(),
+    finished_at timestamptz,
+    status text not null check (status in ('running', 'ok', 'failed')),
+    failures bigint,
+    summary jsonb
+);
+
+-- Legacy versions left out of the import, by pid, with the reason.
+create table importer.quarantine (
+    legacy_table text not null,
+    legacy_pid integer not null,
+    reason text not null,
+    primary key (legacy_table, legacy_pid)
+);
+
 -- Point the legacy server at a database for one import run. A null host
 -- means the legacy database lives in the same cluster (local socket).
--- The legacy session is forced read-only.
+-- The legacy session is forced read-only. A stale user mapping is dropped.
 create function importer.connect_legacy(
-    p_host text, p_port integer, p_dbname text, p_user text, p_password text
+    p_host text, p_port integer, p_dbname text, p_user text, p_password text,
+    p_sslmode text, p_sslrootcert text
 ) returns void
 language plpgsql as $$
 declare
     opt text;
 begin
+    drop user mapping if exists for current_user server mapx_legacy;
     for opt in
         select split_part(o, '=', 1)
         from pg_foreign_server s, unnest(s.srvoptions) o
@@ -187,7 +224,12 @@ begin
     if p_port is not null then
         execute format('alter server mapx_legacy options (add port %L)', p_port::text);
     end if;
-    drop user mapping if exists for current_user server mapx_legacy;
+    if p_sslmode is not null then
+        execute format('alter server mapx_legacy options (add sslmode %L)', p_sslmode);
+    end if;
+    if p_sslrootcert is not null then
+        execute format('alter server mapx_legacy options (add sslrootcert %L)', p_sslrootcert);
+    end if;
     if p_password is null then
         execute format(
             'create user mapping for current_user server mapx_legacy options (user %L)',
@@ -200,7 +242,7 @@ begin
 end
 $$;
 
--- Remove the legacy credentials and connection options.
+-- Remove the legacy credentials, connection options and layer foreign tables.
 create function importer.disconnect_legacy() returns void
 language plpgsql as $$
 declare
@@ -225,41 +267,47 @@ begin
 end
 $$;
 
--- Row count and order-independent digest of a table's rows (text form).
-create function importer.table_digest(p_schema text, p_table text, out n bigint, out digest text)
+-- Row digests of a table in 256 buckets (first hex digit pair of the row
+-- hash): bounded aggregates, duplicates kept (each row counts once).
+create function importer.layer_buckets(p_schema text, p_table text)
+returns table (bucket text, n bigint, digest text)
 language plpgsql as $$
 begin
     if p_schema not in ('layers', 'importer_fdw') then
-        raise exception 'table_digest: schema not allowed';
+        raise exception 'layer_buckets: schema not allowed';
     end if;
     if not exists (
         select 1 from pg_class c join pg_namespace s on s.oid = c.relnamespace
         where s.nspname = p_schema and c.relname = p_table and c.relkind in ('r', 'f')
     ) then
-        raise exception 'table_digest: table not found';
+        raise exception 'layer_buckets: table not found';
     end if;
-    execute format(
-        'select count(*), md5(coalesce(string_agg(h, %L order by h), %L)) '
-        'from (select md5(t::text) as h from %I.%I t) s',
-        '', '', p_schema, p_table)
-    into n, digest;
+    return query execute format(
+        'select left(h, 2), count(*), md5(string_agg(h, %L order by h)) '
+        'from (select md5(t::text) as h from %I.%I t) s group by 1',
+        '', p_schema, p_table);
 end
 $$;
 
--- Copy one legacy data table into layers.<name>: drop, recreate with the
--- legacy column types (geometry type and SRID kept, no transform), copy rows,
--- add the primary key and a GiST index per geometry column. Idempotent.
--- With p_verify, returns the row digests of both sides (null otherwise).
-create function importer.copy_layer(p_table text, p_pk text, p_verify boolean)
-returns table (
-    rows_legacy bigint, rows_new bigint, digest_legacy text, digest_new text
-)
+-- Compare layers.<t> with its legacy foreign table importer_fdw.<t>.
+create function importer.compare_layer(p_table text)
+returns table (rows_legacy bigint, rows_new bigint, buckets_mismatched bigint, digest_new text)
+language sql as $$
+    with l as (select * from importer.layer_buckets('importer_fdw', p_table)),
+         t as (select * from importer.layer_buckets('layers', p_table))
+    select
+        (select coalesce(sum(n), 0)::bigint from l),
+        (select coalesce(sum(n), 0)::bigint from t),
+        (select count(*) from l full join t using (bucket)
+          where l.n is distinct from t.n or l.digest is distinct from t.digest),
+        (select md5(coalesce(string_agg(bucket || digest, '' order by bucket), '')) from t)
+$$;
+
+create function importer.import_layer_table(p_table text) returns void
 language plpgsql as $$
-declare
-    col text;
 begin
     if p_table !~ '^[a-z0-9_]{1,63}$' then
-        raise exception 'copy_layer: invalid table name';
+        raise exception 'invalid layer table name';
     end if;
     execute format('drop foreign table if exists importer_fdw.%I', p_table);
     execute format(
@@ -269,8 +317,22 @@ begin
         select 1 from pg_class c join pg_namespace s on s.oid = c.relnamespace
         where s.nspname = 'importer_fdw' and c.relname = p_table and c.relkind = 'f'
     ) then
-        raise exception 'copy_layer: legacy table not found';
+        raise exception 'legacy table not found';
     end if;
+end
+$$;
+
+-- Copy one legacy data table into layers.<name>: drop, recreate with the
+-- legacy column types (geometry type and SRID kept, no transform), copy rows,
+-- add the primary key and a GiST index per geometry column. Idempotent.
+-- With p_verify, compares bucketed row digests of both sides.
+create function importer.copy_layer(p_table text, p_pk text, p_verify boolean)
+returns table (rows_legacy bigint, rows_new bigint, buckets_mismatched bigint, digest_new text)
+language plpgsql as $$
+declare
+    col text;
+begin
+    perform importer.import_layer_table(p_table);
     execute format('drop table if exists layers.%I', p_table);
     execute format('create table layers.%I (like importer_fdw.%I)', p_table, p_table);
     execute format('insert into layers.%I select * from importer_fdw.%I', p_table, p_table);
@@ -293,16 +355,24 @@ begin
         execute format('create index on layers.%I using gist (%I)', p_table, col);
     end loop;
     if p_verify then
-        select d.n, d.digest into rows_legacy, digest_legacy
-        from importer.table_digest('importer_fdw', p_table) d;
-        select d.n, d.digest into rows_new, digest_new
-        from importer.table_digest('layers', p_table) d;
+        return query select * from importer.compare_layer(p_table);
     else
         execute format('select count(*) from importer_fdw.%I', p_table) into rows_legacy;
         execute format('select count(*) from layers.%I', p_table) into rows_new;
+        return next;
     end if;
     execute format('drop foreign table importer_fdw.%I', p_table);
-    return next;
+end
+$$;
+
+-- Re-check one copied layer against the legacy table (tests, audits).
+create function importer.verify_layer(p_table text)
+returns table (rows_legacy bigint, rows_new bigint, buckets_mismatched bigint, digest_new text)
+language plpgsql as $$
+begin
+    perform importer.import_layer_table(p_table);
+    return query select * from importer.compare_layer(p_table);
+    execute format('drop foreign table importer_fdw.%I', p_table);
 end
 $$;
 

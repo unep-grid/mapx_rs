@@ -7,6 +7,9 @@ use url::Url;
 
 use crate::Error;
 
+/// URL query options the importer and its `postgres_fdw` bridge both honour.
+const URL_OPTIONS: [&str; 2] = ["sslmode", "sslrootcert"];
+
 /// A parsed `postgres://` URL; the password is never shown by `Debug`.
 #[derive(Clone)]
 pub struct DbUrl {
@@ -32,6 +35,14 @@ impl DbUrl {
         let url = Url::parse(s).map_err(|_| Error::Config("invalid database URL".into()))?;
         if !matches!(url.scheme(), "postgres" | "postgresql") {
             return Err(Error::Config("database URL must use postgres://".into()));
+        }
+        if let Some((name, _)) = url
+            .query_pairs()
+            .find(|(k, _)| !URL_OPTIONS.contains(&k.as_ref()))
+        {
+            return Err(Error::Config(format!(
+                "database URL option {name:?} is not supported (allowed: sslmode, sslrootcert)"
+            )));
         }
         let out = Self { url };
         if out.host().is_none() || out.database().is_none() {
@@ -71,6 +82,15 @@ impl DbUrl {
     #[must_use]
     pub fn password(&self) -> Option<String> {
         self.url.password().map(decode)
+    }
+
+    /// A URL query option (`sslmode`, `sslrootcert`).
+    #[must_use]
+    pub fn option(&self, name: &str) -> Option<String> {
+        self.url
+            .query_pairs()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.into_owned())
     }
 
     /// The URL for sqlx.
@@ -127,6 +147,10 @@ pub struct FdwTarget {
     pub user: String,
     /// Legacy password, if any.
     pub password: Option<String>,
+    /// libpq `sslmode` forwarded from the legacy URL.
+    pub sslmode: Option<String>,
+    /// libpq `sslrootcert` (a path on the target server) from the legacy URL.
+    pub sslrootcert: Option<String>,
 }
 
 impl fmt::Debug for FdwTarget {
@@ -172,6 +196,8 @@ pub fn plan_fdw(
         dbname,
         user: legacy.user(),
         password: legacy.password(),
+        sslmode: legacy.option("sslmode"),
+        sslrootcert: legacy.option("sslrootcert"),
     })
 }
 
@@ -193,6 +219,17 @@ mod tests {
         assert_eq!(u.password().as_deref(), Some("p/w"));
         assert_eq!(url("postgres://a%2Bb+c:x@h/d").user(), "a+b+c");
         assert_eq!(url("postgresql://h/d").port(), 5432);
+    }
+
+    #[test]
+    fn tls_options_are_kept_and_others_rejected() {
+        let u = url("postgres://u@h/d?sslmode=verify-full&sslrootcert=/etc/ca.pem");
+        assert_eq!(u.option("sslmode").as_deref(), Some("verify-full"));
+        let fdw = plan_fdw(&u, &url("postgres://u@other/t"), None, None).expect("plan");
+        assert_eq!(fdw.sslmode.as_deref(), Some("verify-full"));
+        assert_eq!(fdw.sslrootcert.as_deref(), Some("/etc/ca.pem"));
+        let err = DbUrl::parse("postgres://u@h/d?options=-csecret").expect_err("rejected");
+        assert!(!err.to_string().contains("secret"));
     }
 
     #[test]
