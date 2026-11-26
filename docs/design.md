@@ -1,151 +1,77 @@
-# Design tokens and themes
+# Design system
 
-One token set drives the interface (shadcn/ui on Tailwind v4), the basemap
-(MapLibre) and charts (ECharts), so the UI grammar stays uniform. The design
-reference boards (`_design_ref/`) inspire the values; they do not dictate them.
+The interface follows the MapX design boards (`_design_ref/mapx_contact_01…08`,
+D-15 in [decisions](decisions.md)); the map follows the MapX style
+([map.md](map.md), D-14). Neither invents colours: both read the eight MapX
+themes.
 
-## Source of truth
+## Colours
 
-| File                           | Role                                                                    |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| `web/src/theme/tokens.ts`      | Typed tokens: the only place values are written                         |
-| `web/src/theme/tokens.css`     | Generated CSS custom properties; never edit by hand                     |
-| `web/src/theme/css.ts`         | Renders `tokens.css` from `tokens.ts`                                   |
-| `web/src/theme/contrast.ts`    | WCAG 2.2 contrast maths and the list of checked pairs                   |
-| `web/src/theme/controller.ts`  | Theme state outside React: preference, persistence, subscriptions       |
-| `web/src/theme/ThemeProvider.tsx`, `useTheme.ts`, `ThemeToggle.tsx` | React binding and the light / dark / system switch |
+The eight themes (classic, color, tree, water × light, dark) live in
+`web/src/mapx-style/themes/*.json`, verbatim from mapx-style. Each gives the
+interface colours (`mx_ui_*`, board 01) and the map colours (`mx_map_*`).
 
-After changing `tokens.ts`, run `npm run tokens -w web`. The test
-`css.test.ts` fails when `tokens.css` differs from what `tokens.ts` renders,
-so the two cannot drift.
+| File | Role |
+|---|---|
+| `web/src/mapx-style/css.ts` | `mx_ui_*` entries → `--mx_ui_*` CSS variables |
+| `web/src/theme/theme-css.ts` | Renders `themes.css`: one variable block per theme, keyed by `data-mx-theme` |
+| `web/src/theme/themes.css` | Generated; never edit (`npm run tokens -w web`, drift caught by a test) |
+| `web/src/index.css` | Tailwind names bound to the variables (`@theme inline`), MapX constants |
+| `web/src/theme/controller.ts` | Theme state: preference, persistence, toggles, subscriptions |
 
-## Token groups
+Tailwind names keep the shadcn vocabulary, bound to MapX variables:
 
-Every token becomes a `--mx-<group>-<name>` CSS variable (camelCase names are
-kebab-cased). The generated `@theme inline` block binds them to Tailwind, so
-components use ordinary utilities.
+| Tailwind | MapX variable |
+|---|---|
+| `background`, `card`, `popover` | `--mx_ui_background` |
+| `foreground` (and `*-foreground` on surfaces) | `--mx_ui_text` |
+| `muted-foreground`, `faded` | `--mx_ui_text_faded` |
+| `muted`, `surface-faded` | `--mx_ui_background_faded` |
+| `accent`, `secondary`, `surface-contrast` | `--mx_ui_background_contrast` |
+| `surface-accent` | `--mx_ui_background_accent` |
+| `surface-transparent` | `--mx_ui_background_transparent` |
+| `border`, `input` | `--mx_ui_border` |
+| `primary`, `link`, `brand` | `--mx_ui_link` |
+| `ring` | `--mx_ui_input_accent` |
+| `highlight` | `--mx_ui_highlighter` |
+| `destructive`, `success`, `warning` | `--mx_ui_message_*` (theme-independent) |
+| `view-vt` … `view-cc` | `--mx_ui_view_*`, view type colours (theme-independent) |
 
-| Group       | Example variable                | Tailwind utility          | Themed |
-| ----------- | ------------------------------- | ------------------------- | ------ |
-| `color`     | `--mx-color-muted-foreground`   | `text-muted-foreground`   | yes    |
-| `chart`     | `--mx-chart-1` … `--mx-chart-5` | `bg-chart-1`              | yes    |
-| `map`       | `--mx-map-water`                | (MapLibre style, [map.md](map.md)) | yes |
-| `elevation` | `--mx-elevation-1` … `-3`       | `shadow-xs/sm`, `-md`, `-lg` | yes |
-| `space`     | `--mx-space-inset`              | `p-4` (unit), `p-(--mx-space-inset)` | no |
-| `radius`    | `--mx-radius-lg`                | `rounded-lg`              | no     |
-| `font`      | `--mx-font-sans`                | `font-sans`               | no     |
-| `text`, `leading` | `--mx-text-body`, `--mx-leading-body` | `text-body`   | no     |
-| `weight`    | `--mx-weight-medium`            | `font-medium`             | no     |
+Hover and active fills mix the base colour with the text colour
+(`color-mix` in `index.css`), so they follow every theme. Components use
+these utilities only: `web/src/components/tokens-only.test.ts` fails on any
+colour literal in a component.
 
-Colour roles follow shadcn/ui (`background`, `foreground`, `primary`,
-`muted`, `accent`, `destructive`, `border`, `input`, `ring`, … each with its
-`-foreground` pair) plus MapX roles: `link`, `brand` (MapX blue, `#11b0f8`,
-never a text colour on light surfaces), and `highlight` (selected feature:
-magenta on light, yellow on dark, as in legacy MapX).
-Buttons with a filled background (`primary`, `secondary`, `destructive`) also
-have opaque `-hover` and `-active` fills, so the label keeps its contrast in
-every state; never use an alpha blend such as `bg-primary/90` for this.
-
-For components that read shadcn variables directly (`var(--primary)`,
-`var(--radius)`, `var(--chart-1)`), `tokens.css` also declares those names as
-aliases of the `--mx-*` variables.
-
-Colours are opaque `#rrggbb`. MapLibre and ECharts take them as they are,
-and the contrast check needs no colour-space conversion.
-The dialog backdrop is the `scrim` token drawn at a fixed element opacity
-(`bg-scrim opacity-60`), never as an alpha colour.
-
-### Palette notes
-
-- Light: ink `#353535` on white; primary is a darkened MapX blue
-  (`#0b6fae`, 5.4:1 with white) because MapX blue itself reaches only
-  2.4:1 on white.
-- Dark: graphite surfaces (`#2b2b2b` page, `#383838` floating panels),
-  near-white text, and MapX blue `#11b0f8` as the primary with dark text.
-- Typography: Noto Sans for its script coverage (six UN languages and
-  Bengali), system stack until fonts are self-hosted. One weight carries
-  the UI; hierarchy comes from the size scale (`meta` 12 px, `small` 13 px,
-  `body` 14 px, `title` 18 px) and the muted text colour.
-- Radius 10 px (`lg`) for panels and handles, 15 px corner inset
-  (`space.inset`, rounded to 1 rem), low elevation so the map stays first.
+Theme-independent values (view type colours, message colours, the card
+shadow `0 0 14px var(--mx_ui_shadow)`) come from the MapX design reference
+(legacy `mx_variables.css`) and are declared once in `index.css`; the map
+needs concrete view colours, so `web/src/theme/view-colors.ts` repeats them
+and a test keeps both equal.
 
 ## Switching themes
 
-The preference is `light`, `dark` or `system` (default). It is stored per
-browser in `localStorage` under `mapx:theme`; blocked storage falls back to
-the page lifetime. `system` follows `prefers-color-scheme` live.
+The preference is a theme id or `system` (default: color_light / color_dark
+after the OS), stored per browser under `mapx:theme`. The dark, vegetation
+and water toggles of the map controls flip one flag of the current theme
+(board 06). Switching sets `data-mx-theme` and `data-theme` on `<html>`:
+only CSS variables change, and the map restyles in place. An inline script
+in `index.html` sets the same attributes before the first paint; without
+it, `themes.css` follows the system preference.
 
-Switching sets `data-theme` and `color-scheme` on `<html>`. Only CSS
-variables change, so the page, React tree and map are not reloaded. Before
-the app starts, `tokens.css` already follows the system preference through a
-media query.
-
-Any element can carry `data-theme="light"` or `data-theme="dark"`: the
-variables are redeclared on it, so a region keeps its theme whatever the
-page theme (the component gallery shows both side by side). Floating content
-opened from such a region portals into it (`PortalContainerContext`,
-`web/src/lib/portal.ts`). Components never use the `dark:` variant: tokens
-switch on their own, and `dark:` follows `<html>` only.
-
-A saved explicit choice is applied even earlier by a small inline script in
-`web/index.html`, so a user who chose Dark on a light OS never sees a white
-flash before the bundle runs. It reads the same key and values as
-`controller.ts`; `boot.test.ts` runs it against the controller for every
-stored value and OS preference. When a Content-Security-Policy is added,
-allow this script by its hash (`script-src 'sha256-…'`), or move it to a
-small external file loaded before the bundle; do not add `'unsafe-inline'`.
-
-Outside a browser (server rendering, tests) the controller is inert, and
-`useTheme` serves a fixed snapshot (`system`, light) for hydration.
-
-Code that is not styled by CSS (map paint properties, chart options) reads
-resolved token values and restyles on change:
-
-```ts
-// Outside React
-const off = controller.subscribe(({ theme, tokens }) => {
-  map.setPaintProperty('water', 'fill-color', tokens.map.water);
-});
-
-// In React
-const { tokens } = useTheme();
-useEffect(() => chart.setOption({ color: [...tokens.chart] }), [tokens]);
-```
+Any element can carry `data-mx-theme`: the gallery draws a light and a dark
+column side by side that way.
 
 ## Accessibility
 
-`contrast.test.ts` checks every pair in `contrastPairs` for both themes
-against WCAG 2.2 AA: text at 4.5:1 (1.4.3), including button labels on
-their hover and active fills; focus ring, control boundaries (`input`),
-primary buttons and chart series at 3:1 (1.4.11). The focus ring is checked
-against every surface it can sit on (background, card, popover, muted,
-secondary, accent). Link text uses `link`, validated on its own, never
-`primary`. Map labels are checked against land, halo and water. `border` is
-decorative and exempt; form controls carry their boundary with `input`.
+Keyboard focus is a solid 2 px outline in the `ring` colour
+(`--mx_ui_input_accent`), offset by 2 px (`focusRing` in
+`web/src/lib/focus.ts`); outlines stay visible in forced-colors mode.
+Toggles never rely on fill alone (a border stays in forced colors).
 
-Keyboard focus is a solid 2 px outline in the opaque `ring` token, offset by
-2 px (`focusRing` in `web/src/lib/focus.ts`, shared by the button and the
-theme switch). Outlines, unlike box-shadow rings, stay visible in
-forced-colors mode. Selected states never rely on fill alone: the pressed
-theme option also carries a bottom border, which forced colors keep.
-
-## Project themes
-
-A project theme is an override set, not a new theme: `ThemeOverride` gives
-optional `color`, `map` and `chart` values per theme (`light`, `dark`); every
-key not given keeps the built-in value, so spacing, radius, typography and
-elevation stay uniform across projects.
-
-1. The project stores its override (JSON, validated server-side to the
-   `ThemeOverride` shape with `#rrggbb` colours).
-2. Saving runs `contrastIssues(applyOverride(themes, override)[name])` for
-   both themes, the same check as the unit test; any issue rejects the save
-   with the failing pairs and ratios. The API repeats the check so a client
-   cannot bypass it.
-3. At runtime the merged themes are passed to `createThemeController(env,
-   themes)`, so subscribers (map, charts) receive the project values, and
-   `themeVariables(theme)` gives the CSS variables to set on `<html>` for the
-   interface.
+Contrast: the published MapX palette is below WCAG AA for faded text (2.8:1
+light, 3.9:1 dark) and MapX blue link text on white (2.4:1). Fixing it is
+deferred (TODO.md); until then e2e axe runs without `color-contrast`
+(`web/e2e/lib/axe.ts`), the only rule excluded.
 
 ## Components
 

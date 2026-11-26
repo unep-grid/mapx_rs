@@ -57,13 +57,18 @@ non-JSON answer throws. Specs that need Mailpit skip with
 
 ## Map
 
-`shell.spec.ts` drives the real MapLibre map (WebGL through Chromium's
-SwiftShader) and reads it through `window.__mapx_map`, set only when Vite
-runs with `--mode e2e` (the Playwright dev server). `e2e/global-setup.ts`
-writes a generated PMTiles fixture into a temporary folder that this server
-serves at `/basemap/` (`MAPX_BASEMAP_DIR`), so results do not depend on
-`npm run basemap:fetch` (docs/map.md). With `MAPX_E2E_BASE_URL` set the
-spec is skipped: a production build has neither hook nor fixture. `views.spec.ts`
+`map.spec.ts` and `shell.spec.ts` drive the real MapLibre map (WebGL through
+Chromium's SwiftShader) and read it through `window.__mapx_map`, set only
+when Vite runs with `--mode e2e` (the Playwright dev server). That server
+builds the app with the asset base `http://assets.mapx.test/s3`; the `test`
+of `e2e/lib/test.ts` answers it on every page from `e2e/lib/assets.ts`
+(generated PMTiles, mask; glyphs and sprites absent), and the style's
+terrain and imagery hosts with 404, so the gate never needs the internet.
+`MAPX_E2E_LIVE=1` runs the live check of `map.spec.ts` against
+`https://api.mapx.org/s3`. With `MAPX_E2E_BASE_URL` set these specs are
+skipped: a production build has neither hook nor stand-in. Axe runs from
+`e2e/lib/axe.ts` (WCAG 2.x A/AA); `color-contrast` is off there while the
+MapX palette is used as published (TODO.md). `views.spec.ts`
 (views panel, docs/views.md) uses the same hook and the `?views=1000`
 fixture of the dev server, and is skipped the same way.
 

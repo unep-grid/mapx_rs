@@ -30,6 +30,11 @@ Rules:
   project; those files keep `// SPDX-License-Identifier: MIT`, a provenance
   line, and the upstream notice in `web/public/THIRD_PARTY_NOTICES.md`, shipped with the build.
   The hand-written part of that file lives in `scripts/third-party-head.md`.
+- A second exception: the **MapX style** in `web/src/mapx-style/`, a
+  TypeScript port of mapx-style (MIT, UNEP/GRID-Geneva, D-14). Its files keep
+  `// SPDX-License-Identifier: MIT` and a provenance line; its JSON data and
+  the licence text sit next to them in `NOTICE.md`, and the notice is shipped in
+  `web/public/THIRD_PARTY_NOTICES.md`.
 - Vendored assets (fonts, icons, data) keep their own licence, recorded next
   to them in a `LICENSE` or `NOTICE` file.
 - Legacy MapX code (`_mapx/`) is reference only and is never copied, so it
