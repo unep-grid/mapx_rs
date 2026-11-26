@@ -72,7 +72,7 @@ code, foreign code, overblown context.
 Repo layout (created in M0):
 
 ```
-crates/      api, core, importer (Rust workspace)
+crates/      api, core, importer, files (Rust workspace)
 web/         React app
 docker/      compose files, Traefik config
 scripts/     check.sh (gate), data/migration scripts

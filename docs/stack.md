@@ -36,6 +36,8 @@ Not routed through Traefik, published on 127.0.0.1 only:
 | 8333  | SeaweedFS S3 gateway (decision-10)        |
 | 1025  | Mailpit SMTP                              |
 
+Bucket and key layout of the S3 store: [storage.md](storage.md).
+
 Traefik uses a static file provider (`docker/traefik/dynamic.yml`); the Docker
 socket is not mounted.
 
