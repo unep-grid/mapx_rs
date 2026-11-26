@@ -37,7 +37,7 @@ function ThemeColumn({ theme }: { theme: ThemeName }) {
 
 export function Gallery() {
   return (
-    <main id="gallery-top" className="mx-auto flex max-w-[110rem] flex-col gap-4 p-4">
+    <main id="gallery-top" data-gallery="" className="mx-auto flex max-w-[110rem] flex-col gap-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-title font-semibold">Component gallery</h1>

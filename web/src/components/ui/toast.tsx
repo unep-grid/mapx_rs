@@ -56,21 +56,29 @@ export function Toast({ className, variant, ...props }: ToastProps) {
 /** Focus ring on a destructive toast: its foreground, checked against the fill. */
 const onDestructive = 'group-data-[variant=destructive]:focus-visible:outline-destructive-foreground';
 
+export const toastActionClass = cn(
+  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-input bg-transparent px-3 text-small font-medium transition-colors hover:bg-secondary hover:text-secondary-foreground disabled:pointer-events-none disabled:opacity-50',
+  'group-data-[variant=destructive]:border-destructive-foreground group-data-[variant=destructive]:hover:bg-destructive-hover group-data-[variant=destructive]:hover:text-destructive-foreground',
+  focusRing,
+  onDestructive,
+);
+
 export function ToastAction({ className, ...props }: React.ComponentProps<typeof ToastPrimitive.Action>) {
   return (
     <ToastPrimitive.Action
       data-slot="toast-action"
-      className={cn(
-        'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-input bg-transparent px-3 text-small font-medium transition-colors hover:bg-secondary hover:text-secondary-foreground disabled:pointer-events-none disabled:opacity-50',
-        'group-data-[variant=destructive]:border-destructive-foreground group-data-[variant=destructive]:hover:bg-destructive-hover group-data-[variant=destructive]:hover:text-destructive-foreground',
-        focusRing,
-        onDestructive,
-        className,
-      )}
+      className={cn(toastActionClass, className)}
       {...props}
     />
   );
 }
+
+export const toastCloseClass = cn(
+  'absolute end-2 top-2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground',
+  'group-data-[variant=destructive]:text-destructive-foreground',
+  focusRing,
+  onDestructive,
+);
 
 export function ToastClose({
   className,
@@ -81,13 +89,7 @@ export function ToastClose({
     <ToastPrimitive.Close
       data-slot="toast-close"
       aria-label={label}
-      className={cn(
-        'absolute end-2 top-2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground',
-        'group-data-[variant=destructive]:text-destructive-foreground',
-        focusRing,
-        onDestructive,
-        className,
-      )}
+      className={cn(toastCloseClass, className)}
       {...props}
     >
       <X aria-hidden="true" className="size-4" />

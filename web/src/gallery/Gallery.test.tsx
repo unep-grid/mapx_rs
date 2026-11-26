@@ -6,7 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import { Gallery } from './Gallery';
-import { GALLERY_SECTIONS } from './sections';
+import { ALL_STATE_IDS, GALLERY_SECTIONS } from './sections';
 
 const renderGallery = () =>
   render(
@@ -25,6 +25,16 @@ describe('Gallery', () => {
       for (const name of GALLERY_SECTIONS) {
         expect(within(column).getByRole('heading', { level: 3, name }), `${theme}: ${name}`).toBeInTheDocument();
       }
+    }
+  });
+
+  it('renders the full state inventory, exactly once, in each column', () => {
+    renderGallery();
+    for (const theme of ['Light theme', 'Dark theme']) {
+      const ids = [...screen.getByRole('region', { name: theme }).querySelectorAll('[data-state-id]')].map(
+        (el) => el.getAttribute('data-state-id'),
+      );
+      expect([...ids].sort(), theme).toEqual([...ALL_STATE_IDS].sort());
     }
   });
 
