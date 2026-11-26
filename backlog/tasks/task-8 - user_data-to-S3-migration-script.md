@@ -1,9 +1,11 @@
 ---
 id: TASK-8
 title: user_data to S3 migration script
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-26T12:24:59Z'
+updated_date: '2026-11-26T13:11:53Z'
 labels:
   - data
   - infra

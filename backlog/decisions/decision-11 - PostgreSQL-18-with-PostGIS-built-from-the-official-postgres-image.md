@@ -1,8 +1,9 @@
 ---
+updated_date: '2026-11-26T13:11:33Z'
 id: decision-11
 title: PostgreSQL 18 with PostGIS built from the official postgres image
 date: '2026-11-26T12:41:40Z'
-status: proposed
+status: accepted
 ---
 ## Context
 

@@ -1,8 +1,9 @@
 ---
+updated_date: '2026-11-26T13:11:32Z'
 id: decision-10
 title: SeaweedFS as local S3-compatible store
 date: '2026-11-26T12:41:40Z'
-status: proposed
+status: accepted
 ---
 ## Context
 
