@@ -51,8 +51,24 @@ describe('tokens.css', () => {
     expect(css).toContain('--color-primary: var(--mx-color-primary);');
     expect(css).toContain('--radius-lg: var(--mx-radius-lg);');
     expect(css).toContain('--font-sans: var(--mx-font-sans);');
-    expect(css).toContain(":root[data-theme='dark'] {");
+    expect(css).toContain(":root[data-theme='dark'],\n[data-theme='dark'] {");
     expect(css).toContain("@media (prefers-color-scheme: dark) {\n  :root:not([data-theme='light']) {");
+  });
+
+  it('scopes a theme to any element, so a light region can sit in a dark page and back', () => {
+    const css = renderTokensCss();
+    const scoped = (selector: string): string => {
+      const start = css.indexOf(`\n${selector} {`);
+      expect(start, selector).toBeGreaterThanOrEqual(0);
+      return css.slice(start, css.indexOf('}', start));
+    };
+    const light = scoped("[data-theme='light']");
+    const dark = scoped("[data-theme='dark']");
+    expect(light).toContain(`--mx-color-background: ${themes.light.color.background};`);
+    expect(light).toContain('color-scheme: light;');
+    expect(light).not.toContain('--mx-space-unit');
+    expect(dark).toContain(`--mx-color-background: ${themes.dark.color.background};`);
+    expect(dark).toContain('color-scheme: dark;');
   });
 });
 

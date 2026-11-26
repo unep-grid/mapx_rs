@@ -51,6 +51,11 @@ export interface UiColors {
   brand: Hex;
   /** Selected feature / UI highlight. */
   highlight: Hex;
+  /**
+   * Backdrop behind modal dialogs, drawn with a fixed element opacity
+   * (`bg-scrim opacity-60`), never as an alpha colour; carries no text.
+   */
+  scrim: Hex;
 }
 
 /** Basemap colours, bound to the MapLibre style (TASK-13). */
@@ -163,6 +168,7 @@ const light: ThemeTokens = {
     link: '#0b6fae',
     brand: '#11b0f8',
     highlight: '#ff00ff',
+    scrim: '#1a1a1a',
   },
   chart: ['#0b6fae', '#c2410c', '#15803d', '#a21caf', '#8a6100'],
   map: {
@@ -215,6 +221,7 @@ const dark: ThemeTokens = {
     link: '#4fc3f7',
     brand: '#11b0f8',
     highlight: '#ffff00',
+    scrim: '#000000',
   },
   chart: ['#4fc3f7', '#fb923c', '#4ade80', '#e879f9', '#facc15'],
   map: {

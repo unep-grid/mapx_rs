@@ -52,6 +52,7 @@
   --mx-color-link: #0b6fae;
   --mx-color-brand: #11b0f8;
   --mx-color-highlight: #ff00ff;
+  --mx-color-scrim: #1a1a1a;
   --mx-chart-1: #0b6fae;
   --mx-chart-2: #c2410c;
   --mx-chart-3: #15803d;
@@ -99,6 +100,7 @@
   --link: var(--mx-color-link);
   --brand: var(--mx-color-brand);
   --highlight: var(--mx-color-highlight);
+  --scrim: var(--mx-color-scrim);
   --chart-1: var(--mx-chart-1);
   --chart-2: var(--mx-chart-2);
   --chart-3: var(--mx-chart-3);
@@ -139,6 +141,7 @@
     --mx-color-link: #4fc3f7;
     --mx-color-brand: #11b0f8;
     --mx-color-highlight: #ffff00;
+    --mx-color-scrim: #000000;
     --mx-chart-1: #4fc3f7;
     --mx-chart-2: #fb923c;
     --mx-chart-3: #4ade80;
@@ -162,7 +165,9 @@
   }
 }
 
-:root[data-theme='dark'] {
+/* Explicit choice on <html>, or a region scoped with data-theme (component gallery). */
+:root[data-theme='dark'],
+[data-theme='dark'] {
   --mx-color-background: #2b2b2b;
   --mx-color-foreground: #f5f5f5;
   --mx-color-card: #383838;
@@ -191,6 +196,7 @@
   --mx-color-link: #4fc3f7;
   --mx-color-brand: #11b0f8;
   --mx-color-highlight: #ffff00;
+  --mx-color-scrim: #000000;
   --mx-chart-1: #4fc3f7;
   --mx-chart-2: #fb923c;
   --mx-chart-3: #4ade80;
@@ -211,6 +217,58 @@
   --mx-elevation-2: 0 2px 8px 0 rgb(0 0 0 / 0.35);
   --mx-elevation-3: 0 8px 24px 0 rgb(0 0 0 / 0.45);
   color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --mx-color-background: #ffffff;
+  --mx-color-foreground: #353535;
+  --mx-color-card: #ffffff;
+  --mx-color-card-foreground: #353535;
+  --mx-color-popover: #ffffff;
+  --mx-color-popover-foreground: #353535;
+  --mx-color-primary: #0b6fae;
+  --mx-color-primary-foreground: #ffffff;
+  --mx-color-primary-hover: #095e94;
+  --mx-color-primary-active: #084f7c;
+  --mx-color-secondary: #f2f2f2;
+  --mx-color-secondary-foreground: #353535;
+  --mx-color-secondary-hover: #e6e6e6;
+  --mx-color-secondary-active: #dbdbdb;
+  --mx-color-muted: #f5f5f5;
+  --mx-color-muted-foreground: #5c5c5c;
+  --mx-color-accent: #ebebeb;
+  --mx-color-accent-foreground: #353535;
+  --mx-color-destructive: #b42318;
+  --mx-color-destructive-foreground: #ffffff;
+  --mx-color-destructive-hover: #9a1e14;
+  --mx-color-destructive-active: #821910;
+  --mx-color-border: #e3e3e3;
+  --mx-color-input: #858585;
+  --mx-color-ring: #0b6fae;
+  --mx-color-link: #0b6fae;
+  --mx-color-brand: #11b0f8;
+  --mx-color-highlight: #ff00ff;
+  --mx-color-scrim: #1a1a1a;
+  --mx-chart-1: #0b6fae;
+  --mx-chart-2: #c2410c;
+  --mx-chart-3: #15803d;
+  --mx-chart-4: #a21caf;
+  --mx-chart-5: #8a6100;
+  --mx-map-land: #f4f2ee;
+  --mx-map-water: #b9cde0;
+  --mx-map-vegetation: #d5e8cf;
+  --mx-map-building: #d6d6d6;
+  --mx-map-road: #ffffff;
+  --mx-map-road-casing: #c8c8c8;
+  --mx-map-boundary: #8c8c8c;
+  --mx-map-label: #353535;
+  --mx-map-label-halo: #ffffff;
+  --mx-map-water-label: #2f4b66;
+  --mx-map-highlight: #ff00ff;
+  --mx-elevation-1: 0 1px 2px 0 rgb(61 61 61 / 0.09);
+  --mx-elevation-2: 0 2px 8px 0 rgb(61 61 61 / 0.12);
+  --mx-elevation-3: 0 8px 24px 0 rgb(61 61 61 / 0.16);
+  color-scheme: light;
 }
 
 @theme inline {
@@ -242,6 +300,7 @@
   --color-link: var(--mx-color-link);
   --color-brand: var(--mx-color-brand);
   --color-highlight: var(--mx-color-highlight);
+  --color-scrim: var(--mx-color-scrim);
   --color-chart-1: var(--mx-chart-1);
   --color-chart-2: var(--mx-chart-2);
   --color-chart-3: var(--mx-chart-3);
