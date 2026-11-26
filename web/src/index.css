@@ -3,8 +3,29 @@
 @import 'tw-animate-css';
 @import './theme/tokens.css';
 
+/* Test sources hold deliberately bad class samples (tokens-only.test.ts). */
+@source not './**/*.test.{ts,tsx}';
+
 /* Theme switch: data-theme on <html> (src/theme/controller.ts). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Forced interaction states for the component gallery: an element with
+ * data-force-state="hover" (or active, focus-visible) is drawn in that state
+ * at rest, from the component's own utilities (docs/design.md, "Components").
+ */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  &:where([data-force-state~='hover']) {
+    @slot;
+  }
+}
+@custom-variant active (&:active, &:where([data-force-state~='active']));
+@custom-variant focus-visible (&:focus-visible, &:where([data-force-state~='focus-visible']));
 
 @layer base {
   * {

@@ -9,7 +9,7 @@ import { IconButton } from '@/components/icon-button';
 import { Panel } from '@/components/panel';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button, type ButtonProps, buttonVariants } from '@/components/ui/button';
-import { Checkbox, checkboxClass } from '@/components/ui/checkbox';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogClose,
@@ -38,7 +38,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input, inputClass } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, popoverContentClass, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
@@ -53,14 +53,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
-import { Switch, switchClass } from '@/components/ui/switch';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger, tabsTriggerClass } from '@/components/ui/tabs';
 import { toastVariants } from '@/components/ui/toast';
 import { Tooltip, TooltipContent, tooltipContentClass, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
-import { forceState } from './force-state';
+import { forced, type ForcedState, type ForcedStateProps } from './force-state';
 import type { SectionName } from './sections';
 
 function Section({ name, children }: { name: SectionName; children: React.ReactNode }) {
@@ -98,8 +98,9 @@ function Specimen({ children, className }: { children: React.ReactNode; classNam
 const buttonStates = ['rest', 'hover', 'active', 'focus-visible', 'disabled'] as const;
 const buttonVariantNames = ['default', 'secondary', 'destructive', 'outline', 'ghost', 'link'] as const;
 
-function stateClass(classes: string, state: (typeof buttonStates)[number]): string | undefined {
-  return state === 'rest' || state === 'disabled' ? undefined : forceState(classes, state);
+/** The state to force for a sample; rest and disabled are real states. */
+function forcedState(state: (typeof buttonStates)[number]): ForcedState | undefined {
+  return state === 'rest' || state === 'disabled' ? undefined : state;
 }
 
 function ButtonSection() {
@@ -113,7 +114,7 @@ function ButtonSection() {
               type="button"
               variant={variant}
               disabled={state === 'disabled'}
-              className={stateClass(buttonVariants({ variant }), state)}
+              {...forced(forcedState(state))}
             >
               {state === 'rest' ? 'Button' : state === 'focus-visible' ? 'focus' : state}
             </Button>
@@ -144,7 +145,7 @@ function IconButtonSection() {
               aria-label={`Settings (${variant}, ${state})`}
               variant={variant}
               disabled={state === 'disabled'}
-              className={stateClass(buttonVariants({ variant }), state)}
+              {...forced(forcedState(state))}
             >
               <Settings />
             </IconButton>
@@ -193,7 +194,7 @@ function InputSection() {
         <Field label="Empty">{({ id }) => <Input id={id} placeholder="Search layers" />}</Field>
         <Field label="Filled">{({ id }) => <Input id={id} defaultValue="Forest cover" />}</Field>
         <Field label="Focus">
-          {({ id }) => <Input id={id} defaultValue="Focused" className={forceState(inputClass, 'focus-visible')} />}
+          {({ id }) => <Input id={id} defaultValue="Focused" {...forced('focus-visible')} />}
         </Field>
         <Field label="Disabled">{({ id }) => <Input id={id} disabled defaultValue="Read only" />}</Field>
         <Field label="Invalid" hint="Enter a number">
@@ -305,11 +306,11 @@ function SelectSection() {
 }
 
 function CheckboxSection() {
-  const samples: { label: string; props: React.ComponentProps<typeof Checkbox> }[] = [
+  const samples: { label: string; props: React.ComponentProps<typeof Checkbox> & ForcedStateProps }[] = [
     { label: 'Unchecked', props: {} },
     { label: 'Checked', props: { defaultChecked: true } },
     { label: 'Mixed', props: { checked: 'indeterminate' } },
-    { label: 'Focus', props: { className: forceState(checkboxClass, 'focus-visible') } },
+    { label: 'Focus', props: forced('focus-visible') },
     { label: 'Disabled', props: { disabled: true } },
     { label: 'Disabled checked', props: { disabled: true, defaultChecked: true } },
     { label: 'Invalid', props: { 'aria-invalid': true } },
@@ -340,10 +341,10 @@ function LabelledControl({ label, children }: { label: string; children: (id: st
 }
 
 function SwitchSection() {
-  const samples: { label: string; props: React.ComponentProps<typeof Switch> }[] = [
+  const samples: { label: string; props: React.ComponentProps<typeof Switch> & ForcedStateProps }[] = [
     { label: 'Off', props: {} },
     { label: 'On', props: { defaultChecked: true } },
-    { label: 'Focus', props: { className: forceState(switchClass, 'focus-visible') } },
+    { label: 'Focus', props: forced('focus-visible') },
     { label: 'Disabled off', props: { disabled: true } },
     { label: 'Disabled on', props: { disabled: true, defaultChecked: true } },
   ];
@@ -402,8 +403,8 @@ function TabsSection() {
       <Row label="Hover, focus (static)">
         <Specimen>
           <div className="inline-flex h-9 items-center rounded-lg bg-muted p-0.75 text-muted-foreground">
-            <span className={cn(tabsTriggerClass, forceState(tabsTriggerClass, 'hover'))}>Hover</span>
-            <span className={cn(tabsTriggerClass, forceState(tabsTriggerClass, 'focus-visible'))}>Focus</span>
+            <span className={tabsTriggerClass} {...forced('hover')}>Hover</span>
+            <span className={tabsTriggerClass} {...forced('focus-visible')}>Focus</span>
           </div>
         </Specimen>
       </Row>

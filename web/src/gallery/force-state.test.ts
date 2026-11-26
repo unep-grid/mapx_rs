@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { buttonVariants } from '@/components/ui/button';
-import { focusRing } from '@/lib/focus';
-import { cn } from '@/lib/utils';
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
-import { forceState } from './force-state';
+import { forced } from './force-state';
 
-describe('forceState', () => {
-  it('keeps only the utilities of one state, unprefixed', () => {
-    expect(forceState('bg-primary hover:bg-primary-hover active:bg-primary-active', 'hover')).toBe('bg-primary-hover');
-    expect(forceState(focusRing, 'focus-visible')).toBe('outline-2 outline-offset-2 outline-ring');
-    expect(forceState('bg-primary', 'active')).toBe('');
+describe('forced states', () => {
+  it('marks an element with the state to draw', () => {
+    expect(forced('hover')).toEqual({ 'data-force-state': 'hover' });
+    expect(forced(undefined)).toEqual({});
   });
 
-  it('overrides the resting fill when merged after the component classes', () => {
-    const base = buttonVariants({ variant: 'default' });
-    const hovered = cn(base, forceState(base, 'hover')).split(' ');
-    expect(hovered).toContain('bg-primary-hover');
-    expect(hovered).not.toContain('bg-primary');
+  it.each(['hover', 'active', 'focus-visible'])('index.css extends the %s variant to data-force-state', (state) => {
+    const css = readFileSync(path.resolve(import.meta.dirname, '../index.css'), 'utf8');
+    const start = css.indexOf(`@custom-variant ${state} `);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const end = css.indexOf('@custom-variant', start + 1);
+    const rule = css.slice(start, end < 0 ? undefined : end);
+    expect(rule).toContain(`&:where([data-force-state~='${state}'])`);
+    expect(rule).toContain(`&:${state}`);
   });
 });
