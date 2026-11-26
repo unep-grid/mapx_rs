@@ -1,234 +1,244 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Core entities: truncate and reload in one transaction, then verify.
+//! Core entities: truncate and reload in one transaction.
 //!
 //! Legacy rows are read from the typed foreign tables of the `legacy`
-//! schema, normalised in Rust (`crate::normalise`) and written with typed
-//! queries. The normalised rows are kept to compare them with what the
-//! target returns after commit (counts and SHA-256 digests).
+//! schema, normalised in Rust (`crate::normalise`) and written in batches
+//! (`UNNEST` arrays). Nothing is kept in memory after a table is written,
+//! except the accepted exclusions: legacy keys deliberately left out or
+//! changed (dangling reference, merged account, quarantined version...),
+//! which the reconciliation (`crate::reconcile`) uses to explain
+//! differences between the legacy database and the target.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use serde::Serialize;
 use serde_json::Value;
 use sqlx::{PgPool, Postgres, Transaction};
 use time::{OffsetDateTime, PrimitiveDateTime};
 
 use crate::normalise::{self, Access};
-use crate::report::{Check, Entity, Report, digest};
+use crate::report::Report;
 use crate::{Error, Step};
 
 type Tx = Transaction<'static, Postgres>;
 type Ts = Option<OffsetDateTime>;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct UserRow {
-    id: i64,
-    email: String,
-    is_validated: bool,
-    validated_at: Ts,
-    is_hidden: bool,
-    hidden_at: Ts,
-    last_visit_at: Ts,
-    language: Option<String>,
-    preferences: Value,
-}
+/// Rows per batch insert.
+const BATCH: usize = 500;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[allow(clippy::struct_excessive_bools)] // mirrors the table columns
-struct ProjectRow {
-    id: String,
-    legacy_short_id: Option<String>,
-    alias: Option<String>,
-    title: Value,
-    description: Value,
-    is_active: bool,
-    is_public: bool,
-    allow_join: bool,
-    creator_id: Option<i64>,
-    created_at: Ts,
-    modified_at: Ts,
-    map_position: Option<Value>,
-    map_projection: Option<Value>,
-    map_boundary_type: String,
-    countries: Vec<String>,
-    topics: Vec<String>,
-    states_views: Value,
-    theme_ref: Option<String>,
-    logo: Option<String>,
-    org_name: Option<String>,
-    org_contact_name: Option<String>,
-    org_contact_email: Option<String>,
-    terms_of_use: Option<String>,
-    featured_rank: Option<i32>,
-    is_legacy: bool,
-}
+/// Accepted exclusions: (check, key) -> reason.
+pub(crate) type Exclusions = BTreeMap<(&'static str, String), &'static str>;
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-struct MemberRow {
-    project_id: String,
-    user_id: i64,
-    role: String,
-}
+const DANGLING_USER: &str = "dangling user reference";
+const DANGLING_PROJECT: &str = "dangling project reference";
+const DANGLING_VIEW: &str = "dangling view reference";
+const MERGED: &str = "merged email collision";
+const REMAPPED: &str = "user remapped after email merge";
+const MISSING_EMAIL: &str = "missing email";
+const UNSUPPORTED_TYPE: &str = "unsupported type (quarantined)";
+const INVALID_PROJECT: &str = "project without boundary type";
+const I18N_DROPPED: &str = "non-string i18n value dropped";
+const INVALID_THEME: &str = "theme without colors object";
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-struct ContactRow {
-    project_id: String,
-    user_id: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[allow(clippy::struct_excessive_bools)] // mirrors the table columns
-struct ThemeRow {
-    id: String,
-    project_id: Option<String>,
-    creator_id: Option<i64>,
-    last_editor_id: Option<i64>,
-    modified_at: Ts,
-    label: Value,
-    description: Value,
-    colors: Value,
-    is_dark: bool,
-    has_tree: bool,
-    has_water: bool,
-}
-
-/// A source or a view: stable id and type.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+/// A source or a view: stable id and current type.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct ItemRow {
     pub(crate) id: String,
     pub(crate) kind: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct SourceVersionRow {
-    id: i64,
-    source_id: String,
-    project_id: Option<String>,
-    editor_id: Option<i64>,
-    modified_at: Ts,
-    readers: Vec<String>,
-    editor_groups: Vec<String>,
-    services: Vec<String>,
-    is_validated: bool,
-    is_global: bool,
-    data: Value,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct ViewVersionRow {
-    id: i64,
-    view_id: String,
-    project_id: Option<String>,
-    editor_id: Option<i64>,
-    modified_at: Ts,
-    readers: Vec<String>,
-    editor_groups: Vec<String>,
-    data: Value,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-struct EditorRow {
-    version_id: i64,
-    user_id: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-struct ExternalViewRow {
-    project_id: String,
-    view_id: String,
-    position: i32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-struct TranslationRow {
-    id: String,
-    language: String,
-    value: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-struct CountryRow {
-    gid: i64,
-    iso3: Option<String>,
-    name: Option<String>,
-    status: Option<String>,
-    disp_area: Option<String>,
-    m49_region_code: Option<String>,
-    m49_subregion_code: Option<String>,
-    m49_intermediate_region_code: Option<String>,
-    geom_md5: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-struct GemetRow {
-    id: i64,
-    concept: Option<i32>,
-    concept_id: Option<i32>,
-    language: Option<String>,
-    label: Option<String>,
-    definition: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct ConfigRow {
-    key: String,
-    data: Value,
-    modified_at: Ts,
-}
-
-/// Normalised legacy content, as written to the target.
+/// What the load leaves for the layer copy and the reconciliation.
 #[derive(Debug, Default)]
 pub(crate) struct Loaded {
-    users: Vec<UserRow>,
-    projects: Vec<ProjectRow>,
-    members: Vec<MemberRow>,
-    contacts: Vec<ContactRow>,
-    themes: Vec<ThemeRow>,
+    /// Sources with a supported current version.
     pub(crate) sources: Vec<ItemRow>,
-    source_versions: Vec<SourceVersionRow>,
-    source_editors: Vec<EditorRow>,
-    views: Vec<ItemRow>,
-    view_versions: Vec<ViewVersionRow>,
-    view_editors: Vec<EditorRow>,
-    external_views: Vec<ExternalViewRow>,
-    translations: Vec<TranslationRow>,
-    countries: Vec<CountryRow>,
-    gemet: Vec<GemetRow>,
-    config: Vec<ConfigRow>,
-    /// Legacy rows left out, per target table.
-    skipped: BTreeMap<&'static str, usize>,
+    /// Every legacy source id, whatever its versions.
+    pub(crate) legacy_source_ids: HashSet<String>,
+    /// Accepted exclusions.
+    pub(crate) exclusions: Exclusions,
+}
+
+/// How a legacy user reference resolves in the target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UserRef {
+    /// Same id.
+    Kept(i64),
+    /// Merged account: points at the kept account.
+    Remapped(i64),
+    /// No such user.
+    Dangling,
+}
+
+/// Users present in the target and the merge map of email collisions.
+#[derive(Debug, Default)]
+pub(crate) struct Users {
+    ids: HashSet<i64>,
+    remap: HashMap<i64, i64>,
+}
+
+impl Users {
+    pub(crate) fn resolve(&self, id: i64) -> UserRef {
+        if let Some(kept) = self.remap.get(&id) {
+            UserRef::Remapped(*kept)
+        } else if self.ids.contains(&id) {
+            UserRef::Kept(id)
+        } else {
+            UserRef::Dangling
+        }
+    }
+}
+
+struct Ctx<'a> {
+    report: &'a mut Report,
+    loaded: Loaded,
+    users: Users,
+    projects: HashSet<String>,
+}
+
+impl Ctx<'_> {
+    fn exclude(&mut self, chk: &'static str, key: String, reason: &'static str) {
+        self.loaded.exclusions.insert((chk, key), reason);
+    }
+
+    /// Resolve a single-valued user reference of the row keyed `key` in
+    /// check `chk` (the whole payload differs when it changes).
+    fn user_column(&mut self, id: Option<i32>, chk: &'static str, key: &str) -> Option<i64> {
+        match self.users.resolve(i64::from(id?)) {
+            UserRef::Kept(id) => Some(id),
+            UserRef::Remapped(id) => {
+                self.report.issue("users.references_remapped", 1);
+                self.exclude(chk, key.to_owned(), REMAPPED);
+                Some(id)
+            }
+            UserRef::Dangling => {
+                self.report.issue("users.references_dangling", 1);
+                self.exclude(chk, key.to_owned(), DANGLING_USER);
+                None
+            }
+        }
+    }
+
+    /// Resolve a user that is part of a key `<prefix>|<id>` in check `chk`.
+    fn user_key(&mut self, id: i64, chk: &'static str, prefix: &str) -> Option<i64> {
+        match self.users.resolve(id) {
+            UserRef::Kept(id) => Some(id),
+            UserRef::Remapped(kept) => {
+                self.report.issue("users.references_remapped", 1);
+                self.exclude(chk, format!("{prefix}|{id}"), REMAPPED);
+                self.exclude(chk, format!("{prefix}|{kept}"), REMAPPED);
+                Some(kept)
+            }
+            UserRef::Dangling => {
+                self.report.issue("users.references_dangling", 1);
+                self.exclude(chk, format!("{prefix}|{id}"), DANGLING_USER);
+                None
+            }
+        }
+    }
+
+    fn project(&mut self, id: Option<String>, chk: &'static str, key: &str) -> Option<String> {
+        let id = id?;
+        if self.projects.contains(&id) {
+            Some(id)
+        } else {
+            self.report.issue("projects.references_dangling", 1);
+            self.exclude(chk, key.to_owned(), DANGLING_PROJECT);
+            None
+        }
+    }
 }
 
 fn utc(ts: Option<PrimitiveDateTime>) -> Ts {
     ts.map(PrimitiveDateTime::assume_utc)
 }
 
-fn count(n: usize) -> i64 {
-    i64::try_from(n).unwrap_or(i64::MAX)
+fn blank(s: &str) -> bool {
+    s.trim_matches(' ').is_empty()
+}
+
+/// Email collisions under the target's citext semantics, before any write.
+///
+/// # Errors
+/// Refuses when collisions exist and merging is not allowed.
+async fn preflight_emails(
+    target: &PgPool,
+    merge: bool,
+    users: &mut Users,
+    report: &mut Report,
+) -> Result<(), Error> {
+    let r = sqlx::query!(
+        r#"select count(*) as "groups!", coalesce(sum(n - 1), 0)::bigint as "extra!"
+           from (select count(*) as n from legacy.mx_users
+                 where id is not null and nullif(btrim(email), '') is not null
+                 group by email::citext having count(*) > 1) d"#
+    )
+    .fetch_one(target)
+    .await
+    .step("preflight email collisions")?;
+    report.issue(
+        "users.email_collision_groups",
+        usize::try_from(r.groups).unwrap_or(0),
+    );
+    if r.extra == 0 {
+        return Ok(());
+    }
+    if !merge {
+        return Err(Error::Refused(format!(
+            "{} email collision groups ({} accounts) under case-insensitive emails; \
+             rerun with --merge-email-collisions to keep the lowest id of each group",
+            r.groups, r.extra
+        )));
+    }
+    let rows = sqlx::query!(
+        r#"select id as "id!", keep as "keep!" from (
+             select id, min(id) over (partition by email::citext) as keep
+             from legacy.mx_users
+             where id is not null and nullif(btrim(email), '') is not null) x
+           where id <> keep"#
+    )
+    .fetch_all(target)
+    .await
+    .step("plan email merges")?;
+    for r in rows {
+        users.remap.insert(i64::from(r.id), i64::from(r.keep));
+    }
+    Ok(())
 }
 
 /// Truncate the core tables and reload them from the legacy database.
-pub(crate) async fn load(target: &PgPool, report: &mut Report) -> Result<Loaded, Error> {
+pub(crate) async fn load(
+    target: &PgPool,
+    merge_emails: bool,
+    report: &mut Report,
+) -> Result<Loaded, Error> {
+    let mut users = Users::default();
+    preflight_emails(target, merge_emails, &mut users, report).await?;
+
     let mut tx = target.begin().await.step("begin core transaction")?;
     sqlx::query!(
         "truncate users, projects, project_members, project_contacts, themes, \
-         sources, source_versions, source_version_editors, views, view_versions, \
-         view_version_editors, project_external_views, translations, countries, \
-         gemet_terms, config restart identity"
+         sources, source_versions, source_version_editors, source_version_readers, \
+         views, view_versions, view_version_editors, view_version_readers, \
+         project_external_views, translations, countries, gemet_terms, config, \
+         importer.quarantine restart identity"
     )
     .execute(&mut *tx)
     .await
     .step("truncate core tables")?;
 
-    let mut loaded = Loaded::default();
-    users(&mut tx, &mut loaded, report).await?;
-    projects(&mut tx, &mut loaded, report).await?;
-    themes(&mut tx, &mut loaded, report).await?;
-    sources(&mut tx, &mut loaded, report).await?;
-    views(&mut tx, &mut loaded, report).await?;
-    external_views(&mut tx, &mut loaded, report).await?;
-    reference_tables(&mut tx, &mut loaded).await?;
-    skipped_tables(&mut tx, report).await?;
+    let mut ctx = Ctx {
+        report,
+        loaded: Loaded::default(),
+        users,
+        projects: HashSet::new(),
+    };
+    load_users(&mut tx, &mut ctx).await?;
+    let views_external = load_projects(&mut tx, &mut ctx).await?;
+    load_themes(&mut tx, &mut ctx).await?;
+    load_sources(&mut tx, &mut ctx).await?;
+    let views = load_views(&mut tx, &mut ctx).await?;
+    load_external_views(&mut tx, &mut ctx, views_external, &views).await?;
+    reference_tables(&mut tx).await?;
+    skipped_tables(&mut tx, ctx.report).await?;
 
     // Identity sequences continue after the imported ids.
     sqlx::query!(
@@ -244,10 +254,10 @@ pub(crate) async fn load(target: &PgPool, report: &mut Report) -> Result<Loaded,
     .step("reset identity sequences")?;
 
     tx.commit().await.step("commit core transaction")?;
-    Ok(loaded)
+    Ok(ctx.loaded)
 }
 
-async fn users(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result<(), Error> {
+async fn load_users(tx: &mut Tx, ctx: &mut Ctx<'_>) -> Result<(), Error> {
     let rows = sqlx::query!(
         "select id, email, validated, hidden, date_validated, date_hidden, \
          date_last_visit, data from legacy.mx_users order by id"
@@ -255,54 +265,69 @@ async fn users(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result<
     .fetch_all(&mut **tx)
     .await
     .step("read legacy users")?;
-    let mut seen = HashSet::new();
+    let mut id = Vec::new();
+    let mut email = Vec::new();
+    let mut validated = Vec::new();
+    let mut validated_at = Vec::new();
+    let mut hidden = Vec::new();
+    let mut hidden_at = Vec::new();
+    let mut last_visit = Vec::new();
+    let mut language = Vec::new();
+    let mut preferences = Vec::new();
     for r in rows {
-        let (Some(id), Some(email)) = (r.id, r.email.filter(|e| !e.trim().is_empty())) else {
-            *loaded.skipped.entry("users").or_default() += 1;
+        let Some(uid) = r.id.map(i64::from) else {
+            ctx.report.issue("users.missing_id", 1);
             continue;
         };
-        if !seen.insert(email.to_lowercase()) {
-            *loaded.skipped.entry("users").or_default() += 1;
-            report.issue("users.duplicate_email", 1);
+        let Some(mail) = r.email.filter(|e| !blank(e)) else {
+            ctx.exclude("users", uid.to_string(), MISSING_EMAIL);
+            continue;
+        };
+        if ctx.users.remap.contains_key(&uid) {
+            ctx.report.issue("users.merged", 1);
+            ctx.exclude("users", uid.to_string(), MERGED);
             continue;
         }
         let user = r.data.as_ref().and_then(|d| d.get("user"));
-        let preferences = user
+        let prefs = user
             .and_then(|u| u.get("preferences"))
             .filter(|p| p.is_object())
             .cloned()
             .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
-        let language = preferences
-            .get("language")
-            .or_else(|| user.and_then(|u| u.pointer("/cache/last_language")))
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        loaded.users.push(UserRow {
-            id: i64::from(id),
-            email,
-            is_validated: r.validated.unwrap_or(false),
-            validated_at: utc(r.date_validated),
-            is_hidden: r.hidden.unwrap_or(false),
-            hidden_at: utc(r.date_hidden),
-            last_visit_at: utc(r.date_last_visit),
-            language,
-            preferences,
-        });
+        language.push(
+            prefs
+                .get("language")
+                .or_else(|| user.and_then(|u| u.pointer("/cache/last_language")))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        );
+        ctx.users.ids.insert(uid);
+        id.push(uid);
+        email.push(mail);
+        validated.push(r.validated.unwrap_or(false));
+        validated_at.push(utc(r.date_validated));
+        hidden.push(r.hidden.unwrap_or(false));
+        hidden_at.push(utc(r.date_hidden));
+        last_visit.push(utc(r.date_last_visit));
+        preferences.push(prefs);
     }
-    for u in &loaded.users {
+    for start in (0..id.len()).step_by(BATCH) {
+        let end = (start + BATCH).min(id.len());
         sqlx::query!(
             "insert into users (id, email, is_validated, validated_at, is_hidden, \
              hidden_at, last_visit_at, language, preferences) \
-             values ($1, $2::text, $3, $4, $5, $6, $7, $8, $9)",
-            u.id,
-            u.email,
-            u.is_validated,
-            u.validated_at,
-            u.is_hidden,
-            u.hidden_at,
-            u.last_visit_at,
-            u.language,
-            u.preferences,
+             select * from unnest($1::bigint[], $2::text[], $3::bool[], \
+               $4::timestamptz[], $5::bool[], $6::timestamptz[], $7::timestamptz[], \
+               $8::text[], $9::jsonb[])",
+            &id[start..end],
+            &email[start..end],
+            &validated[start..end],
+            &validated_at[start..end] as &[Ts],
+            &hidden[start..end],
+            &hidden_at[start..end] as &[Ts],
+            &last_visit[start..end] as &[Ts],
+            &language[start..end] as &[Option<String>],
+            &preferences[start..end],
         )
         .execute(&mut **tx)
         .await
@@ -311,178 +336,245 @@ async fn users(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result<
     Ok(())
 }
 
-fn user_set(loaded: &Loaded) -> HashSet<i64> {
-    loaded.users.iter().map(|u| u.id).collect()
+/// Collected project columns for one batch insert.
+#[derive(Default)]
+struct ProjectCols {
+    id: Vec<String>,
+    short_id: Vec<Option<String>>,
+    alias: Vec<Option<String>>,
+    title: Vec<Value>,
+    description: Vec<Value>,
+    active: Vec<bool>,
+    public: Vec<bool>,
+    allow_join: Vec<bool>,
+    creator: Vec<Option<i64>>,
+    created: Vec<Ts>,
+    modified: Vec<Ts>,
+    map_position: Vec<Option<Value>>,
+    map_projection: Vec<Option<Value>>,
+    boundary: Vec<String>,
+    countries: Vec<Value>,
+    topics: Vec<Value>,
+    states_views: Vec<Value>,
+    theme_ref: Vec<Option<String>>,
+    logo: Vec<Option<String>>,
+    org_name: Vec<Option<String>>,
+    org_contact_name: Vec<Option<String>>,
+    org_contact_email: Vec<Option<String>>,
+    terms: Vec<Option<String>>,
+    rank: Vec<Option<i32>>,
+    legacy: Vec<bool>,
 }
 
-/// Keep a legacy user reference if the user exists, else count it.
-fn user_fk(
-    id: Option<i32>,
-    users: &HashSet<i64>,
-    report: &mut Report,
-    key: &'static str,
-) -> Option<i64> {
-    let id = i64::from(id?);
-    if users.contains(&id) {
-        Some(id)
-    } else {
-        report.issue(key, 1);
-        None
+/// Accept every key of a project that cannot be imported.
+fn exclude_project(ctx: &mut Ctx<'_>, id: &str, m: &normalise::Members, views: Option<&Value>) {
+    for chk in ["projects", "projects.creator"] {
+        ctx.exclude(chk, id.to_owned(), INVALID_PROJECT);
+    }
+    for (uid, _) in &m.members {
+        ctx.exclude("project_members", format!("{id}|{uid}"), INVALID_PROJECT);
+    }
+    for uid in &m.contacts {
+        ctx.exclude("project_contacts", format!("{id}|{uid}"), INVALID_PROJECT);
+    }
+    for v in normalise::string_list(views).0 {
+        ctx.exclude(
+            "project_external_views",
+            format!("{id}|{v}"),
+            INVALID_PROJECT,
+        );
     }
 }
 
-async fn projects(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result<(), Error> {
+/// Load projects, memberships and contacts; return the external view lists.
+async fn load_projects(
+    tx: &mut Tx,
+    ctx: &mut Ctx<'_>,
+) -> Result<Vec<(String, Option<Value>)>, Error> {
     let rows = sqlx::query!(
         "select pid, id, id_old, title, description, active, public, admins, members, \
          publishers, map_position, countries, creator, date_created, date_modified, \
          alias, allow_join, contacts, states_views, map_projection, theme, logo, \
          org_name, org_contact_name, org_contact_email, terms_of_use, \
-         map_boundary_type, themes, featured_rank, legacy \
+         map_boundary_type, themes, featured_rank, legacy, views_external \
          from legacy.mx_projects order by pid"
     )
     .fetch_all(&mut **tx)
     .await
     .step("read legacy projects")?;
-    let users = user_set(loaded);
-    let mut seen = HashSet::new();
+    let mut c = ProjectCols::default();
+    let mut members: BTreeMap<(String, i64), normalise::ProjectRole> = BTreeMap::new();
+    let mut contacts: Vec<(String, i64)> = Vec::new();
+    let mut external = Vec::new();
     for r in rows {
-        let (Some(id), Some(map_boundary_type)) = (r.id, r.map_boundary_type) else {
-            *loaded.skipped.entry("projects").or_default() += 1;
+        let Some(id) = r.id else {
+            ctx.report.issue("projects.missing_id", 1);
             continue;
         };
-        if !seen.insert(id.clone()) {
-            *loaded.skipped.entry("projects").or_default() += 1;
+        if ctx.projects.contains(&id) {
+            ctx.report.issue("projects.duplicate_id", 1);
             continue;
         }
-        let (title, d1) = normalise::i18n(r.title.as_ref());
-        let (description, d2) = normalise::i18n(r.description.as_ref());
-        report.issue("projects.i18n_dropped", d1 + d2);
-        let (countries, bad) = normalise::string_list(r.countries.as_ref());
-        report.issue("projects.countries_invalid", bad);
-        let states_views = match r.states_views {
-            Some(v @ Value::Array(_)) => v,
-            None | Some(Value::Null) => Value::Array(Vec::new()),
-            Some(_) => {
-                report.issue("projects.states_views_invalid", 1);
-                Value::Array(Vec::new())
-            }
-        };
         let m = normalise::project_members(
             r.admins.as_ref(),
             r.publishers.as_ref(),
             r.members.as_ref(),
             r.contacts.as_ref(),
         );
-        report.issue("project_members.invalid", m.invalid);
-        for (user_id, role) in m.members {
-            if users.contains(&user_id) {
-                loaded.members.push(MemberRow {
-                    project_id: id.clone(),
-                    user_id,
-                    role: role.as_str().to_owned(),
-                });
-            } else {
-                report.issue("project_members.user_dangling", 1);
+        let Some(boundary) = r.map_boundary_type else {
+            exclude_project(ctx, &id, &m, r.views_external.as_ref());
+            continue;
+        };
+        ctx.projects.insert(id.clone());
+        let (title, d1) = normalise::i18n(r.title.as_ref());
+        let (description, d2) = normalise::i18n(r.description.as_ref());
+        if d1 + d2 > 0 {
+            ctx.report.issue("projects.i18n_dropped", d1 + d2);
+            ctx.exclude("projects", id.clone(), I18N_DROPPED);
+        }
+        let (countries, bad) = normalise::string_list(r.countries.as_ref());
+        ctx.report.issue("projects.countries_invalid", bad);
+        let states_views = match r.states_views {
+            Some(v @ Value::Array(_)) => v,
+            None | Some(Value::Null) => Value::Array(Vec::new()),
+            Some(_) => {
+                ctx.report.issue("projects.states_views_invalid", 1);
+                Value::Array(Vec::new())
+            }
+        };
+        ctx.report.issue("project_members.invalid", m.invalid);
+        for (uid, role) in m.members {
+            if let Some(user) = ctx.user_key(uid, "project_members", &id) {
+                let e = members.entry((id.clone(), user)).or_insert(role);
+                *e = (*e).max(role);
             }
         }
-        for user_id in m.contacts {
-            if users.contains(&user_id) {
-                loaded.contacts.push(ContactRow {
-                    project_id: id.clone(),
-                    user_id,
-                });
-            } else {
-                report.issue("project_contacts.user_dangling", 1);
+        for uid in m.contacts {
+            if let Some(user) = ctx.user_key(uid, "project_contacts", &id) {
+                contacts.push((id.clone(), user));
             }
         }
-        loaded.projects.push(ProjectRow {
-            creator_id: user_fk(r.creator, &users, report, "projects.creator_dangling"),
-            id,
-            legacy_short_id: r.id_old,
-            alias: r.alias,
-            title,
-            description,
-            is_active: r.active.unwrap_or(true),
-            is_public: r.public.unwrap_or(false),
-            allow_join: r.allow_join.unwrap_or(false),
-            created_at: r.date_created,
-            modified_at: r.date_modified,
-            map_position: r.map_position.filter(|v| !v.is_null()),
-            map_projection: r.map_projection.filter(|v| !v.is_null()),
-            map_boundary_type,
-            countries,
-            topics: r.themes.unwrap_or_default(),
-            states_views,
-            theme_ref: r.theme,
-            logo: r.logo,
-            org_name: r.org_name,
-            org_contact_name: r.org_contact_name,
-            org_contact_email: r.org_contact_email,
-            terms_of_use: r.terms_of_use,
-            featured_rank: r.featured_rank,
-            is_legacy: r.legacy.unwrap_or(false),
-        });
+        external.push((id.clone(), r.views_external));
+        c.creator
+            .push(ctx.user_column(r.creator, "projects.creator", &id));
+        c.id.push(id);
+        c.short_id.push(r.id_old);
+        c.alias.push(r.alias);
+        c.title.push(title);
+        c.description.push(description);
+        c.active.push(r.active.unwrap_or(true));
+        c.public.push(r.public.unwrap_or(false));
+        c.allow_join.push(r.allow_join.unwrap_or(false));
+        c.created.push(r.date_created);
+        c.modified.push(r.date_modified);
+        c.map_position.push(r.map_position.filter(|v| !v.is_null()));
+        c.map_projection
+            .push(r.map_projection.filter(|v| !v.is_null()));
+        c.boundary.push(boundary);
+        c.countries.push(Value::from(countries));
+        c.topics.push(Value::from(r.themes.unwrap_or_default()));
+        c.states_views.push(states_views);
+        c.theme_ref.push(r.theme);
+        c.logo.push(r.logo);
+        c.org_name.push(r.org_name);
+        c.org_contact_name.push(r.org_contact_name);
+        c.org_contact_email.push(r.org_contact_email);
+        c.terms.push(r.terms_of_use);
+        c.rank.push(r.featured_rank);
+        c.legacy.push(r.legacy.unwrap_or(false));
     }
-    insert_projects(tx, loaded).await
+    insert_projects(tx, &c).await?;
+    contacts.sort();
+    contacts.dedup();
+    insert_memberships(tx, members, contacts).await?;
+    Ok(external)
 }
 
-async fn insert_projects(tx: &mut Tx, loaded: &Loaded) -> Result<(), Error> {
-    for p in &loaded.projects {
-        sqlx::query!(
-            "insert into projects (id, legacy_short_id, alias, title, description, \
-             is_active, is_public, allow_join, creator_id, created_at, modified_at, \
-             map_position, map_projection, map_boundary_type, countries, topics, \
-             states_views, theme_ref, logo, org_name, org_contact_name, \
-             org_contact_email, terms_of_use, featured_rank, is_legacy) \
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, \
-             $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)",
-            p.id,
-            p.legacy_short_id,
-            p.alias,
-            p.title,
-            p.description,
-            p.is_active,
-            p.is_public,
-            p.allow_join,
-            p.creator_id,
-            p.created_at,
-            p.modified_at,
-            p.map_position,
-            p.map_projection,
-            p.map_boundary_type,
-            &p.countries,
-            &p.topics,
-            p.states_views,
-            p.theme_ref,
-            p.logo,
-            p.org_name,
-            p.org_contact_name,
-            p.org_contact_email,
-            p.terms_of_use,
-            p.featured_rank,
-            p.is_legacy,
-        )
-        .execute(&mut **tx)
-        .await
-        .step("insert projects")?;
-    }
-    for m in &loaded.members {
+async fn insert_projects(tx: &mut Tx, c: &ProjectCols) -> Result<(), Error> {
+    // Projects are few (tens); one batch is enough.
+    sqlx::query!(
+        "insert into projects (id, legacy_short_id, alias, title, description, \
+         is_active, is_public, allow_join, creator_id, created_at, modified_at, \
+         map_position, map_projection, map_boundary_type, countries, topics, \
+         states_views, theme_ref, logo, org_name, org_contact_name, \
+         org_contact_email, terms_of_use, featured_rank, is_legacy) \
+         select id, short_id, alias, title, description, active, public, allow_join, \
+           creator, created, modified, map_position, map_projection, boundary, \
+           array(select jsonb_array_elements_text(countries)), \
+           array(select jsonb_array_elements_text(topics)), \
+           states_views, theme_ref, logo, org_name, org_contact_name, \
+           org_contact_email, terms, rank, legacy \
+         from unnest($1::text[], $2::text[], $3::text[], $4::jsonb[], $5::jsonb[], \
+           $6::bool[], $7::bool[], $8::bool[], $9::bigint[], $10::timestamptz[], \
+           $11::timestamptz[], $12::jsonb[], $13::jsonb[], $14::text[], $15::jsonb[], \
+           $16::jsonb[], $17::jsonb[], $18::text[], $19::text[], $20::text[], \
+           $21::text[], $22::text[], $23::text[], $24::int[], $25::bool[]) \
+         as x (id, short_id, alias, title, description, active, public, allow_join, \
+           creator, created, modified, map_position, map_projection, boundary, \
+           countries, topics, states_views, theme_ref, logo, org_name, \
+           org_contact_name, org_contact_email, terms, rank, legacy)",
+        &c.id,
+        &c.short_id as &[Option<String>],
+        &c.alias as &[Option<String>],
+        &c.title,
+        &c.description,
+        &c.active,
+        &c.public,
+        &c.allow_join,
+        &c.creator as &[Option<i64>],
+        &c.created as &[Ts],
+        &c.modified as &[Ts],
+        &c.map_position as &[Option<Value>],
+        &c.map_projection as &[Option<Value>],
+        &c.boundary,
+        &c.countries,
+        &c.topics,
+        &c.states_views,
+        &c.theme_ref as &[Option<String>],
+        &c.logo as &[Option<String>],
+        &c.org_name as &[Option<String>],
+        &c.org_contact_name as &[Option<String>],
+        &c.org_contact_email as &[Option<String>],
+        &c.terms as &[Option<String>],
+        &c.rank as &[Option<i32>],
+        &c.legacy,
+    )
+    .execute(&mut **tx)
+    .await
+    .step("insert projects")?;
+    Ok(())
+}
+
+async fn insert_memberships(
+    tx: &mut Tx,
+    members: BTreeMap<(String, i64), normalise::ProjectRole>,
+    contacts: Vec<(String, i64)>,
+) -> Result<(), Error> {
+    let members: Vec<_> = members.into_iter().collect();
+    for chunk in members.chunks(BATCH) {
+        let project: Vec<String> = chunk.iter().map(|((p, _), _)| p.clone()).collect();
+        let user: Vec<i64> = chunk.iter().map(|((_, u), _)| *u).collect();
+        let role: Vec<String> = chunk.iter().map(|(_, r)| r.as_str().to_owned()).collect();
         sqlx::query!(
             "insert into project_members (project_id, user_id, role) \
-             values ($1, $2, ($3::text)::project_role)",
-            m.project_id,
-            m.user_id,
-            m.role,
+             select p, u, r::project_role from unnest($1::text[], $2::bigint[], $3::text[]) \
+             as x (p, u, r)",
+            &project,
+            &user,
+            &role,
         )
         .execute(&mut **tx)
         .await
         .step("insert project members")?;
     }
-    for c in &loaded.contacts {
+    for chunk in contacts.chunks(BATCH) {
+        let project: Vec<String> = chunk.iter().map(|(p, _)| p.clone()).collect();
+        let user: Vec<i64> = chunk.iter().map(|(_, u)| *u).collect();
         sqlx::query!(
-            "insert into project_contacts (project_id, user_id) values ($1, $2)",
-            c.project_id,
-            c.user_id,
+            "insert into project_contacts (project_id, user_id) \
+             select * from unnest($1::text[], $2::bigint[])",
+            &project,
+            &user,
         )
         .execute(&mut **tx)
         .await
@@ -491,26 +583,7 @@ async fn insert_projects(tx: &mut Tx, loaded: &Loaded) -> Result<(), Error> {
     Ok(())
 }
 
-fn project_fk(
-    id: Option<String>,
-    projects: &HashSet<String>,
-    report: &mut Report,
-    key: &'static str,
-) -> Option<String> {
-    let id = id?;
-    if projects.contains(&id) {
-        Some(id)
-    } else {
-        report.issue(key, 1);
-        None
-    }
-}
-
-fn project_set(loaded: &Loaded) -> HashSet<String> {
-    loaded.projects.iter().map(|p| p.id.clone()).collect()
-}
-
-async fn themes(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result<(), Error> {
+async fn load_themes(tx: &mut Tx, ctx: &mut Ctx<'_>) -> Result<(), Error> {
     let rows = sqlx::query!(
         "select id, id_project, creator, last_editor, date_modified, colors, dark, \
          tree, water, description, label from legacy.mx_themes order by pid"
@@ -518,51 +591,45 @@ async fn themes(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result
     .fetch_all(&mut **tx)
     .await
     .step("read legacy themes")?;
-    let users = user_set(loaded);
-    let projects = project_set(loaded);
     let mut seen = HashSet::new();
     for r in rows {
-        let (Some(id), Some(colors @ Value::Object(_))) = (r.id, r.colors) else {
-            *loaded.skipped.entry("themes").or_default() += 1;
+        let Some(id) = r.id else {
+            ctx.report.issue("themes.missing_id", 1);
+            continue;
+        };
+        let Some(colors @ Value::Object(_)) = r.colors else {
+            ctx.exclude("themes", id.clone(), INVALID_THEME);
+            ctx.exclude("themes.refs", id, INVALID_THEME);
             continue;
         };
         if !seen.insert(id.clone()) {
-            *loaded.skipped.entry("themes").or_default() += 1;
+            ctx.report.issue("themes.duplicate_id", 1);
             continue;
         }
         let (label, d1) = normalise::i18n(r.label.as_ref());
         let (description, d2) = normalise::i18n(r.description.as_ref());
-        report.issue("themes.i18n_dropped", d1 + d2);
-        loaded.themes.push(ThemeRow {
-            id,
-            project_id: project_fk(r.id_project, &projects, report, "themes.project_dangling"),
-            creator_id: user_fk(r.creator, &users, report, "themes.creator_dangling"),
-            last_editor_id: user_fk(r.last_editor, &users, report, "themes.last_editor_dangling"),
-            modified_at: r.date_modified,
-            label,
-            description,
-            colors,
-            is_dark: r.dark.unwrap_or(false),
-            has_tree: r.tree.unwrap_or(false),
-            has_water: r.water.unwrap_or(false),
-        });
-    }
-    for t in &loaded.themes {
+        if d1 + d2 > 0 {
+            ctx.report.issue("themes.i18n_dropped", d1 + d2);
+            ctx.exclude("themes", id.clone(), I18N_DROPPED);
+        }
+        let project = ctx.project(r.id_project, "themes.refs", &id);
+        let creator = ctx.user_column(r.creator, "themes.refs", &id);
+        let last_editor = ctx.user_column(r.last_editor, "themes.refs", &id);
         sqlx::query!(
             "insert into themes (id, project_id, creator_id, last_editor_id, modified_at, \
              label, description, colors, is_dark, has_tree, has_water) \
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-            t.id,
-            t.project_id,
-            t.creator_id,
-            t.last_editor_id,
-            t.modified_at,
-            t.label,
-            t.description,
-            t.colors,
-            t.is_dark,
-            t.has_tree,
-            t.has_water,
+            id,
+            project,
+            creator,
+            last_editor,
+            r.date_modified,
+            label,
+            description,
+            colors,
+            r.dark.unwrap_or(false),
+            r.tree.unwrap_or(false),
+            r.water.unwrap_or(false),
         )
         .execute(&mut **tx)
         .await
@@ -571,41 +638,258 @@ async fn themes(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result
     Ok(())
 }
 
-/// Stable items from versions: the type of the latest version (highest pid).
-fn items_from_versions(
-    versions: &[(i32, String, Option<String>)],
-    types: &[&str],
-) -> (Vec<ItemRow>, HashSet<String>) {
-    let mut latest: BTreeMap<&str, (i32, Option<&str>)> = BTreeMap::new();
+/// Current items: the type of the latest version whose type is supported.
+fn current_items(versions: &[(i32, String, Option<String>)], types: &[&str]) -> Vec<ItemRow> {
+    let mut latest: BTreeMap<&str, (i32, &str)> = BTreeMap::new();
     for (pid, id, kind) in versions {
-        let e = latest.entry(id).or_insert((*pid, kind.as_deref()));
+        let Some(kind) = kind.as_deref().filter(|k| types.contains(k)) else {
+            continue;
+        };
+        let e = latest.entry(id).or_insert((*pid, kind));
         if *pid >= e.0 {
-            *e = (*pid, kind.as_deref());
+            *e = (*pid, kind);
         }
     }
-    let mut items = Vec::new();
-    let mut invalid = HashSet::new();
-    for (id, (_, kind)) in latest {
-        match kind.filter(|k| types.contains(k)) {
-            Some(k) => items.push(ItemRow {
-                id: id.to_owned(),
-                kind: k.to_owned(),
-            }),
-            None => {
-                invalid.insert(id.to_owned());
-            }
-        }
+    latest
+        .into_iter()
+        .map(|(id, (_, kind))| ItemRow {
+            id: id.to_owned(),
+            kind: kind.to_owned(),
+        })
+        .collect()
+}
+
+/// One legacy version (source or view), normalised.
+struct Version {
+    pid: i64,
+    item: String,
+    kind: String,
+    project: Option<String>,
+    editor: Option<i64>,
+    modified: Ts,
+    readers: Vec<String>,
+    editor_groups: Vec<String>,
+    reader_users: Vec<i64>,
+    editor_users: Vec<i64>,
+    data: Value,
+}
+
+/// A legacy version row, before normalisation.
+struct RawVersion<'a> {
+    pid: i32,
+    item: String,
+    kind: Option<String>,
+    project: Option<String>,
+    editor: Option<i32>,
+    modified: Ts,
+    readers: Option<&'a Value>,
+    editors: Option<&'a Value>,
+    data: Value,
+}
+
+/// Grant keys of a version (same format as `importer.expected`).
+fn grant_keys(pid: i64, readers: &Access, editors: &Access) -> Vec<String> {
+    let mut keys = Vec::new();
+    for (mode, a) in [("r", readers), ("e", editors)] {
+        keys.extend(a.groups.iter().map(|g| format!("{pid}|{mode}|{g}")));
+        keys.extend(a.user_ids.iter().map(|u| format!("{pid}|{mode}u|{u}")));
     }
-    (items, invalid)
+    keys
 }
 
-fn access_split(value: Option<&Value>, report: &mut Report, key: &'static str) -> Access {
-    let a = normalise::access(value);
-    report.issue(key, a.invalid);
-    a
+/// Names of the checks and issues of sources or views.
+#[derive(Clone, Copy)]
+struct Family {
+    table: &'static str,
+    types: &'static [&'static str],
+    versions: &'static str,
+    refs: &'static str,
+    grants: &'static str,
+    quarantined: &'static str,
+    access_invalid: &'static str,
 }
 
-async fn sources(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result<(), Error> {
+const SOURCES: Family = Family {
+    table: "mx_sources",
+    types: &["vector", "external", "join", "tabular"],
+    versions: "source_versions",
+    refs: "source_versions.refs",
+    grants: "source_grants",
+    quarantined: "source_versions.quarantined",
+    access_invalid: "source_versions.access_invalid",
+};
+
+const VIEWS: Family = Family {
+    table: "mx_views",
+    types: &["vt", "rt", "sm", "cc"],
+    versions: "view_versions",
+    refs: "view_versions.refs",
+    grants: "view_grants",
+    quarantined: "view_versions.quarantined",
+    access_invalid: "view_versions.access_invalid",
+};
+
+/// Normalise one legacy version, or quarantine it (`None`).
+fn version(ctx: &mut Ctx<'_>, family: Family, raw: RawVersion<'_>) -> Option<Version> {
+    let pid = i64::from(raw.pid);
+    let key = raw.pid.to_string();
+    let readers = normalise::access(raw.readers);
+    let editors = normalise::access(raw.editors);
+    ctx.report
+        .issue(family.access_invalid, readers.invalid + editors.invalid);
+    let Some(kind) = raw.kind.filter(|k| family.types.contains(&k.as_str())) else {
+        ctx.report.issue(family.quarantined, 1);
+        for chk in [family.versions, family.refs] {
+            ctx.exclude(chk, key.clone(), UNSUPPORTED_TYPE);
+        }
+        for k in grant_keys(pid, &readers, &editors) {
+            ctx.exclude(family.grants, k, UNSUPPORTED_TYPE);
+        }
+        return None;
+    };
+    let project = ctx.project(raw.project, family.refs, &key);
+    let editor = ctx.user_column(raw.editor, family.refs, &key);
+    let mut grant_users = |ids: Vec<i64>, mode: &str| -> Vec<i64> {
+        let prefix = format!("{pid}|{mode}");
+        let mut out: Vec<i64> = ids
+            .into_iter()
+            .filter_map(|u| ctx.user_key(u, family.grants, &prefix))
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    };
+    let reader_users = grant_users(readers.user_ids, "ru");
+    let editor_users = grant_users(editors.user_ids, "eu");
+    Some(Version {
+        pid,
+        item: raw.item,
+        kind,
+        project,
+        editor,
+        modified: raw.modified,
+        readers: readers.groups,
+        editor_groups: editors.groups,
+        reader_users,
+        editor_users,
+        data: raw.data,
+    })
+}
+
+async fn quarantine(tx: &mut Tx, family: Family, pids: &[i32]) -> Result<(), Error> {
+    sqlx::query!(
+        "insert into importer.quarantine (legacy_table, legacy_pid, reason) \
+         select $1, pid, 'unsupported type' from unnest($2::int[]) as x (pid)",
+        family.table,
+        pids,
+    )
+    .execute(&mut **tx)
+    .await
+    .step("record quarantined versions")?;
+    Ok(())
+}
+
+/// Version columns shared by the source and view batch inserts.
+#[derive(Default)]
+struct VersionCols {
+    pid: Vec<i64>,
+    item: Vec<String>,
+    kind: Vec<String>,
+    project: Vec<Option<String>>,
+    editor: Vec<Option<i64>>,
+    modified: Vec<Ts>,
+    readers: Vec<Value>,
+    editor_groups: Vec<Value>,
+    data: Vec<Value>,
+    reader_grants: (Vec<i64>, Vec<i64>),
+    editor_grants: (Vec<i64>, Vec<i64>),
+}
+
+fn version_cols(chunk: Vec<Version>) -> VersionCols {
+    let mut c = VersionCols::default();
+    for v in chunk {
+        for u in &v.reader_users {
+            c.reader_grants.0.push(v.pid);
+            c.reader_grants.1.push(*u);
+        }
+        for u in &v.editor_users {
+            c.editor_grants.0.push(v.pid);
+            c.editor_grants.1.push(*u);
+        }
+        c.pid.push(v.pid);
+        c.item.push(v.item);
+        c.kind.push(v.kind);
+        c.project.push(v.project);
+        c.editor.push(v.editor);
+        c.modified.push(v.modified);
+        c.readers.push(Value::from(v.readers));
+        c.editor_groups.push(Value::from(v.editor_groups));
+        c.data.push(v.data);
+    }
+    c
+}
+
+async fn insert_source_grants(tx: &mut Tx, c: &VersionCols) -> Result<(), Error> {
+    sqlx::query!(
+        "insert into source_version_readers (version_id, user_id) \
+         select * from unnest($1::bigint[], $2::bigint[])",
+        &c.reader_grants.0,
+        &c.reader_grants.1,
+    )
+    .execute(&mut **tx)
+    .await
+    .step("insert source readers")?;
+    sqlx::query!(
+        "insert into source_version_editors (version_id, user_id) \
+         select * from unnest($1::bigint[], $2::bigint[])",
+        &c.editor_grants.0,
+        &c.editor_grants.1,
+    )
+    .execute(&mut **tx)
+    .await
+    .step("insert source editors")?;
+    Ok(())
+}
+
+async fn insert_view_grants(tx: &mut Tx, c: &VersionCols) -> Result<(), Error> {
+    sqlx::query!(
+        "insert into view_version_readers (version_id, user_id) \
+         select * from unnest($1::bigint[], $2::bigint[])",
+        &c.reader_grants.0,
+        &c.reader_grants.1,
+    )
+    .execute(&mut **tx)
+    .await
+    .step("insert view readers")?;
+    sqlx::query!(
+        "insert into view_version_editors (version_id, user_id) \
+         select * from unnest($1::bigint[], $2::bigint[])",
+        &c.editor_grants.0,
+        &c.editor_grants.1,
+    )
+    .execute(&mut **tx)
+    .await
+    .step("insert view editors")?;
+    Ok(())
+}
+
+async fn insert_source_items(tx: &mut Tx, items: &[ItemRow]) -> Result<(), Error> {
+    for chunk in items.chunks(BATCH) {
+        let id: Vec<String> = chunk.iter().map(|i| i.id.clone()).collect();
+        let kind: Vec<String> = chunk.iter().map(|i| i.kind.clone()).collect();
+        sqlx::query!(
+            "insert into sources (id, type) select * from unnest($1::text[], $2::text[])",
+            &id,
+            &kind,
+        )
+        .execute(&mut **tx)
+        .await
+        .step("insert sources")?;
+    }
+    Ok(())
+}
+
+async fn load_sources(tx: &mut Tx, ctx: &mut Ctx<'_>) -> Result<(), Error> {
     let rows = sqlx::query!(
         "select pid, id, editor, date_modified, data, type, project, readers, editors, \
          services, validated, global from legacy.mx_sources order by pid"
@@ -617,119 +901,95 @@ async fn sources(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Resul
         .iter()
         .filter_map(|r| Some((r.pid?, r.id.clone()?, r.r#type.clone())))
         .collect();
-    let (items, invalid) = items_from_versions(&keys, &["vector", "external", "join", "tabular"]);
-    report.issue("sources.invalid_type", invalid.len());
-    let valid: HashSet<String> = items.iter().map(|i| i.id.clone()).collect();
-    loaded.sources = items;
-    let users = user_set(loaded);
-    let projects = project_set(loaded);
+    ctx.loaded.legacy_source_ids = keys.iter().map(|k| k.1.clone()).collect();
+    let items = current_items(&keys, SOURCES.types);
+    insert_source_items(tx, &items).await?;
+    ctx.loaded.sources = items;
+
+    let mut versions = Vec::new();
+    let mut quarantined = Vec::new();
     for r in rows {
         let (Some(pid), Some(id)) = (r.pid, r.id) else {
-            *loaded.skipped.entry("source_versions").or_default() += 1;
+            ctx.report.issue("source_versions.missing_id", 1);
             continue;
         };
-        if !valid.contains(&id) {
-            *loaded.skipped.entry("source_versions").or_default() += 1;
-            continue;
-        }
-        let readers = access_split(
-            r.readers.as_ref(),
-            report,
-            "source_versions.readers_invalid",
-        );
-        let editors = access_split(
-            r.editors.as_ref(),
-            report,
-            "source_versions.editors_invalid",
-        );
-        report.issue(
-            "source_versions.readers_user_ids_dropped",
-            readers.user_ids.len(),
-        );
         let (services, bad) = normalise::string_list(r.services.as_ref());
-        report.issue("source_versions.services_invalid", bad);
+        ctx.report.issue("source_versions.services_invalid", bad);
         let data = normalise::source_data(r.data.unwrap_or(Value::Null));
-        report.issue("source_versions.data_converted", data.converted);
-        report.issue("source_versions.data_preserved", data.preserved);
-        let version = i64::from(pid);
-        for user_id in editors.user_ids {
-            if users.contains(&user_id) {
-                loaded.source_editors.push(EditorRow {
-                    version_id: version,
-                    user_id,
-                });
-            } else {
-                report.issue("source_version_editors.user_dangling", 1);
-            }
-        }
-        loaded.source_versions.push(SourceVersionRow {
-            id: version,
-            source_id: id,
-            project_id: project_fk(
-                r.project,
-                &projects,
-                report,
-                "source_versions.project_dangling",
-            ),
-            editor_id: user_fk(r.editor, &users, report, "source_versions.editor_dangling"),
-            modified_at: r.date_modified,
-            readers: readers.groups,
-            editor_groups: editors.groups,
-            services,
-            is_validated: r.validated.unwrap_or(false),
-            is_global: r.global.unwrap_or(false),
+        ctx.report
+            .issue("source_versions.data_converted", data.converted);
+        ctx.report
+            .issue("source_versions.data_preserved", data.preserved);
+        let raw = RawVersion {
+            pid,
+            item: id,
+            kind: r.r#type,
+            project: r.project,
+            editor: r.editor,
+            modified: r.date_modified,
+            readers: r.readers.as_ref(),
+            editors: r.editors.as_ref(),
             data: data.value,
-        });
+        };
+        match version(ctx, SOURCES, raw) {
+            Some(v) => versions.push((
+                v,
+                Value::from(services),
+                r.validated.unwrap_or(false),
+                r.global.unwrap_or(false),
+            )),
+            None => quarantined.push(pid),
+        }
     }
-    insert_sources(tx, loaded).await
-}
-
-async fn insert_sources(tx: &mut Tx, loaded: &Loaded) -> Result<(), Error> {
-    for s in &loaded.sources {
+    quarantine(tx, SOURCES, &quarantined).await?;
+    while !versions.is_empty() {
+        let rest = versions.split_off(versions.len().min(BATCH));
+        let chunk = std::mem::replace(&mut versions, rest);
+        let mut services = Vec::new();
+        let mut validated = Vec::new();
+        let mut global = Vec::new();
+        let mut plain = Vec::new();
+        for (v, s, val, glob) in chunk {
+            plain.push(v);
+            services.push(s);
+            validated.push(val);
+            global.push(glob);
+        }
+        let c = version_cols(plain);
         sqlx::query!(
-            "insert into sources (id, type) values ($1, $2)",
-            s.id,
-            s.kind
-        )
-        .execute(&mut **tx)
-        .await
-        .step("insert sources")?;
-    }
-    for v in &loaded.source_versions {
-        sqlx::query!(
-            "insert into source_versions (id, source_id, project_id, editor_id, \
+            "insert into source_versions (id, source_id, type, project_id, editor_id, \
              modified_at, readers, editor_groups, services, is_validated, is_global, data) \
-             values ($1, $2, $3, $4, $5, $6::text[], $7::text[], $8, $9, $10, $11)",
-            v.id,
-            v.source_id,
-            v.project_id,
-            v.editor_id,
-            v.modified_at,
-            &v.readers,
-            &v.editor_groups,
-            &v.services,
-            v.is_validated,
-            v.is_global,
-            v.data,
+             select pid, item, kind, project, editor, modified, \
+               array(select jsonb_array_elements_text(readers))::text[], \
+               array(select jsonb_array_elements_text(editor_groups))::text[], \
+               array(select jsonb_array_elements_text(services)), validated, global, data \
+             from unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::bigint[], \
+               $6::timestamptz[], $7::jsonb[], $8::jsonb[], $9::jsonb[], $10::bool[], \
+               $11::bool[], $12::jsonb[]) \
+             as x (pid, item, kind, project, editor, modified, readers, editor_groups, \
+               services, validated, global, data)",
+            &c.pid,
+            &c.item,
+            &c.kind,
+            &c.project as &[Option<String>],
+            &c.editor as &[Option<i64>],
+            &c.modified as &[Ts],
+            &c.readers,
+            &c.editor_groups,
+            &services,
+            &validated,
+            &global,
+            &c.data,
         )
         .execute(&mut **tx)
         .await
         .step("insert source versions")?;
-    }
-    for e in &loaded.source_editors {
-        sqlx::query!(
-            "insert into source_version_editors (version_id, user_id) values ($1, $2)",
-            e.version_id,
-            e.user_id,
-        )
-        .execute(&mut **tx)
-        .await
-        .step("insert source editors")?;
+        insert_source_grants(tx, &c).await?;
     }
     Ok(())
 }
 
-async fn views(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result<(), Error> {
+async fn load_views(tx: &mut Tx, ctx: &mut Ctx<'_>) -> Result<HashSet<String>, Error> {
     let rows = sqlx::query!(
         "select pid, id, editor, date_modified, data, type, project, readers, editors \
          from legacy.mx_views order by pid"
@@ -741,162 +1001,129 @@ async fn views(tx: &mut Tx, loaded: &mut Loaded, report: &mut Report) -> Result<
         .iter()
         .filter_map(|r| Some((r.pid?, r.id.clone()?, r.r#type.clone())))
         .collect();
-    let (items, invalid) = items_from_versions(&keys, &["vt", "rt", "sm", "cc"]);
-    report.issue("views.invalid_type", invalid.len());
-    let valid: HashSet<String> = items.iter().map(|i| i.id.clone()).collect();
-    loaded.views = items;
-    let users = user_set(loaded);
-    let projects = project_set(loaded);
+    let items = current_items(&keys, VIEWS.types);
+    for chunk in items.chunks(BATCH) {
+        let id: Vec<String> = chunk.iter().map(|i| i.id.clone()).collect();
+        let kind: Vec<String> = chunk.iter().map(|i| i.kind.clone()).collect();
+        sqlx::query!(
+            "insert into views (id, type) select * from unnest($1::text[], $2::text[])",
+            &id,
+            &kind,
+        )
+        .execute(&mut **tx)
+        .await
+        .step("insert views")?;
+    }
+    let view_ids: HashSet<String> = items.into_iter().map(|i| i.id).collect();
+
+    let mut versions = Vec::new();
+    let mut quarantined = Vec::new();
     for r in rows {
         let (Some(pid), Some(id)) = (r.pid, r.id) else {
-            *loaded.skipped.entry("view_versions").or_default() += 1;
+            ctx.report.issue("view_versions.missing_id", 1);
             continue;
         };
-        if !valid.contains(&id) {
-            *loaded.skipped.entry("view_versions").or_default() += 1;
-            continue;
-        }
-        let readers = access_split(r.readers.as_ref(), report, "view_versions.readers_invalid");
-        let editors = access_split(r.editors.as_ref(), report, "view_versions.editors_invalid");
-        report.issue(
-            "view_versions.readers_user_ids_dropped",
-            readers.user_ids.len(),
-        );
         let data = normalise::view_data(r.data.unwrap_or(Value::Null));
-        report.issue("view_versions.data_converted", data.converted);
-        report.issue("view_versions.data_preserved", data.preserved);
-        let version = i64::from(pid);
-        for user_id in editors.user_ids {
-            if users.contains(&user_id) {
-                loaded.view_editors.push(EditorRow {
-                    version_id: version,
-                    user_id,
-                });
-            } else {
-                report.issue("view_version_editors.user_dangling", 1);
-            }
-        }
-        loaded.view_versions.push(ViewVersionRow {
-            id: version,
-            view_id: id,
-            project_id: project_fk(
-                r.project,
-                &projects,
-                report,
-                "view_versions.project_dangling",
-            ),
-            editor_id: user_fk(r.editor, &users, report, "view_versions.editor_dangling"),
-            modified_at: r.date_modified,
-            readers: readers.groups,
-            editor_groups: editors.groups,
+        ctx.report
+            .issue("view_versions.data_converted", data.converted);
+        ctx.report
+            .issue("view_versions.data_preserved", data.preserved);
+        let raw = RawVersion {
+            pid,
+            item: id,
+            kind: r.r#type,
+            project: r.project,
+            editor: r.editor,
+            modified: r.date_modified,
+            readers: r.readers.as_ref(),
+            editors: r.editors.as_ref(),
             data: data.value,
-        });
+        };
+        match version(ctx, VIEWS, raw) {
+            Some(v) => versions.push(v),
+            None => quarantined.push(pid),
+        }
     }
-    for v in &loaded.views {
-        sqlx::query!("insert into views (id, type) values ($1, $2)", v.id, v.kind)
-            .execute(&mut **tx)
-            .await
-            .step("insert views")?;
-    }
-    for v in &loaded.view_versions {
+    quarantine(tx, VIEWS, &quarantined).await?;
+    while !versions.is_empty() {
+        let rest = versions.split_off(versions.len().min(BATCH));
+        let c = version_cols(std::mem::replace(&mut versions, rest));
         sqlx::query!(
-            "insert into view_versions (id, view_id, project_id, editor_id, modified_at, \
-             readers, editor_groups, data) \
-             values ($1, $2, $3, $4, $5, $6::text[], $7::text[], $8)",
-            v.id,
-            v.view_id,
-            v.project_id,
-            v.editor_id,
-            v.modified_at,
-            &v.readers,
-            &v.editor_groups,
-            v.data,
+            "insert into view_versions (id, view_id, type, project_id, editor_id, \
+             modified_at, readers, editor_groups, data) \
+             select pid, item, kind, project, editor, modified, \
+               array(select jsonb_array_elements_text(readers))::text[], \
+               array(select jsonb_array_elements_text(editor_groups))::text[], data \
+             from unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::bigint[], \
+               $6::timestamptz[], $7::jsonb[], $8::jsonb[], $9::jsonb[]) \
+             as x (pid, item, kind, project, editor, modified, readers, editor_groups, data)",
+            &c.pid,
+            &c.item,
+            &c.kind,
+            &c.project as &[Option<String>],
+            &c.editor as &[Option<i64>],
+            &c.modified as &[Ts],
+            &c.readers,
+            &c.editor_groups,
+            &c.data,
         )
         .execute(&mut **tx)
         .await
         .step("insert view versions")?;
+        insert_view_grants(tx, &c).await?;
     }
-    for e in &loaded.view_editors {
-        sqlx::query!(
-            "insert into view_version_editors (version_id, user_id) values ($1, $2)",
-            e.version_id,
-            e.user_id,
-        )
-        .execute(&mut **tx)
-        .await
-        .step("insert view editors")?;
-    }
-    Ok(())
+    Ok(view_ids)
 }
 
-async fn external_views(
+async fn load_external_views(
     tx: &mut Tx,
-    loaded: &mut Loaded,
-    report: &mut Report,
+    ctx: &mut Ctx<'_>,
+    lists: Vec<(String, Option<Value>)>,
+    views: &HashSet<String>,
 ) -> Result<(), Error> {
-    let rows = sqlx::query!("select id, views_external from legacy.mx_projects order by pid")
-        .fetch_all(&mut **tx)
-        .await
-        .step("read legacy external views")?;
-    let projects = project_set(loaded);
-    let views: HashSet<&str> = loaded.views.iter().map(|v| v.id.as_str()).collect();
-    let mut out = Vec::new();
-    let mut seen = HashSet::new();
-    for r in rows {
-        let Some(project_id) = r.id.filter(|p| projects.contains(p)) else {
-            continue;
-        };
-        let (list, bad) = normalise::string_list(r.views_external.as_ref());
-        report.issue("project_external_views.invalid", bad);
-        let mut position = 0;
+    let mut project = Vec::new();
+    let mut view = Vec::new();
+    let mut position: Vec<i32> = Vec::new();
+    for (project_id, list) in lists {
+        let (list, bad) = normalise::string_list(list.as_ref());
+        ctx.report.issue("project_external_views.invalid", bad);
+        let mut seen = HashSet::new();
+        let mut n = 0;
         for view_id in list {
-            if !views.contains(view_id.as_str()) {
-                report.issue("project_external_views.view_dangling", 1);
+            if !views.contains(&view_id) {
+                ctx.report.issue("project_external_views.view_dangling", 1);
+                ctx.exclude(
+                    "project_external_views",
+                    format!("{project_id}|{view_id}"),
+                    DANGLING_VIEW,
+                );
                 continue;
             }
-            if !seen.insert((project_id.clone(), view_id.clone())) {
-                report.issue("project_external_views.duplicate", 1);
+            if !seen.insert(view_id.clone()) {
                 continue;
             }
-            out.push(ExternalViewRow {
-                project_id: project_id.clone(),
-                view_id,
-                position,
-            });
-            position += 1;
+            project.push(project_id.clone());
+            view.push(view_id);
+            position.push(n);
+            n += 1;
         }
     }
-    for e in &out {
-        sqlx::query!(
-            "insert into project_external_views (project_id, view_id, position) \
-             values ($1, $2, $3)",
-            e.project_id,
-            e.view_id,
-            e.position,
-        )
-        .execute(&mut **tx)
-        .await
-        .step("insert external views")?;
-    }
-    loaded.external_views = out;
+    sqlx::query!(
+        "insert into project_external_views (project_id, view_id, position) \
+         select * from unnest($1::text[], $2::text[], $3::int[])",
+        &project,
+        &view,
+        &position,
+    )
+    .execute(&mut **tx)
+    .await
+    .step("insert external views")?;
     Ok(())
 }
 
 /// Translations, countries, GEMET and config: copied server-side by typed
-/// INSERT ... SELECT; the expected content is read with the same projection.
-async fn reference_tables(tx: &mut Tx, loaded: &mut Loaded) -> Result<(), Error> {
-    loaded.translations = sqlx::query_as!(
-        TranslationRow,
-        r#"select t.id as "id!", l.language as "language!", l.value as "value!"
-           from legacy.mx_dict_translate t
-           cross join lateral (values ('en', t.en), ('fr', t.fr), ('es', t.es),
-             ('ru', t.ru), ('zh', t.zh), ('de', t.de), ('bn', t.bn), ('fa', t.fa),
-             ('ps', t.ps), ('ar', t.ar)) as l (language, value)
-           where t.id is not null and l.value is not null"#
-    )
-    .fetch_all(&mut **tx)
-    .await
-    .step("read legacy translations")?;
+/// INSERT ... SELECT.
+async fn reference_tables(tx: &mut Tx) -> Result<(), Error> {
     sqlx::query!(
         "insert into translations (id, language, value) \
          select t.id, l.language, l.value from legacy.mx_dict_translate t \
@@ -908,17 +1135,6 @@ async fn reference_tables(tx: &mut Tx, loaded: &mut Loaded) -> Result<(), Error>
     .execute(&mut **tx)
     .await
     .step("insert translations")?;
-
-    loaded.countries = sqlx::query_as!(
-        CountryRow,
-        r#"select gid as "gid!", iso3code as iso3, adm0_name as name, status, disp_area,
-             m49_region_code, m49_subregion_code, m49_intermediate_region_code,
-             md5(st_asewkb(geom)) as geom_md5
-           from legacy.mx_countries where gid is not null"#
-    )
-    .fetch_all(&mut **tx)
-    .await
-    .step("read legacy countries")?;
     sqlx::query!(
         "insert into countries (gid, iso3, name, status, disp_area, m49_region_code, \
          m49_subregion_code, m49_intermediate_region_code, geom) \
@@ -929,15 +1145,6 @@ async fn reference_tables(tx: &mut Tx, loaded: &mut Loaded) -> Result<(), Error>
     .execute(&mut **tx)
     .await
     .step("insert countries")?;
-
-    loaded.gemet = sqlx::query_as!(
-        GemetRow,
-        r#"select id as "id!", concept, concept_id, language, label, definition
-           from legacy.mx_gemet where id is not null"#
-    )
-    .fetch_all(&mut **tx)
-    .await
-    .step("read legacy gemet")?;
     sqlx::query!(
         "insert into gemet_terms (id, concept, concept_id, language, label, definition) \
          select id, concept, concept_id, language, label, definition \
@@ -946,15 +1153,6 @@ async fn reference_tables(tx: &mut Tx, loaded: &mut Loaded) -> Result<(), Error>
     .execute(&mut **tx)
     .await
     .step("insert gemet")?;
-
-    loaded.config = sqlx::query_as!(
-        ConfigRow,
-        r#"select key as "key!", data as "data!", date_modified as modified_at
-           from legacy.mx_config where key is not null and data is not null"#
-    )
-    .fetch_all(&mut **tx)
-    .await
-    .step("read legacy config")?;
     sqlx::query!(
         "insert into config (key, data, modified_at) \
          select key, data, date_modified from legacy.mx_config \
@@ -963,28 +1161,6 @@ async fn reference_tables(tx: &mut Tx, loaded: &mut Loaded) -> Result<(), Error>
     .execute(&mut **tx)
     .await
     .step("insert config")?;
-
-    let legacy = sqlx::query!(
-        r#"select
-             (select count(*) from legacy.mx_dict_translate where id is null) as "translations!",
-             (select count(*) from legacy.mx_countries where gid is null) as "countries!",
-             (select count(*) from legacy.mx_gemet where id is null) as "gemet!",
-             (select count(*) from legacy.mx_config where key is null or data is null)
-               as "config!""#
-    )
-    .fetch_one(&mut **tx)
-    .await
-    .step("count legacy reference rows")?;
-    for (name, n) in [
-        ("translations", legacy.translations),
-        ("countries", legacy.countries),
-        ("gemet_terms", legacy.gemet),
-        ("config", legacy.config),
-    ] {
-        if n > 0 {
-            *loaded.skipped.entry(name).or_default() += usize::try_from(n).unwrap_or(0);
-        }
-    }
     Ok(())
 }
 
@@ -1011,329 +1187,20 @@ async fn skipped_tables(tx: &mut Tx, report: &mut Report) -> Result<(), Error> {
     Ok(())
 }
 
-/// Compare the committed target content with the normalised legacy rows.
-fn entity<T: Serialize>(
-    report: &mut Report,
-    loaded: &Loaded,
-    name: &'static str,
-    expected: &[T],
-    actual: &[T],
-) {
-    let expected_digest = digest(expected);
-    let actual_digest = digest(actual);
-    report.fingerprint.insert(name.to_owned(), actual_digest);
-    report.entities.push(Entity {
-        name,
-        expected: count(expected.len()),
-        imported: count(actual.len()),
-        skipped: count(loaded.skipped.get(name).copied().unwrap_or(0)),
-        check: Check::compare(expected_digest, actual_digest),
-    });
-}
-
-fn sorted<T: Clone, K: Ord>(rows: &[T], key: impl Fn(&T) -> K) -> Vec<T> {
-    let mut v = rows.to_vec();
-    v.sort_by_key(key);
-    v
-}
-
-/// Read the target back and record counts and checksums per entity.
-pub(crate) async fn verify(
-    target: &PgPool,
-    loaded: &Loaded,
-    report: &mut Report,
-) -> Result<(), Error> {
-    let users = sqlx::query_as!(
-        UserRow,
-        r#"select id, email::text as "email!", is_validated, validated_at, is_hidden,
-             hidden_at, last_visit_at, language, preferences from users"#
-    )
-    .fetch_all(target)
-    .await
-    .step("read back users")?;
-    entity(
-        report,
-        loaded,
-        "users",
-        &sorted(&loaded.users, |r| r.id),
-        &sorted(&users, |r| r.id),
-    );
-
-    let projects = sqlx::query_as!(
-        ProjectRow,
-        "select id, legacy_short_id, alias, title, description, is_active, is_public, \
-         allow_join, creator_id, created_at, modified_at, map_position, map_projection, \
-         map_boundary_type, countries, topics, states_views, theme_ref, logo, org_name, \
-         org_contact_name, org_contact_email, terms_of_use, featured_rank, is_legacy \
-         from projects"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back projects")?;
-    let by_id = |r: &ProjectRow| r.id.clone();
-    entity(
-        report,
-        loaded,
-        "projects",
-        &sorted(&loaded.projects, by_id),
-        &sorted(&projects, by_id),
-    );
-
-    let members = sqlx::query_as!(
-        MemberRow,
-        r#"select project_id, user_id, role::text as "role!" from project_members"#
-    )
-    .fetch_all(target)
-    .await
-    .step("read back project members")?;
-    let id = |r: &MemberRow| r.clone();
-    entity(
-        report,
-        loaded,
-        "project_members",
-        &sorted(&loaded.members, id),
-        &sorted(&members, id),
-    );
-
-    let contacts = sqlx::query_as!(
-        ContactRow,
-        "select project_id, user_id from project_contacts"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back project contacts")?;
-    let id = |r: &ContactRow| r.clone();
-    entity(
-        report,
-        loaded,
-        "project_contacts",
-        &sorted(&loaded.contacts, id),
-        &sorted(&contacts, id),
-    );
-
-    let themes = sqlx::query_as!(
-        ThemeRow,
-        "select id, project_id, creator_id, last_editor_id, modified_at, label, \
-         description, colors, is_dark, has_tree, has_water from themes"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back themes")?;
-    let by_id = |r: &ThemeRow| r.id.clone();
-    entity(
-        report,
-        loaded,
-        "themes",
-        &sorted(&loaded.themes, by_id),
-        &sorted(&themes, by_id),
-    );
-
-    verify_versioned(target, loaded, report).await?;
-    verify_reference(target, loaded, report).await
-}
-
-async fn verify_versioned(
-    target: &PgPool,
-    loaded: &Loaded,
-    report: &mut Report,
-) -> Result<(), Error> {
-    let id = |r: &ItemRow| r.clone();
-    let sources = sqlx::query_as!(ItemRow, "select id, type as kind from sources")
-        .fetch_all(target)
-        .await
-        .step("read back sources")?;
-    entity(
-        report,
-        loaded,
-        "sources",
-        &sorted(&loaded.sources, id),
-        &sorted(&sources, id),
-    );
-
-    let versions = sqlx::query_as!(
-        SourceVersionRow,
-        r#"select id, source_id, project_id, editor_id, modified_at,
-             readers::text[] as "readers!", editor_groups::text[] as "editor_groups!",
-             services, is_validated, is_global, data from source_versions"#
-    )
-    .fetch_all(target)
-    .await
-    .step("read back source versions")?;
-    let by_id = |r: &SourceVersionRow| r.id;
-    entity(
-        report,
-        loaded,
-        "source_versions",
-        &sorted(&loaded.source_versions, by_id),
-        &sorted(&versions, by_id),
-    );
-
-    let editors = sqlx::query_as!(
-        EditorRow,
-        "select version_id, user_id from source_version_editors"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back source editors")?;
-    let e = |r: &EditorRow| r.clone();
-    entity(
-        report,
-        loaded,
-        "source_version_editors",
-        &sorted(&loaded.source_editors, e),
-        &sorted(&editors, e),
-    );
-    verify_views(target, loaded, report).await
-}
-
-async fn verify_views(target: &PgPool, loaded: &Loaded, report: &mut Report) -> Result<(), Error> {
-    let id = |r: &ItemRow| r.clone();
-    let e = |r: &EditorRow| r.clone();
-    let views = sqlx::query_as!(ItemRow, "select id, type as kind from views")
-        .fetch_all(target)
-        .await
-        .step("read back views")?;
-    entity(
-        report,
-        loaded,
-        "views",
-        &sorted(&loaded.views, id),
-        &sorted(&views, id),
-    );
-
-    let versions = sqlx::query_as!(
-        ViewVersionRow,
-        r#"select id, view_id, project_id, editor_id, modified_at,
-             readers::text[] as "readers!", editor_groups::text[] as "editor_groups!",
-             data from view_versions"#
-    )
-    .fetch_all(target)
-    .await
-    .step("read back view versions")?;
-    let by_id = |r: &ViewVersionRow| r.id;
-    entity(
-        report,
-        loaded,
-        "view_versions",
-        &sorted(&loaded.view_versions, by_id),
-        &sorted(&versions, by_id),
-    );
-
-    let editors = sqlx::query_as!(
-        EditorRow,
-        "select version_id, user_id from view_version_editors"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back view editors")?;
-    entity(
-        report,
-        loaded,
-        "view_version_editors",
-        &sorted(&loaded.view_editors, e),
-        &sorted(&editors, e),
-    );
-
-    let external = sqlx::query_as!(
-        ExternalViewRow,
-        "select project_id, view_id, position from project_external_views"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back external views")?;
-    let x = |r: &ExternalViewRow| r.clone();
-    entity(
-        report,
-        loaded,
-        "project_external_views",
-        &sorted(&loaded.external_views, x),
-        &sorted(&external, x),
-    );
-    Ok(())
-}
-
-async fn verify_reference(
-    target: &PgPool,
-    loaded: &Loaded,
-    report: &mut Report,
-) -> Result<(), Error> {
-    let rows = sqlx::query_as!(
-        TranslationRow,
-        "select id, language, value from translations"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back translations")?;
-    let t = |r: &TranslationRow| r.clone();
-    entity(
-        report,
-        loaded,
-        "translations",
-        &sorted(&loaded.translations, t),
-        &sorted(&rows, t),
-    );
-
-    let rows = sqlx::query_as!(
-        CountryRow,
-        "select gid, iso3, name, status, disp_area, m49_region_code, m49_subregion_code, \
-         m49_intermediate_region_code, md5(st_asewkb(geom)) as geom_md5 from countries"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back countries")?;
-    let c = |r: &CountryRow| r.gid;
-    entity(
-        report,
-        loaded,
-        "countries",
-        &sorted(&loaded.countries, c),
-        &sorted(&rows, c),
-    );
-
-    let rows = sqlx::query_as!(
-        GemetRow,
-        "select id, concept, concept_id, language, label, definition from gemet_terms"
-    )
-    .fetch_all(target)
-    .await
-    .step("read back gemet")?;
-    let g = |r: &GemetRow| r.id;
-    entity(
-        report,
-        loaded,
-        "gemet_terms",
-        &sorted(&loaded.gemet, g),
-        &sorted(&rows, g),
-    );
-
-    let rows = sqlx::query_as!(ConfigRow, "select key, data, modified_at from config")
-        .fetch_all(target)
-        .await
-        .step("read back config")?;
-    let k = |r: &ConfigRow| r.key.clone();
-    entity(
-        report,
-        loaded,
-        "config",
-        &sorted(&loaded.config, k),
-        &sorted(&rows, k),
-    );
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn latest_version_gives_the_type() {
+    fn current_item_is_latest_supported_version() {
         let versions = vec![
             (1, "a".to_owned(), Some("vt".to_owned())),
             (5, "a".to_owned(), Some("rt".to_owned())),
+            (6, "a".to_owned(), Some("zz".to_owned())),
             (3, "b".to_owned(), Some("zz".to_owned())),
             (4, "c".to_owned(), None),
         ];
-        let (items, invalid) = items_from_versions(&versions, &["vt", "rt"]);
+        let items = current_items(&versions, &["vt", "rt"]);
         assert_eq!(
             items,
             vec![ItemRow {
@@ -1341,7 +1208,101 @@ mod tests {
                 kind: "rt".into()
             }]
         );
-        assert_eq!(invalid.len(), 2);
+    }
+
+    #[test]
+    fn user_refs_resolve_merges_and_dangling() {
+        let mut users = Users::default();
+        users.ids.extend([1, 2]);
+        users.remap.insert(7, 1);
+        assert_eq!(users.resolve(2), UserRef::Kept(2));
+        assert_eq!(users.resolve(7), UserRef::Remapped(1));
+        assert_eq!(users.resolve(9), UserRef::Dangling);
+    }
+
+    #[test]
+    fn grant_keys_follow_the_reconciliation_format() {
+        let readers = normalise::access(Some(&serde_json::json!(["public", 12, "13"])));
+        let editors = normalise::access(Some(&serde_json::json!(["self"])));
+        assert_eq!(
+            grant_keys(5, &readers, &editors),
+            vec!["5|r|public", "5|ru|12", "5|ru|13", "5|e|self"]
+        );
+    }
+
+    #[test]
+    fn version_remaps_merged_and_drops_dangling_grant_users() {
+        let mut report = Report::default();
+        let mut users = Users::default();
+        users.ids.extend([1, 2]);
+        users.remap.insert(7, 1);
+        let mut ctx = Ctx {
+            report: &mut report,
+            loaded: Loaded::default(),
+            users,
+            projects: HashSet::new(),
+        };
+        let readers = serde_json::json!(["public", 2, "7", "99"]);
+        let editors = serde_json::json!(["self", "2"]);
+        let raw = RawVersion {
+            pid: 10,
+            item: "v".into(),
+            kind: Some("vt".into()),
+            project: None,
+            editor: Some(7),
+            modified: None,
+            readers: Some(&readers),
+            editors: Some(&editors),
+            data: serde_json::json!({}),
+        };
+        let v = version(&mut ctx, VIEWS, raw).expect("supported");
+        assert_eq!(v.reader_users, vec![1, 2]);
+        assert_eq!(v.editor_users, vec![2]);
+        assert_eq!(v.editor, Some(1));
+        let ex = &ctx.loaded.exclusions;
+        assert_eq!(
+            ex.get(&("view_grants", "10|ru|99".into())),
+            Some(&DANGLING_USER)
+        );
+        assert_eq!(ex.get(&("view_grants", "10|ru|7".into())), Some(&REMAPPED));
+        assert_eq!(
+            ex.get(&("view_versions.refs", "10".into())),
+            Some(&REMAPPED)
+        );
+    }
+
+    #[test]
+    fn unsupported_version_is_quarantined_with_its_keys() {
+        let mut report = Report::default();
+        let mut ctx = Ctx {
+            report: &mut report,
+            loaded: Loaded::default(),
+            users: Users::default(),
+            projects: HashSet::new(),
+        };
+        let readers = serde_json::json!(["public"]);
+        let raw = RawVersion {
+            pid: 3,
+            item: "s".into(),
+            kind: Some("raster".into()),
+            project: None,
+            editor: None,
+            modified: None,
+            readers: Some(&readers),
+            editors: None,
+            data: serde_json::json!({}),
+        };
+        assert!(version(&mut ctx, SOURCES, raw).is_none());
+        let ex = &ctx.loaded.exclusions;
+        assert_eq!(
+            ex.get(&("source_versions", "3".into())),
+            Some(&UNSUPPORTED_TYPE)
+        );
+        assert_eq!(
+            ex.get(&("source_grants", "3|r|public".into())),
+            Some(&UNSUPPORTED_TYPE)
+        );
+        assert_eq!(report.issues.get("source_versions.quarantined"), Some(&1));
     }
 
     #[test]

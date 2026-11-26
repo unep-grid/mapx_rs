@@ -24,7 +24,7 @@ pub fn user_ref(value: &Value) -> Option<i64> {
     let id = match value {
         Value::Number(n) => n.as_i64(),
         Value::String(s) => {
-            let s = s.trim();
+            let s = s.trim_matches(' ');
             if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
                 None
             } else {

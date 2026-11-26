@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashSet};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
-use crate::core::ItemRow;
+use crate::core::{ItemRow, Loaded};
 use crate::report::Report;
 use crate::{Error, Step};
 
@@ -54,7 +54,12 @@ pub(crate) struct Plan {
     pub(crate) view_backed_sources: usize,
     pub(crate) unknown_tables: usize,
     pub(crate) invalid_names: usize,
+    /// Legacy data tables deliberately not copied, with the reason.
+    pub(crate) excluded: Vec<(String, &'static str)>,
 }
+
+const INVALID_NAME: &str = "source id not usable as a table name";
+const NO_SUPPORTED_VERSION: &str = "source without a supported version";
 
 /// A name usable as a layer table (same rule as `importer.copy_layer`).
 pub(crate) fn valid_name(name: &str) -> bool {
@@ -66,7 +71,11 @@ pub(crate) fn valid_name(name: &str) -> bool {
 }
 
 /// Match legacy relations with sources.
-pub(crate) fn plan(relations: Vec<Relation>, sources: &[ItemRow]) -> Plan {
+pub(crate) fn plan(
+    relations: Vec<Relation>,
+    sources: &[ItemRow],
+    legacy_ids: &HashSet<String>,
+) -> Plan {
     let mut out = Plan::default();
     let by_name: BTreeMap<&str, &ItemRow> = sources.iter().map(|s| (s.id.as_str(), s)).collect();
     let mut found = HashSet::new();
@@ -77,6 +86,9 @@ pub(crate) fn plan(relations: Vec<Relation>, sources: &[ItemRow]) -> Plan {
         let Some(source) = by_name.get(rel.name.as_str()) else {
             if rel.kind == "r" {
                 out.unknown_tables += 1;
+                if legacy_ids.contains(&rel.name) {
+                    out.excluded.push((rel.name, NO_SUPPORTED_VERSION));
+                }
             }
             continue;
         };
@@ -85,6 +97,7 @@ pub(crate) fn plan(relations: Vec<Relation>, sources: &[ItemRow]) -> Plan {
             out.view_backed_sources += 1;
         } else if !valid_name(&rel.name) {
             out.invalid_names += 1;
+            out.excluded.push((rel.name, INVALID_NAME));
         } else {
             out.copy.push(rel);
         }
@@ -104,7 +117,7 @@ fn count(n: usize) -> i64 {
 pub(crate) async fn copy(
     legacy: &PgPool,
     target: &PgPool,
-    sources: &[ItemRow],
+    loaded: &mut Loaded,
     verify: bool,
     report: &mut Report,
 ) -> Result<(), Error> {
@@ -132,7 +145,10 @@ pub(crate) async fn copy(
             srids: r.srids,
         })
         .collect();
-    let plan = plan(relations, sources);
+    let plan = plan(relations, &loaded.sources, &loaded.legacy_source_ids);
+    for (name, reason) in &plan.excluded {
+        loaded.exclusions.insert(("layers", name.clone()), reason);
+    }
 
     let l = &mut report.layers;
     l.legacy_tables = count(plan.copy.len());
@@ -157,7 +173,7 @@ pub(crate) async fn copy(
             l.no_primary_key_tables += 1;
         }
         let r = sqlx::query!(
-            "select rows_legacy, rows_new, digest_legacy, digest_new \
+            "select rows_legacy, rows_new, buckets_mismatched, digest_new \
              from importer.copy_layer($1, $2, $3)",
             rel.name,
             rel.pk,
@@ -171,10 +187,7 @@ pub(crate) async fn copy(
         l.rows_legacy += legacy_rows.max(0);
         l.rows_new += new_rows.max(0);
         if verify {
-            if legacy_rows != new_rows
-                || r.digest_legacy.is_none()
-                || r.digest_legacy != r.digest_new
-            {
+            if legacy_rows != new_rows || r.buckets_mismatched != Some(0) {
                 l.mismatched_tables += 1;
             }
             fingerprint.update(rel.name.as_bytes());
@@ -189,9 +202,10 @@ pub(crate) async fn copy(
         }
     }
     if verify {
-        report
-            .fingerprint
-            .insert("layers".to_owned(), fingerprint.finalize().into());
+        report.fingerprint.insert(
+            "layers.rows".to_owned(),
+            format!("{:x}", fingerprint.finalize()),
+        );
     }
 
     let keep: Vec<String> = plan.copy.iter().map(|r| r.name.clone()).collect();
@@ -248,11 +262,19 @@ mod tests {
             source("mx_ext", "external"),
             source("Mx_C", "tabular"),
         ];
-        let p = plan(relations, &sources);
+        let legacy_ids: HashSet<String> = ["mx_orphan_table".to_owned()].into();
+        let p = plan(relations, &sources, &legacy_ids);
         assert_eq!(p.copy, vec![rel("mx_a", "r")]);
         assert_eq!(p.view_backed_sources, 1);
         assert_eq!(p.unknown_tables, 1);
         assert_eq!(p.invalid_names, 1);
         assert_eq!(p.sources_without_table, 1);
+        assert_eq!(
+            p.excluded,
+            vec![
+                ("mx_orphan_table".to_owned(), NO_SUPPORTED_VERSION),
+                ("Mx_C".to_owned(), INVALID_NAME)
+            ]
+        );
     }
 }
