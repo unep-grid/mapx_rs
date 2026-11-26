@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-26T13:19:08Z'
-updated_date: '2026-11-26T17:52:28Z'
+updated_date: '2026-11-26T21:31:33Z'
 labels:
   - frontend
   - map
@@ -55,5 +55,5 @@ Gate: gate exit=0 incl. e2e (28) and new web build content check.
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Map shell: MapLibre 6.18 in a lazy chunk filling the app, Protomaps-schema style written in TS from the map tokens, PMTiles via pmtiles protocol (decision-14: self-hosted OSM/ODbL extract + Noto glyphs with OFL, npm run basemap:fetch into git-ignored .basemap/, served at /basemap/ by a Vite middleware in dev and by nginx mount in docker, 404 when missing). Camera in #map=z/lat/lng hash (plain decimals, restored on load). Shell: menu bar, left/right panels (docked, resizable with accessible Splitter + narrower/wider buttons, collapsible, persisted in mapx:layout), toolbox column; sheets with focus management at <=640px. Theme switch recolours via setPaintProperty only. E2E: generated 4 KB PMTiles fixture, pixel colour of water before/after theme switch on the same map instance, missing-archive case, screenshots at 400 and 1440 px, no overflow, axe both themes. Gate step web-build-check guards dist (notices present, no basemap, no .mjs, no test hook). Verified: gate exit=0. Follow-ups: MapLibre RTL text plugin for Arabic labels; manual check of /basemap/ on the docker stack after rebuild; production public-read S3/CDN prefix.
+Map shell: MapLibre 6.18 in a lazy chunk filling the app, Protomaps-schema style written in TS from the map tokens, PMTiles via pmtiles protocol (decision-14: self-hosted OSM/ODbL extract + Noto glyphs with OFL, npm run basemap:fetch into git-ignored .basemap/, served at /basemap/ by a Vite middleware in dev and by nginx mount in docker, 404 when missing). Camera in #map=z/lat/lng hash (plain decimals, restored on load). Shell: menu bar, left/right panels (docked, resizable with accessible Splitter + narrower/wider buttons, collapsible, persisted in mapx:layout), toolbox column; sheets with focus management at <=640px. Theme switch recolours via setPaintProperty only. E2E: generated 4 KB PMTiles fixture, pixel colour of water before/after theme switch on the same map instance, missing-archive case, screenshots at 400 and 1440 px, no overflow, axe both themes. Gate step web-build-check guards dist (notices present, no basemap, no .mjs, no test hook). Verified: gate exit=0. Follow-ups: manual check of /basemap/ on the docker stack after rebuild; production public-read S3/CDN prefix.
 <!-- SECTION:FINAL_SUMMARY:END -->
