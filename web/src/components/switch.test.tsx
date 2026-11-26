@@ -35,3 +35,14 @@ describe('Switch', () => {
     expect(await axeViolations()).toEqual([]);
   });
 });
+
+describe('Switch in forced-colors mode', () => {
+  it('outlines the track and paints the thumb in a system colour, so its position shows', () => {
+    render(<Switch aria-label="Terrain" />);
+    const track = screen.getByRole('switch', { name: 'Terrain' });
+    const thumb = track.querySelector('[data-slot=switch-thumb]');
+    expect(track.className).toContain('forced-colors:border-[ButtonText]');
+    expect(thumb?.className).toContain('forced-colors:forced-color-adjust-none');
+    expect(thumb?.className).toContain('forced-colors:bg-[ButtonText]');
+  });
+});
