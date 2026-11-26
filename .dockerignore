@@ -12,3 +12,5 @@ backlog
 target
 **/node_modules
 web/dist
+# Development basemap: production reads it from the store or a CDN.
+web/public/basemap

@@ -10,6 +10,11 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
+  build: {
+    // The lazy map chunk is MapLibre itself (~1.1 MB, ~300 kB gzip); the
+    // entry chunk stays far below this.
+    chunkSizeWarningLimit: 1200,
+  },
   test: {
     environment: 'jsdom',
     globals: true,
