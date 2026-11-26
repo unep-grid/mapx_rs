@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Which views are on the map: a small store outside React (read with
+// useSyncExternalStore), so the map follows the panel and not the reverse.
+import { createContext, useContext } from 'react';
+
+import type { View } from './types';
+
+export interface ActiveViews {
+  subscribe(listener: () => void): () => void;
+  /** Active view ids in order of activation; a new array on every change. */
+  getSnapshot(): readonly string[];
+  toggle(id: string): void;
+  set(id: string, on: boolean): void;
+}
+
+export function createActiveViews(initial: readonly string[] = []): ActiveViews {
+  let ids: readonly string[] = [...new Set(initial)];
+  const listeners = new Set<() => void>();
+  const set = (id: string, on: boolean) => {
+    if (ids.includes(id) === on) return;
+    ids = on ? [...ids, id] : ids.filter((x) => x !== id);
+    for (const l of listeners) l();
+  };
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => ids,
+    toggle: (id) => set(id, !ids.includes(id)),
+    set,
+  };
+}
+
+export interface ViewsState {
+  /** Null while the list loads. */
+  views: readonly View[] | null;
+  active: ActiveViews;
+}
+
+export const ViewsContext = createContext<ViewsState | null>(null);
+
+export function useViews(): ViewsState {
+  const state = useContext(ViewsContext);
+  if (!state) throw new Error('useViews must be used inside a ViewsProvider');
+  return state;
+}
