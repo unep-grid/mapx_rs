@@ -10,8 +10,13 @@ import { cn } from '@/lib/utils';
 
 import { floatingMotion } from './popover';
 
-export function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+/**
+ * Non-modal by default: a modal menu hides the rest of the page with
+ * aria-hidden while it stays focusable (axe aria-hidden-focus). Escape and
+ * outside clicks still close it, and focus returns to the trigger.
+ */
+export function DropdownMenu({ modal = false, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" modal={modal} {...props} />;
 }
 
 export function DropdownMenuPortal(props: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {

@@ -58,6 +58,18 @@ describe('DropdownMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  it('is not modal: the rest of the page stays exposed to assistive technology', () => {
+    render(
+      <>
+        <Example />
+        <button type="button">Outside</button>
+      </>,
+    );
+    fireEvent.keyDown(screen.getByRole('button', { name: 'View' }), { key: 'Enter' });
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Outside' }).closest('[aria-hidden]')).toBeNull();
+  });
+
   it('closes on Escape and returns focus to the trigger', async () => {
     render(<Example />);
     const trigger = screen.getByRole('button', { name: 'View' });
