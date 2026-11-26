@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 // jsdom lacks a few browser APIs that Radix primitives call (popper sizing,
 // slider and select pointer handling, keyboard scrolling). Inert stand-ins.
 if (typeof window !== 'undefined') {
-  if (!('ResizeObserver' in window)) {
+  if (!(window as { ResizeObserver?: unknown }).ResizeObserver) {
     class ResizeObserverStub {
       observe(): void {}
       unobserve(): void {}
