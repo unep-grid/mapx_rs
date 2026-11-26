@@ -25,6 +25,16 @@ step() {
 step "spdx headers" sh scripts/spdx.sh
 step "cargo fmt" cargo fmt --all -- --check
 step "cargo clippy" cargo clippy --workspace --all-targets --locked -- -D warnings
+# When the dev stack runs with the restored legacy fixture (scratch database
+# commented by scripts/legacy-restore.sh), the importer test must run, not skip.
+fixture=$(docker compose -p mapx-rs -f docker/compose.yml exec -T db sh -c \
+  'psql -U "$POSTGRES_USER" -d postgres -qtAc "select shobj_description(oid, \$\$pg_database\$\$) from pg_database where datname = \$\$mapx_legacy\$\$"' \
+  2>/dev/null) || fixture=
+if [ "$fixture" = "mapx legacy scratch" ]; then
+  echo "note legacy fixture present: importer test required"
+  MAPX_REQUIRE_FIXTURE=1
+  export MAPX_REQUIRE_FIXTURE
+fi
 step "cargo test" cargo test --workspace --locked
 # Licences, RustSec advisories, sources (deny.toml).
 step "cargo deny" cargo deny --locked check

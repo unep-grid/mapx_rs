@@ -5,22 +5,31 @@
 //! `mapx_legacy` (`npm run legacy:restore`). The legacy URL comes from
 //! `MAPX_LEGACY_DATABASE_URL`, else from the running `db` container of the
 //! `mapx-rs` compose project. When neither is available the test prints why
-//! on the terminal and skips. The target is always `mapx_import_test` on the
-//! same server, recreated by this test; it is never the legacy database.
+//! on the terminal and skips, unless `MAPX_REQUIRE_FIXTURE=1` (set by the
+//! gate when the fixture is present): then it fails. The target is always
+//! `mapx_import_test` on the same server, recreated and marked by this test.
 
 use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
-use mapx_importer::{DbUrl, Options};
+use mapx_importer::{DbUrl, Options, TARGET_MARKER};
 use sqlx::PgPool;
 
 const TEST_DB: &str = "mapx_import_test";
-const TEST_DB_COMMENT: &str = "mapx importer test";
 
 /// Print on the terminal, past the test harness output capture.
 fn notice(msg: &str) {
     let _ = writeln!(std::io::stderr(), "light_dump: {msg}");
+}
+
+/// Skip, or fail when the fixture is required.
+fn skip(why: &str) {
+    assert!(
+        std::env::var("MAPX_REQUIRE_FIXTURE").as_deref() != Ok("1"),
+        "MAPX_REQUIRE_FIXTURE=1 but {why}"
+    );
+    notice(&format!("skipped: {why}"));
 }
 
 fn compose(args: &[&str]) -> Option<String> {
@@ -63,7 +72,7 @@ fn with_database(url: &str, db: &str) -> String {
     u.to_string()
 }
 
-/// Recreate the scratch target database; refuse one this test did not make.
+/// Recreate and mark the scratch target; refuse one this test did not make.
 async fn recreate_test_db(admin: &PgPool) {
     let comment = sqlx::query_scalar!(
         "select shobj_description(oid, 'pg_database') from pg_database where datname = $1",
@@ -75,8 +84,8 @@ async fn recreate_test_db(admin: &PgPool) {
     if let Some(comment) = comment {
         assert_eq!(
             comment.as_deref(),
-            Some(TEST_DB_COMMENT),
-            "{TEST_DB} exists and was not created by this test"
+            Some(TARGET_MARKER),
+            "{TEST_DB} exists and is not marked as an import target"
         );
         sqlx::query!("drop database mapx_import_test with (force)")
             .execute(admin)
@@ -87,24 +96,144 @@ async fn recreate_test_db(admin: &PgPool) {
         .execute(admin)
         .await
         .expect("create test db");
-    sqlx::query!("comment on database mapx_import_test is 'mapx importer test'")
+    sqlx::query!("comment on database mapx_import_test is 'mapx import target'")
         .execute(admin)
         .await
-        .expect("comment test db");
+        .expect("mark test db");
+}
+
+/// Editor grants given as JSON numbers and as strings both land.
+async fn check_grants(target: &PgPool) {
+    let grants = sqlx::query!(
+        r#"select l.pid as "pid!",
+             (select count(*) from importer.user_ids(l.editors) u (id)
+               where exists (select 1 from users where users.id = u.id)) as "expected!",
+             (select count(*) from view_version_editors e where e.version_id = l.pid)
+               as "actual!"
+           from legacy.mx_views l
+           where exists (select 1 from jsonb_array_elements(l.editors) e
+                         where jsonb_typeof(e) = 'number')"#
+    )
+    .fetch_all(target)
+    .await
+    .expect("mixed grants");
+    assert!(!grants.is_empty(), "fixture has a numeric editor id");
+    for g in &grants {
+        assert_eq!(g.expected, g.actual, "grants of one version");
+    }
+    let string_ids = sqlx::query_scalar!(
+        r#"select count(*) as "n!" from legacy.mx_views l,
+             jsonb_array_elements(l.editors) e
+           where jsonb_typeof(e) = 'string' and e #>> '{}' ~ '^[0-9]+$'"#
+    )
+    .fetch_one(target)
+    .await
+    .expect("string ids");
+    let editors = sqlx::query_scalar!(r#"select count(*) as "n!" from view_version_editors"#)
+        .fetch_one(target)
+        .await
+        .expect("editors");
+    assert!(string_ids > 0 && editors > 0);
+}
+
+/// Checks made directly in the target, through a reconnected bridge.
+async fn direct_checks(opts: &Options) {
+    let fdw = mapx_importer::conn::plan_fdw(&opts.legacy, &opts.target, None, None).expect("fdw");
+    let target = PgPool::connect(opts.target.as_str()).await.expect("target");
+    sqlx::query_scalar!(
+        "select true as \"ok!\" from importer.connect_legacy($1, $2, $3, $4, $5, $6, $7)",
+        fdw.host,
+        fdw.port.map(i32::from),
+        fdw.dbname,
+        fdw.user,
+        fdw.password,
+        fdw.sslmode,
+        fdw.sslrootcert,
+    )
+    .fetch_one(&target)
+    .await
+    .expect("connect bridge");
+
+    // Every legacy version kept with its pid, item and type; current = max pid.
+    let v = sqlx::query!(
+        r#"select
+             (select count(*) from legacy.mx_views) as "legacy!",
+             (select count(*) from legacy.mx_views l join view_versions v
+                on v.id = l.pid and v.view_id = l.id and v.type = l.type) as "kept!",
+             (select count(*) from views) as "views!",
+             (select count(*) from views_current c
+                join (select id, max(pid) as pid from legacy.mx_views group by id) l
+                  on l.id = c.view_id and l.pid = c.id) as "current!""#
+    )
+    .fetch_one(&target)
+    .await
+    .expect("view versions");
+    assert_eq!(v.kept, v.legacy);
+    assert_eq!(v.current, v.views);
+    let s = sqlx::query!(
+        r#"select
+             (select count(*) from legacy.mx_sources) as "legacy!",
+             (select count(*) from legacy.mx_sources l join source_versions v
+                on v.id = l.pid and v.source_id = l.id and v.type = l.type) as "kept!""#
+    )
+    .fetch_one(&target)
+    .await
+    .expect("source versions");
+    assert_eq!(s.kept, s.legacy);
+
+    check_grants(&target).await;
+
+    // A few layers re-checked row by row against the legacy tables.
+    let tables = sqlx::query_scalar!(
+        r#"select tablename::text as "t!" from pg_tables where schemaname = 'layers'
+           order by tablename limit 3"#
+    )
+    .fetch_all(&target)
+    .await
+    .expect("layer tables");
+    for t in tables {
+        let r = sqlx::query!(
+            "select rows_legacy, rows_new, buckets_mismatched from importer.verify_layer($1)",
+            t
+        )
+        .fetch_one(&target)
+        .await
+        .expect("verify layer");
+        assert_eq!(r.rows_legacy, r.rows_new);
+        assert_eq!(r.buckets_mismatched, Some(0));
+    }
+
+    // Errors show the SQLSTATE, never the server message quoting a value.
+    let err = sqlx::query_scalar!("select $1::text::int as \"n!\"", "SENTINEL_7f3a")
+        .fetch_one(&target)
+        .await
+        .expect_err("invalid integer");
+    let shown = mapx_importer::Error::Db("probe", err).to_string();
+    assert!(shown.contains("22P02"), "{shown}");
+    assert!(!shown.contains("SENTINEL"), "{shown}");
+
+    sqlx::query_scalar!("select true as \"ok!\" from importer.disconnect_legacy()")
+        .fetch_one(&target)
+        .await
+        .expect("disconnect bridge");
+    let runs = sqlx::query!(
+        r#"select count(*) as "n!", count(*) filter (where status = 'ok') as "ok!"
+           from importer.import_runs"#
+    )
+    .fetch_one(&target)
+    .await
+    .expect("runs");
+    assert_eq!((runs.n, runs.ok), (2, 2));
 }
 
 #[tokio::test]
 async fn imports_light_dump_idempotently() {
     let legacy = match legacy_url() {
         Ok(url) => url,
-        Err(why) => {
-            notice(&format!("skipped: {why}"));
-            return;
-        }
+        Err(why) => return skip(why),
     };
     let Ok(legacy_pool) = PgPool::connect(&legacy).await else {
-        notice("skipped: legacy database mapx_legacy unreachable");
-        return;
+        return skip("legacy database mapx_legacy unreachable");
     };
     let restored =
         sqlx::query_scalar!("select to_regclass('public.mx_views') is not null as \"ok!\"")
@@ -113,8 +242,7 @@ async fn imports_light_dump_idempotently() {
             .unwrap_or(false);
     legacy_pool.close().await;
     if !restored {
-        notice("skipped: legacy dump not restored (npm run legacy:restore)");
-        return;
+        return skip("legacy dump not restored (npm run legacy:restore)");
     }
 
     let admin = PgPool::connect(&with_database(&legacy, "postgres"))
@@ -129,19 +257,25 @@ async fn imports_light_dump_idempotently() {
         fdw_host: None,
         fdw_port: None,
         layer_checksums: true,
+        merge_email_collisions: false,
     };
     let first = mapx_importer::run(&opts).await.expect("first import");
     notice(&format!("first run, failures={}", first.failures()));
     assert_eq!(first.exit_code(), 0, "first import:\n{first}");
     let users = first
-        .entities
+        .checks
         .iter()
-        .find(|e| e.name == "users")
+        .find(|c| c.name == "users")
         .expect("users");
-    assert!(users.imported > 0);
+    assert_eq!(users.legacy, 91, "fixture users");
+    assert_eq!(
+        users.target + users.excluded,
+        users.legacy,
+        "every user has a disposition"
+    );
+    assert!(first.checks.iter().all(|c| c.unexplained == 0));
     assert!(first.layers.copied_tables > 0);
-    assert_eq!(first.layers.copied_tables, first.layers.legacy_tables);
-    assert!(first.fingerprint.contains_key("layers"));
+    assert!(first.fingerprint.contains_key("layers.rows"));
 
     let second = mapx_importer::run(&opts).await.expect("second import");
     assert_eq!(second.exit_code(), 0, "second import:\n{second}");
@@ -150,6 +284,8 @@ async fn imports_light_dump_idempotently() {
         "second run must yield the same state and report"
     );
     notice("second run identical to the first");
+
+    direct_checks(&opts).await;
 }
 
 #[test]
