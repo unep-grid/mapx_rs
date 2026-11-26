@@ -8,11 +8,12 @@
 
 /* Theme switch: data-theme on <html> (src/theme/controller.ts). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
-
 /*
- * Forced interaction states for the component gallery: an element with
- * data-force-state="hover" (or active, focus-visible) is drawn in that state
- * at rest, from the component's own utilities (docs/design.md, "Components").
+ * Forced interaction states for the component gallery: inside the gallery
+ * ([data-gallery]), an element with data-force-state="hover" (or active,
+ * focus-visible), and its descendants, are drawn in that state at rest, from
+ * the components' own utilities (docs/design.md, "Components"). Outside the
+ * gallery the attribute does nothing.
  */
 @custom-variant hover {
   @media (hover: hover) {
@@ -20,12 +21,12 @@
       @slot;
     }
   }
-  &:where([data-force-state~='hover']) {
+  &:where([data-gallery] [data-force-state~='hover'], [data-gallery] [data-force-state~='hover'] *) {
     @slot;
   }
 }
-@custom-variant active (&:active, &:where([data-force-state~='active']));
-@custom-variant focus-visible (&:focus-visible, &:where([data-force-state~='focus-visible']));
+@custom-variant active (&:active, &:where([data-gallery] [data-force-state~='active'], [data-gallery] [data-force-state~='active'] *));
+@custom-variant focus-visible (&:focus-visible, &:where([data-gallery] [data-force-state~='focus-visible'], [data-gallery] [data-force-state~='focus-visible'] *));
 
 @layer base {
   * {
