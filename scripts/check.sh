@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Gate: every check must pass before a merge to main.
 # Prints one line per step and ends with "gate exit=<code>".
+# Advisory steps (cargo deny, npm audit) need network access.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
@@ -25,7 +26,16 @@ step "spdx headers" sh scripts/spdx.sh
 step "cargo fmt" cargo fmt --all -- --check
 step "cargo clippy" cargo clippy --workspace --all-targets --locked -- -D warnings
 step "cargo test" cargo test --workspace --locked
+# Licences, RustSec advisories, sources (deny.toml).
+step "cargo deny" cargo deny --locked check
 step "npm ci" npm ci --no-audit --no-fund
+step "scripts typecheck" npx --no-install tsc -p scripts
+step "scripts test" node --test 'scripts/*.test.mts'
+# Licences of every npm package; web/public/THIRD_PARTY_NOTICES.md current.
+step "npm licences" node scripts/npm-licenses.mts
+# Audit policy: shipped deps fail from moderate, build/test tools from high.
+step "npm audit prod" npm audit --omit=dev --audit-level=moderate
+step "npm audit all" npm audit --audit-level=high
 step "web lint" npm run lint -w web
 step "web typecheck" npm run typecheck -w web
 step "web test" npm test -w web

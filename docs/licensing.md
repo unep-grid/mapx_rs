@@ -24,12 +24,12 @@ Rules:
 - JSON and lock files cannot carry comments; their licence is declared by the
   package manifest (`Cargo.toml` `license`, `package.json` `license`).
 - Third-party code comes through Cargo or npm and must use a licence
-  compatible with GPL-3.0-or-later. The dependency licence checks
-  (`cargo deny`, npm licence check) are part of the full gate (TASK-3).
+  compatible with GPL-3.0-or-later (see "Dependency checks" below).
 - One exception to "no pasted code": **shadcn/ui registry components** in
   `web/src/components/ui/`. shadcn/ui is designed to be copied into the
   project; those files keep `// SPDX-License-Identifier: MIT`, a provenance
   line, and the upstream notice in `web/public/THIRD_PARTY_NOTICES.md`, shipped with the build.
+  The hand-written part of that file lives in `scripts/third-party-head.md`.
 - Vendored assets (fonts, icons, data) keep their own licence, recorded next
   to them in a `LICENSE` or `NOTICE` file.
 - Legacy MapX code (`_mapx/`) is reference only and is never copied, so it
@@ -38,3 +38,34 @@ Rules:
 The gate (`scripts/check.sh`) fails when a tracked source, config or HTML file
 lacks the exact header on its first line (second line after a shebang or
 `<!doctype html>`).
+
+## Dependency checks
+
+Both run in the gate (`npm run check`); advisory data needs network access.
+
+**Rust — `cargo deny --locked check`** with [`deny.toml`](../deny.toml):
+
+- licences: allowlist of GPL-3.0-or-later compatible licences (MIT,
+  Apache-2.0, BSD, ISC, Zlib, BSL-1.0, Unicode-3.0, MPL-2.0, CC0-1.0, …);
+  anything else fails;
+- advisories: every RustSec advisory and yanked crate fails; an accepted
+  exception goes in `ignore` with its reason;
+- sources: crates.io only; wildcard versions are refused.
+
+**npm — `node scripts/npm-licenses.mts`** reads `package-lock.json`:
+
+- every package must carry a licence from the allowlist in the script
+  (`POLICY.prod`); build and test tools that never ship may also use
+  `POLICY.devOnly` (CC-BY-4.0, the caniuse-lite browser data);
+- compound SPDX expressions: a flat `A OR B` needs one allowed branch, a flat
+  `A AND B` needs all; mixed or nested ones must be allowed verbatim;
+- `web/public/THIRD_PARTY_NOTICES.md` is generated from the head file plus
+  the licence and NOTICE files of every production package; the gate fails
+  when it is stale. Regenerate after any dependency change:
+  `node scripts/npm-licenses.mts --write`.
+
+**npm audit policy:** production dependencies fail from `moderate`, the whole
+tree (build and test tools) fails from `high`.
+
+Not covered yet: third-party notices for Rust crates linked into the API
+binary (to add with the first release build).
