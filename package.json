@@ -2,11 +2,18 @@
   "name": "mapx",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "workspaces": ["web"],
-  "engines": { "node": "^24.15.0 || >=26.0.0" },
+  "workspaces": [
+    "web"
+  ],
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
   "scripts": {
     "dev": "npm run dev -w web",
     "build": "cargo build --workspace --release && npm run build -w web",
-    "check": "sh scripts/check.sh"
+    "check": "sh scripts/check.sh",
+    "stack:up": "docker compose -p mapx-rs -f docker/compose.yml up -d --build --wait",
+    "stack:down": "docker compose -p mapx-rs -f docker/compose.yml down",
+    "stack:smoke": "sh scripts/stack-smoke.sh"
   }
 }

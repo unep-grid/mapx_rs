@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Static routes: no Docker socket is mounted into Traefik.
+http:
+  routers:
+    app:
+      rule: Host(`app.mapx.rs`)
+      entryPoints: [web]
+      service: app
+    api:
+      rule: Host(`api.mapx.rs`)
+      entryPoints: [web]
+      service: api
+    search:
+      rule: Host(`search.mapx.rs`)
+      entryPoints: [web]
+      service: search
+    mail:
+      rule: Host(`mail.mapx.rs`)
+      entryPoints: [web]
+      service: mail
+    traefik:
+      rule: Host(`traefik.mapx.rs`)
+      entryPoints: [web]
+      service: api@internal
+  services:
+    app:
+      loadBalancer:
+        servers:
+          - url: http://app:8080
+    api:
+      loadBalancer:
+        servers:
+          - url: http://api:3000
+    search:
+      loadBalancer:
+        servers:
+          - url: http://search:7700
+    mail:
+      loadBalancer:
+        servers:
+          - url: http://mail:8025

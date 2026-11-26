@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MapX dev stack. Start: npm run stack:up. Stop: npm run stack:down.
+# Every published port binds to 127.0.0.1. Values below are dev-only
+# defaults; override them in docker/.env (see docker/.env.example).
+name: mapx-rs
+
+services:
+  traefik:
+    image: traefik:v3.7.18
+    command:
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --api.dashboard=true
+      - --ping=true
+      - --log.level=WARN
+    volumes:
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    ports:
+      - "127.0.0.1:${MAPX_HTTP_PORT:-80}:80"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  db:
+    build: ./db
+    image: mapx-rs/db:dev
+    environment:
+      POSTGRES_USER: ${MAPX_DB_USER:-mapx}
+      POSTGRES_PASSWORD: ${MAPX_DB_PASSWORD:-mapx_dev_only}
+      POSTGRES_DB: ${MAPX_DB_NAME:-mapx}
+    volumes:
+      - db:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:${MAPX_DB_PORT:-5460}:5432"
+    healthcheck:
+      # TCP probe: during init the server listens on the Unix socket only, so
+      # this stays unhealthy until init scripts (PostGIS) have run.
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -qtA
+          -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+          -c "select postgis_lib_version()" | grep -q '^3\.'
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  search:
+    image: getmeili/meilisearch:v1.56.2
+    environment:
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_MASTER_KEY: ${MAPX_MEILI_MASTER_KEY:-mapx_dev_only_master_key}
+    volumes:
+      - search:/meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--noproxy", "*", "http://127.0.0.1:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mail:
+    image: axllent/mailpit:v1.33.0
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_MAX_MESSAGES: "5000"
+    ports:
+      - "127.0.0.1:${MAPX_SMTP_PORT:-1025}:1025"
+    restart: unless-stopped
+
+  s3:
+    image: chrislusf/seaweedfs:4.53
+    command: >-
+      server -dir=/data -ip.bind=0.0.0.0
+      -s3 -s3.port=8333
+    environment:
+      AWS_ACCESS_KEY_ID: ${MAPX_S3_ACCESS_KEY:-mapx_dev_only}
+      AWS_SECRET_ACCESS_KEY: ${MAPX_S3_SECRET_KEY:-mapx_dev_only_secret}
+    volumes:
+      - s3:/data
+    ports:
+      - "127.0.0.1:${MAPX_S3_PORT:-8333}:8333"
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/api/Dockerfile
+    image: mapx-rs/api:dev
+    environment:
+      MAPX_API_ADDR: 0.0.0.0:3000
+      RUST_LOG: ${MAPX_RUST_LOG:-info}
+    healthcheck:
+      # The runtime image has no HTTP client; bash /dev/tcp is enough.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/3000
+          && printf 'GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          && grep -q '"status":"ok"' <&3
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/app/Dockerfile
+    image: mapx-rs/app:dev
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db:
+  search:
+  s3:

@@ -1,0 +1,14 @@
+# Keep build contexts small and free of legacy, data and secrets.
+.git
+.env
+**/.env
+**/.env.*
+!**/.env.example
+_mapx
+_mapx_doc
+_legacy_data
+_design_ref
+backlog
+target
+**/node_modules
+web/dist
