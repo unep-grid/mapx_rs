@@ -37,7 +37,7 @@ compliant nor tied to the language switch):
 Open, in order. UI items end with a screenshot of http://app.mapx.rs compared
 with the boards named.
 
-- [ ] **MapX style as a local TypeScript module** (D-14)
+- [x] **MapX style as a local TypeScript module** (D-14) — 797b4d2; map, themes and labels from the mapx-style port, assets from api.mapx.org/s3
   - `web/src/mapx-style/`: strict TS port of mapx-style (colour, themes,
     CSS variables, layer resolver, style + assets, fonts, language,
     `MapxStyle`) adapted to MapLibre 6; MIT headers and notice; upstream tests ported.
