@@ -52,6 +52,8 @@ aliases of the `--mx-*` variables.
 
 Colours are opaque `#rrggbb`. MapLibre and ECharts take them as they are,
 and the contrast check needs no colour-space conversion.
+The dialog backdrop is the `scrim` token drawn at a fixed element opacity
+(`bg-scrim opacity-60`), never as an alpha colour.
 
 ### Palette notes
 
@@ -77,6 +79,13 @@ Switching sets `data-theme` and `color-scheme` on `<html>`. Only CSS
 variables change, so the page, React tree and map are not reloaded. Before
 the app starts, `tokens.css` already follows the system preference through a
 media query.
+
+Any element can carry `data-theme="light"` or `data-theme="dark"`: the
+variables are redeclared on it, so a region keeps its theme whatever the
+page theme (the component gallery shows both side by side). Floating content
+opened from such a region portals into it (`PortalContainerContext`,
+`web/src/lib/portal.ts`). Components never use the `dark:` variant: tokens
+switch on their own, and `dark:` follows `<html>` only.
 
 A saved explicit choice is applied even earlier by a small inline script in
 `web/index.html`, so a user who chose Dark on a light OS never sees a white
@@ -137,3 +146,84 @@ elevation stay uniform across projects.
    themes)`, so subscribers (map, charts) receive the project values, and
    `themeVariables(theme)` gives the CSS variables to set on `<html>` for the
    interface.
+
+## Components
+
+The base components follow shadcn/ui (new-york), built on `radix-ui`,
+adapted to the tokens. Icons come from `lucide-react`.
+
+| Component    | File                                          | Licence | Notes                                         |
+| ------------ | --------------------------------------------- | ------- | --------------------------------------------- |
+| Button       | `web/src/components/ui/button.tsx`            | MIT     | variants, sizes `sm`/`default`/`lg`/`icon*`   |
+| Icon button  | `web/src/components/icon-button.tsx`          | GPL     | `aria-label` required by its type             |
+| Input        | `web/src/components/ui/input.tsx`             | MIT     | `aria-invalid` state                          |
+| Select       | `web/src/components/ui/select.tsx`            | MIT     | popper position by default                    |
+| Checkbox     | `web/src/components/ui/checkbox.tsx`          | MIT     | `checked="indeterminate"` shows a dash        |
+| Switch       | `web/src/components/ui/switch.tsx`            | MIT     |                                               |
+| Slider       | `web/src/components/ui/slider.tsx`            | MIT     | `thumbLabels` names each thumb                |
+| Tabs         | `web/src/components/ui/tabs.tsx`              | MIT     | selected tab: fill plus bottom border         |
+| Badge        | `web/src/components/ui/badge.tsx`             | MIT     |                                               |
+| Dialog       | `web/src/components/ui/dialog.tsx`            | MIT     | translated close label (`btn_close`)          |
+| Popover      | `web/src/components/ui/popover.tsx`           | MIT     |                                               |
+| Tooltip      | `web/src/components/ui/tooltip.tsx`           | MIT     | carries its own provider                      |
+| Menu         | `web/src/components/ui/dropdown-menu.tsx`     | MIT     | non-modal by default (see below)              |
+| Toast        | `web/src/components/ui/toast.tsx`, `toaster.tsx`, `web/src/lib/toast.ts` | MIT / GPL | Radix Toast; `toast()` queue |
+| Panel        | `web/src/components/panel.tsx`                | GPL     | titled region, optional collapse (map panels) |
+
+**Licence split.** Files in `web/src/components/ui/` are adapted from
+shadcn/ui and keep the MIT header and provenance line
+(`provenance.test.ts`, `scripts/spdx.sh`, notice in
+`web/public/THIRD_PARTY_NOTICES.md`). MapX's own components (icon button,
+panel, toaster) and every test live outside `ui/` under GPL.
+
+**Tokens only.** `web/src/components/tokens-only.test.ts` scans
+`web/src/components/` and `web/src/gallery/` and fails on hex colours,
+colour functions (`rgb()`, `hsl()`, `oklch()`, `color-mix()`, …), Tailwind
+palette classes (`bg-red-500`, `text-white`), arbitrary colour values
+(`bg-[#fff]`, `bg-[red]`), named colours in styles, alpha blends of colour
+utilities (`bg-primary/90`) and the `dark:` variant. Its own samples prove
+the detector. A missing colour becomes a token in `tokens.ts` (with its
+contrast pairs when it carries text), never a literal.
+
+**Accessibility.** Focus is the shared `focusRing` outline; highlighted
+menu and select items use `itemHighlight` (accent fill plus an inset ring
+outline). Each component has a unit test (`web/src/components/<name>.test.tsx`)
+with behaviour (keyboard, open and close, values, names) and an axe check
+(`web/src/test/axe.ts`, WCAG 2.x A/AA; colour contrast is off in jsdom and
+checked in the browser). The menu is non-modal by default: a modal Radix
+menu hides the page with `aria-hidden` while it stays focusable. An open
+Radix select does the same with no opt-out; it traps focus, so the e2e test
+disables only `aria-hidden-focus` while it is open and checks that focus
+stays inside.
+
+**Toasts.** Mount `<Toaster />` once (the app does); call
+`toast({ title, description?, variant?, action?, duration? })` from
+anywhere; `dismissToast(id?)` closes one or all.
+
+### Gallery
+
+`/gallery` (a lazily loaded chunk, `web/src/gallery/`) shows every component
+in every state, in a light and a dark column side by side, plus the theme
+switch for the page. Labels are plain English: it is a developer page, not
+translated. Hover, active and focus are drawn at rest with
+`data-force-state="hover|active|focus-visible"`: `index.css` extends those
+variants to the attribute, so the samples use the components' own classes.
+Open surfaces (select, menu, dialog, popover, tooltip, toast) appear as inert
+static previews built from the components' exported classes, next to the live
+control that opens them. `web/e2e/gallery.spec.ts` checks every section in
+both columns and runs axe (colour contrast included) with the page in light
+and dark and with each floating component open; it attaches full-page
+screenshots to the test report.
+
+### Adding a component
+
+1. Write the test first in `web/src/components/<name>.test.tsx`: behaviour
+   plus `expect(await axeViolations()).toEqual([])`.
+2. shadcn/ui-derived: `web/src/components/ui/<name>.tsx` with the two-line
+   MIT header of `button.tsx`; MapX's own: `web/src/components/<name>.tsx`
+   with the GPL header.
+3. Use tokens only, `focusRing` for focus, `usePortalContainer()` for any
+   portal, translated texts (`t()`) for built-in labels.
+4. Add a section to `web/src/gallery/Specimens.tsx` and its name to
+   `web/src/gallery/sections.ts` (the e2e list follows it).
+5. A new npm package needs `node scripts/npm-licenses.mts --write`.
