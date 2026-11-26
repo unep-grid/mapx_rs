@@ -1,0 +1,4 @@
+# Generated and hand-reviewed notices are compared byte for byte.
+web/public/THIRD_PARTY_NOTICES.md text eol=lf
+scripts/third-party-head.md text eol=lf
+scripts/licence-texts/*.txt text eol=lf

@@ -40,7 +40,7 @@ test('licenceAllowed rejects missing or empty licences', () => {
 
 const lock: Lockfile = {
   packages: {
-    '': { name: 'root', license: 'GPL-3.0-or-later' },
+    '': { name: 'root', license: 'GPL-3.0-or-later', workspaces: ['web'] },
     web: { name: '@mapx/web', license: 'GPL-3.0-or-later' },
     'node_modules/@mapx/web': { resolved: 'web', link: true },
     'node_modules/react': { version: '19.0.0', license: 'MIT' },
@@ -88,14 +88,14 @@ test('renderNotices is deterministic and fences licence text safely', () => {
     'node_modules/react': 'MIT License\r\n\r\nCopyright Meta\r\n',
     'node_modules/@scope/pkg': 'has ``` inside',
   };
-  const out = renderNotices(
+  const { text: out, missing } = renderNotices(
     '# Head\n',
     [
       { name: 'react', version: '19.0.0', license: 'MIT', path: 'node_modules/react' },
       { name: '@scope/pkg', version: '1.0.0', license: 'ISC', path: 'node_modules/@scope/pkg' },
       { name: 'bare', version: '1.0.0', license: 'MIT', path: 'node_modules/bare' },
     ],
-    (path) => texts[path],
+    (p) => texts[p.path],
   );
   assert.ok(out.startsWith('# Head\n\n## npm packages in the web build\n'));
   assert.ok(out.endsWith('\n') && !out.endsWith('\n\n'));
@@ -107,5 +107,45 @@ test('renderNotices is deterministic and fences licence text safely', () => {
   assert.ok(order.every((i) => i > 0));
   assert.ok(out.includes('````\nhas ``` inside\n````'));
   assert.ok(out.includes('```\nMIT License\n\nCopyright Meta\n```'));
-  assert.ok(out.includes('No licence file is shipped in the package'));
+  assert.deepEqual(missing, ['bare@1.0.0']);
+});
+
+test('licenceAllowed rejects malformed ids in any branch', () => {
+  assert.equal(licenceAllowed('MIT OR License Bogus', ['MIT']), false);
+  assert.equal(licenceAllowed('MIT OR ', ['MIT']), false);
+  assert.equal(licenceAllowed('Apache-2.0 WITH LLVM-exception OR MIT', ['MIT']), true);
+});
+
+test('auditLock refuses links and paths outside the declared workspaces', () => {
+  const ext: Lockfile = {
+    packages: {
+      '': { workspaces: ['web'] },
+      web: { license: 'GPL-3.0-or-later' },
+      'node_modules/ext': { resolved: '../ext', link: true },
+      '../ext': { name: 'ext', version: '1.0.0', license: 'MIT' },
+    },
+  };
+  assert.deepEqual(auditLock(ext, policy).problems, [
+    '../ext: package outside node_modules and the workspaces',
+    'node_modules/ext: link to ../ext outside the workspaces',
+  ]);
+});
+
+test('auditLock compares the lockfile with the installed manifests', () => {
+  const two: Lockfile = {
+    packages: {
+      'node_modules/a': { version: '1.0.0', license: 'MIT' },
+      'node_modules/b': { version: '1.0.0', license: 'MIT' },
+      'node_modules/c': { version: '1.0.0', license: 'MIT', dev: true },
+      'node_modules/d': { version: '1.0.0', license: 'MIT', dev: true },
+    },
+  };
+  const installed: Record<string, { license?: string }> = {
+    'node_modules/a': { license: 'MIT' },
+    'node_modules/c': { license: 'SSPL-1.0' },
+  };
+  assert.deepEqual(auditLock(two, policy, (p) => installed[p]).problems, [
+    'b@1.0.0 (production): not installed; run npm ci',
+    'c@1.0.0 (dev): lockfile says MIT, installed package says SSPL-1.0',
+  ]);
 });

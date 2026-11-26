@@ -57,15 +57,26 @@ Both run in the gate (`npm run check`); advisory data needs network access.
 - every package must carry a licence from the allowlist in the script
   (`POLICY.prod`); build and test tools that never ship may also use
   `POLICY.devOnly` (CC-BY-4.0, the caniuse-lite browser data);
+- "production" is every package npm does not mark `dev`; a package whose
+  code or CSS ends up in the bundle belongs in `dependencies` even when it
+  works at build time (`tailwindcss`, `tw-animate-css` are imported by
+  `web/src/index.css`);
+- the lockfile licence must equal the `license` of the installed manifest;
+  production packages must be installed;
+- links and packages outside `node_modules` are allowed only for the
+  declared workspaces;
 - compound SPDX expressions: a flat `A OR B` needs one allowed branch, a flat
-  `A AND B` needs all; mixed or nested ones must be allowed verbatim;
+  `A AND B` needs all, every term must be a well-formed id; mixed or nested
+  ones must be allowed verbatim;
 - `web/public/THIRD_PARTY_NOTICES.md` is generated from the head file plus
   the licence and NOTICE files of every production package; the gate fails
-  when it is stale. Regenerate after any dependency change:
+  when it is stale. A production package that ships no licence file needs a
+  reviewed text in `scripts/licence-texts/<name>.txt` (scope `/` written
+  `__`), or the gate fails. Regenerate after any dependency change:
   `node scripts/npm-licenses.mts --write`.
 
-**npm audit policy:** production dependencies fail from `moderate`, the whole
-tree (build and test tools) fails from `high`.
+**npm audit policy:** production dependencies (optional and peer included)
+fail from `moderate`, the whole tree (build and test tools) fails from `high`.
 
 Not covered yet: third-party notices for Rust crates linked into the API
 binary (to add with the first release build).

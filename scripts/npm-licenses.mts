@@ -4,10 +4,12 @@
 //   node scripts/npm-licenses.mts           check licences; check notices are current
 //   node scripts/npm-licenses.mts --write   regenerate web/public/THIRD_PARTY_NOTICES.md
 //
-// Licences come from package-lock.json (npm records each package's `license`).
-// Notices hold the licence files of every production package, read from
-// node_modules, so run it after `npm ci`.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Licences come from package-lock.json and must match the manifests that
+// `npm ci` installed (integrity-checked tarballs). Notices hold the licence
+// files of every production package, read from node_modules, so run it after
+// `npm ci`. A package that ships no licence file needs a reviewed text in
+// scripts/licence-texts/<name>.txt.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +21,7 @@ export interface LockEntry {
   link?: boolean;
   dev?: boolean;
   devOptional?: boolean;
+  workspaces?: string[];
 }
 
 export interface Lockfile {
@@ -38,6 +41,9 @@ export interface Package {
   license: string;
   path: string;
 }
+
+/** What the installed package declares; undefined when it is not installed. */
+export type Installed = (path: string) => { license?: string } | undefined;
 
 /** GPL-3.0-or-later compatible licences. */
 export const POLICY: Policy = {
@@ -59,10 +65,13 @@ export const POLICY: Policy = {
   devOnly: ['CC-BY-4.0'],
 };
 
+/** One SPDX licence id, optionally with an exception: `Apache-2.0 WITH LLVM-exception`. */
+const SPDX_TERM = /^[A-Za-z0-9.+-]+( WITH [A-Za-z0-9.+-]+)?$/;
+
 /**
  * True when the SPDX expression is allowed. A flat `A OR B` needs one allowed
- * branch, a flat `A AND B` needs all; anything mixed or nested must appear
- * verbatim in `allow`.
+ * branch, a flat `A AND B` needs all; every term must be well formed.
+ * Anything mixed or nested must appear verbatim in `allow`.
  */
 export function licenceAllowed(expr: string | undefined, allow: readonly string[]): boolean {
   if (!expr) return false;
@@ -73,9 +82,10 @@ export function licenceAllowed(expr: string | undefined, allow: readonly string[
   const hasOr = / OR /.test(inner);
   const hasAnd = / AND /.test(inner);
   if (hasOr && hasAnd) return false;
-  if (hasOr) return inner.split(' OR ').some((id) => allow.includes(id.trim()));
-  if (hasAnd) return inner.split(' AND ').every((id) => allow.includes(id.trim()));
-  return allow.includes(inner);
+  const terms = inner.split(hasOr ? ' OR ' : ' AND ');
+  if (!terms.every((t) => SPDX_TERM.test(t))) return false;
+  const ok = (t: string): boolean => allow.includes(t);
+  return hasOr ? terms.some(ok) : terms.every(ok);
 }
 
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -84,26 +94,54 @@ function packageName(path: string, entry: LockEntry): string {
   return entry.name ?? path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
 }
 
-/** Checks every installed package against the policy; lists the production ones. */
+/**
+ * Checks every locked package against the policy (and, given `installed`,
+ * against its installed manifest); lists the production ones.
+ */
 export function auditLock(
   lock: Lockfile,
   policy: Policy,
+  installed?: Installed,
 ): { problems: string[]; prod: Package[] } {
   const problems: string[] = [];
   const prod: Package[] = [];
+  const workspaces = new Set(lock.packages['']?.workspaces ?? []);
   const paths = Object.keys(lock.packages).sort(byCodeUnit);
   for (const path of paths) {
     const entry = lock.packages[path];
-    // Own workspaces (root, `web`) and their node_modules links are our code.
-    if (!path.includes('node_modules/') || entry.link) continue;
+    // The root and the declared workspaces are our own code.
+    if (path === '' || workspaces.has(path)) continue;
+    if (entry.link) {
+      if (!workspaces.has(entry.resolved ?? '')) {
+        problems.push(`${path}: link to ${entry.resolved ?? '?'} outside the workspaces`);
+      }
+      continue;
+    }
+    if (!path.startsWith('node_modules/')) {
+      problems.push(`${path}: package outside node_modules and the workspaces`);
+      continue;
+    }
     const name = packageName(path, entry);
     const version = entry.version ?? '?';
+    // devOptional and optional entries count as production: strictest policy.
     const isDev = entry.dev === true;
+    const label = `${name}@${version} (${isDev ? 'dev' : 'production'})`;
     const allow = isDev ? [...policy.prod, ...policy.devOnly] : policy.prod;
     if (!licenceAllowed(entry.license, allow)) {
-      const scope = isDev ? 'dev' : 'production';
-      problems.push(`${name}@${version} (${scope}): ${entry.license || 'no licence'}`);
+      problems.push(`${label}: ${entry.license || 'no licence'}`);
       continue;
+    }
+    if (installed) {
+      const manifest = installed(path);
+      if (!manifest) {
+        // Platform-specific dev tools may be absent; shipped code may not.
+        if (!isDev) problems.push(`${label}: not installed; run npm ci`);
+      } else if (manifest.license !== entry.license) {
+        problems.push(
+          `${label}: lockfile says ${entry.license}, installed package says ${manifest.license ?? 'nothing'}`,
+        );
+        continue;
+      }
     }
     if (!isDev) prod.push({ name, version, license: entry.license ?? '', path });
   }
@@ -126,27 +164,32 @@ function fence(text: string): string {
   return '`'.repeat(Math.max(3, longest + 1));
 }
 
-/** Notices file: hand-written head, then the licence text of each production package. */
+const lf = (s: string): string => s.replace(/\r\n?/g, '\n');
+
+/**
+ * Notices file: hand-written head, then the licence text of each production
+ * package. `missing` lists the packages without any licence text.
+ */
 export function renderNotices(
   head: string,
   prod: readonly Package[],
-  readLicence: (path: string) => string | undefined,
-): string {
+  readLicence: (p: Package) => string | undefined,
+): { text: string; missing: string[] } {
+  const missing: string[] = [];
   const parts = [
-    head.trimEnd(),
+    lf(head).trimEnd(),
     '## npm packages in the web build',
     'Generated by `node scripts/npm-licenses.mts --write` from `package-lock.json`;\n' +
       'do not edit by hand.',
   ];
   for (const p of sortPackages(prod)) {
-    const text = readLicence(p.path)?.replace(/\r\n?/g, '\n').trim();
-    const f = text ? fence(text) : '';
-    const body = text
-      ? `${f}\n${text}\n${f}`
-      : 'No licence file is shipped in the package; the declared licence applies.';
-    parts.push(`### ${p.name} ${p.version}\n\nLicence: ${p.license}\n\n${body}`);
+    const raw = readLicence(p);
+    const text = raw === undefined ? '' : lf(raw).trim();
+    if (!text) missing.push(`${p.name}@${p.version}`);
+    const f = fence(text);
+    parts.push(`### ${p.name} ${p.version}\n\nLicence: ${p.license}\n\n${f}\n${text}\n${f}`);
   }
-  return `${parts.join('\n\n')}\n`;
+  return { text: `${parts.join('\n\n')}\n`, missing };
 }
 
 const LICENCE_FILE = /^(licen[cs]e|copying|notice)([.-].*)?$/i;
@@ -165,25 +208,31 @@ function main(argv: readonly string[]): number {
   const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
   const noticesPath = join(root, 'web/public/THIRD_PARTY_NOTICES.md');
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')) as Lockfile;
-  const { problems, prod } = auditLock(lock, POLICY);
+  const installed: Installed = (path) => {
+    const manifest = join(root, path, 'package.json');
+    if (!existsSync(manifest)) return undefined;
+    return JSON.parse(readFileSync(manifest, 'utf8')) as { license?: string };
+  };
+  const { problems, prod } = auditLock(lock, POLICY, installed);
+  const head = readFileSync(join(root, 'scripts/third-party-head.md'), 'utf8');
+  const { text: notices, missing } = renderNotices(head, prod, (p) => {
+    const reviewed = join(root, 'scripts/licence-texts', `${p.name.replace('/', '__')}.txt`);
+    return readLicenceFiles(root, p.path) ?? (existsSync(reviewed) ? readFileSync(reviewed, 'utf8') : undefined);
+  });
+  for (const m of missing) {
+    problems.push(`${m} (production): no licence file; add scripts/licence-texts/<name>.txt`);
+  }
   if (problems.length > 0) {
-    console.log(`npm licences: ${problems.length} package(s) outside the policy`);
+    console.log(`npm licences: ${problems.length} problem(s)`);
     for (const p of problems) console.log(`  ${p}`);
     return 1;
   }
-  const head = readFileSync(join(root, 'scripts/third-party-head.md'), 'utf8');
-  const notices = renderNotices(head, prod, (path) => readLicenceFiles(root, path));
   if (argv.includes('--write')) {
     writeFileSync(noticesPath, notices);
     console.log(`npm licences: wrote notices for ${prod.length} production packages`);
     return 0;
   }
-  let current = '';
-  try {
-    current = readFileSync(noticesPath, 'utf8');
-  } catch {
-    // Missing file is reported as stale below.
-  }
+  const current = existsSync(noticesPath) ? lf(readFileSync(noticesPath, 'utf8')) : '';
   if (current !== notices) {
     console.log('npm licences: web/public/THIRD_PARTY_NOTICES.md is stale;');
     console.log('  run: node scripts/npm-licenses.mts --write');

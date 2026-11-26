@@ -34,8 +34,8 @@ step "scripts test" node --test 'scripts/*.test.mts'
 # Licences of every npm package; web/public/THIRD_PARTY_NOTICES.md current.
 step "npm licences" node scripts/npm-licenses.mts
 # Audit policy: shipped deps fail from moderate, build/test tools from high.
-step "npm audit prod" npm audit --omit=dev --audit-level=moderate
-step "npm audit all" npm audit --audit-level=high
+step "npm audit prod" npm audit --omit=dev --include=optional --include=peer --audit-level=moderate
+step "npm audit all" npm audit --include=dev --include=optional --include=peer --audit-level=high
 step "web lint" npm run lint -w web
 step "web typecheck" npm run typecheck -w web
 step "web test" npm test -w web

@@ -8,6 +8,8 @@ all-features = true
 # Every RustSec advisory (vulnerability, unmaintained, unsound) fails the gate,
 # yanked crates too. An accepted exception goes in `ignore` with its reason.
 yanked = "deny"
+unmaintained = "all"
+unsound = "all"
 ignore = []
 
 [licenses]
@@ -29,6 +31,8 @@ allow = [
   "MPL-2.0",
 ]
 confidence-threshold = 0.93
+# Test and build-only crates are checked too.
+include-dev = true
 unused-allowed-license = "allow"
 
 [bans]
