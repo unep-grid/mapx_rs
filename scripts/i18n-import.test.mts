@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildBundles, formatReport, parseEntries, readSource, run, type Bundle } from './i18n-import.mts';
@@ -31,8 +31,8 @@ function captureRun(argv: string[]): { code: number; out: string[]; err: string[
 }
 
 test('parseEntries reads ids and language texts, rejects bad shapes', () => {
-  const dict = parseEntries(main, 'dict_main.json');
-  assert.deepEqual(dict.get('btn_language'), { en: 'Language', fr: 'Langue', ar: '' });
+  const rows = parseEntries(main, 'dict_main.json');
+  assert.deepEqual(rows[1], ['btn_language', { en: 'Language', fr: 'Langue', ar: '' }]);
   assert.throws(() => parseEntries({ id: 'x' }, 'f.json'), /array/);
   assert.throws(() => parseEntries([{ en: 'no id' }], 'f.json'), /id/);
   assert.throws(() => parseEntries([{ id: 'x', en: 3 }], 'f.json'), /string/);
@@ -56,6 +56,50 @@ test('readSource merges per-language files by id and counts conflicts', () => {
   assert.equal(src.conflicts, 1);
   const file = readSource(join(dir, 'dict_fr.json'));
   assert.equal(file.files, 1);
+});
+
+test('readSource merges duplicate ids within one file like ids across files', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mapx-i18n-'));
+  const rows = [
+    { id: 'a', en: 'A' },
+    { id: 'a', fr: 'Â', en: '' },
+    { id: 'a', fr: 'Autre' },
+  ];
+  writeFileSync(join(dir, 'dict_dup.json'), JSON.stringify(rows));
+  const src = readSource(dir);
+  assert.deepEqual(src.entries.get('a'), { en: 'A', fr: 'Â' });
+  assert.equal(src.conflicts, 1);
+});
+
+test('readSource turns legacy %s into positional {{n}} and drops unusable placeholders', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mapx-i18n-'));
+  const rows = [
+    { id: 'join', en: 'Join %s ( %s )', fr: 'Rejoindre %s ( %s )', es: 'Unirse %s' },
+    { id: 'mixed', en: 'Copy %s to {{0}}', fr: 'Copier' },
+    { id: 'named', en: 'Hello {{name}}', fr: 'Bonjour {{nom}}', de: 'Hallo {{name}}' },
+  ];
+  writeFileSync(join(dir, 'dict_ph.json'), JSON.stringify(rows));
+  const src = readSource(dir);
+  assert.deepEqual(src.entries.get('join'), { en: 'Join {{0}} ( {{1}} )', fr: 'Rejoindre {{0}} ( {{1}} )' });
+  assert.deepEqual(src.entries.get('mixed'), { fr: 'Copier' });
+  assert.deepEqual(src.entries.get('named'), { en: 'Hello {{name}}', de: 'Hallo {{name}}' });
+  assert.deepEqual(src.placeholders, { normalised: 3, ambiguous: 1, mismatched: 2 });
+});
+
+test('ids named like Object.prototype members survive a round trip', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mapx-i18n-'));
+  const out = mkdtempSync(join(tmpdir(), 'mapx-i18n-out-'));
+  writeFileSync(
+    join(dir, 'dict_proto.json'),
+    '[{"id":"constructor","en":"Builder"},{"id":"__proto__","en":"Proto","fr":"Proto fr"}]',
+  );
+  writeFileSync(join(out, 'fr.json'), '{"constructor":"Constructeur","__proto__":"Déjà"}');
+  const res = captureRun([dir, '--out', out]);
+  assert.equal(res.code, 0, res.err.join('\n'));
+  const en: unknown = JSON.parse(readFileSync(join(out, 'en.json'), 'utf8'));
+  const fr: unknown = JSON.parse(readFileSync(join(out, 'fr.json'), 'utf8'));
+  assert.deepEqual(Object.entries(en as object), [['__proto__', 'Proto'], ['constructor', 'Builder']]);
+  assert.deepEqual(Object.entries(fr as object), [['__proto__', 'Déjà'], ['constructor', 'Constructeur']]);
 });
 
 test('buildBundles: full import keeps non-empty texts and counts missing per language', () => {
@@ -87,6 +131,28 @@ test('buildBundles with keys: only those keys, existing texts win, legacy fills 
   assert.deepEqual(bundles.get('de'), {});
   const fr = report.find((r) => r.lang === 'fr');
   assert.deepEqual(fr, { lang: 'fr', translated: 2, missing: 1, total: 3 });
+});
+
+test('buildBundles without keys keeps existing keys absent from the source', () => {
+  const src = readSource(fixtureDir());
+  const existing = new Map<string, Bundle>([['en', { app_reviewed: 'Reviewed' }]]);
+  const { bundles, report } = buildBundles(src, { existing });
+  assert.equal(bundles.get('en')?.app_reviewed, 'Reviewed');
+  assert.deepEqual(report.find((r) => r.lang === 'en'), { lang: 'en', translated: 4, missing: 0, total: 4 });
+  assert.deepEqual(report.find((r) => r.lang === 'fr'), { lang: 'fr', translated: 2, missing: 2, total: 4 });
+});
+
+test('run without --keys into a filled folder never drops reviewed keys', () => {
+  const out = mkdtempSync(join(tmpdir(), 'mapx-i18n-out-'));
+  writeFileSync(join(out, 'en.json'), JSON.stringify({ app_reviewed: 'Reviewed', brand: 'MapX' }));
+  const one = mkdtempSync(join(tmpdir(), 'mapx-i18n-'));
+  writeFileSync(join(one, 'dict_one.json'), JSON.stringify([{ id: 'view_title', en: 'Title' }]));
+  assert.equal(captureRun([one, '--out', out]).code, 0);
+  assert.deepEqual(JSON.parse(readFileSync(join(out, 'en.json'), 'utf8')), {
+    app_reviewed: 'Reviewed',
+    brand: 'MapX',
+    view_title: 'Title',
+  });
 });
 
 test('formatReport prints one summary line per language', () => {
@@ -124,4 +190,14 @@ test('run without --out only reports; bad arguments fail with usage', () => {
   assert.equal(captureRun([]).code, 2);
   assert.equal(captureRun([fixtureDir(), '--bogus']).code, 2);
   assert.equal(captureRun(['/does/not/exist']).code, 1);
+});
+
+test('an option where a value is expected is a usage error and writes nothing', () => {
+  const out = mkdtempSync(join(tmpdir(), 'mapx-i18n-out-'));
+  const keys = join(out, 'en.json');
+  writeFileSync(keys, '{"brand":"MapX"}');
+  assert.equal(captureRun([fixtureDir(), '--out', '--keys', keys]).code, 2);
+  assert.equal(captureRun([fixtureDir(), '--out', out, '--keys', '--out']).code, 2);
+  assert.deepEqual(readdirSync(out), ['en.json']);
+  assert.equal(readFileSync(keys, 'utf8'), '{"brand":"MapX"}');
 });

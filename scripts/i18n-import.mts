@@ -29,6 +29,17 @@ export interface Source {
   files: number;
   /** Same id and language with two different non-empty texts. */
   conflicts: number;
+  placeholders: PlaceholderReport;
+}
+
+/** Texts whose legacy placeholders were rewritten or dropped. */
+export interface PlaceholderReport {
+  /** `%s` rewritten to positional `{{0}}`, `{{1}}`, ... */
+  normalised: number;
+  /** `%s` mixed with `{{n}}` or another printf token: dropped. */
+  ambiguous: number;
+  /** Placeholders differ from the English text of the key: dropped. */
+  mismatched: number;
 }
 
 export interface LangReport {
@@ -47,10 +58,58 @@ function isObject(v: unknown): v is Record<string, unknown> {
 
 const filled = (s: string | undefined): s is string => s !== undefined && s.trim() !== '';
 
-/** Validate one legacy dictionary (already JSON-parsed). */
-export function parseEntries(data: unknown, file: string): Map<string, Texts> {
+/** Own property only: ids such as `constructor` must not read Object.prototype. */
+const own = (obj: Readonly<Record<string, string>>, key: string): string | undefined =>
+  Object.hasOwn(obj, key) ? obj[key] : undefined;
+
+const PRINTF_RE = /%(?:\d+\$)?[a-z]/g;
+const POSITIONAL_RE = /\{\{\s*\d+\s*\}\}/;
+const NAMED_RE = /\{\{\s*(\w+)\s*\}\}/g;
+
+const placeholderNames = (text: string): string =>
+  [...text.matchAll(NAMED_RE)]
+    .map((m) => m[1])
+    .sort()
+    .join(',');
+
+/**
+ * Rewrite legacy printf `%s` to positional `{{0}}`, `{{1}}`, ... (the
+ * convention the legacy dictionaries already use elsewhere), then drop texts
+ * whose placeholders cannot work: mixed or other printf tokens, or a set of
+ * placeholders that differs from the English text of the same key.
+ */
+function normalisePlaceholders(entries: Map<string, Texts>): PlaceholderReport {
+  const report: PlaceholderReport = { normalised: 0, ambiguous: 0, mismatched: 0 };
+  for (const texts of entries.values()) {
+    for (const [lang, text] of Object.entries(texts)) {
+      const tokens = text.match(PRINTF_RE);
+      if (!tokens) continue;
+      if (tokens.some((t) => t !== '%s') || POSITIONAL_RE.test(text)) {
+        report.ambiguous += 1;
+        delete texts[lang];
+        continue;
+      }
+      let n = 0;
+      texts[lang] = text.replace(PRINTF_RE, () => `{{${n++}}}`);
+      report.normalised += 1;
+    }
+    const en = texts.en;
+    if (!filled(en)) continue;
+    const want = placeholderNames(en);
+    for (const [lang, text] of Object.entries(texts)) {
+      if (lang !== 'en' && filled(text) && placeholderNames(text) !== want) {
+        report.mismatched += 1;
+        delete texts[lang];
+      }
+    }
+  }
+  return report;
+}
+
+/** Validate one legacy dictionary (already JSON-parsed); rows in file order. */
+export function parseEntries(data: unknown, file: string): [string, Texts][] {
   if (!Array.isArray(data)) throw new Error(`${file}: expected an array of entries`);
-  const out = new Map<string, Texts>();
+  const out: [string, Texts][] = [];
   data.forEach((item: unknown, i) => {
     if (!isObject(item) || typeof item.id !== 'string' || item.id === '') {
       throw new Error(`${file}[${i}]: entry without a string id`);
@@ -62,7 +121,7 @@ export function parseEntries(data: unknown, file: string): Map<string, Texts> {
       if (typeof v !== 'string') throw new Error(`${file}[${i}].${k}: expected a string`);
       texts[k] = v.trim();
     }
-    out.set(item.id, texts);
+    out.push([item.id, texts]);
   });
   return out;
 }
@@ -91,32 +150,37 @@ export function readSource(path: string): Source {
       entries.set(id, merged);
     }
   }
+  const placeholders = normalisePlaceholders(entries);
   const languages = [...langs].sort((a, b) => (a === 'en' ? -1 : b === 'en' ? 1 : a.localeCompare(b)));
-  return { entries, languages, files: files.length, conflicts };
+  return { entries, languages, files: files.length, conflicts, placeholders };
 }
 
 /**
- * Build one bundle per language. Without `keys` every legacy id is converted;
- * with `keys` only those ids are kept. Texts of `existing` bundles win.
+ * Build one bundle per language. Without `keys` every legacy id is converted
+ * and every key of the `existing` bundles is kept; with `keys` only those ids
+ * are kept (the only case where keys are pruned). Texts of `existing` win.
  */
 export function buildBundles(
   src: Source,
   opts: { keys?: string[]; existing?: Map<string, Bundle> } = {},
 ): { bundles: Map<string, Bundle>; report: LangReport[] } {
-  const keys = [...(opts.keys ?? src.entries.keys())].sort();
+  const all = new Set(opts.keys ?? src.entries.keys());
+  if (!opts.keys) for (const b of opts.existing?.values() ?? []) for (const k of Object.keys(b)) all.add(k);
+  const keys = [...all].sort();
   const bundles = new Map<string, Bundle>();
   const report: LangReport[] = [];
   for (const lang of src.languages) {
     const prev = opts.existing?.get(lang) ?? {};
-    const bundle: Bundle = {};
+    const rows: [string, string][] = [];
     for (const key of keys) {
-      const own = prev[key];
+      const reviewed = own(prev, key);
       const legacy = src.entries.get(key)?.[lang];
-      if (filled(own)) bundle[key] = own;
-      else if (filled(legacy)) bundle[key] = legacy;
+      if (filled(reviewed)) rows.push([key, reviewed]);
+      else if (filled(legacy)) rows.push([key, legacy]);
     }
-    bundles.set(lang, bundle);
-    const translated = Object.keys(bundle).length;
+    // fromEntries defines own properties, so "__proto__" stays a plain key.
+    bundles.set(lang, Object.fromEntries(rows));
+    const translated = rows.length;
     report.push({ lang, translated, missing: keys.length - translated, total: keys.length });
   }
   return { bundles, report };
@@ -129,12 +193,10 @@ export function formatReport(report: LangReport[]): string[] {
 function readBundle(file: string): Bundle {
   const data: unknown = JSON.parse(readFileSync(file, 'utf8'));
   if (!isObject(data)) throw new Error(`${file}: expected a JSON object`);
-  const out: Bundle = {};
   for (const [k, v] of Object.entries(data)) {
     if (typeof v !== 'string') throw new Error(`${file}.${k}: expected a string`);
-    out[k] = v;
   }
-  return out;
+  return Object.fromEntries(Object.entries(data)) as Bundle;
 }
 
 export interface Io {
@@ -153,7 +215,7 @@ export function run(argv: string[], io: Io): number {
     const a = argv[i];
     if (a === '--out' || a === '--keys') {
       const v = argv[i + 1];
-      if (v === undefined) return usage(io);
+      if (v === undefined || v.startsWith('--')) return usage(io);
       if (a === '--out') out = v;
       else keysFile = v;
       i += 1;
@@ -179,6 +241,8 @@ export function run(argv: string[], io: Io): number {
       `i18n-import: ${report[0]?.total ?? 0} keys, ${src.languages.length} languages, ` +
         `${src.files} files, ${src.conflicts} conflicts`,
     );
+    const ph = src.placeholders;
+    io.log(`placeholders: normalised=${ph.normalised} ambiguous=${ph.ambiguous} mismatched=${ph.mismatched}`);
     for (const line of formatReport(report)) io.log(line);
     if (out !== undefined) {
       mkdirSync(out, { recursive: true });
