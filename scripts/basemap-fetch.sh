@@ -1,9 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Download a small world basemap for development (docs/map.md):
-#   web/public/basemap/world.pmtiles            Protomaps basemap, OSM data (ODbL)
-#   web/public/basemap/fonts/<fontstack>/*.pbf  Noto Sans glyphs (OFL-1.1)
-# The folder is git-ignored and never committed.
+#   .basemap/world.pmtiles            Protomaps basemap, OSM data (ODbL)
+#   .basemap/fonts/<fontstack>/*.pbf  Noto Sans glyphs (OFL-1.1)
+#   .basemap/fonts/OFL.txt            font copyright and licence text
+# The folder is git-ignored and docker-ignored, never committed and never in
+# a web build: the Vite dev server serves it at /basemap/, the app container
+# mounts it read-only (docker/compose.yml). Upload the same tree to the
+# production host, OFL.txt included.
 #
 #   npm run basemap:fetch
 #   MAPX_BASEMAP_MAXZOOM=4 MAPX_BASEMAP_BUILD=20261120 npm run basemap:fetch
@@ -13,10 +17,12 @@
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-out=web/public/basemap
+out=.basemap
 maxzoom=${MAPX_BASEMAP_MAXZOOM:-6}
 builds=https://build.protomaps.com
 fonts_base=https://protomaps.github.io/basemaps-assets/fonts
+# Licence of the glyphs (Noto copyright + SIL OFL 1.1 text), from the same repository.
+ofl_url=https://raw.githubusercontent.com/protomaps/basemaps-assets/main/fonts/OFL.txt
 fontstacks='Noto Sans Regular'
 
 fail() {
@@ -66,6 +72,14 @@ mv "$tmp" "$out/world.pmtiles" || fail "cannot write $out/world.pmtiles"
 size=$(du -h "$out/world.pmtiles" | cut -f1)
 echo "ok   basemap build $build, zoom 0-$maxzoom, $size"
 
+# The font licence travels with the glyphs: the OFL requires its text and
+# the copyright notice alongside every copy.
+mkdir -p "$out/fonts" || fail "cannot create $out/fonts"
+curl -sf -o "$out/fonts/OFL.txt.part" "$ofl_url" && grep -q 'SIL Open Font License' "$out/fonts/OFL.txt.part" ||
+  { rm -f "$out/fonts/OFL.txt.part"; fail "font licence text ($ofl_url)"; }
+mv "$out/fonts/OFL.txt.part" "$out/fonts/OFL.txt"
+echo "ok   font licence: $(head -n 1 "$out/fonts/OFL.txt")"
+
 # Glyph ranges 0-255 … 65280-65535; a range absent upstream is skipped.
 fetched=0
 missing=0
@@ -99,6 +113,7 @@ world.pmtiles: Protomaps basemap build $build (https://build.protomaps.com),
   zoom 0-$maxzoom. Data © OpenStreetMap contributors, Open Database License
   (ODbL 1.0, https://www.openstreetmap.org/copyright); schema © Protomaps.
 fonts/: Noto Sans glyphs from https://github.com/protomaps/basemaps-assets,
-  SIL Open Font License 1.1 (https://openfontlicense.org).
+  SIL Open Font License 1.1; copyright notice and full licence text in
+  fonts/OFL.txt (keep it with the glyphs wherever they are hosted).
 EOF
 echo "basemap exit=0"

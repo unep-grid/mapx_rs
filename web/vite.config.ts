@@ -5,8 +5,13 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 
+import { basemapDevServer } from './vite/basemap-server.ts';
+
+// Development basemap (docs/map.md): outside web/public, so never in a build.
+const basemapDir = process.env.MAPX_BASEMAP_DIR || path.resolve(import.meta.dirname, '../.basemap');
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), basemapDevServer(basemapDir)],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
@@ -14,6 +19,15 @@ export default defineConfig({
     // The lazy map chunk is MapLibre itself (~1.1 MB, ~300 kB gzip); the
     // entry chunk stays far below this.
     chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        // The MapLibre worker ships as .mjs; servers that only map .js to a
+        // JavaScript type (nginx's default mime.types) would make the browser
+        // refuse the module worker. Emit it as .js.
+        assetFileNames: (asset) =>
+          asset.names.some((n) => n.endsWith('.mjs')) ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
+      },
+    },
   },
   test: {
     environment: 'jsdom',

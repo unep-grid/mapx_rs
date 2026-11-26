@@ -69,6 +69,8 @@ step "web lint" npm run lint -w web
 step "web typecheck" npm run typecheck -w web
 step "web test" npm test -w web
 step "web build" npm run build -w web
+# Notices shipped; no basemap data, no .mjs script, no e2e hook (docs/map.md).
+step "web build content" node scripts/web-build-check.mts
 # Each non-English bundle is its own lazy chunk (docs/i18n.md).
 step "web locale chunks" node scripts/i18n-chunks.mts
 # End-to-end (docs/e2e.md): runs when the dev stack answers (Mailpit, later

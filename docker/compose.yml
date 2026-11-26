@@ -120,7 +120,14 @@ services:
     build:
       context: ..
       dockerfile: docker/app/Dockerfile
+      args:
+        # Empty: the app reads /basemap/ (the mount below). docs/map.md
+        VITE_MAPX_BASEMAP_URL: ${MAPX_BASEMAP_URL:-}
+        VITE_MAPX_GLYPHS_URL: ${MAPX_GLYPHS_URL:-}
     image: mapx-rs/app:dev
+    volumes:
+      # Development basemap (npm run basemap:fetch), served at /basemap/.
+      - ../.basemap:/usr/share/nginx/html/basemap:ro
     healthcheck:
       test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 5s
