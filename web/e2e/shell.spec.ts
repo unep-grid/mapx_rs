@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Map shell (/): the map fills the page; menu bar, side panels and toolbox
 // float over it. Checked at phone (400 px) and desktop (1440 px) widths, in
-// light and dark, with and without the development basemap files (the
-// style must load either way). Needs the dev-build test hook
-// window.__mapx_map (docs/map.md).
+// light and dark, on a generated basemap fixture (e2e/lib/basemap-fixture.ts)
+// and with the archive missing. Needs the e2e dev server (`vite --mode e2e`,
+// started by playwright.config.ts) for the hook window.__mapx_map.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
 import { themes } from '../src/theme/tokens';
+
+import { FIXTURE_SEA } from './lib/basemap-fixture';
 
 declare global {
   interface Window {
@@ -17,6 +19,11 @@ declare global {
     __mapx_events?: string[];
   }
 }
+
+test.skip(
+  Boolean(process.env.MAPX_E2E_BASE_URL),
+  'needs the e2e dev server (map hook, basemap fixture); unset MAPX_E2E_BASE_URL',
+);
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const VIEWPORTS = { narrow: { width: 400, height: 800 }, desktop: { width: 1440, height: 900 } } as const;
@@ -30,7 +37,10 @@ const rgb = (hex: string): string => {
 async function openShell(page: Page, path = '/'): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text());
+    // A missing basemap file is expected to 404 (the browser logs it); the
+    // app itself must log nothing.
+    const basemap404 = msg.text().startsWith('Failed to load resource') && msg.location().url.includes('/basemap/');
+    if (msg.type() === 'error' && !basemap404) errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push(err.message));
   await page.emulateMedia({ colorScheme: 'light' });
@@ -44,6 +54,53 @@ async function waitForMap(page: Page): Promise<void> {
   // First full render done ('load' fired): later events are the theme switch's.
   await expect(page.locator('[data-map-state="loaded"]')).toBeAttached({ timeout: 20_000 });
   await page.waitForFunction(() => window.__mapx_map?.getLayer('water') !== undefined);
+}
+
+/** Resolves once the map has rendered everything it has loaded. */
+async function idle(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const map = window.__mapx_map;
+        if (!map) throw new Error('no map');
+        map.once('idle', () => resolve());
+        map.triggerRepaint();
+      }),
+  );
+}
+
+/** Names of the water features drawn at the map centre. */
+async function waterAtCentre(page: Page): Promise<unknown[]> {
+  await idle(page);
+  return page.evaluate(() => {
+    const map = window.__mapx_map;
+    if (!map) throw new Error('no map');
+    return map.queryRenderedFeatures(map.project(map.getCenter()), { layers: ['water'] }).map((f) => f.properties.name);
+  });
+}
+
+/** Colour of the centre pixel of the map canvas, read right after a frame. */
+async function centrePixel(page: Page): Promise<string> {
+  await idle(page);
+  return page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const map = window.__mapx_map;
+        if (!map) throw new Error('no map');
+        map.once('render', () => {
+          const canvas = map.getCanvas();
+          const out = document.createElement('canvas');
+          out.width = 1;
+          out.height = 1;
+          const ctx = out.getContext('2d');
+          if (!ctx) throw new Error('no 2d context');
+          ctx.drawImage(canvas, Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, 0, 0, 1, 1);
+          const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+          resolve(`rgb(${r}, ${g}, ${b})`);
+        });
+        map.triggerRepaint();
+      }),
+  );
 }
 
 async function axe(page: Page, label: string): Promise<void> {
@@ -122,7 +179,11 @@ for (const [size, viewport] of Object.entries(VIEWPORTS)) {
 
 test('the theme switch recolours the shell and the basemap without reloading the map', async ({ page }) => {
   await page.setViewportSize(VIEWPORTS.desktop);
-  await openShell(page);
+  // The fixture sea lies under the centre at this view.
+  await openShell(page, '/#map=2/0/0');
+  await expect(page.locator('[data-basemap]')).toHaveAttribute('data-basemap', 'ready');
+  expect(await waterAtCentre(page), 'fixture water drawn').toEqual([FIXTURE_SEA.name]);
+  expect(await centrePixel(page), 'water pixel, light').toBe(rgb(themes.light.map.water));
   const menuBar = page.locator('[data-slot="menu-bar"]');
   await expect(menuBar).toHaveCSS('background-color', rgb(themes.light.color.card));
   const paint = () =>
@@ -149,6 +210,10 @@ test('the theme switch recolours the shell and the basemap without reloading the
     canvases: document.querySelectorAll('canvas.maplibregl-canvas').length,
   }));
   expect(after, 'same map, no new style or load').toEqual({ same: true, events: [], canvases: 1 });
+  // The same feature is still drawn, now in the dark water colour.
+  expect(await waterAtCentre(page), 'fixture water drawn after the switch').toEqual([FIXTURE_SEA.name]);
+  expect(await centrePixel(page), 'water pixel, dark').toBe(rgb(themes.dark.map.water));
+  expect(await page.evaluate(() => window.__mapx_events), 'still no load').toEqual([]);
 
   await setTheme(page, 'Light', false);
   await expect.poll(paint).toEqual({ background: themes.light.map.land, water: themes.light.map.water });
@@ -235,14 +300,48 @@ test('narrow: side panels open as sheets one at a time from the menu bar', async
   await expect(page.getByRole('region', { name: 'Toolbox' })).toBeVisible();
   await expect(toolsToggle).toHaveAttribute('aria-expanded', 'true');
 
-  await page.getByRole('region', { name: 'Toolbox' }).getByRole('button', { name: 'Close' }).focus();
+  await page.getByRole('region', { name: 'Toolbox' }).getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('region', { name: 'Toolbox' })).toBeHidden();
+
+  // Keyboard only: Enter on the toggle opens the sheet and moves focus into
+  // it, Escape closes it and returns focus to the toggle.
+  await toolsToggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Toolbox' })).toBeVisible();
+  await expect(page.locator('[data-slot="side-sheet"]:visible')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Toolbox' })).toBeHidden();
   await expect(toolsToggle).toBeFocused();
+  await expect(toolsToggle).toHaveAttribute('aria-expanded', 'false');
 
   // The map controls stay reachable and work.
   const zoom = await page.evaluate(() => window.__mapx_map?.getZoom());
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await expect.poll(() => page.evaluate(() => window.__mapx_map?.getZoom())).toBeGreaterThan(zoom ?? 0);
   await noHorizontalOverflow(page);
+});
+
+test('desktop: panels resize by clicks alone (no dragging)', async ({ page }) => {
+  await page.setViewportSize(VIEWPORTS.desktop);
+  await openShell(page);
+  const splitter = page.getByRole('separator', { name: "Resize Project's views" });
+  const start = Number(await splitter.getAttribute('aria-valuenow'));
+  await page.getByRole('button', { name: "Make Project's views wider" }).click();
+  await expect(splitter).toHaveAttribute('aria-valuenow', String(start + 64));
+  await page.getByRole('button', { name: "Make Project's views narrower" }).click();
+  await page.getByRole('button', { name: "Make Project's views narrower" }).click();
+  await expect(splitter).toHaveAttribute('aria-valuenow', String(start - 64));
+});
+
+test('a missing basemap archive leaves a usable map, without errors', async ({ page }) => {
+  await page.route('**/basemap/**', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' }));
+  await page.setViewportSize(VIEWPORTS.desktop);
+  const errors = await openShell(page, '/#map=2/0/0');
+  await expect(page.locator('[data-basemap]')).toHaveAttribute('data-basemap', 'missing');
+  await mapCanvasVisible(page);
+  expect(await waterAtCentre(page), 'no basemap features').toEqual([]);
+  expect(await centrePixel(page), 'background only').toBe(rgb(themes.light.map.land));
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(() => page.evaluate(() => window.__mapx_map?.getZoom())).toBeGreaterThan(2);
+  expect(errors, 'console errors').toEqual([]);
 });

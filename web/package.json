@@ -31,7 +31,9 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@eslint/js": "10.0.1",
+    "@maplibre/geojson-vt": "6.3.3",
     "@maplibre/maplibre-gl-style-spec": "26.11.0",
+    "@maplibre/vt-pbf": "4.3.3",
     "@playwright/test": "1.65.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "7.0.1",
