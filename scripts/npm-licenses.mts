@@ -56,6 +56,9 @@ export const POLICY: Policy = {
     'BSD-3-Clause',
     'Apache-2.0',
     'MPL-2.0',
+    // Fonts only (@fontsource/noto-sans*, self-hosted UI fonts): the OFL allows
+    // bundling with any software; the fonts stay separate works (docs/licensing.md).
+    'OFL-1.1',
     'BlueOak-1.0.0',
     'CC0-1.0',
     'Unlicense',

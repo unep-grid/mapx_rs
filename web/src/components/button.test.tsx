@@ -11,8 +11,13 @@ describe('button tokens', () => {
     expect(c.filter((x) => /ring/.test(x) && x.includes('/'))).toEqual([]);
   });
 
+  it('default is the quiet bordered MapX button (board 04)', () => {
+    const c = classes({});
+    expect(c).toEqual(expect.arrayContaining(['border', 'border-faded', 'bg-background', 'text-foreground', 'hover:bg-accent']));
+    expect(c).not.toContain('bg-primary');
+  });
+
   it.each([
-    ['default', 'primary'],
     ['secondary', 'secondary'],
     ['destructive', 'destructive'],
   ] as const)('%s uses opaque hover and active tokens', (variant, role) => {

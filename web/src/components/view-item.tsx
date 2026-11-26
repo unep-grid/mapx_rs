@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * View item (boards 03, 04): a card in the views list. Closed: ring toggle,
+ * title, badge row. Open: below the header, its legend, description and
+ * action bar (children). The ring's colour is the view type, its weight the
+ * on / off state; badges are muted until the item is hovered.
+ *
+ * The item is presentational: the list owning it decides its semantics (a
+ * tree item in the views panel); the ring is drawn, not a control.
+ */
+import type * as React from 'react';
+
+import { cardClass, cardPadding } from '@/lib/surface';
+import { cn } from '@/lib/utils';
+
+import { badgeIcons, type LucideIcon } from './icons';
+
+export type ViewKind = 'vt' | 'rt' | 'gj' | 'sm' | 'cc';
+export type ViewBadge = keyof typeof badgeIcons;
+
+const RING: Record<ViewKind, { off: string; on: string }> = {
+  vt: { off: 'border-view-vt', on: 'border-view-vt-on' },
+  rt: { off: 'border-view-rt', on: 'border-view-rt-on' },
+  gj: { off: 'border-view-gj', on: 'border-view-gj-on' },
+  sm: { off: 'border-view-sm', on: 'border-view-sm-on' },
+  cc: { off: 'border-view-cc', on: 'border-view-cc-on' },
+};
+
+const BADGE_COLOR: Record<ViewBadge, string> = {
+  public: 'text-success',
+  shared: 'text-view-rt',
+  metadata: 'text-link',
+  issue: 'text-destructive',
+  restricted: 'text-view-cc',
+  stats: 'text-view-sm',
+};
+
+/** The ring toggle: 30 px circle, 3 px border, 5 px when on (or hovered). */
+export function RingToggle({ kind, on, className }: { kind: ViewKind; on: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="ring-toggle"
+      data-state={on ? 'on' : 'off'}
+      className={cn(
+        'block size-[30px] shrink-0 rounded-full transition-[border-width] duration-100',
+        on ? cn('border-[5px]', RING[kind].on) : cn('border-[3px] group-hover/view:border-[5px]', RING[kind].off),
+        className,
+      )}
+    />
+  );
+}
+
+export interface ViewBadgesProps {
+  badges: readonly ViewBadge[];
+  /** Translated label per badge, read by screen readers. */
+  labels: Readonly<Record<ViewBadge, string>>;
+}
+
+export function ViewBadges({ badges, labels }: ViewBadgesProps) {
+  if (badges.length === 0) return null;
+  return (
+    <span
+      data-slot="view-badges"
+      className="flex shrink-0 items-center gap-1 opacity-40 saturate-50 transition-[opacity,filter] group-hover/view:opacity-100 group-hover/view:saturate-100"
+    >
+      {badges.map((b) => {
+        const Icon: LucideIcon = badgeIcons[b];
+        return (
+          <span key={b} title={labels[b]} className={cn('inline-flex', BADGE_COLOR[b])}>
+            <Icon aria-hidden="true" className="size-3.5" />
+            <span className="sr-only">{labels[b]}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+export interface ViewItemProps extends Omit<React.ComponentProps<'div'>, 'title'> {
+  title: React.ReactNode;
+  kind: ViewKind;
+  on: boolean;
+  badges?: readonly ViewBadge[];
+  badgeLabels: Readonly<Record<ViewBadge, string>>;
+  /** Language of the title, when it differs from the interface. */
+  titleLang?: string;
+  /** Open content (legend, description, action bar); the item is closed without it. */
+  children?: React.ReactNode;
+}
+
+export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang, children, className, ...props }: ViewItemProps) {
+  return (
+    <div
+      data-slot="view-item"
+      data-state={on ? 'on' : 'off'}
+      className={cn('group/view flex w-full flex-col', cardClass, cardPadding, className)}
+      {...props}
+    >
+      <div className="flex min-h-[50px] items-center gap-3 px-2.5">
+        <RingToggle kind={kind} on={on} />
+        <span lang={titleLang} className="min-w-0 flex-1 truncate text-body">
+          {title}
+        </span>
+        <ViewBadges badges={badges} labels={badgeLabels} />
+      </div>
+      {children && <div className="flex flex-col gap-2 px-3 pt-1 pb-2">{children}</div>}
+    </div>
+  );
+}
+
+/** Small labelled section inside an open view item (Legend, …). */
+export function ViewSection({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-meta text-muted-foreground">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+export interface ViewAction {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  onSelect?: () => void;
+  disabled?: boolean;
+}
+
+/** The action bar at the foot of an open view item (board 03). */
+export function ViewActionBar({ label, actions }: { label: string; actions: readonly ViewAction[] }) {
+  return (
+    <div role="toolbar" aria-label={label} className="flex flex-wrap items-center justify-center gap-1 border-t border-input pt-2">
+      {actions.map(({ id, label: name, icon: Icon, onSelect, disabled }) => (
+        <button
+          key={id}
+          type="button"
+          title={name}
+          aria-label={name}
+          disabled={disabled}
+          onClick={onSelect}
+          className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <Icon aria-hidden="true" className="size-3.5" />
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -35,15 +35,16 @@ export function DialogOverlay({ className, ...props }: React.ComponentProps<type
 }
 
 export const dialogContentClass = cn(
-  'fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 text-foreground shadow-lg duration-200 sm:max-w-lg',
+  // MapX modal (board 04): borderless card, title bar, scrolling body, footer actions.
+  'fixed top-[50%] left-[50%] z-50 flex w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col rounded-lg bg-background text-foreground shadow-lg duration-200 sm:max-w-lg',
   // Long content or high zoom: scroll inside, so title, close and actions stay reachable.
   'max-h-[calc(100dvh-2rem)] overflow-y-auto',
   'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
 );
 
 export const dialogCloseClass = cn(
-  'absolute top-4 end-4 rounded-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none',
-  "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  'absolute top-2 end-2 inline-flex size-6 items-center justify-center rounded-full border border-faded text-foreground transition-colors hover:bg-accent disabled:pointer-events-none',
+  "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   focusRing,
 );
 
@@ -74,7 +75,7 @@ export function DialogHeader({ className, ...props }: React.ComponentProps<'div'
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col gap-2 text-center sm:text-left rtl:sm:text-right', className)}
+      className={cn('flex flex-col gap-1 border-b border-input px-10 py-2.5 text-center', className)}
       {...props}
     />
   );
@@ -84,7 +85,7 @@ export function DialogFooter({ className, ...props }: React.ComponentProps<'div'
   return (
     <div
       data-slot="dialog-footer"
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn('flex flex-wrap items-center justify-start gap-2 border-t border-input px-3 py-2', className)}
       {...props}
     />
   );
@@ -94,10 +95,15 @@ export function DialogTitle({ className, ...props }: React.ComponentProps<typeof
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-title leading-none font-semibold', className)}
+      className={cn('text-body', className)}
       {...props}
     />
   );
+}
+
+/** The scrolling body between title bar and footer. */
+export function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
+  return <div data-slot="dialog-body" className={cn('flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 text-small', className)} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {

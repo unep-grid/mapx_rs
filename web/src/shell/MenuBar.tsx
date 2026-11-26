@@ -41,7 +41,7 @@ export function MenuBar({ narrow, sheet, onSheet, toggles }: MenuBarProps) {
       data-slot="menu-bar"
       className="pointer-events-auto flex min-h-12 shrink-0 items-center gap-2 rounded-lg border bg-card px-2 py-1 shadow-md"
     >
-      <h1 className="px-1 text-title font-semibold">{t('brand')}</h1>
+      <h1 className="px-1 text-title">{t('brand')}</h1>
       {narrow &&
         toggles.map(({ side, controls, label, ref }) => {
           const Icon = icons[side];

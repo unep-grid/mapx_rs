@@ -5,6 +5,12 @@
 
 /** Component sections of the gallery, in display order. */
 export const GALLERY_SECTIONS = [
+  'Typography',
+  'Map control',
+  'Panel handle',
+  'View item',
+  'List button',
+  'Feature popup',
   'Button',
   'Icon button',
   'Input',
@@ -37,6 +43,12 @@ const list = (prefix: string, items: readonly string[]): string[] => items.map((
 
 /** Every state sample, by section. */
 export const GALLERY_STATES: Readonly<Record<SectionName, readonly string[]>> = {
+  Typography: list('type', ['title', 'body', 'control', 'small', 'attribution', 'meta', 'faded', 'link', 'scripts']),
+  'Map control': list('map-control', ['rest', 'hover', 'focus', 'pressed', 'disabled', 'group']),
+  'Panel handle': list('panel-handle', ['closed', 'open', 'hover', 'focus', 'count']),
+  'View item': list('view-item', ['vt/off', 'vt/on', 'rt/off', 'gj/off', 'sm/off', 'cc/off', 'hover', 'open']),
+  'List button': list('list-button', ['rest', 'hover', 'focus', 'disabled', 'group']),
+  'Feature popup': list('feature-popup', ['values']),
   Button: [...grid('button', BUTTON_VARIANTS, INTERACTION_STATES), ...list('button/size', SIZES)],
   'Icon button': [...grid('icon-button', BUTTON_VARIANTS, INTERACTION_STATES), ...list('icon-button/size', SIZES)],
   Input: list('input', ['empty', 'filled', 'focus', 'disabled', 'invalid', 'invalid-focus', 'file']),

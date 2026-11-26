@@ -9,14 +9,14 @@ import { cn } from '@/lib/utils';
 
 export const badgeVariants = cva(
   [
-    'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border px-2 py-0.5 text-meta font-medium whitespace-nowrap transition-[color,box-shadow]',
+    'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-sm border px-1.5 py-px text-meta whitespace-nowrap transition-colors',
     '[&>svg]:pointer-events-none [&>svg]:size-3',
     focusRing,
   ].join(' '),
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary-hover',
+        default: 'border-faded bg-background text-foreground [a&]:hover:bg-accent',
         secondary: 'border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary-hover',
         destructive: 'border-transparent bg-destructive text-destructive-foreground [a&]:hover:bg-destructive-hover',
         outline: 'text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',

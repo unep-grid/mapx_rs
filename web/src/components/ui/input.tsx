@@ -6,9 +6,9 @@ import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
 
 export const inputClass = cn(
-  'flex h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-body shadow-xs transition-[color,box-shadow]',
+  'flex h-8 w-full min-w-0 rounded-sm border border-input bg-background px-2 py-1 text-small transition-colors focus-visible:border-ring',
   'selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground',
-  'file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-small file:font-medium file:text-foreground',
+  'file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-small file:text-foreground',
   'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
   'aria-invalid:border-destructive aria-invalid:focus-visible:outline-destructive',
   focusRing,

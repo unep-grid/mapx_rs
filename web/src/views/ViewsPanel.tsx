@@ -181,7 +181,7 @@ export function ViewsPanel() {
           className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !row.expanded && '-rotate-90 rtl:rotate-90')}
         />
         <span id={labelId} className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate font-medium">{groupLabel(row.id)}</span>{' '}
+          <span className="min-w-0 flex-1 truncate">{groupLabel(row.id)}</span>{' '}
           <Badge variant="secondary">{row.count}</Badge>
         </span>
       </div>

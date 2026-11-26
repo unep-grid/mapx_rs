@@ -57,7 +57,7 @@ export function Toast({ className, variant, ...props }: ToastProps) {
 const onDestructive = 'group-data-[variant=destructive]:focus-visible:outline-destructive-foreground';
 
 export const toastActionClass = cn(
-  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-input bg-transparent px-3 text-small font-medium transition-colors hover:bg-secondary hover:text-secondary-foreground disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-input bg-transparent px-3 text-small transition-colors hover:bg-secondary hover:text-secondary-foreground disabled:pointer-events-none disabled:opacity-50',
   'group-data-[variant=destructive]:border-destructive-foreground group-data-[variant=destructive]:hover:bg-destructive-hover group-data-[variant=destructive]:hover:text-destructive-foreground',
   focusRing,
   onDestructive,
@@ -98,7 +98,7 @@ export function ToastClose({
 }
 
 export function ToastTitle({ className, ...props }: React.ComponentProps<typeof ToastPrimitive.Title>) {
-  return <ToastPrimitive.Title data-slot="toast-title" className={cn('text-small font-semibold', className)} {...props} />;
+  return <ToastPrimitive.Title data-slot="toast-title" className={cn('text-small', className)} {...props} />;
 }
 
 export function ToastDescription({ className, ...props }: React.ComponentProps<typeof ToastPrimitive.Description>) {

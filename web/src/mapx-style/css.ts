@@ -31,6 +31,11 @@ export type UiVariables = Record<UiVariable, string>;
 /** Fallback stack after the theme's family: system fonts with wide script coverage. */
 const FONT_FALLBACK = 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
 
+/** Noto Sans covers Latin, Cyrillic and Greek; its sister families the other UN scripts and Bengali (as upstream). */
+const SCRIPT_FAMILIES: Readonly<Record<string, readonly string[]>> = {
+  'Noto Sans': ['Noto Sans', 'Noto Sans Arabic', 'Noto Sans Bengali', 'Noto Sans SC'],
+};
+
 export function entryColor(entry: ColorEntry): string {
   const c = parseColor(entry.color);
   if (!c) return 'transparent';
@@ -42,7 +47,8 @@ export function uiVariables(colors: ThemeColors): UiVariables {
   const vars = {} as UiVariables;
   for (const key of UI_KEYS) vars[`--${key}`] = entryColor(colors[key]);
   const family = colors.mx_ui_text.font;
-  vars['--mx_ui_font_text'] = family ? `"${family}", ${FONT_FALLBACK}` : FONT_FALLBACK;
+  const families = family ? (SCRIPT_FAMILIES[family] ?? [family]) : [];
+  vars['--mx_ui_font_text'] = [...families.map((f) => `"${f}"`), FONT_FALLBACK].join(', ');
   return vars;
 }
 

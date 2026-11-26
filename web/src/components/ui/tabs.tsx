@@ -15,7 +15,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'inline-flex h-9 w-fit items-center justify-center rounded-lg bg-muted p-0.75 text-muted-foreground',
+        'grid w-full auto-cols-fr grid-flow-col items-stretch gap-1 p-1 text-foreground',
         className,
       )}
       {...props}
@@ -24,10 +24,11 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
 }
 
 export const tabsTriggerClass = cn(
-  "inline-flex h-full flex-1 items-center justify-center gap-1.5 rounded-md border-b-2 border-transparent px-2 py-1 text-small font-medium whitespace-nowrap text-muted-foreground transition-[color,box-shadow]",
-  'hover:text-foreground disabled:pointer-events-none disabled:opacity-50',
+  "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border-b-2 border-transparent px-2 py-1.5 text-body whitespace-nowrap text-foreground transition-[background-color,box-shadow]",
+  'hover:bg-surface-faded disabled:pointer-events-none disabled:opacity-50',
   // Fill plus a bottom border: the border stays visible in forced-colors mode.
-  'data-[state=active]:border-current data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
+  // Active tab raised on the panel (board 04); the bottom border stays in forced colors.
+  'data-[state=active]:border-ring data-[state=active]:bg-background data-[state=active]:shadow-sm',
   "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   focusRing,
 );

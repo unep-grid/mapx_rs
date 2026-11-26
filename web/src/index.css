@@ -40,6 +40,11 @@
   --mx_ui_view_gj: hsl(30, 100%, 50%);
   --mx_ui_view_sm: hsl(216, 42%, 45%);
   --mx_ui_view_cc: hsl(348, 100%, 50%);
+  --mx_ui_view_vt_checked: hsl(118, 100%, 64%);
+  --mx_ui_view_rt_checked: hsl(307, 84%, 50%);
+  --mx_ui_view_gj_checked: hsl(30, 100%, 64%);
+  --mx_ui_view_sm_checked: hsl(216, 42%, 65%);
+  --mx_ui_view_cc_checked: hsl(348, 100%, 61%);
   --mx_ui_message_success: #2ebf64;
   --mx_ui_message_warning: #f1d742;
   --mx_ui_message_danger: #f17642;
@@ -94,6 +99,11 @@
   --color-view-gj: var(--mx_ui_view_gj);
   --color-view-sm: var(--mx_ui_view_sm);
   --color-view-cc: var(--mx_ui_view_cc);
+  --color-view-vt-on: var(--mx_ui_view_vt_checked);
+  --color-view-rt-on: var(--mx_ui_view_rt_checked);
+  --color-view-gj-on: var(--mx_ui_view_gj_checked);
+  --color-view-sm-on: var(--mx_ui_view_sm_checked);
+  --color-view-cc-on: var(--mx_ui_view_cc_checked);
 
   --font-sans: var(--mx_ui_font_text);
   --font-mono: 'Noto Sans Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;

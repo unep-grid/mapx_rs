@@ -75,8 +75,31 @@ deferred (TODO.md); until then e2e axe runs without `color-contrast`
 
 ## Components
 
-The base components follow shadcn/ui (new-york), built on `radix-ui`,
-adapted to the tokens. Icons come from `lucide-react`.
+Components follow the MapX boards (02 typography, 03 iconography, 04
+components): Noto Sans in one weight (400) with the measured size scale
+(`text-title`, `text-body`, `text-control`, `text-small`, `text-attribution`,
+`text-meta`); soft borderless cards (`cardClass` in `web/src/lib/surface.ts`:
+radius 10, shadow `0 0 14px var(--mx_ui_shadow)`, padding 5); quiet
+bordered buttons; compact bordered inputs. Primitives are shadcn/ui built on
+`radix-ui` for their behaviour and accessibility; their look is MapX. Icons
+are lucide, named by MapX role in `web/src/components/icons.ts`.
+
+UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
+`-sc`, weight 400, SIL OFL 1.1), loaded in `main.tsx`; their
+`unicode-range` faces mean a page downloads only the scripts it shows.
+
+### MapX components
+
+| Component | File | Board |
+|---|---|---|
+| Map control button, control group | `web/src/components/map-control.tsx` | 03, 05: 40 px circle, filled = active toggle; 2 columns, 120 px, padding 10, gap 5 |
+| Panel handle | `web/src/components/panel-handle.tsx` | 05: 40 × 40, radius 10, `aria-expanded` / `aria-controls`, optional counter |
+| View item, ring toggle, badges, action bar | `web/src/components/view-item.tsx` | 03, 04: ring in the view type colour (3 px, 5 px when on or hovered), muted badges |
+| List button, list group | `web/src/components/list-button.tsx` | 04: Toolbox rows, label first, icon last |
+| Feature popup | `web/src/components/feature-popup.tsx` | 04, 05: one block per view, `[ No value ]` |
+| Theme toggles | `web/src/theme/ThemeToggle.tsx` | 06: dark / vegetation / water as map controls |
+
+### Base components
 
 | Component    | File                                          | Licence | Notes                                         |
 | ------------ | --------------------------------------------- | ------- | --------------------------------------------- |
@@ -120,8 +143,8 @@ objects and stylesheets (`border: '1px solid red'`, `color: red;`), alpha
 blends of colour utilities (`bg-primary/90`) and the `dark:` variant. Allowed
 values are token variables, `currentColor`, `transparent`, `inherit`, `none`
 and CSS system colours (forced-colors styling). Its own samples prove the
-detector. A missing colour becomes a token in `tokens.ts` (with its contrast
-pairs when it carries text), never a literal.
+detector. A missing colour becomes a variable in `index.css` (from a MapX theme or
+the MapX constants), never a literal.
 
 **Accessibility.** Focus is the shared `focusRing` outline; highlighted
 menu and select items use `itemHighlight` (accent fill plus an inset ring

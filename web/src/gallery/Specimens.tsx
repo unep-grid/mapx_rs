@@ -16,6 +16,7 @@ import {
   Dialog,
   DialogClose,
   dialogCloseClass,
+  DialogBody,
   DialogContent,
   dialogContentClass,
   DialogDescription,
@@ -64,47 +65,10 @@ import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 import { forced, type ForcedState, type ForcedStateProps } from './force-state';
-import { ALL_STATE_IDS, BUTTON_VARIANTS, INTERACTION_STATES, type SectionName, SIZES } from './sections';
-
-const known = new Set(ALL_STATE_IDS);
-
-/** Marks a sample with its inventory id (sections.ts); unknown ids fail fast. */
-function sid(id: string): { 'data-state-id': string } {
-  if (!known.has(id)) throw new Error(`gallery: state id ${id} is not in sections.ts`);
-  return { 'data-state-id': id };
-}
-
-function Section({ name, children }: { name: SectionName; children: React.ReactNode }) {
-  return (
-    <section data-gallery-section={name} className="flex flex-col gap-3 border-t pt-4">
-      <h3 className="text-body font-semibold">{name}</h3>
-      {children}
-    </section>
-  );
-}
-
-/** A labelled row of samples. */
-function Row({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <p className="text-meta text-muted-foreground">{label}</p>
-      <div className={cn('flex flex-wrap items-center gap-3', className)}>{children}</div>
-    </div>
-  );
-}
-
-/**
- * Static picture of an open floating surface, built from the component's own
- * classes. Hidden from assistive technology and inert: the live control next
- * to it is the accessible one.
- */
-function Specimen({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div aria-hidden="true" inert className={cn('flex flex-wrap items-start gap-3', className)}>
-      {children}
-    </div>
-  );
-}
+import { GrammarSections } from './Grammar';
+import { Row, Section, Specimen } from './parts';
+import { sid } from './sid';
+import { BUTTON_VARIANTS, INTERACTION_STATES, SIZES } from './sections';
 
 type Interaction = (typeof INTERACTION_STATES)[number];
 
@@ -192,7 +156,7 @@ function Field({ label, state, children, hint }: FieldProps) {
   const hintId = `${id}-hint`;
   return (
     <div className="flex w-56 flex-col gap-1" {...sid(state)}>
-      <label htmlFor={id} className="text-small font-medium">
+      <label htmlFor={id} className="text-small">
         {label}
       </label>
       {children({ id, hintId })}
@@ -516,7 +480,9 @@ function DialogSection() {
               <DialogTitle>Share view</DialogTitle>
               <DialogDescription>Anyone with the link can open this view.</DialogDescription>
             </DialogHeader>
-            <Input aria-label="Link" readOnly defaultValue="https://app.mapx.org/view/abc" />
+            <DialogBody>
+              <Input aria-label="Link" readOnly defaultValue="https://app.mapx.org/view/abc" />
+            </DialogBody>
             <DialogFooter>
               <DialogClose asChild>
                 <Button type="button" variant="outline">
@@ -534,11 +500,12 @@ function DialogSection() {
         <Specimen>
           {(['open', 'close-focus'] as const).map((state) => (
             <div key={state} className={cn(dialogContentClass, staticDialog)} {...sid(`dialog/${state}`)}>
-              <div className="flex flex-col gap-2">
-                <p className="text-title leading-none font-semibold">Share view</p>
+              <div className="flex flex-col gap-1 border-b border-input px-10 py-2.5 text-center">
+                <p className="text-body">Share view</p>
                 <p className="text-small text-muted-foreground">Anyone with the link can open this view.</p>
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="px-4 py-3 text-small">The link opens the map at this view.</div>
+              <div className="flex justify-start gap-2 border-t border-input px-3 py-2">
                 <span className={buttonVariants({ variant: 'outline' })}>Cancel</span>
                 <span className={buttonVariants()}>Copy link</span>
               </div>
@@ -565,7 +532,7 @@ function PopoverSection() {
             </Button>
           </PopoverTrigger>
           <PopoverContent aria-label="Layer details" className="flex flex-col gap-2">
-            <p className="text-small font-semibold">Forest cover</p>
+            <p className="text-small">Forest cover</p>
             <p className="text-small text-muted-foreground">Tree canopy above 30 %, 2020.</p>
             <Button type="button" size="sm" variant="secondary" className="self-start">
               Zoom to layer
@@ -576,7 +543,7 @@ function PopoverSection() {
       <Row label="Open (static preview)">
         <Specimen>
           <div className={cn(popoverContentClass, 'flex flex-col gap-2')} {...sid('popover/open')}>
-            <p className="text-small font-semibold">Forest cover</p>
+            <p className="text-small">Forest cover</p>
             <p className="text-small text-muted-foreground">Tree canopy above 30 %, 2020.</p>
           </div>
         </Specimen>
@@ -658,7 +625,7 @@ function MenuSection() {
       <Row label="Open (static preview): every item kind and state">
         <Specimen>
           <div className={cn(menuContentClass, 'w-56')}>
-            <div className="px-2 py-1.5 text-small font-medium" {...sid('menu/open/label')}>
+            <div className="px-2 py-1.5 text-small" {...sid('menu/open/label')}>
               View
             </div>
             <div className={menuItemClass} {...sid('menu/open/item')}>
@@ -769,7 +736,7 @@ function ToastPreview({
   return (
     <div data-variant={variant} className={cn(toastVariants({ variant }), 'w-80')} {...sid(`toast/${state}`)}>
       <div className="grid gap-1">
-        <p className="text-small font-semibold">{title}</p>
+        <p className="text-small">{title}</p>
         {description && <p className="text-small">{description}</p>}
       </div>
       {action && (
@@ -890,6 +857,7 @@ function SplitterSection() {
 export function Specimens() {
   return (
     <div className="flex flex-col gap-6">
+      <GrammarSections />
       <ButtonSection />
       <IconButtonSection />
       <InputSection />

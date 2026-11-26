@@ -56,7 +56,9 @@ async function openGallery(page: Page): Promise<void> {
 /** Switch the page theme with the theme switch (the columns keep their own). */
 async function pageTheme(page: Page, name: Theme): Promise<void> {
   const want = name.toLowerCase();
-  if ((await page.locator('html').getAttribute('data-theme')) !== want) await page.getByRole('button', { name: 'Toggle dark theme' }).click();
+  // The page switch in the gallery header (the columns hold control samples of their own).
+  const toggle = page.locator('#gallery-top > header').getByRole('button', { name: 'Toggle dark theme' });
+  if ((await page.locator('html').getAttribute('data-theme')) !== want) await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', want);
 }
 
@@ -147,7 +149,7 @@ test('the switch thumb stays distinct from its track in forced-colors mode', asy
   }
 });
 
-test('a dialog taller than the viewport scrolls, keeping every control reachable', async ({ page }) => {
+test('on a short viewport the dialog fits, its body scrolls, every control stays reachable', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 240 });
   await openGallery(page);
   await column(page, 'Light').getByRole('button', { name: 'Open dialog' }).click();
@@ -156,7 +158,9 @@ test('a dialog taller than the viewport scrolls, keeping every control reachable
   await settle(page);
   const box = await dialog.boundingBox();
   expect(box !== null && box.y >= 0 && box.y + box.height <= 240, 'dialog fits the viewport').toBe(true);
-  expect(await dialog.evaluate((el) => el.scrollHeight > el.clientHeight), 'dialog scrolls').toBe(true);
+  // Title bar and footer stay put; only the body scrolls, when it overflows.
+  const body = dialog.locator('[data-slot="dialog-body"]');
+  expect(await body.evaluate((el) => getComputedStyle(el).overflowY), 'body scrolls').toBe('auto');
   const controls = [
     dialog.getByRole('heading', { name: 'Share view' }),
     dialog.getByRole('textbox', { name: 'Link' }),
@@ -241,7 +245,7 @@ for (const theme of THEMES) {
     await page.keyboard.press('Escape');
 
     // Tooltip, on keyboard focus.
-    await col.getByRole('button', { name: 'Notifications' }).focus();
+    await col.getByRole('button', { name: 'Notifications', exact: true }).focus();
     await expect(page.getByRole('tooltip')).toBeVisible();
     await axe(page, `${theme}: tooltip`);
     await page.keyboard.press('Escape');

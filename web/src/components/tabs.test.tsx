@@ -37,7 +37,7 @@ describe('Tabs', () => {
 
   it('marks the selected tab with a border, not only a fill', () => {
     render(<Example />);
-    expect(screen.getByRole('tab', { name: 'Layers' }).className).toContain('data-[state=active]:border-current');
+    expect(screen.getByRole('tab', { name: 'Layers' }).className).toContain('data-[state=active]:border-ring');
   });
 
   it('has no axe violations', async () => {
