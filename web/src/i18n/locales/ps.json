@@ -1,6 +1,15 @@
 {
   "brand": "MapX",
   "btn_close": "وتړئ",
+  "btn_fullscreen": "اپلیکیشن په بشپړه صفحه کې ښکاره کړئ",
   "btn_language": "ژبه",
-  "mx_theme_manager_dark": "تیاره"
+  "btn_north_arrow": "د نقشې ځړتیا او لورینه تنظیم کړئ",
+  "btn_panel_controls": "د کنټرول پینل",
+  "btn_tab_tools": "د اوزارونو صندوق",
+  "btn_tab_views": "د پروژې ليدنې",
+  "btn_zoom_in": "غټ ښودل",
+  "btn_zoom_out": "کوچوني ښودل",
+  "mx_theme_manager_dark": "تیاره",
+  "title_settings": "امستنې (تنظیمات)",
+  "title_tools_map": "نقشه"
 }

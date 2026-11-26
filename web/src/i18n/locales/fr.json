@@ -1,6 +1,15 @@
 {
   "brand": "MapX",
   "btn_close": "Fermer",
+  "btn_fullscreen": "Mode plein écran",
   "btn_language": "Langue",
-  "mx_theme_manager_dark": "Sombre"
+  "btn_north_arrow": "Réinitialiser l'inclinaison et l'orientation de la carte",
+  "btn_panel_controls": "Panneau des contrôles",
+  "btn_tab_tools": "Boîte à outils",
+  "btn_tab_views": "Vues du projet",
+  "btn_zoom_in": "Zoomer",
+  "btn_zoom_out": "Dézoomer",
+  "mx_theme_manager_dark": "Sombre",
+  "title_settings": "Préférences",
+  "title_tools_map": "Carte"
 }

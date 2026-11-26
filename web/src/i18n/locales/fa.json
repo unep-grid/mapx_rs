@@ -1,6 +1,15 @@
 {
   "brand": "MapX",
   "btn_close": "بستن",
+  "btn_fullscreen": "نمایش برنامه بشکل صفحه کامل",
   "btn_language": "زبان",
-  "mx_theme_manager_dark": "تیره"
+  "btn_north_arrow": "شیب و جهت نقشه را بازنشانی کنید",
+  "btn_panel_controls": "پانل کنترل",
+  "btn_tab_tools": "جعبه ابزار",
+  "btn_tab_views": "نمایش‌های پروژه",
+  "btn_zoom_in": "بزرگنمایی",
+  "btn_zoom_out": "کوچک نمایی",
+  "mx_theme_manager_dark": "تیره",
+  "title_settings": "تنظیمات",
+  "title_tools_map": "نقشه"
 }

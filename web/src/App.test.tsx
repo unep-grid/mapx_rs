@@ -3,15 +3,20 @@ import { render, screen } from '@testing-library/react';
 
 import { App } from './App';
 
+// MapLibre needs WebGL; the shell's map is tested in web/src/map/ and e2e.
+vi.mock('@/map/MapView', () => ({ default: () => <div data-slot="map" /> }));
+
 describe('App', () => {
-  it('renders the product name and a shadcn button', () => {
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'MapX' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Get started' })).toHaveAttribute('data-slot', 'button');
+  it('renders the map shell at /', async () => {
+    render(<App pathname="/" />);
+    expect(screen.getByRole('heading', { level: 1, name: 'MapX' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Controls panel' })).toBeInTheDocument();
+    expect(await screen.findByText('', { selector: '[data-slot="map"]' })).toBeInTheDocument();
   });
 
   it('offers the theme switch and applies a theme to <html>', () => {
-    render(<App />);
+    render(<App pathname="/" />);
     expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toMatch(/^(light|dark)$/);
   });

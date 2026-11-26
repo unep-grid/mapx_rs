@@ -1,6 +1,15 @@
 {
   "brand": "MapX",
   "btn_close": "Schliessen",
+  "btn_fullscreen": "Zeigen Sie die App im Vollbildmodus an",
   "btn_language": "Sprache",
-  "mx_theme_manager_dark": "Dunkel"
+  "btn_north_arrow": "Setzen Sie die Neigung und Ausrichtung der Karte zurück",
+  "btn_panel_controls": "Bedienfeld",
+  "btn_tab_tools": "Werkzeugkasten",
+  "btn_tab_views": "Projektansichten",
+  "btn_zoom_in": "Hineinzoomen",
+  "btn_zoom_out": "Rauszoomen",
+  "mx_theme_manager_dark": "Dunkel",
+  "title_settings": "die Einstellungen",
+  "title_tools_map": "Karte"
 }

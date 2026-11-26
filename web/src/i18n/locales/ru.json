@@ -1,6 +1,15 @@
 {
   "brand": "MapX",
   "btn_close": "Закрывать",
+  "btn_fullscreen": "Отобразить приложение в полноэкранном режиме",
   "btn_language": "Язык",
-  "mx_theme_manager_dark": "Темный"
+  "btn_north_arrow": "Сбросить наклон и ориентацию карты",
+  "btn_panel_controls": "Панель управления",
+  "btn_tab_tools": "Ящик инструментов",
+  "btn_tab_views": "Просмотры проекта",
+  "btn_zoom_in": "Приблизить",
+  "btn_zoom_out": "Уменьшить",
+  "mx_theme_manager_dark": "Темный",
+  "title_settings": "Настройки",
+  "title_tools_map": "карта"
 }

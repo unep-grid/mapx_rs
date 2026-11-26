@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Top-level pages by URL path. No router library: two pages so far; the map
-// shell (TASK-13) stays at `/`.
+// shell (web/src/shell/) is at `/`.
 
 export type Route = 'home' | 'gallery';
 

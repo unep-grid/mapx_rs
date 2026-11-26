@@ -1,6 +1,15 @@
 {
   "brand": "MapX",
   "btn_close": "اغلاق",
+  "btn_fullscreen": "اعرض التطبيق في وضع ملء الشاشة",
   "btn_language": "لغة",
-  "mx_theme_manager_dark": "مظلم"
+  "btn_north_arrow": "إعادة تعيين إمالة واتجاه الخريطة",
+  "btn_panel_controls": "لوحة تحكم",
+  "btn_tab_tools": "صندوق الأدوات",
+  "btn_tab_views": "عروض المشروع",
+  "btn_zoom_in": "تكبير",
+  "btn_zoom_out": "تصغير",
+  "mx_theme_manager_dark": "مظلم",
+  "title_settings": "إعدادات",
+  "title_tools_map": "خريطة"
 }

@@ -1,6 +1,15 @@
 {
   "brand": "MapX",
   "btn_close": "关闭",
+  "btn_fullscreen": "以全屏模式显示应用程序",
   "btn_language": "语言",
-  "mx_theme_manager_dark": "黑暗的"
+  "btn_north_arrow": "重置地图的倾斜度和方向",
+  "btn_panel_controls": "控制面板",
+  "btn_tab_tools": "工具箱",
+  "btn_tab_views": "项目的视图",
+  "btn_zoom_in": "放大",
+  "btn_zoom_out": "缩小",
+  "mx_theme_manager_dark": "黑暗的",
+  "title_settings": "设置",
+  "title_tools_map": "地图"
 }

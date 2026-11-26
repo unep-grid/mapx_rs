@@ -1,11 +1,24 @@
 {
   "app_get_started": "Get started",
+  "app_map_unavailable": "The map cannot be shown: this browser does not support WebGL.",
   "app_notifications": "Notifications ({hotkey})",
+  "app_panel_resize": "Resize {{panel}}",
   "app_theme": "Colour theme",
   "app_theme_light": "Light",
   "app_theme_system": "System",
+  "app_tools_empty": "No tools yet.",
+  "app_views_empty": "No views yet.",
   "brand": "MapX",
   "btn_close": "Close",
+  "btn_fullscreen": "Display the app in fullscreen mode",
   "btn_language": "Language",
-  "mx_theme_manager_dark": "Dark"
+  "btn_north_arrow": "Reset the tilt and orientation of the map",
+  "btn_panel_controls": "Controls panel",
+  "btn_tab_tools": "Toolbox",
+  "btn_tab_views": "Project's views",
+  "btn_zoom_in": "Zoom in",
+  "btn_zoom_out": "Zoom out",
+  "mx_theme_manager_dark": "Dark",
+  "title_settings": "Settings",
+  "title_tools_map": "Map"
 }

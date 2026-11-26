@@ -1,6 +1,15 @@
 {
   "brand": "ম্যাপএক্স",
   "btn_close": "বন্ধ",
+  "btn_fullscreen": "পূর্ণস্ক্রিন মোডে অ্যাপ্লিকেশনটি প্রদর্শন করুন",
   "btn_language": "ভাষা",
-  "mx_theme_manager_dark": "অন্ধকার"
+  "btn_north_arrow": "মানচিত্রের কাত এবং প্রবণতা পুনরায় সেট করুন",
+  "btn_panel_controls": "প্যানেল নিয়ন্ত্রণ করে",
+  "btn_tab_tools": "টুলবক্স",
+  "btn_tab_views": "প্রকল্পের দৃশ্য",
+  "btn_zoom_in": "প্রসারিত করো",
+  "btn_zoom_out": "ছোট করা",
+  "mx_theme_manager_dark": "অন্ধকার",
+  "title_settings": "সেটিংস",
+  "title_tools_map": "মানচিত্র"
 }
