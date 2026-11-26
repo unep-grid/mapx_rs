@@ -15,7 +15,7 @@ files=$(git ls-files --cached --others --exclude-standard -- \
 bad=0
 while IFS= read -r f; do
   case "$f" in
-    (web/src/components/ui/*) id='MIT' ;;
+    (web/src/components/ui/* | web/src/mapx-style/*) id='MIT' ;;
     (*) id='GPL-3.0-or-later' ;;
   esac
   prologue=''
