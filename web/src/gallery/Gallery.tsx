@@ -4,29 +4,28 @@
 import { useState } from 'react';
 
 import { PortalContainerContext } from '@/lib/portal';
-import type { ThemeName } from '@/theme/tokens';
+import { getTheme, type ThemeId } from '@/mapx-style/themes';
 import { ThemeToggle } from '@/theme/ThemeToggle';
 
 import { Specimens } from './Specimens';
-
-const titles: Record<ThemeName, string> = { light: 'Light theme', dark: 'Dark theme' };
 
 /**
  * A region drawn in one theme whatever the page theme. Floating content
  * (menus, dialogs, tooltips) portals into it, so it keeps that theme.
  */
-function ThemeColumn({ theme }: { theme: ThemeName }) {
+function ThemeColumn({ theme }: { theme: ThemeId }) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const headingId = `gallery-${theme}`;
   return (
     <section
       ref={setContainer}
-      data-theme={theme}
+      data-mx-theme={theme}
+      data-theme={getTheme(theme).dark ? 'dark' : 'light'}
       aria-labelledby={headingId}
       className="min-w-0 rounded-lg border bg-background p-4 text-foreground"
     >
       <h2 id={headingId} className="mb-4 text-title font-semibold">
-        {titles[theme]}
+        {getTheme(theme).label.en ?? theme}
       </h2>
       <PortalContainerContext value={container}>
         <Specimens />
@@ -49,8 +48,8 @@ export function Gallery() {
         <ThemeToggle />
       </header>
       <div className="grid gap-4 xl:grid-cols-2">
-        <ThemeColumn theme="light" />
-        <ThemeColumn theme="dark" />
+        <ThemeColumn theme="color_light" />
+        <ThemeColumn theme="color_dark" />
       </div>
     </main>
   );

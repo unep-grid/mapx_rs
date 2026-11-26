@@ -1,48 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { basemapConfig } from './config';
+import { assetBase, DEFAULT_ASSET_BASE } from './config';
 
-const origin = 'http://127.0.0.1:4180';
+const origin = 'http://app.mapx.rs';
 
-describe('basemapConfig', () => {
-  it('defaults to the git-ignored files under /basemap/ of the app origin', () => {
-    expect(basemapConfig({}, origin)).toEqual({
-      pmtiles: 'http://127.0.0.1:4180/basemap/world.pmtiles',
-      glyphs: 'http://127.0.0.1:4180/basemap/fonts/{fontstack}/{range}.pbf',
-    });
+describe('asset base', () => {
+  it('defaults to the MapX API S3 proxy', () => {
+    expect(assetBase({}, origin)).toBe(DEFAULT_ASSET_BASE);
+    expect(assetBase({ VITE_MAPX_ASSET_BASE_URL: '  ' }, origin)).toBe(DEFAULT_ASSET_BASE);
   });
 
-  it('takes absolute URLs from the environment as they are', () => {
-    expect(
-      basemapConfig(
-        {
-          VITE_MAPX_BASEMAP_URL: 'https://cdn.example.org/basemap/world-20261120.pmtiles',
-          VITE_MAPX_GLYPHS_URL: 'https://cdn.example.org/fonts/{fontstack}/{range}.pbf',
-        },
-        origin,
-      ),
-    ).toEqual({
-      pmtiles: 'https://cdn.example.org/basemap/world-20261120.pmtiles',
-      glyphs: 'https://cdn.example.org/fonts/{fontstack}/{range}.pbf',
-    });
+  it('accepts absolute and same-origin bases, without a trailing slash', () => {
+    expect(assetBase({ VITE_MAPX_ASSET_BASE_URL: 'http://api.mapx.rs/s3/' }, origin)).toBe('http://api.mapx.rs/s3');
+    expect(assetBase({ VITE_MAPX_ASSET_BASE_URL: '/s3' }, origin)).toBe('http://app.mapx.rs/s3');
   });
 
-  it('resolves relative URLs against the app origin and ignores blank values', () => {
-    expect(basemapConfig({ VITE_MAPX_BASEMAP_URL: '/tiles/w.pmtiles', VITE_MAPX_GLYPHS_URL: '  ' }, origin)).toEqual({
-      pmtiles: 'http://127.0.0.1:4180/tiles/w.pmtiles',
-      glyphs: 'http://127.0.0.1:4180/basemap/fonts/{fontstack}/{range}.pbf',
-    });
-  });
-
-  it('keeps the glyph placeholders unescaped', () => {
-    expect(basemapConfig({ VITE_MAPX_GLYPHS_URL: 'fonts/{fontstack}/{range}.pbf' }, `${origin}/`).glyphs).toBe(
-      'http://127.0.0.1:4180/fonts/{fontstack}/{range}.pbf',
-    );
-  });
-
-  it.each([
-    [{ VITE_MAPX_BASEMAP_URL: 'ftp://x/y.pmtiles' }, /VITE_MAPX_BASEMAP_URL/],
-    [{ VITE_MAPX_GLYPHS_URL: 'https://x/fonts.pbf' }, /\{fontstack\}.*\{range\}/],
-  ])('rejects an unusable value %j', (env, message) => {
-    expect(() => basemapConfig(env, origin)).toThrow(message);
+  it('refuses other schemes, queries and fragments', () => {
+    expect(() => assetBase({ VITE_MAPX_ASSET_BASE_URL: 'ftp://x/s3' }, origin)).toThrow(/http/);
+    expect(() => assetBase({ VITE_MAPX_ASSET_BASE_URL: 'https://x/s3?a=1' }, origin)).toThrow(/query/);
   });
 });

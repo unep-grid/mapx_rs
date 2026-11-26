@@ -1,48 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Map shell (/): the map fills the page; menu bar, side panels and toolbox
-// float over it. Checked at phone (400 px) and desktop (1440 px) widths, in
-// light and dark, on a generated basemap fixture (e2e/lib/basemap-fixture.ts)
-// and with the archive missing. Needs the e2e dev server (`vite --mode e2e`,
-// started by playwright.config.ts) for the hook window.__mapx_map.
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
-import type { Map as MaplibreMap } from 'maplibre-gl';
+// The app shell (menu bar, side panels, toolbox) over the map, at narrow and
+// desktop sizes, in a light and a dark MapX theme. Map styling itself is
+// covered by map.spec.ts.
+import type { Page } from '@playwright/test';
 
-import { themes } from '../src/theme/tokens';
-
-import { FIXTURE_SEA } from './lib/basemap-fixture';
-
-declare global {
-  interface Window {
-    __mapx_map?: MaplibreMap;
-    __mapx_before?: MaplibreMap;
-    __mapx_events?: string[];
-  }
-}
+import { waitForMap } from './lib/map';
+import { axeBuilder } from './lib/axe';
+import { appErrors, expect, test } from './lib/test';
 
 test.skip(
   Boolean(process.env.MAPX_E2E_BASE_URL),
-  'needs the e2e dev server (map hook, basemap fixture); unset MAPX_E2E_BASE_URL',
+  'needs the e2e dev server (map hook, asset stand-in); unset MAPX_E2E_BASE_URL',
 );
 
-const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const VIEWPORTS = { narrow: { width: 400, height: 800 }, desktop: { width: 1440, height: 900 } } as const;
-
-const rgb = (hex: string): string => {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-};
 
 /** Opens the shell and waits until the map style is in (layers queryable). */
 async function openShell(page: Page, path = '/'): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('console', (msg) => {
-    // A missing basemap file is expected to 404 (the browser logs it); the
-    // app itself must log nothing.
-    const basemap404 = msg.text().startsWith('Failed to load resource') && msg.location().url.includes('/basemap/');
-    if (msg.type() === 'error' && !basemap404) errors.push(msg.text());
-  });
-  page.on('pageerror', (err) => errors.push(err.message));
+  const errors = appErrors(page);
   await page.emulateMedia({ colorScheme: 'light' });
   const response = await page.goto(path);
   expect(response?.ok(), 'shell responds with 2xx').toBe(true);
@@ -50,62 +25,9 @@ async function openShell(page: Page, path = '/'): Promise<string[]> {
   return errors;
 }
 
-async function waitForMap(page: Page): Promise<void> {
-  // First full render done ('load' fired): later events are the theme switch's.
-  await expect(page.locator('[data-map-state="loaded"]')).toBeAttached({ timeout: 20_000 });
-  await page.waitForFunction(() => window.__mapx_map?.getLayer('water') !== undefined);
-}
-
-/** Resolves once the map has rendered everything it has loaded. */
-async function idle(page: Page): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const map = window.__mapx_map;
-        if (!map) throw new Error('no map');
-        map.once('idle', () => resolve());
-        map.triggerRepaint();
-      }),
-  );
-}
-
-/** Names of the water features drawn at the map centre. */
-async function waterAtCentre(page: Page): Promise<unknown[]> {
-  await idle(page);
-  return page.evaluate(() => {
-    const map = window.__mapx_map;
-    if (!map) throw new Error('no map');
-    return map.queryRenderedFeatures(map.project(map.getCenter()), { layers: ['water'] }).map((f) => f.properties.name);
-  });
-}
-
-/** Colour of the centre pixel of the map canvas, read right after a frame. */
-async function centrePixel(page: Page): Promise<string> {
-  await idle(page);
-  return page.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        const map = window.__mapx_map;
-        if (!map) throw new Error('no map');
-        map.once('render', () => {
-          const canvas = map.getCanvas();
-          const out = document.createElement('canvas');
-          out.width = 1;
-          out.height = 1;
-          const ctx = out.getContext('2d');
-          if (!ctx) throw new Error('no 2d context');
-          ctx.drawImage(canvas, Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, 0, 0, 1, 1);
-          const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-          resolve(`rgb(${r}, ${g}, ${b})`);
-        });
-        map.triggerRepaint();
-      }),
-  );
-}
-
 async function axe(page: Page, label: string): Promise<void> {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-  const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const result = await axeBuilder(page).analyze();
   const lines = result.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`));
   expect(lines, `axe violations (${label})`).toEqual([]);
 }
@@ -138,10 +60,10 @@ async function targetsAtLeast24(page: Page): Promise<void> {
   expect(small, 'targets under 24 px').toEqual([]);
 }
 
-async function setTheme(page: Page, name: 'Light' | 'Dark', narrow: boolean): Promise<void> {
+async function setDark(page: Page, narrow: boolean): Promise<void> {
   if (narrow) await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('group', { name: 'Colour theme' }).getByRole('button', { name }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', name.toLowerCase());
+  await page.getByRole('button', { name: 'Toggle dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   if (narrow) await page.keyboard.press('Escape');
 }
 
@@ -169,55 +91,13 @@ for (const [size, viewport] of Object.entries(VIEWPORTS)) {
       await page.keyboard.press('Escape');
     }
 
-    await setTheme(page, 'Dark', narrow);
+    await setDark(page, narrow);
     await axe(page, `${size} dark`);
     await testInfo.attach(`shell-${size}-dark.png`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     await noHorizontalOverflow(page);
     expect(errors, 'console errors').toEqual([]);
   });
 }
-
-test('the theme switch recolours the shell and the basemap without reloading the map', async ({ page }) => {
-  await page.setViewportSize(VIEWPORTS.desktop);
-  // The fixture sea lies under the centre at this view.
-  await openShell(page, '/#map=2/0/0');
-  await expect(page.locator('[data-basemap]')).toHaveAttribute('data-basemap', 'ready');
-  expect(await waterAtCentre(page), 'fixture water drawn').toEqual([FIXTURE_SEA.name]);
-  expect(await centrePixel(page), 'water pixel, light').toBe(rgb(themes.light.map.water));
-  const menuBar = page.locator('[data-slot="menu-bar"]');
-  await expect(menuBar).toHaveCSS('background-color', rgb(themes.light.color.card));
-  const paint = () =>
-    page.evaluate(() => ({
-      background: window.__mapx_map?.getPaintProperty('background', 'background-color'),
-      water: window.__mapx_map?.getPaintProperty('water', 'fill-color'),
-    }));
-  expect(await paint()).toEqual({ background: themes.light.map.land, water: themes.light.map.water });
-
-  await page.evaluate(() => {
-    const map = window.__mapx_map;
-    if (!map) throw new Error('no map');
-    window.__mapx_before = map;
-    window.__mapx_events = [];
-    for (const type of ['load', 'style.load'] as const) map.on(type, () => window.__mapx_events?.push(type));
-  });
-
-  await setTheme(page, 'Dark', false);
-  await expect(menuBar).toHaveCSS('background-color', rgb(themes.dark.color.card));
-  await expect.poll(paint).toEqual({ background: themes.dark.map.land, water: themes.dark.map.water });
-  const after = await page.evaluate(() => ({
-    same: window.__mapx_map === window.__mapx_before,
-    events: window.__mapx_events,
-    canvases: document.querySelectorAll('canvas.maplibregl-canvas').length,
-  }));
-  expect(after, 'same map, no new style or load').toEqual({ same: true, events: [], canvases: 1 });
-  // The same feature is still drawn, now in the dark water colour.
-  expect(await waterAtCentre(page), 'fixture water drawn after the switch').toEqual([FIXTURE_SEA.name]);
-  expect(await centrePixel(page), 'water pixel, dark').toBe(rgb(themes.dark.map.water));
-  expect(await page.evaluate(() => window.__mapx_events), 'still no load').toEqual([]);
-
-  await setTheme(page, 'Light', false);
-  await expect.poll(paint).toEqual({ background: themes.light.map.land, water: themes.light.map.water });
-});
 
 test('the map position goes into the URL hash and is restored on reload', async ({ page }) => {
   await page.setViewportSize(VIEWPORTS.desktop);
@@ -331,17 +211,4 @@ test('desktop: panels resize by clicks alone (no dragging)', async ({ page }) =>
   await page.getByRole('button', { name: "Make Project's views narrower" }).click();
   await page.getByRole('button', { name: "Make Project's views narrower" }).click();
   await expect(splitter).toHaveAttribute('aria-valuenow', String(start - 64));
-});
-
-test('a missing basemap archive leaves a usable map, without errors', async ({ page }) => {
-  await page.route('**/basemap/**', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' }));
-  await page.setViewportSize(VIEWPORTS.desktop);
-  const errors = await openShell(page, '/#map=2/0/0');
-  await expect(page.locator('[data-basemap]')).toHaveAttribute('data-basemap', 'missing');
-  await mapCanvasVisible(page);
-  expect(await waterAtCentre(page), 'no basemap features').toEqual([]);
-  expect(await centrePixel(page), 'background only').toBe(rgb(themes.light.map.land));
-  await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect.poll(() => page.evaluate(() => window.__mapx_map?.getZoom())).toBeGreaterThan(2);
-  expect(errors, 'console errors').toEqual([]);
 });

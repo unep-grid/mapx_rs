@@ -9,5 +9,3 @@ dist/
 .env.*
 !.env.example
 /web/test-results/
-# Development basemap (npm run basemap:fetch); never committed.
-/.basemap/

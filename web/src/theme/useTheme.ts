@@ -2,16 +2,17 @@
 import { useContext, useSyncExternalStore } from 'react';
 
 import { ThemeContext } from './context';
-import type { ThemePreference, ThemeState } from './controller';
+import type { ThemeController, ThemeState } from './controller';
 
 export interface UseTheme extends ThemeState {
-  setPreference(preference: ThemePreference): void;
+  setPreference: ThemeController['setPreference'];
+  toggle: ThemeController['toggle'];
 }
 
-/** Current theme, its resolved tokens, and the setter. Re-renders on change. */
+/** Current theme and its actions. Re-renders on change. */
 export function useTheme(): UseTheme {
   const controller = useContext(ThemeContext);
   if (!controller) throw new Error('useTheme must be used inside a ThemeProvider');
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getServerState);
-  return { ...state, setPreference: controller.setPreference };
+  return { ...state, setPreference: controller.setPreference, toggle: controller.toggle };
 }

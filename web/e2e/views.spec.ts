@@ -3,38 +3,26 @@
 // of fixture views, their placeholder layers on the real map, the theme
 // switch, 1000 generated views (`?views=1000`), the 400 px sheet, and axe.
 // Needs the e2e dev server (`vite --mode e2e`) for the hook window.__mapx_map.
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, test } from '@playwright/test';
-import type { Map as MaplibreMap } from 'maplibre-gl';
+import type { Locator, Page } from '@playwright/test';
 
-import { themes } from '../src/theme/tokens';
+import { VIEW_PALETTE } from '../src/views/map-layers';
 import { generateViews } from '../src/views/fixture';
-
-declare global {
-  interface Window {
-    __mapx_map?: MaplibreMap;
-  }
-}
+import './lib/map';
+import { axeBuilder } from './lib/axe';
+import { appErrors, expect, test } from './lib/test';
 
 test.skip(
   Boolean(process.env.MAPX_E2E_BASE_URL),
   'needs the e2e dev server (map hook, ?views=N fixture); unset MAPX_E2E_BASE_URL',
 );
 
-const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const DESKTOP = { width: 1440, height: 900 };
 const NARROW = { width: 400, height: 800 };
 /** Hand-written fixture view "Mangroves" (web/src/views/fixture.ts). */
 const MANGROVES = 'MX-FX-004';
 
 async function open(page: Page, path = '/'): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('console', (msg) => {
-    // A missing dev basemap may 404 (the browser logs it); the app logs nothing.
-    const basemap404 = msg.text().startsWith('Failed to load resource') && msg.location().url.includes('/basemap/');
-    if (msg.type() === 'error' && !basemap404) errors.push(msg.text());
-  });
-  page.on('pageerror', (err) => errors.push(err.message));
+  const errors = appErrors(page);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(path);
   await expect(page.locator('[data-map-state="loaded"]')).toBeAttached({ timeout: 20_000 });
@@ -69,14 +57,14 @@ async function drawn(page: Page, id: string): Promise<number> {
 
 async function axe(page: Page, label: string): Promise<void> {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-  const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const result = await axeBuilder(page).analyze();
   const lines = result.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`));
   expect(lines, `axe violations (${label})`).toEqual([]);
 }
 
-async function setTheme(page: Page, name: 'Light' | 'Dark'): Promise<void> {
-  await page.getByRole('group', { name: 'Colour theme' }).getByRole('button', { name }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', name.toLowerCase());
+async function setDark(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Toggle dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 }
 
 /** Tab from the page start until the search box has focus. */
@@ -133,7 +121,7 @@ test('desktop, keyboard only: search, navigate, toggle a view on and off the map
   expect(errors, 'console errors').toEqual([]);
 });
 
-test('placeholder layers survive the theme switch and take the new chart colours; axe passes in both themes', async ({ page }) => {
+test('placeholder layers keep their view colour across the theme switch; axe passes in both themes', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   const errors = await open(page);
   const item = page.getByRole('treeitem', { name: 'Mangroves' });
@@ -141,13 +129,12 @@ test('placeholder layers survive the theme switch and take the new chart colours
   await expect(item).toHaveAttribute('aria-checked', 'true');
   await expect.poll(() => onMap(page, MANGROVES)).toEqual({ layer: true, source: true });
   const fill = () => page.evaluate((id) => window.__mapx_map?.getPaintProperty(`mx-view-fill:${id}`, 'fill-color'), MANGROVES);
-  const light = (await fill()) as `#${string}`;
-  const slot = themes.light.chart.indexOf(light);
-  expect(slot, 'a light chart colour').toBeGreaterThanOrEqual(0);
+  const colour = await fill();
+  expect(VIEW_PALETTE, 'a MapX view colour').toContain(colour);
   await axe(page, 'light, a view on');
 
-  await setTheme(page, 'Dark');
-  await expect.poll(fill).toBe(themes.dark.chart[slot]);
+  await setDark(page);
+  expect(await fill(), 'theme-independent').toBe(colour);
   expect(await onMap(page, MANGROVES)).toEqual({ layer: true, source: true });
   expect(await drawn(page, MANGROVES)).toBeGreaterThan(0);
   await axe(page, 'dark, a view on');

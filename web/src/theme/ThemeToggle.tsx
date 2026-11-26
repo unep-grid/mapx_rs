@@ -1,46 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, TreePine, Waves } from 'lucide-react';
 
 import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
 
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
+import type { ThemeFlags } from '@/mapx-style/themes';
 
-import type { ThemePreference } from './controller';
 import { useTheme } from './useTheme';
 
-const options: { value: ThemePreference; key: MessageKey; Icon: typeof Sun }[] = [
-  { value: 'system', key: 'app_theme_system', Icon: Monitor },
-  { value: 'light', key: 'app_theme_light', Icon: Sun },
-  { value: 'dark', key: 'mx_theme_manager_dark', Icon: Moon },
+const toggles: { flag: keyof ThemeFlags; key: MessageKey; Icon: typeof Moon }[] = [
+  { flag: 'dark', key: 'btn_toggle_theme_dark', Icon: Moon },
+  { flag: 'tree', key: 'btn_toggle_theme_tree', Icon: TreePine },
+  { flag: 'water', key: 'btn_toggle_theme_water', Icon: Waves },
 ];
 
-/** Segmented light / dark / system switch. */
+/**
+ * The dark, vegetation and water toggles of the map controls (boards 03, 06):
+ * each flips one flag of the current MapX theme. Filled = on.
+ */
 export function ThemeToggle({ className }: { className?: string }) {
-  const { preference, setPreference } = useTheme();
+  const { theme, toggle } = useTheme();
   const { t } = useI18n();
   return (
-    <div
-      role="group"
-      aria-label={t('app_theme')}
-      className={cn('inline-flex gap-0.5 rounded-lg border border-input bg-card p-0.5 shadow-xs', className)}
-    >
-      {options.map(({ value, key, Icon }) => {
+    <div role="group" aria-label={t('app_theme')} className={cn('grid grid-cols-2 gap-[5px]', className)}>
+      {toggles.map(({ flag, key, Icon }) => {
         const label = t(key);
         return (
           <button
-            key={value}
+            key={flag}
             type="button"
-            aria-pressed={preference === value}
+            aria-pressed={theme[flag]}
             title={label}
-            onClick={() => setPreference(value)}
+            onClick={() => toggle(flag)}
             className={cn(
-              'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors',
-              'hover:bg-accent hover:text-accent-foreground',
-              // Fill plus a bottom border: the border stays visible in forced-colors mode.
-              'aria-pressed:border-b-2 aria-pressed:border-current aria-pressed:bg-primary aria-pressed:text-primary-foreground',
-              'aria-pressed:hover:bg-primary-hover aria-pressed:hover:text-primary-foreground',
+              'inline-flex size-10 items-center justify-center rounded-full bg-background text-foreground shadow-sm',
+              'hover:bg-accent',
+              // Filled = active toggle (board 03); a border keeps it visible in forced-colors mode.
+              'border border-transparent aria-pressed:border-current aria-pressed:bg-foreground aria-pressed:text-background',
               focusRing,
             )}
           >

@@ -20,7 +20,7 @@ const renderGallery = () =>
 describe('Gallery', () => {
   it('shows every component section in the light and the dark column', () => {
     renderGallery();
-    for (const theme of ['Light theme', 'Dark theme']) {
+    for (const theme of ['Color light', 'Color dark']) {
       const column = screen.getByRole('region', { name: theme });
       for (const name of GALLERY_SECTIONS) {
         expect(within(column).getByRole('heading', { level: 3, name }), `${theme}: ${name}`).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe('Gallery', () => {
 
   it('renders the full state inventory, exactly once, in each column', () => {
     renderGallery();
-    for (const theme of ['Light theme', 'Dark theme']) {
+    for (const theme of ['Color light', 'Color dark']) {
       const ids = [...screen.getByRole('region', { name: theme }).querySelectorAll('[data-state-id]')].map(
         (el) => el.getAttribute('data-state-id'),
       );
@@ -40,7 +40,7 @@ describe('Gallery', () => {
 
   it('opens floating content inside the themed column', () => {
     renderGallery();
-    const dark = screen.getByRole('region', { name: 'Dark theme' });
+    const dark = screen.getByRole('region', { name: 'Color dark' });
     fireEvent.click(within(dark).getByRole('button', { name: 'Open dialog' }));
     expect(dark).toContainElement(screen.getByRole('dialog', { name: 'Share view' }));
   });

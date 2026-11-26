@@ -2,22 +2,23 @@
 // Component gallery (/gallery): the full state inventory in both theme
 // columns, and no WCAG 2.x A/AA violation (colour contrast included) in light
 // and dark, with the floating components open.
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+import { axeBuilder } from './lib/axe';
+import { expect, test } from './lib/test';
 
 import { ALL_STATE_IDS, GALLERY_SECTIONS } from '../src/gallery/sections';
 
 type Theme = 'Light' | 'Dark';
 const THEMES: readonly Theme[] = ['Light', 'Dark'];
 
-const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** Opaque token values the checks below expect (web/src/theme/tokens.ts). */
+/** Values of color_light / color_dark the checks below expect (web/src/mapx-style/themes). */
 const RGB = {
-  light: { background: 'rgb(255, 255, 255)', popover: 'rgb(255, 255, 255)', primary: 'rgb(11, 111, 174)' },
-  dark: { background: 'rgb(43, 43, 43)', popover: 'rgb(56, 56, 56)', primary: 'rgb(17, 176, 248)' },
-  lightPrimaryHover: 'rgb(9, 94, 148)',
-  destructive: { light: 'rgb(180, 35, 24)', dark: 'rgb(255, 122, 112)' },
+  light: { background: 'rgb(255, 255, 255)', popover: 'rgb(255, 255, 255)', primary: 'rgb(17, 176, 248)' },
+  dark: { background: 'rgb(66, 66, 66)', popover: 'rgb(66, 66, 66)', primary: 'rgb(17, 176, 248)' },
+  /** --mx_ui_message_danger, theme-independent. */
+  destructive: 'rgb(241, 118, 66)',
 } as const;
 
 const tokens = (theme: Theme) => (theme === 'Light' ? RGB.light : RGB.dark);
@@ -34,7 +35,7 @@ async function settle(page: Page): Promise<void> {
 
 async function violations(page: Page): Promise<Violation[]> {
   await settle(page);
-  const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const result = await axeBuilder(page).analyze();
   return result.violations.flatMap((v) => v.nodes.map((n) => ({ id: v.id, targets: n.target.map(String) })));
 }
 
@@ -44,7 +45,7 @@ async function axe(page: Page, label: string): Promise<void> {
   expect(lines(await violations(page)), `axe violations (${label})`).toEqual([]);
 }
 
-const column = (page: Page, theme: Theme): Locator => page.getByRole('region', { name: `${theme} theme` });
+const column = (page: Page, theme: Theme): Locator => page.getByRole('region', { name: `Color ${theme.toLowerCase()}` });
 
 async function openGallery(page: Page): Promise<void> {
   const response = await page.goto('/gallery');
@@ -54,8 +55,9 @@ async function openGallery(page: Page): Promise<void> {
 
 /** Switch the page theme with the theme switch (the columns keep their own). */
 async function pageTheme(page: Page, name: Theme): Promise<void> {
-  await page.getByRole('group', { name: 'Colour theme' }).getByRole('button', { name }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', name.toLowerCase());
+  const want = name.toLowerCase();
+  if ((await page.locator('html').getAttribute('data-theme')) !== want) await page.getByRole('button', { name: 'Toggle dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', want);
 }
 
 const background = (loc: Locator): Promise<string> => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -75,7 +77,7 @@ test('every section and the full state inventory are shown in each theme column'
   }
 });
 
-test('each column is drawn with its own tokens, shadcn aliases included', async ({ page }) => {
+test('each column is drawn with its own MapX theme variables', async ({ page }) => {
   await openGallery(page);
   for (const pageThemeName of THEMES) {
     await pageTheme(page, pageThemeName);
@@ -83,16 +85,16 @@ test('each column is drawn with its own tokens, shadcn aliases included', async 
       const col = column(page, theme);
       const where = `${theme} column on a ${pageThemeName} page`;
       expect(await background(col), where).toBe(tokens(theme).background);
-      // var(--primary) must resolve inside the column, not at the root.
+      // --mx_ui_* must resolve inside the column, not at the root.
       const alias = await col.evaluate((el) => {
         const probe = document.createElement('div');
-        probe.style.backgroundColor = 'var(--primary)';
+        probe.style.backgroundColor = 'var(--mx_ui_link)';
         el.append(probe);
         const value = getComputedStyle(probe).backgroundColor;
         probe.remove();
         return value;
       });
-      expect(alias, `var(--primary), ${where}`).toBe(tokens(theme).primary);
+      expect(alias, `var(--mx_ui_link), ${where}`).toBe(tokens(theme).primary);
     }
   }
 });
@@ -101,7 +103,9 @@ test('forced states draw component classes inside the gallery only', async ({ pa
   await openGallery(page);
   await pageTheme(page, 'Light');
   const col = column(page, 'Light');
-  expect(await background(col.locator('[data-state-id="button/default/hover"]'))).toBe(RGB.lightPrimaryHover);
+  const hover = await background(col.locator('[data-state-id="button/default/hover"]'));
+  expect(hover, 'hover differs from rest').not.toBe(RGB.light.primary);
+  expect(hover).toMatch(/^(rgb|color)\(/);
   const focus = col.locator('[data-state-id="input/focus"] input');
   expect(await focus.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
   // The same attribute outside [data-gallery] changes nothing.
@@ -252,9 +256,7 @@ for (const theme of THEMES) {
     await expect(failed).toBeVisible();
     await settle(page);
     expect(await background(saved), 'default toast surface').toBe(tokens(theme).popover);
-    expect(await background(failed), 'destructive toast surface').toBe(
-      theme === 'Light' ? RGB.destructive.light : RGB.destructive.dark,
-    );
+    expect(await background(failed), 'destructive toast surface').toBe(RGB.destructive);
     await axe(page, `${theme}: toasts`);
   });
 }

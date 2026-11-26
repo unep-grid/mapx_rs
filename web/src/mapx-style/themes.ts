@@ -7,14 +7,14 @@
  * place those values are written.
  */
 import { isColor } from './color';
-import classic_dark from './themes/classic_dark.json';
-import classic_light from './themes/classic_light.json';
-import color_dark from './themes/color_dark.json';
-import color_light from './themes/color_light.json';
-import tree_dark from './themes/tree_dark.json';
-import tree_light from './themes/tree_light.json';
-import water_dark from './themes/water_dark.json';
-import water_light from './themes/water_light.json';
+import classic_dark from './themes/classic_dark.json' with { type: 'json' };
+import classic_light from './themes/classic_light.json' with { type: 'json' };
+import color_dark from './themes/color_dark.json' with { type: 'json' };
+import color_light from './themes/color_light.json' with { type: 'json' };
+import tree_dark from './themes/tree_dark.json' with { type: 'json' };
+import tree_light from './themes/tree_light.json' with { type: 'json' };
+import water_dark from './themes/water_dark.json' with { type: 'json' };
+import water_light from './themes/water_light.json' with { type: 'json' };
 
 export const THEME_IDS = [
   'classic_light',

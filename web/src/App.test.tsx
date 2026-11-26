@@ -26,7 +26,7 @@ describe('App routes', () => {
   it('serves the component gallery at /gallery, in both themes', async () => {
     render(<App pathname="/gallery" />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Component gallery' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Light theme' })).toHaveAttribute('data-theme', 'light');
-    expect(screen.getByRole('region', { name: 'Dark theme' })).toHaveAttribute('data-theme', 'dark');
+    expect(screen.getByRole('region', { name: 'Color light' })).toHaveAttribute('data-theme', 'light');
+    expect(screen.getByRole('region', { name: 'Color dark' })).toHaveAttribute('data-theme', 'dark');
   });
 });

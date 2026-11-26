@@ -152,7 +152,10 @@ function fakeMap(layers: readonly string[], loaded = true) {
   let styleLoaded = loaded;
   const known = new Set(layers);
   const map = {
-    on: (type: string, fn: () => void) => void (handlers.get(type) ?? handlers.set(type, new Set()).get(type))!.add(fn),
+    on: (type: string, fn: () => void) => {
+      const set = handlers.get(type) ?? new Set<() => void>();
+      handlers.set(type, set.add(fn));
+    },
     off: (type: string, fn: () => void) => void handlers.get(type)?.delete(fn),
     once: (type: string, fn: () => void) => {
       const wrap = () => {

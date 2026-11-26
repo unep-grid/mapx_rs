@@ -1,23 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Theme state outside React: preference (light | dark | system), persisted
- * per browser, applied as `data-theme` on <html>. Switching only flips the
- * attribute (CSS variables cascade) and notifies subscribers, so the map and
- * charts restyle from `state.tokens` without any reload.
+ * Theme state outside React. The preference is one of the eight MapX themes
+ * (web/src/mapx-style/themes) or `system` (color_light / color_dark after
+ * the OS), persisted per browser. Applying a theme only sets attributes on
+ * <html>: `data-mx-theme` selects its `--mx_ui_*` block in themes.css,
+ * `data-theme` (light | dark) drives the `dark:` variant. Subscribers (the
+ * map) restyle in place: no reload. The dark / vegetation / water toggles of
+ * the map controls flip one flag of the current theme (board 06).
  */
-import { type ThemeName, type ThemeTokens, themes as builtInThemes, type Themes } from './tokens';
+import { getTheme, isThemeId, type Theme, type ThemeFlags, type ThemeId, THEME_IDS, toggleTheme } from '@/mapx-style/themes';
 
-export const preferences = ['system', 'light', 'dark'] as const;
+import { SYSTEM_DARK, SYSTEM_LIGHT } from './theme-css';
+
+export const preferences = ['system', ...THEME_IDS] as const;
 export type ThemePreference = (typeof preferences)[number];
 
 export const STORAGE_KEY = 'mapx:theme';
 
+/** Values stored by the first M2 build (light / dark palette). */
+const LEGACY: Readonly<Record<string, ThemeId>> = { light: SYSTEM_LIGHT, dark: SYSTEM_DARK };
+
 export interface ThemeState {
   preference: ThemePreference;
   /** Effective theme after resolving `system`. */
-  theme: ThemeName;
-  /** Resolved token values of the effective theme, for map and charts. */
-  tokens: ThemeTokens;
+  id: ThemeId;
+  theme: Theme;
 }
 
 /** The part of `MediaQueryList` the controller uses. */
@@ -31,22 +38,42 @@ export interface ThemeEnv {
   storage: Pick<Storage, 'getItem' | 'setItem'> | null;
   /** `(prefers-color-scheme: dark)`; null when unsupported. */
   media: DarkQuery | null;
-  /** Element receiving `data-theme`; null to skip DOM updates. */
+  /** Element receiving the theme attributes; null to skip DOM updates. */
   root: HTMLElement | null;
 }
 
 export interface ThemeController {
   getState(): ThemeState;
-  /** Fixed snapshot for server rendering and hydration: system, light. */
+  /** Fixed snapshot for server rendering and hydration. */
   getServerState(): ThemeState;
   setPreference(preference: ThemePreference): void;
+  /** Flip the dark, vegetation (tree) or water flag of the current theme. */
+  toggle(flag: keyof ThemeFlags): void;
   /** Listen to theme changes; returns the unsubscribe function. */
   subscribe(listener: (state: ThemeState) => void): () => void;
   /** Apply the theme to the root and track the system; returns disconnect. */
   connect(): () => void;
 }
 
-const isPreference = (v: unknown): v is ThemePreference => preferences.includes(v as ThemePreference);
+export const isPreference = (v: unknown): v is ThemePreference => v === 'system' || isThemeId(v);
+
+/** The stored preference, tolerant of old values, junk and blocked storage. */
+export function readPreference(storage: ThemeEnv['storage']): ThemePreference {
+  try {
+    const v = storage?.getItem(STORAGE_KEY) ?? null;
+    if (v !== null && v in LEGACY) return LEGACY[v] ?? 'system';
+    return isPreference(v) ? v : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+/** Writes the theme attributes on an element (the root, or a scoped region). */
+export function applyThemeAttributes(el: HTMLElement, theme: Theme): void {
+  el.dataset.mxTheme = theme.id;
+  el.dataset.theme = theme.dark ? 'dark' : 'light';
+  el.style.colorScheme = theme.dark ? 'dark' : 'light';
+}
 
 /** The real browser environment, tolerant of blocked storage; inert outside a browser. */
 export function browserEnv(): ThemeEnv {
@@ -61,34 +88,23 @@ export function browserEnv(): ThemeEnv {
   return { storage, media, root: document.documentElement };
 }
 
-export function createThemeController(env: ThemeEnv = browserEnv(), themes: Themes = builtInThemes): ThemeController {
+export function createThemeController(env: ThemeEnv = browserEnv()): ThemeController {
   const listeners = new Set<(state: ThemeState) => void>();
 
-  const read = (): ThemePreference => {
-    try {
-      const v = env.storage?.getItem(STORAGE_KEY);
-      return isPreference(v) ? v : 'system';
-    } catch {
-      return 'system';
-    }
-  };
-
   const resolve = (preference: ThemePreference): ThemeState => {
-    const theme: ThemeName = preference === 'system' ? (env.media?.matches ? 'dark' : 'light') : preference;
-    return { preference, theme, tokens: themes[theme] };
+    const id: ThemeId = preference === 'system' ? (env.media?.matches ? SYSTEM_DARK : SYSTEM_LIGHT) : preference;
+    return { preference, id, theme: getTheme(id) };
   };
 
-  let state = resolve(read());
-  const serverState: ThemeState = { preference: 'system', theme: 'light', tokens: themes.light };
+  let state = resolve(readPreference(env.storage));
+  const serverState = resolve('system');
 
   const apply = () => {
-    if (!env.root) return;
-    env.root.dataset.theme = state.theme;
-    env.root.style.colorScheme = state.theme;
+    if (env.root) applyThemeAttributes(env.root, state.theme);
   };
 
   const update = (next: ThemeState) => {
-    if (next.preference === state.preference && next.theme === state.theme) return;
+    if (next.preference === state.preference && next.id === state.id) return;
     state = next;
     apply();
     for (const l of listeners) l(state);
@@ -98,17 +114,20 @@ export function createThemeController(env: ThemeEnv = browserEnv(), themes: Them
     if (state.preference === 'system') update(resolve('system'));
   };
 
+  const setPreference = (preference: ThemePreference) => {
+    try {
+      env.storage?.setItem(STORAGE_KEY, preference);
+    } catch {
+      // Storage blocked (private mode, policy): the choice lasts for the page.
+    }
+    update(resolve(preference));
+  };
+
   return {
     getState: () => state,
     getServerState: () => serverState,
-    setPreference(preference) {
-      try {
-        env.storage?.setItem(STORAGE_KEY, preference);
-      } catch {
-        // Storage blocked (private mode, policy): the choice lasts for the page.
-      }
-      update(resolve(preference));
-    },
+    setPreference,
+    toggle: (flag) => setPreference(toggleTheme(state.id, flag)),
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

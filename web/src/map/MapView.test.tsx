@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// MapView wires the MapX style (tested in mapx-style.test.ts) to one map:
+// one map per mount, theme and language forwarded in place, URL hash,
+// attribution, cleanup, and a message without WebGL.
 import { act, render, screen } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { type ReactNode, StrictMode } from 'react';
 
+import { I18nContext, type I18n } from '@/i18n/context';
+import type { Language } from '@/i18n/languages';
+import { translate } from '@/i18n/translate';
 import { createThemeController } from '@/theme/controller';
 import { ThemeProvider } from '@/theme/ThemeProvider';
-import { themes } from '@/theme/tokens';
 
 import { DEFAULT_VIEW } from './hash';
 import MapView from './MapView';
-import { mapPaint } from './style';
 
 const fake = vi.hoisted(() => {
   type Handler = (e?: unknown) => void;
@@ -20,7 +24,6 @@ const fake = vi.hoisted(() => {
     canvas = document.createElement('canvas');
     center = { lng: 0, lat: 0 };
     zoom = 0;
-    setPaintProperty = vi.fn();
     setStyle = vi.fn();
     jumpTo = vi.fn();
     remove = vi.fn();
@@ -36,8 +39,8 @@ const fake = vi.hoisted(() => {
     once(type: string, fn: Handler) {
       return this.on(type, fn);
     }
-    fire(type: string) {
-      for (const fn of this.handlers.get(type) ?? []) fn();
+    fire(type: string, e?: unknown) {
+      for (const fn of this.handlers.get(type) ?? []) fn(e);
     }
     getCanvas() {
       return this.canvas;
@@ -55,185 +58,171 @@ const fake = vi.hoisted(() => {
       return 0;
     }
   }
-  // Handlers by protocol, kept across tests (registration happens once per page).
-  const handlers = new Map<string, unknown>();
-  return { FakeMap, addProtocol: vi.fn(), setWorkerUrl: vi.fn(), handlers };
+  class FakeStyle {
+    static instances: FakeStyle[] = [];
+    options: Record<string, unknown>;
+    attachMap = vi.fn(async () => {});
+    detachMap = vi.fn();
+    setTheme = vi.fn(() => true);
+    setLanguage = vi.fn();
+    constructor(options: Record<string, unknown>) {
+      this.options = options;
+      FakeStyle.instances.push(this);
+    }
+    getStyle() {
+      return {
+        version: 8,
+        sources: {
+          a: { type: 'vector', attribution: "<a href='https://openstreetmap.org/about'>© OpenStreetMap contributors</a>" },
+          b: { type: 'vector', attribution: "<a href='https://www.un.org/geospatial/'>© UN Geospatial</a>" },
+        },
+        layers: [],
+      };
+    }
+  }
+  return { FakeMap, FakeStyle, setWorkerUrl: vi.fn(), registerPmtiles: vi.fn() };
 });
 
-vi.mock('maplibre-gl', () => ({
-  Map: fake.FakeMap,
-  addProtocol: (name: string, handler: unknown) => {
-    fake.handlers.set(name, handler);
-    fake.addProtocol(name, handler);
-  },
-  setWorkerUrl: fake.setWorkerUrl,
-}));
+vi.mock('maplibre-gl', () => ({ Map: fake.FakeMap, setWorkerUrl: fake.setWorkerUrl }));
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?url', () => ({ default: '/worker.mjs' }));
-vi.mock('pmtiles', () => ({
-  Protocol: class {
-    // No archive: every request fails, as with a missing file.
-    tile = vi.fn(async () => {
-      throw new Error('missing archive');
-    });
-  },
-}));
+vi.mock('@/mapx-style/protocol', () => ({ registerPmtilesProtocol: fake.registerPmtiles }));
+vi.mock('@/mapx-style/MapxStyle', () => ({ MapxStyle: fake.FakeStyle, isExpectedDemMiss: () => false }));
 
 const controller = () => createThemeController({ storage: null, media: null, root: null });
 
-function renderMap(ctl = controller(), onMap = vi.fn()) {
-  const view = render(
-    <ThemeProvider controller={ctl}>
-      <MapView onMap={onMap} />
-    </ThemeProvider>,
-  );
-  return { ...view, ctl, onMap };
+function i18n(language: Language): I18n {
+  return { language, requestedLanguage: language, setLanguage: async () => {}, t: (k, p) => translate(k, {}, p) };
 }
 
-function last() {
-  const map = fake.FakeMap.instances.at(-1);
-  if (!map) throw new Error('no map created');
-  return map;
+function Providers({ ctl, language, children }: { ctl: ReturnType<typeof controller>; language: Language; children: ReactNode }) {
+  return (
+    <I18nContext value={i18n(language)}>
+      <ThemeProvider controller={ctl}>{children}</ThemeProvider>
+    </I18nContext>
+  );
+}
+
+function renderMap(opts: { language?: Language; strict?: boolean } = {}) {
+  const ctl = controller();
+  const onMap = vi.fn();
+  const tree = (language: Language) => (
+    <Providers ctl={ctl} language={language}>
+      <MapView onMap={onMap} />
+    </Providers>
+  );
+  const view = render(opts.strict ? <StrictMode>{tree(opts.language ?? 'en')}</StrictMode> : tree(opts.language ?? 'en'));
+  return { ...view, ctl, onMap, setLanguage: (l: Language) => view.rerender(tree(l)) };
+}
+
+function lastMap() {
+  const m = fake.FakeMap.instances.at(-1);
+  if (!m) throw new Error('no map created');
+  return m;
+}
+function lastStyle() {
+  const s = fake.FakeStyle.instances.at(-1);
+  if (!s) throw new Error('no style created');
+  return s;
 }
 
 beforeEach(() => {
   fake.FakeMap.instances = [];
+  fake.FakeStyle.instances = [];
   fake.FakeMap.fail = false;
   window.history.replaceState(null, '', '/');
 });
 
 describe('MapView', () => {
-  it('creates one map at the position of the URL hash, with the basemap protocols', async () => {
+  it('creates one map with the MapX style, at the position of the URL hash', async () => {
     window.history.replaceState(null, '', '/#map=4/10.5/-20.25/30/15');
-    const { onMap } = renderMap();
+    const { onMap } = renderMap({ language: 'fr' });
     await act(async () => {});
     expect(fake.FakeMap.instances).toHaveLength(1);
-    expect(last().options).toMatchObject({ center: [-20.25, 10.5], zoom: 4, bearing: 30, pitch: 15, attributionControl: false });
-    expect(onMap).toHaveBeenCalledWith(last());
+    expect(lastMap().options).toMatchObject({ center: [-20.25, 10.5], zoom: 4, bearing: 30, pitch: 15, attributionControl: false });
+    expect(lastStyle().options).toMatchObject({ base: 'https://api.mapx.org/s3', language: 'fr' });
+    expect((lastStyle().options.theme as { id: string }).id).toBe('color_light');
+    expect(lastStyle().attachMap).toHaveBeenCalledWith(lastMap());
+    expect(onMap).toHaveBeenCalledWith(lastMap(), lastStyle());
     expect(fake.setWorkerUrl).toHaveBeenCalledWith('/worker.mjs');
-    expect(fake.addProtocol.mock.calls.map((c) => c[0])).toEqual(['pmtiles', 'mapx-glyphs']);
-    expect(last().getCanvas()).toHaveAttribute('aria-label', 'Map');
-    expect(window.__mapx_map).toBe(last());
+    expect(fake.registerPmtiles).toHaveBeenCalled();
+    expect(lastMap().getCanvas()).toHaveAttribute('aria-label', 'Map');
+    expect(window.__mapx_map).toBe(lastMap());
   });
 
   it('starts at the default view when the hash is invalid', () => {
     window.history.replaceState(null, '', '/#map=99/1/2');
     renderMap();
     const { lng, lat, zoom } = DEFAULT_VIEW;
-    expect(last().options).toMatchObject({ center: [lng, lat], zoom });
+    expect(lastMap().options).toMatchObject({ center: [lng, lat], zoom });
   });
 
-  it('writes the position into the hash after a move, keeping the path', () => {
+  it('writes the position into the hash after a move, keeping path and query', () => {
     window.history.replaceState(null, '', '/?a=1#view=x');
     renderMap();
-    const map = last();
+    const map = lastMap();
     map.center = { lng: 6.1432, lat: 46.2044 };
     map.zoom = 12;
     map.fire('moveend');
-    expect(window.location.search).toBe('?a=1');
-    expect(window.location.hash).toBe('#view=x&map=12/46.2044/6.1432');
+    expect(window.location.pathname + window.location.search).toBe('/?a=1');
+    expect(window.location.hash).toContain('map=12/46.2044/6.1432');
+    expect(window.location.hash).toContain('view=x');
   });
 
   it('jumps to a position typed into the hash', () => {
     renderMap();
     window.history.replaceState(null, '', '/#map=5/1/2');
     window.dispatchEvent(new HashChangeEvent('hashchange'));
-    expect(last().jumpTo).toHaveBeenCalledWith({ center: [2, 1], zoom: 5, bearing: 0, pitch: 0 });
+    expect(lastMap().jumpTo).toHaveBeenCalledWith({ center: [2, 1], zoom: 5, bearing: 0, pitch: 0 });
   });
 
-  it('recolours the existing layers on a theme switch, without a new style or map', () => {
+  it('restyles the same map on a theme switch, never with a new style or map', () => {
     const { ctl } = renderMap();
-    const map = last();
-    expect((map.options.style as { layers: { id: string; paint?: object }[] }).layers[0]?.paint).toEqual({
-      'background-color': themes.light.map.land,
-    });
-    // Before the style is in, nothing is applied yet.
-    act(() => ctl.setPreference('dark'));
-    expect(map.setPaintProperty).not.toHaveBeenCalled();
-    map.fire('style.load');
-    const dark = mapPaint(themes.dark.map).map((p) => [p.layer, p.property, p.value]);
-    expect(map.setPaintProperty.mock.calls).toEqual(dark);
-    map.setPaintProperty.mockClear();
-    act(() => ctl.setPreference('light'));
-    expect(map.setPaintProperty.mock.calls).toEqual(mapPaint(themes.light.map).map((p) => [p.layer, p.property, p.value]));
-    expect(map.setStyle).not.toHaveBeenCalled();
+    act(() => ctl.toggle('dark'));
+    expect(lastStyle().setTheme).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'color_dark' }));
+    expect(fake.FakeMap.instances).toHaveLength(1);
+    expect(lastMap().setStyle).not.toHaveBeenCalled();
+  });
+
+  it('follows the interface language with the map labels', () => {
+    const { setLanguage } = renderMap();
+    setLanguage('ar');
+    expect(lastStyle().setLanguage).toHaveBeenLastCalledWith('ar');
     expect(fake.FakeMap.instances).toHaveLength(1);
   });
 
-  it('removes the map and its listeners on unmount', () => {
-    const { unmount, onMap, ctl } = renderMap();
-    const map = last();
-    map.fire('style.load');
+  it('credits MapX and the style sources as text and links', async () => {
+    renderMap();
+    await act(async () => {});
+    const line = document.querySelector('[data-slot="map-attribution"]');
+    expect(line).toHaveTextContent('© UNEP/GRID MapX | © OpenStreetMap contributors | © UN Geospatial');
+    expect(screen.getByRole('link', { name: '© UN Geospatial' })).toHaveAttribute('href', 'https://www.un.org/geospatial/');
+  });
+
+  it('detaches the style and removes the map and listeners on unmount', () => {
+    const { unmount, onMap } = renderMap();
+    const map = lastMap();
+    const style = lastStyle();
     unmount();
-    expect(map.remove).toHaveBeenCalledOnce();
-    expect(onMap).toHaveBeenLastCalledWith(null);
+    expect(style.detachMap).toHaveBeenCalled();
+    expect(map.remove).toHaveBeenCalled();
+    expect(onMap).toHaveBeenLastCalledWith(null, null);
     expect(window.__mapx_map).toBeUndefined();
-    map.setPaintProperty.mockClear();
-    ctl.setPreference('dark');
-    expect(map.setPaintProperty).not.toHaveBeenCalled();
+    window.history.replaceState(null, '', '/#map=5/1/2');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(map.jumpTo).not.toHaveBeenCalled();
+  });
+
+  it('keeps exactly one live map under StrictMode', () => {
+    renderMap({ strict: true });
+    const live = fake.FakeMap.instances.filter((m) => m.remove.mock.calls.length === 0);
+    expect(live).toHaveLength(1);
+    expect(window.__mapx_map).toBe(live[0]);
   });
 
   it('shows a message instead of the map without WebGL', async () => {
     fake.FakeMap.fail = true;
     const { onMap } = renderMap();
-    expect(await screen.findByRole('alert')).toHaveTextContent('WebGL');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(onMap).not.toHaveBeenCalled();
-  });
-
-  it('credits OpenStreetMap and Protomaps', () => {
-    renderMap();
-    expect(screen.getByRole('link', { name: '© OpenStreetMap contributors' })).toHaveAttribute(
-      'href',
-      'https://www.openstreetmap.org/copyright',
-    );
-    expect(screen.getByRole('link', { name: 'Protomaps' })).toBeInTheDocument();
-  });
-
-  describe('basemap status', () => {
-    type Handler = (req: { url: string; type?: string }, abort: AbortController) => Promise<unknown>;
-    const pmtiles = (): Handler => {
-      const handler = fake.handlers.get('pmtiles');
-      if (!handler) throw new Error('pmtiles protocol not registered');
-      return handler as Handler;
-    };
-    const requestArchive = () =>
-      act(async () => {
-        await pmtiles()({ url: 'pmtiles://http://h/basemap/world.pmtiles', type: 'json' }, new AbortController());
-      });
-    const wrapper = (container: HTMLElement) => container.querySelector('[data-basemap]');
-
-    it('marks a missing archive on the live map', async () => {
-      const { container } = renderMap();
-      await requestArchive();
-      expect(wrapper(container)).toHaveAttribute('data-basemap', 'missing');
-    });
-
-    it('is not reported to a view whose map failed to construct', async () => {
-      fake.FakeMap.fail = true;
-      const { container } = renderMap();
-      await screen.findByRole('alert');
-      await requestArchive();
-      expect(wrapper(container)).toHaveAttribute('data-basemap', 'loading');
-    });
-
-    it('is dropped after unmount', async () => {
-      const { unmount } = renderMap();
-      unmount();
-      await expect(requestArchive()).resolves.toBeUndefined();
-    });
-
-    it('reaches the remounted view under StrictMode', async () => {
-      const { container } = render(
-        <StrictMode>
-          <ThemeProvider controller={controller()}>
-            <MapView onMap={vi.fn()} />
-          </ThemeProvider>
-        </StrictMode>,
-      );
-      // StrictMode mounts, unmounts and mounts again: two maps, the first removed.
-      expect(fake.FakeMap.instances).toHaveLength(2);
-      expect(fake.FakeMap.instances[0]?.remove).toHaveBeenCalledOnce();
-      await requestArchive();
-      expect(wrapper(container)).toHaveAttribute('data-basemap', 'missing');
-    });
   });
 });

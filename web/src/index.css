@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import './theme/tokens.css';
+/* Interface colours of the eight MapX themes, generated from web/src/mapx-style (D-14). */
+@import './theme/themes.css';
 
 /* Test sources hold deliberately bad class samples (tokens-only.test.ts). */
 @source not './**/*.test.{ts,tsx}';
 
-/* Theme switch: data-theme on <html> (src/theme/controller.ts). */
+/* Light / dark of the current theme: data-theme on <html> or a themed region. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 /*
  * Forced interaction states for the component gallery: inside the gallery
@@ -28,12 +29,107 @@
 @custom-variant active (&:active, &:where([data-gallery] [data-force-state~='active'], [data-gallery] [data-force-state~='active'] *));
 @custom-variant focus-visible (&:focus-visible, &:where([data-gallery] [data-force-state~='focus-visible'], [data-gallery] [data-force-state~='focus-visible'] *));
 
+/*
+ * Theme-independent MapX values (legacy app/src/css/mx_variables.css, the
+ * design reference): view type colours (ring toggles), message colours,
+ * the card shadow.
+ */
+:root {
+  --mx_ui_view_vt: hsl(118, 100%, 45%);
+  --mx_ui_view_rt: hsl(307, 84%, 41%);
+  --mx_ui_view_gj: hsl(30, 100%, 50%);
+  --mx_ui_view_sm: hsl(216, 42%, 45%);
+  --mx_ui_view_cc: hsl(348, 100%, 50%);
+  --mx_ui_message_success: #2ebf64;
+  --mx_ui_message_warning: #f1d742;
+  --mx_ui_message_danger: #f17642;
+  --mx_ui_message_danger_text: #333333;
+  --mx_ui_box_shadow: 0 0 14px 0 var(--mx_ui_shadow);
+}
+
+/*
+ * Tailwind names bound to the MapX variables. `inline` keeps var() in the
+ * utilities, so a themed region (data-mx-theme on any element) restyles
+ * everything inside it.
+ */
+@theme inline {
+  --color-background: var(--mx_ui_background);
+  --color-foreground: var(--mx_ui_text);
+  --color-card: var(--mx_ui_background);
+  --color-card-foreground: var(--mx_ui_text);
+  --color-popover: var(--mx_ui_background);
+  --color-popover-foreground: var(--mx_ui_text);
+  --color-primary: var(--mx_ui_link);
+  --color-primary-foreground: var(--mx_ui_background);
+  --color-primary-hover: color-mix(in srgb, var(--mx_ui_link) 88%, var(--mx_ui_text));
+  --color-primary-active: color-mix(in srgb, var(--mx_ui_link) 76%, var(--mx_ui_text));
+  --color-secondary: var(--mx_ui_background_contrast);
+  --color-secondary-foreground: var(--mx_ui_text);
+  --color-secondary-hover: color-mix(in srgb, var(--mx_ui_background_contrast) 92%, var(--mx_ui_text));
+  --color-secondary-active: color-mix(in srgb, var(--mx_ui_background_contrast) 84%, var(--mx_ui_text));
+  --color-muted: var(--mx_ui_background_faded);
+  --color-muted-foreground: var(--mx_ui_text_faded);
+  --color-faded: var(--mx_ui_text_faded);
+  --color-accent: var(--mx_ui_background_contrast);
+  --color-accent-foreground: var(--mx_ui_text);
+  --color-destructive: var(--mx_ui_message_danger);
+  --color-destructive-foreground: var(--mx_ui_message_danger_text);
+  --color-destructive-hover: color-mix(in srgb, var(--mx_ui_message_danger) 88%, var(--mx_ui_text));
+  --color-destructive-active: color-mix(in srgb, var(--mx_ui_message_danger) 76%, var(--mx_ui_text));
+  --color-success: var(--mx_ui_message_success);
+  --color-warning: var(--mx_ui_message_warning);
+  --color-border: var(--mx_ui_border);
+  --color-input: var(--mx_ui_border);
+  --color-ring: var(--mx_ui_input_accent);
+  --color-link: var(--mx_ui_link);
+  --color-brand: var(--mx_ui_link);
+  --color-highlight: var(--mx_ui_highlighter);
+  --color-scrim: var(--mx_ui_text);
+  --color-surface-accent: var(--mx_ui_background_accent);
+  --color-surface-faded: var(--mx_ui_background_faded);
+  --color-surface-contrast: var(--mx_ui_background_contrast);
+  --color-surface-transparent: var(--mx_ui_background_transparent);
+  --color-view-vt: var(--mx_ui_view_vt);
+  --color-view-rt: var(--mx_ui_view_rt);
+  --color-view-gj: var(--mx_ui_view_gj);
+  --color-view-sm: var(--mx_ui_view_sm);
+  --color-view-cc: var(--mx_ui_view_cc);
+
+  --font-sans: var(--mx_ui_font_text);
+  --font-mono: 'Noto Sans Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Interface scale measured in the live app (board 02); one weight. */
+  --text-title: 18.77px;
+  --text-title--line-height: 26.8px;
+  --text-body: 14.44px;
+  --text-body--line-height: 20.6px;
+  --text-control: 14px;
+  --text-control--line-height: 20px;
+  --text-small: 13px;
+  --text-small--line-height: 18.6px;
+  --text-attribution: 12px;
+  --text-attribution--line-height: 20px;
+  --text-meta: 11.7px;
+  --text-meta--line-height: 16.7px;
+  --font-weight-regular: 400;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  --shadow-xs: 0 0 4px 0 var(--mx_ui_shadow);
+  --shadow-sm: var(--mx_ui_box_shadow);
+  --shadow-md: var(--mx_ui_box_shadow);
+  --shadow-lg: 0 0 24px 0 var(--mx_ui_shadow);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
   }
   html {
-    font-family: var(--mx-font-sans);
+    font-family: var(--mx_ui_font_text);
   }
   body {
     @apply bg-background text-body text-foreground;

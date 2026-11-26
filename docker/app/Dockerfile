@@ -5,10 +5,9 @@ COPY package.json package-lock.json ./
 COPY web/package.json web/
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY web web
-# Basemap URLs baked into the build (docs/map.md); empty = /basemap/ of the app.
-ARG VITE_MAPX_BASEMAP_URL=
-ARG VITE_MAPX_GLYPHS_URL=
-RUN VITE_MAPX_BASEMAP_URL="$VITE_MAPX_BASEMAP_URL" VITE_MAPX_GLYPHS_URL="$VITE_MAPX_GLYPHS_URL" npm run build -w web
+# Map asset base baked into the build (docs/map.md, D-14); empty = https://api.mapx.org/s3.
+ARG VITE_MAPX_ASSET_BASE_URL=
+RUN VITE_MAPX_ASSET_BASE_URL="$VITE_MAPX_ASSET_BASE_URL" npm run build -w web
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine-slim
 COPY docker/app/nginx.conf /etc/nginx/conf.d/default.conf

@@ -5,13 +5,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 
-import { basemapDevServer } from './vite/basemap-server.ts';
-
-// Development basemap (docs/map.md): outside web/public, so never in a build.
-const basemapDir = process.env.MAPX_BASEMAP_DIR || path.resolve(import.meta.dirname, '../.basemap');
-
 export default defineConfig({
-  plugins: [react(), tailwindcss(), basemapDevServer(basemapDir)],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },

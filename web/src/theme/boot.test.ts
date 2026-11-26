@@ -3,15 +3,20 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { createThemeController, preferences, STORAGE_KEY } from './controller';
+import { THEME_IDS } from '@/mapx-style/themes';
+
+import { applyThemeAttributes, createThemeController, STORAGE_KEY } from './controller';
 
 const html = readFileSync(path.join(import.meta.dirname, '../../index.html'), 'utf8');
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? '');
+
+const snapshot = (el: HTMLElement) => ({ mx: el.dataset.mxTheme, theme: el.dataset.theme, scheme: el.style.colorScheme });
 
 /** Run the inline boot script against a stored value and an OS preference. */
 function boot(stored: string | null | Error, systemDark: boolean) {
   const root = document.documentElement;
   delete root.dataset.theme;
+  delete root.dataset.mxTheme;
   root.style.colorScheme = '';
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => {
@@ -21,13 +26,14 @@ function boot(stored: string | null | Error, systemDark: boolean) {
   });
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(prefers-color-scheme: dark)' && systemDark }));
   new Function(inline[0] ?? '')();
-  return { theme: root.dataset.theme, scheme: root.style.colorScheme };
+  return snapshot(root);
 }
 
 describe('index.html boot script', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.mxTheme;
   });
 
   it('is a single inline script in <head>, before the app bundle', () => {
@@ -36,16 +42,16 @@ describe('index.html boot script', () => {
     expect(html.indexOf('<script>')).toBeLessThan(html.indexOf('src="/src/main.tsx"'));
   });
 
-  it('uses the controller storage key and preference values', () => {
+  it('knows every theme id and the storage key', () => {
     expect(inline[0]).toContain(`'${STORAGE_KEY}'`);
-    for (const p of preferences) expect(inline[0]).toContain(`'${p}'`);
+    for (const id of THEME_IDS) expect(inline[0]).toContain(`'${id}'`);
   });
 
-  const stored = [...preferences, null, 'sepia', new Error('blocked')] as const;
+  const stored = ['system', ...THEME_IDS, 'light', 'dark', null, 'sepia', new Error('blocked')] as const;
   it.each(stored.flatMap((s) => [false, true].map((dark) => [s, dark] as const)))(
     'stored %s, system dark %s: matches the controller',
     (value, dark) => {
-      const expected = createThemeController({
+      const controller = createThemeController({
         storage: {
           getItem: () => {
             if (value instanceof Error) throw value;
@@ -55,8 +61,10 @@ describe('index.html boot script', () => {
         },
         media: { matches: dark, addEventListener: () => undefined, removeEventListener: () => undefined },
         root: null,
-      }).getState().theme;
-      expect(boot(value, dark)).toEqual({ theme: expected, scheme: expected });
+      });
+      const expected = document.createElement('div');
+      applyThemeAttributes(expected, controller.getState().theme);
+      expect(boot(value, dark)).toEqual(snapshot(expected));
     },
   );
 });

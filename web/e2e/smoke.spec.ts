@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Smoke: the app shell renders and nothing is reported on the console.
-import { expect, test } from '@playwright/test';
+import { appErrors, expect, test } from './lib/test';
 
 test('app shell renders without console errors', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text());
-  });
-  page.on('pageerror', (err) => errors.push(err.message));
+  const errors = appErrors(page);
 
   const response = await page.goto('/');
   expect(response?.ok(), 'app responds with 2xx').toBe(true);

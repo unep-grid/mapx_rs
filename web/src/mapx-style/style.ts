@@ -10,7 +10,7 @@
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
 
 import { glyphsUrl, spriteUrls } from './assets';
-import rawStyle from './style.json';
+import rawStyle from './style.json' with { type: 'json' };
 
 /** Terrain tiles (terrarium, 512 px, land only), as upstream. */
 export const DEM_TILES = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
@@ -42,7 +42,7 @@ export function buildStyle({ base, sourceOverrides = {} }: StyleOptions): StyleS
     if (src?.type === 'raster-dem') style.sources[id] = { ...src, tiles: [DEM_TILES] };
   }
 
-  delete style.sources[CONTOUR_SOURCE];
+  style.sources = Object.fromEntries(Object.entries(style.sources).filter(([id]) => id !== CONTOUR_SOURCE));
   style.layers = style.layers.filter((l: LayerSpecification) => !('source' in l) || l.source !== CONTOUR_SOURCE);
 
   for (const [id, source] of Object.entries(sourceOverrides)) style.sources[id] = structuredClone(source);

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { themes } from '@/theme/tokens';
 
 import { HAND_WRITTEN } from './fixture';
-import { placeholderFeature, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
+import { placeholderFeature, VIEW_PALETTE, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
 import { decodeViews } from './decode';
 import type { ViewItem } from './types';
 
@@ -12,7 +11,7 @@ type Handler = () => void;
 class FakeMap implements ViewLayerMap {
   loaded = true;
   sources = new Map<string, unknown>();
-  layers: { id: string; spec: Record<string, unknown>; before?: string }[] = [{ id: 'background', spec: {} }, { id: 'water-label', spec: {} }];
+  layers: { id: string; spec: Record<string, unknown>; before?: string }[] = [{ id: 'background', spec: {} }, { id: 'mxlayers', spec: {} }];
   paint: [string, string, unknown][] = [];
   handlers = new Map<string, Handler[]>();
   removed = false;
@@ -81,8 +80,8 @@ class FakeMap implements ViewLayerMap {
 }
 
 const [a, b] = decodeViews(HAND_WRITTEN) as [ViewItem, ViewItem];
-const light = themes.light.chart;
-const dark = themes.dark.chart;
+const light = VIEW_PALETTE;
+const dark = [...VIEW_PALETTE].reverse();
 
 describe('placeholder geometry and colour', () => {
   it('draws the extent of the view as a polygon', () => {
@@ -96,11 +95,11 @@ describe('placeholder geometry and colour', () => {
     const map = new FakeMap();
     const layers = new ViewLayers(map, light);
     expect(() => layers.sync([{ ...a, extent: null }, b])).not.toThrow();
-    expect(map.ids()).toEqual(['background', ...viewLayerIds(b.id), 'water-label']);
+    expect(map.ids()).toEqual(['background', ...viewLayerIds(b.id), 'mxlayers']);
     expect([...map.sources.keys()]).toEqual([viewSourceId(b.id)]);
   });
 
-  it('takes a stable chart colour per view, from the given theme', () => {
+  it('takes a stable colour per view from the palette', () => {
     expect(viewColor(a.id, light)).toBe(viewColor(a.id, light));
     expect(light).toContain(viewColor(a.id, light));
     expect(dark.indexOf(viewColor(a.id, dark))).toBe(light.indexOf(viewColor(a.id, light)));
@@ -113,20 +112,20 @@ describe('ViewLayers', () => {
     const layers = new ViewLayers(map, light);
     layers.sync([a, b]);
     expect(map.sources.has(viewSourceId(a.id))).toBe(true);
-    expect(map.ids()).toEqual(['background', ...viewLayerIds(a.id), ...viewLayerIds(b.id), 'water-label']);
+    expect(map.ids()).toEqual(['background', ...viewLayerIds(a.id), ...viewLayerIds(b.id), 'mxlayers']);
     expect(viewLayerIds(a.id)).toEqual([`mx-view-fill:${a.id}`, `mx-view-line:${a.id}`]);
     expect(viewSourceId(a.id)).toBe(`mx-view-src:${a.id}`);
 
     layers.sync([b]);
     expect(map.sources.has(viewSourceId(a.id))).toBe(false);
-    expect(map.ids()).toEqual(['background', ...viewLayerIds(b.id), 'water-label']);
+    expect(map.ids()).toEqual(['background', ...viewLayerIds(b.id), 'mxlayers']);
 
     // Idempotent.
     layers.sync([b]);
-    expect(map.ids()).toEqual(['background', ...viewLayerIds(b.id), 'water-label']);
+    expect(map.ids()).toEqual(['background', ...viewLayerIds(b.id), 'mxlayers']);
   });
 
-  it('colours layers from the chart tokens and recolours them in place', () => {
+  it('colours layers from the palette and recolours them in place', () => {
     const map = new FakeMap();
     const layers = new ViewLayers(map, light);
     layers.sync([a]);
@@ -164,7 +163,7 @@ describe('ViewLayers', () => {
     const layers = new ViewLayers(map, light);
     layers.sync([a, b]);
     layers.dispose();
-    expect(map.ids()).toEqual(['background', 'water-label']);
+    expect(map.ids()).toEqual(['background', 'mxlayers']);
     expect(map.sources.size).toBe(0);
 
     const gone = new FakeMap();
@@ -198,10 +197,10 @@ describe('ViewLayers', () => {
       expect(map.paint.map(([layer]) => layer).sort()).toEqual([...viewLayerIds('a'), ...viewLayerIds('a-outline')].sort());
       // Remove one, then the other, in both orders.
       layers.sync([order[1] as ViewItem]);
-      expect(map.ids()).toEqual(['background', ...viewLayerIds(order[1]?.id ?? ''), 'water-label']);
+      expect(map.ids()).toEqual(['background', ...viewLayerIds(order[1]?.id ?? ''), 'mxlayers']);
       expect([...map.sources.keys()]).toEqual([viewSourceId(order[1]?.id ?? '')]);
       layers.sync([]);
-      expect(map.ids()).toEqual(['background', 'water-label']);
+      expect(map.ids()).toEqual(['background', 'mxlayers']);
       expect(map.sources.size).toBe(0);
     }
   });

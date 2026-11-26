@@ -8,15 +8,21 @@
     <!-- Apply the saved theme before first paint; mirrors src/theme/controller.ts (boot.test.ts). -->
     <script>
       (function () {
+        var ids = ['classic_light', 'classic_dark', 'color_light', 'color_dark', 'tree_light', 'tree_dark', 'water_light', 'water_dark'];
         var p = 'system';
         try {
           var v = localStorage.getItem('mapx:theme');
-          if (v === 'light' || v === 'dark' || v === 'system') p = v;
+          if (v === 'light') p = 'color_light';
+          else if (v === 'dark') p = 'color_dark';
+          else if (ids.indexOf(v) >= 0) p = v;
         } catch (e) {}
-        var dark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
-        var t = p === 'system' ? (dark ? 'dark' : 'light') : p;
-        document.documentElement.dataset.theme = t;
-        document.documentElement.style.colorScheme = t;
+        var sys = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+        var id = p === 'system' ? (sys ? 'color_dark' : 'color_light') : p;
+        var t = id.slice(-5) === '_dark' ? 'dark' : 'light';
+        var root = document.documentElement;
+        root.dataset.mxTheme = id;
+        root.dataset.theme = t;
+        root.style.colorScheme = t;
       })();
     </script>
   </head>
