@@ -4,6 +4,7 @@ title: Gate script scripts/check.sh
 status: To Do
 assignee: []
 created_date: '2026-11-26T12:24:58Z'
+updated_date: '2026-11-26T12:36:23Z'
 labels:
   - infra
   - security
@@ -30,3 +31,9 @@ Definition of done requires one gate that proves quality and licence compliance 
 - [ ] #3 Prints 'gate exit=<code>' as its last line and exits with that code
 - [ ] #4 npm run check calls it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-1: scripts/check.sh exists (spdx, fmt, clippy, tests, npm ci, lint, typecheck, vitest, build). Still to add: cargo deny, npm licence check, generated THIRD_PARTY_NOTICES for all bundled npm deps (only shadcn/ui is listed now), npm audit policy (9 moderate dev-only minimatch findings at TASK-1).
+<!-- SECTION:NOTES:END -->
