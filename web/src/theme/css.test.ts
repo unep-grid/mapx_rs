@@ -69,6 +69,8 @@ describe('tokens.css', () => {
     expect(light).not.toContain('--mx-space-unit');
     expect(dark).toContain(`--mx-color-background: ${themes.dark.color.background};`);
     expect(dark).toContain('color-scheme: dark;');
+    // shadcn aliases resolve where declared: each theme boundary redeclares them.
+    for (const block of [light, dark]) expect(block).toContain('--primary: var(--mx-color-primary);');
   });
 });
 

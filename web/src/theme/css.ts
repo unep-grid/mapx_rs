@@ -72,6 +72,10 @@ function shadcnAliases(theme: ThemeTokens): Record<string, string> {
 export function renderTokensCss(themes: Themes = builtInThemes): string {
   const light = { ...cssVariables(themes.light), ...shadcnAliases(themes.light), 'color-scheme': 'light' };
   const dark = { ...themeVariables(themes.dark), 'color-scheme': 'dark' };
+  // Aliases (var(--primary)) resolve where they are declared, so every theme
+  // boundary redeclares them; the root media block inherits those of :root.
+  const darkScope = { ...themeVariables(themes.dark), ...shadcnAliases(themes.dark), 'color-scheme': 'dark' };
+  const lightScope = { ...themeVariables(themes.light), ...shadcnAliases(themes.light), 'color-scheme': 'light' };
   return [
     '/* SPDX-License-Identifier: GPL-3.0-or-later */',
     '/* Generated from tokens.ts by `npm run tokens -w web`; do not edit. */',
@@ -84,9 +88,9 @@ export function renderTokensCss(themes: Themes = builtInThemes): string {
     '}',
     '',
     '/* Explicit choice on <html>, or a region scoped with data-theme (component gallery). */',
-    block(":root[data-theme='dark'],\n[data-theme='dark']", dark),
+    block(":root[data-theme='dark'],\n[data-theme='dark']", darkScope),
     '',
-    block("[data-theme='light']", { ...themeVariables(themes.light), 'color-scheme': 'light' }),
+    block("[data-theme='light']", lightScope),
     '',
     block('@theme inline', tailwindMapping(themes.light)),
     '',
