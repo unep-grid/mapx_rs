@@ -20,6 +20,7 @@
     "legacy:restore": "sh scripts/legacy-restore.sh",
     "legacy:inventory": "sh scripts/legacy-inventory.sh",
     "legacy:files": "sh scripts/legacy-files.sh",
+    "i18n:import": "node scripts/i18n-import.mts",
     "check:data": "MAPX_GATE_DATA=1 sh scripts/check.sh"
   }
 }
