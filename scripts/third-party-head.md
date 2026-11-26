@@ -33,3 +33,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Basemap data and fonts
+
+The basemap is not part of the build: it is read at runtime from a PMTiles
+archive and glyph files hosted by the MapX operator (`docs/map.md`).
+
+- Map data © OpenStreetMap contributors, Open Database License 1.0
+  (https://www.openstreetmap.org/copyright), in the Protomaps basemap schema
+  (https://protomaps.com). The map shows this attribution.
+- Glyphs: Noto Sans, SIL Open Font License 1.1 (https://openfontlicense.org),
+  from https://github.com/protomaps/basemaps-assets.
