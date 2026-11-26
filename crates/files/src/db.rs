@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Read-only lookup of `/userdata/<user id>/<md5>` references in the restored
+//! Read-only lookup of `userdata/<user id>/<name>` references in the restored
 //! legacy database. Static SQL through `sqlx::query_scalar`: no string-built
 //! SQL, no compile-time database (the gate builds offline). SQL only
 //! prefilters rows; `link::extract_refs` parses references with a boundary.
@@ -16,19 +16,20 @@ use crate::link::extract_refs;
 const SCRATCH_MARK: &str = "mapx legacy scratch";
 
 /// Text of current records (latest view versions, projects) that mention
-/// `/userdata/`; references are parsed in Rust (`link::extract_refs`).
+/// `userdata/` (absolute or relative, e.g. story map `srcset`); references
+/// are parsed in Rust (`link::extract_refs`).
 const CURRENT_TEXTS: &str = r"
 select s.t from (
   select v.data::text as t from mx_views_latest v
   union all
   select p::text from mx_projects p
 ) s
-where strpos(s.t, '/userdata/') > 0";
+where strpos(s.t, 'userdata/') > 0";
 
-/// Text of every view version (history included) that mentions `/userdata/`.
+/// Text of every view version (history included) that mentions `userdata/`.
 const HISTORY_TEXTS: &str = r"
 select v.data::text from mx_views v
-where strpos(v.data::text, '/userdata/') > 0";
+where strpos(v.data::text, 'userdata/') > 0";
 
 /// References found in the legacy database.
 #[derive(Debug, Default)]

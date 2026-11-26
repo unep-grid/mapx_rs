@@ -37,7 +37,7 @@ fn safe_component(s: &str) -> bool {
     !s.is_empty()
         && !s.starts_with('.')
         && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'@'))
 }
 
 /// Object key for a file at `rel` (relative to the `user_data` root).
@@ -80,8 +80,37 @@ fn is_md5_hex(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Legacy reference `<user id>/<md5>` when `rel` follows the legacy layout,
-/// the same string the legacy URL `/userdata/<user id>/<md5>` carries.
+/// Length of the legacy file name at the start of `b`: a content md5
+/// (32 lowercase hex), optionally followed by an image variant
+/// `@<size>.<ext>` (size 1-8, ext 1-5 lowercase alphanumerics; legacy
+/// stores story map images only as `@sm.jpg`, `@md.jpg`, `@lg.jpg`).
+/// A malformed variant makes the whole name invalid.
+#[must_use]
+pub fn legacy_name_len(b: &[u8]) -> Option<usize> {
+    let hash = b.get(..32)?;
+    if !hash.iter().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')) {
+        return None;
+    }
+    if b.get(32) != Some(&b'@') {
+        return Some(32);
+    }
+    let lower = |c: &u8| c.is_ascii_lowercase() || c.is_ascii_digit();
+    let rest = b.get(33..)?;
+    let size = rest.iter().take_while(|c| lower(c)).count();
+    if !(1..=8).contains(&size) || rest.get(size) != Some(&b'.') {
+        return None;
+    }
+    let ext = rest
+        .get(size + 1..)?
+        .iter()
+        .take_while(|c| lower(c))
+        .count();
+    (1..=5).contains(&ext).then_some(32 + 1 + size + 1 + ext)
+}
+
+/// Legacy reference `<user id>/<name>` when `rel` follows the legacy layout
+/// (`<user id>/<md5>` or `<user id>/<md5>@<size>.<ext>`), the same string
+/// the legacy URL `userdata/<user id>/<name>` carries.
 #[must_use]
 pub fn legacy_ref(rel: &Path) -> Option<String> {
     let mut it = rel.components();
@@ -92,7 +121,8 @@ pub fn legacy_ref(rel: &Path) -> Option<String> {
     };
     let (user, hash) = (user.to_str()?, hash.to_str()?);
     let user_ok = !user.is_empty() && user.len() <= 18 && user.bytes().all(|b| b.is_ascii_digit());
-    (user_ok && is_md5_hex(hash)).then(|| format!("{user}/{hash}"))
+    let name_ok = legacy_name_len(hash.as_bytes()) == Some(hash.len());
+    (user_ok && name_ok).then(|| format!("{user}/{hash}"))
 }
 
 /// The md5 a legacy file name claims (the legacy API named files by content md5).
@@ -166,6 +196,40 @@ mod tests {
         assert_eq!(legacy_ref(&Path::new("x").join(H)), None);
         assert_eq!(legacy_ref(&Path::new("1").join(H).join("y")), None);
         assert_eq!(legacy_ref(&Path::new("1").join(H.to_uppercase())), None);
+    }
+
+    #[test]
+    fn image_variants_follow_the_legacy_layout() {
+        let v = format!("{H}@md.jpg");
+        assert_eq!(
+            legacy_ref(&Path::new("91").join(&v)),
+            Some(format!("91/{v}"))
+        );
+        assert_eq!(
+            object_key("user-data", &Path::new("91").join(&v)),
+            Ok(format!("user-data/91/{v}"))
+        );
+        assert_eq!(claimed_md5(&Path::new("91").join(&v)), None);
+        for bad in [
+            "@",
+            "@md",
+            "@md.",
+            "@MD.jpg",
+            "@md.jpg.x",
+            "@toolongsz.jpg",
+            "@md.toolong",
+        ] {
+            assert_eq!(
+                legacy_ref(&Path::new("91").join(format!("{H}{bad}"))),
+                None,
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            legacy_name_len(format!("{H}@lg.jpg 1200w").as_bytes()),
+            Some(39)
+        );
+        assert_eq!(legacy_name_len(H.as_bytes()), Some(32));
     }
 
     #[test]

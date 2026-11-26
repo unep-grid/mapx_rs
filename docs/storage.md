@@ -10,11 +10,15 @@ stack, any S3 service in production). Code speaks the plain S3 API only.
 | Bucket        | `mapx` (created by the migration when missing, private)|
 | Addressing    | path style (`<endpoint>/<bucket>/<key>`)               |
 | Legacy files  | `user-data/<legacy user id>/<md5 of content>`          |
+| Legacy images | `user-data/<legacy user id>/<md5>@<size>.<ext>`        |
 
 The legacy API stored uploads as `user_data/<user id>/<md5>` (no extension)
 and served them at `/userdata/<user id>/<md5>`; records embed that URL (story
-maps and dashboards in view data). The key keeps the same tail, so a legacy
-URL maps to its object by replacing `/userdata/` with `user-data/`.
+maps and dashboards in view data). Story map images exist only as resized
+variants `<md5>@sm.jpg`, `@md.jpg`, `@lg.jpg` (no original), referenced by
+relative `srcset` URLs (`userdata/<user id>/<md5>@sm.jpg 400w, …`). The key
+keeps the same tail, so a legacy URL maps to its object by replacing
+`userdata/` with `user-data/`.
 
 Every object carries:
 
@@ -66,10 +70,14 @@ during the migration, so uploads use plain PUTs, not conditional ones.
 The link report reads the scratch database restored by `legacy:restore`
 (read-only session, refused unless the database is marked
 `mapx legacy scratch`). Static SQL selects the record texts that contain
-`/userdata/`; Rust then extracts `/userdata/<user id>/<md5>` references, where
-the 32 hex digits must end the text or be followed by a character that cannot
-continue a file name (`?`, `#`, `/`, a quote, …), so `<md5>.png` or a longer
-name never matches:
+`userdata/`; Rust then extracts `userdata/<user id>/<name>` references
+(absolute or relative, the marker not glued to a name character), where
+`<name>` is `<md5>` or `<md5>@<size>.<ext>` and must end the text or be
+followed by a character that cannot continue a file name (`?`, `#`, `/`, a
+quote, space, …), so `<md5>.png` or a longer name never matches. Hidden
+entries (`.DS_Store`…) are skipped and counted in `skipped_special`.
+Light dump with the full dev `user_data` (4215 files): linked 472,
+orphans 3742, dangling 9 of 481 references:
 
 | Count          | Meaning                                                   |
 |----------------|-----------------------------------------------------------|

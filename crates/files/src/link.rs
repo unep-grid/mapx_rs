@@ -1,37 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Link report: legacy files against references held by legacy records.
 //!
-//! A reference is `<user id>/<md5>` taken from a `/userdata/<user id>/<md5>`
-//! URL inside a record. Counts only: names are never reported.
+//! A reference is `<user id>/<name>` taken from a `userdata/<user id>/<name>`
+//! URL inside a record, absolute (`/userdata/…`) or relative (story map
+//! `srcset="userdata/…"`). `<name>` is a content md5, or an image variant
+//! `<md5>@<size>.<ext>` (`@sm.jpg`, `@md.jpg`, `@lg.jpg`; see
+//! `key::legacy_name_len`). Counts only: names are never reported.
 
 use std::collections::BTreeSet;
 
-const MARKER: &str = "/userdata/";
+use crate::key::legacy_name_len;
+
+const MARKER: &str = "userdata/";
 
 /// Characters that can continue a file name: a reference must not be followed
 /// by one, so `.../<md5>` matches but `.../<md5>x` or `.../<md5>.png` does not.
 fn continues_name(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')
+    b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'@')
 }
 
-/// References `<user id>/<md5>` in `text`: `/userdata/`, 1 to 18 digits, `/`,
-/// 32 lowercase hex digits, then the end of the text or a character that
-/// cannot continue a file name (`?`, `#`, `/`, a quote, a backslash, space…).
+/// References `<user id>/<name>` in `text`: `userdata/` not preceded by a
+/// name character, 1 to 18 digits, `/`, a legacy name, then the end of the
+/// text or a character that cannot continue a file name (`?`, `#`, `/`, a
+/// quote, a backslash, space…).
 pub fn extract_refs(text: &str) -> impl Iterator<Item = String> + '_ {
     text.match_indices(MARKER).filter_map(move |(i, _)| {
+        if i > 0
+            && text
+                .as_bytes()
+                .get(i - 1)
+                .is_some_and(|&b| continues_name(b))
+        {
+            return None;
+        }
         let rest = text.get(i + MARKER.len()..)?.as_bytes();
         let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
         if digits == 0 || digits > 18 || rest.get(digits) != Some(&b'/') {
             return None;
         }
-        let hash = rest.get(digits + 1..digits + 33)?;
-        if !hash.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+        let name = legacy_name_len(rest.get(digits + 1..)?)?;
+        let end = digits + 1 + name;
+        if rest.get(end).is_some_and(|&b| continues_name(b)) {
             return None;
         }
-        if rest.get(digits + 33).is_some_and(|&b| continues_name(b)) {
-            return None;
-        }
-        let r = std::str::from_utf8(rest.get(..digits + 33)?).ok()?;
+        let r = std::str::from_utf8(rest.get(..end)?).ok()?;
         Some(r.to_owned())
     })
 }
@@ -141,6 +153,38 @@ mod tests {
         assert!(refs(&format!("/userdata//{H}")).is_empty());
         assert!(refs("/userdata/98/0123").is_empty());
         assert!(refs(&format!("/userdata/1234567890123456789/{H}")).is_empty());
+    }
+
+    #[test]
+    fn extracts_relative_srcset_and_image_variants() {
+        let text = format!(
+            r#"<img src=\"userdata/91/{H}@sm.jpg\" srcset=\"userdata/91/{H}@sm.jpg 400w, userdata/91/{H}@md.jpg 800w, userdata/91/{H}@lg.jpg 1200w\">"#
+        );
+        let got: BTreeSet<String> = extract_refs(&text).collect();
+        assert_eq!(
+            got,
+            set(&[
+                &format!("91/{H}@lg.jpg"),
+                &format!("91/{H}@md.jpg"),
+                &format!("91/{H}@sm.jpg"),
+            ])
+        );
+        assert_eq!(
+            refs(&format!("/userdata/98/{H}@lg.jpg?x=1")),
+            vec![format!("98/{H}@lg.jpg")]
+        );
+    }
+
+    #[test]
+    fn rejects_bad_variants_and_glued_markers() {
+        assert!(refs(&format!("xuserdata/98/{H}")).is_empty());
+        assert!(refs(&format!("my_userdata/98/{H}")).is_empty());
+        assert!(refs(&format!("/userdata/98/{H}@")).is_empty());
+        assert!(refs(&format!("/userdata/98/{H}@sm")).is_empty());
+        assert!(refs(&format!("/userdata/98/{H}@SM.jpg")).is_empty());
+        assert!(refs(&format!("/userdata/98/{H}@sm.jpg.bak")).is_empty());
+        assert!(refs(&format!("/userdata/98/{H}@sm.jpg@x")).is_empty());
+        assert!(refs(&format!("/userdata/98/{H}@toolongsize.jpg")).is_empty());
     }
 
     #[test]

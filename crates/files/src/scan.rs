@@ -52,7 +52,11 @@ pub fn scan(root: &Path) -> io::Result<Scan> {
             let entry = entry?;
             let child = rel.join(entry.file_name());
             let kind = std::fs::symlink_metadata(root.join(&child))?.file_type();
-            if kind.is_dir() {
+            let hidden = entry.file_name().as_encoded_bytes().first() == Some(&b'.');
+            if hidden {
+                // Desktop artefacts (.DS_Store…): never user files.
+                out.skipped += 1;
+            } else if kind.is_dir() {
                 stack.push(child);
             } else if kind.is_file() {
                 out.files.push(child);
@@ -80,6 +84,18 @@ mod tests {
         let want: Vec<PathBuf> = ["1/a", "1/x/c", "2/b"].iter().map(PathBuf::from).collect();
         assert_eq!(s.files, want);
         assert_eq!(s.skipped, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn skips_hidden_entries() -> io::Result<()> {
+        let dir = TestDir::new("scan-hidden")?;
+        dir.write("1/a", b"a")?;
+        dir.write(".DS_Store", b"x")?;
+        dir.write("1/.hidden/b", b"b")?;
+        let s = scan(dir.path())?;
+        assert_eq!(s.files, vec![PathBuf::from("1/a")]);
+        assert_eq!(s.skipped, 2);
         Ok(())
     }
 
