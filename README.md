@@ -58,7 +58,13 @@ cargo run -p mapx-api            # API on 127.0.0.1:3000 (MAPX_API_ADDR override
 
 ```sh
 npm run check          # quality gate; the last line must be "gate exit=0"
+npm run check:data     # same, always including the legacy import test (~5 min)
 ```
+
+The legacy import test (light dump imported twice) runs only when the branch
+touches data paths (`migrations/`, `crates/importer`, `crates/core`, `.sqlx/`,
+`Cargo.lock`, `scripts/legacy-*`) or with `check:data`; it then needs the
+stack and the restored fixture (`npm run stack:up && npm run legacy:restore`).
 
 The gate runs SPDX headers, `cargo fmt`, `clippy -D warnings`, `cargo test`,
 `cargo deny`, `npm ci`, typecheck and tests of `scripts/`, the npm licence

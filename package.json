@@ -17,6 +17,7 @@
     "stack:smoke": "sh scripts/stack-smoke.sh",
     "legacy:restore": "sh scripts/legacy-restore.sh",
     "legacy:inventory": "sh scripts/legacy-inventory.sh",
-    "legacy:files": "sh scripts/legacy-files.sh"
+    "legacy:files": "sh scripts/legacy-files.sh",
+    "check:data": "MAPX_GATE_DATA=1 sh scripts/check.sh"
   }
 }

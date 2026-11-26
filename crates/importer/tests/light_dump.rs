@@ -6,7 +6,8 @@
 //! `MAPX_LEGACY_DATABASE_URL`, else from the running `db` container of the
 //! `mapx-rs` compose project. When neither is available the test prints why
 //! on the terminal and skips, unless `MAPX_REQUIRE_FIXTURE=1` (set by the
-//! gate when the fixture is present): then it fails. The target is always
+//! gate when data paths changed): then it fails. `MAPX_SKIP_FIXTURE=1` (set by
+//! the gate when no data path changed) skips it outright. The target is always
 //! `mapx_import_test` on the same server, recreated and marked by this test.
 
 use std::io::Write;
@@ -228,6 +229,11 @@ async fn direct_checks(opts: &Options) {
 
 #[tokio::test]
 async fn imports_light_dump_idempotently() {
+    if std::env::var("MAPX_SKIP_FIXTURE").as_deref() == Ok("1")
+        && std::env::var("MAPX_REQUIRE_FIXTURE").as_deref() != Ok("1")
+    {
+        return notice("skipped: MAPX_SKIP_FIXTURE=1 (gate: no data paths changed)");
+    }
     let legacy = match legacy_url() {
         Ok(url) => url,
         Err(why) => return skip(why),

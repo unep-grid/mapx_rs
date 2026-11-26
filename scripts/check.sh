@@ -25,15 +25,34 @@ step() {
 step "spdx headers" sh scripts/spdx.sh
 step "cargo fmt" cargo fmt --all -- --check
 step "cargo clippy" cargo clippy --workspace --all-targets --locked -- -D warnings
-# When the dev stack runs with the restored legacy fixture (scratch database
-# commented by scripts/legacy-restore.sh), the importer test must run, not skip.
-fixture=$(docker compose -p mapx-rs -f docker/compose.yml exec -T db sh -c \
-  'psql -U "$POSTGRES_USER" -d postgres -qtAc "select shobj_description(oid, \$\$pg_database\$\$) from pg_database where datname = \$\$mapx_legacy\$\$"' \
-  2>/dev/null) || fixture=
-if [ "$fixture" = "mapx legacy scratch" ]; then
-  echo "note legacy fixture present: importer test required"
+# Data gate: the light-dump importer test (~5 min) runs only when the branch
+# touches data paths (committed vs main, staged, unstaged or untracked), or
+# when forced with MAPX_GATE_DATA=1 (npm run check:data). It then must run,
+# not skip: the dev stack must hold the restored fixture (scratch database
+# commented by scripts/legacy-restore.sh).
+data_paths='^(migrations/|crates/importer/|crates/core/|\.sqlx/|Cargo\.lock$|scripts/legacy-)'
+changed=$( {
+  git diff --name-only "$(git merge-base HEAD main 2>/dev/null || echo HEAD)" HEAD
+  git diff --name-only HEAD
+  git ls-files --others --exclude-standard
+} 2>/dev/null | grep -E "$data_paths" | head -n 1)
+if [ "${MAPX_GATE_DATA:-0}" = 1 ] || [ -n "$changed" ]; then
+  fixture=$(docker compose -p mapx-rs -f docker/compose.yml exec -T db sh -c \
+    'psql -U "$POSTGRES_USER" -d postgres -qtAc "select shobj_description(oid, \$\$pg_database\$\$) from pg_database where datname = \$\$mapx_legacy\$\$"' \
+    2>/dev/null) || fixture=
+  if [ "$fixture" = "mapx legacy scratch" ]; then
+    echo "note data paths changed: importer fixture test required"
+  else
+    echo "FAIL data paths changed but the legacy fixture is absent"
+    echo "     (npm run stack:up && npm run legacy:restore)"
+    status=1
+  fi
   MAPX_REQUIRE_FIXTURE=1
   export MAPX_REQUIRE_FIXTURE
+else
+  echo "skip importer fixture test (no data paths changed; npm run check:data)"
+  MAPX_SKIP_FIXTURE=1
+  export MAPX_SKIP_FIXTURE
 fi
 step "cargo test" cargo test --workspace --locked
 # Licences, RustSec advisories, sources (deny.toml).
