@@ -12,7 +12,8 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "e2e:install": "playwright install chromium"
+    "e2e:install": "playwright install chromium",
+    "tokens": "MAPX_WRITE_TOKENS=1 vitest run src/theme/css.test.ts"
   },
   "dependencies": {
     "class-variance-authority": "0.7.1",

@@ -9,4 +9,10 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'MapX' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Get started' })).toHaveAttribute('data-slot', 'button');
   });
+
+  it('offers the theme switch and applies a theme to <html>', () => {
+    render(<App />);
+    expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toMatch(/^(light|dark)$/);
+  });
 });
