@@ -225,5 +225,5 @@ screenshots to the test report.
 3. Use tokens only, `focusRing` for focus, `usePortalContainer()` for any
    portal, translated texts (`t()`) for built-in labels.
 4. Add a section to `web/src/gallery/Specimens.tsx` and its name to
-   `web/src/gallery/sections.ts` (the e2e list follows it).
+   `web/src/gallery/sections.ts` and `SECTIONS` in `web/e2e/gallery.spec.ts`.
 5. A new npm package needs `node scripts/npm-licenses.mts --write`.
