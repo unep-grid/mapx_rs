@@ -86,7 +86,7 @@ export const GALLERY_STATES: Readonly<Record<SectionName, readonly string[]>> = 
   ]),
   Toast: list('toast', ['trigger', 'default', 'destructive', 'with-action', 'action-hover', 'close-focus']),
   Panel: list('panel', ['static', 'actions', 'collapsible-open', 'collapsible-closed', 'toggle-focus']),
-  Splitter: list('splitter', ['rest', 'hover', 'active', 'focus', 'min', 'max']),
+  Splitter: list('splitter', ['rest', 'hover', 'active', 'focus', 'min', 'max', 'buttons', 'buttons-at-max']),
 };
 
 /** All state ids, flat. */

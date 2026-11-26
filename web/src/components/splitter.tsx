@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { FoldHorizontal, UnfoldHorizontal } from 'lucide-react';
 import { Direction } from 'radix-ui';
 import { useRef, useState } from 'react';
 import type * as React from 'react';
 
 import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
+
+import { IconButton } from './icon-button';
 
 export interface SplitterProps
   extends Omit<React.ComponentProps<'div'>, 'role' | 'aria-label' | 'aria-valuenow' | 'aria-controls' | 'children'> {
@@ -106,5 +109,47 @@ export function Splitter({
       )}
       {...props}
     />
+  );
+}
+
+export interface SplitterButtonsProps {
+  /** id of the pane whose size the buttons set. */
+  controls: string;
+  value: number;
+  min: number;
+  max: number;
+  onValueChange: (value: number) => void;
+  /** Pixels per click. */
+  step?: number;
+  narrowerLabel: string;
+  widerLabel: string;
+}
+
+/**
+ * Narrower and wider buttons: the single-pointer alternative to dragging a
+ * splitter (WCAG 2.5.7), for a panel header.
+ */
+export function SplitterButtons({ controls, value, min, max, onValueChange, step = 64, narrowerLabel, widerLabel }: SplitterButtonsProps) {
+  return (
+    <>
+      <IconButton
+        aria-label={narrowerLabel}
+        aria-controls={controls}
+        size="sm"
+        disabled={value <= min}
+        onClick={() => onValueChange(Math.max(min, value - step))}
+      >
+        <FoldHorizontal />
+      </IconButton>
+      <IconButton
+        aria-label={widerLabel}
+        aria-controls={controls}
+        size="sm"
+        disabled={value >= max}
+        onClick={() => onValueChange(Math.min(max, value + step))}
+      >
+        <UnfoldHorizontal />
+      </IconButton>
+    </>
   );
 }

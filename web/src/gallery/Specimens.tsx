@@ -8,7 +8,7 @@ import type * as React from 'react';
 
 import { IconButton } from '@/components/icon-button';
 import { Panel } from '@/components/panel';
-import { Splitter } from '@/components/splitter';
+import { Splitter, SplitterButtons } from '@/components/splitter';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -847,6 +847,29 @@ function SplitterSample({ state }: { state: SplitterState }) {
   );
 }
 
+/** Click alternative to dragging (WCAG 2.5.7), as in a panel header. */
+function SplitterButtonsSample({ atMax }: { atMax: boolean }) {
+  const pane = useId();
+  const [width, setWidth] = useState(atMax ? 192 : 144);
+  return (
+    <div className="flex items-center gap-2 rounded-lg border bg-muted p-1" {...sid(atMax ? 'splitter/buttons-at-max' : 'splitter/buttons')}>
+      <div id={pane} style={{ width }} className="rounded-md border bg-card p-2 text-meta text-muted-foreground">
+        {width} px
+      </div>
+      <SplitterButtons
+        controls={pane}
+        value={width}
+        min={96}
+        max={192}
+        step={24}
+        onValueChange={setWidth}
+        narrowerLabel={atMax ? 'Make maximum pane narrower' : 'Make pane narrower'}
+        widerLabel={atMax ? 'Make maximum pane wider' : 'Make pane wider'}
+      />
+    </div>
+  );
+}
+
 function SplitterSection() {
   return (
     <Section name="Splitter">
@@ -854,6 +877,10 @@ function SplitterSection() {
         {(['rest', 'hover', 'active', 'focus', 'min', 'max'] as const).map((state) => (
           <SplitterSample key={state} state={state} />
         ))}
+      </Row>
+      <Row label="Narrower and wider buttons: single-pointer alternative; wider disabled at maximum">
+        <SplitterButtonsSample atMax={false} />
+        <SplitterButtonsSample atMax />
       </Row>
     </Section>
   );

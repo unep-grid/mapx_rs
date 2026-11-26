@@ -62,7 +62,7 @@ describe('Shell on wide screens', () => {
     expect(screen.getByRole('region', { name: 'Controls panel' })).toBeInTheDocument();
     expect(screen.getByRole('main')).toContainElement(document.querySelector('[data-slot="map"]') as HTMLElement);
     // Sheet toggles are for narrow screens only.
-    expect(document.querySelector('button[aria-controls="mx-panel-views"]')).toBeNull();
+    expect(document.querySelector('button[aria-expanded][aria-controls="mx-panel-views"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
   });
 
@@ -88,6 +88,23 @@ describe('Shell on wide screens', () => {
     const right = screen.getByRole('separator', { name: 'Resize Toolbox' });
     fireEvent.keyDown(right, { key: 'ArrowLeft' });
     expect(stored().right.size).toBe(DEFAULT_LAYOUT.right.size + 16);
+  });
+
+  it('resizes a panel by clicks alone, without dragging', async () => {
+    await renderShell();
+    fireEvent.click(screen.getByRole('button', { name: "Make Project's views narrower" }));
+    expect(stored().left.size).toBe(DEFAULT_LAYOUT.left.size - 64);
+    // jsdom is 1024 px wide: at most 36 % = 368 px.
+    fireEvent.click(screen.getByRole('button', { name: "Make Project's views wider" }));
+    fireEvent.click(screen.getByRole('button', { name: "Make Project's views wider" }));
+    expect(stored().left.size).toBe(368);
+    expect(screen.getByRole('button', { name: "Make Project's views wider" })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Make Toolbox narrower' }));
+    expect(stored().right.size).toBe(DEFAULT_LAYOUT.right.size - 64);
+    expect(screen.getByRole('separator', { name: 'Resize Toolbox' })).toHaveAttribute(
+      'aria-valuenow',
+      String(DEFAULT_LAYOUT.right.size - 64),
+    );
   });
 
   it('collapses a panel from its title, hides its splitter and restores both after a reload', async () => {
@@ -150,6 +167,18 @@ describe('Shell on narrow screens', () => {
       key: 'Escape',
     });
     expect(views).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('moves focus into an opened sheet; Escape closes it and returns focus to the toggle', async () => {
+    await renderShell();
+    const tools = screen.getByRole('button', { name: 'Toolbox' });
+    tools.focus();
+    fireEvent.click(tools);
+    const sheet = screen.getByRole('region', { name: 'Toolbox' });
+    await waitFor(() => expect(sheet.parentElement).toHaveFocus());
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(tools).toHaveAttribute('aria-expanded', 'false');
+    expect(tools).toHaveFocus();
   });
 
   it('moves theme and language into a settings popover', async () => {

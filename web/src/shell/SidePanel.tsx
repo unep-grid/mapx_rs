@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type * as React from 'react';
 
 import { IconButton } from '@/components/icon-button';
 import { Panel } from '@/components/panel';
-import { Splitter } from '@/components/splitter';
+import { Splitter, SplitterButtons } from '@/components/splitter';
 import { useI18n } from '@/i18n/context';
 import { cn } from '@/lib/utils';
 
@@ -32,17 +33,27 @@ const body = 'min-h-0 flex-1 overflow-auto';
 /**
  * A side panel of the shell. Docked: collapsible from its title, resizable
  * with the splitter on its map side. Sheet: full width under the menu bar,
- * closed with its close button or Escape.
+ * focused when opened, closed with its close button or Escape.
  */
 export function SidePanel({ id, side, title, sheet, open, onClose, layout, maxSize, onLayoutChange, children }: SidePanelProps) {
   const { t } = useI18n();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetOpen = sheet && open;
+
+  // An opened sheet takes focus, so Escape and Tab start inside it; closing
+  // returns focus to the toggle (Shell).
+  useEffect(() => {
+    if (sheetOpen) sheetRef.current?.focus();
+  }, [sheetOpen]);
 
   if (sheet) {
     return (
       <div
+        ref={sheetRef}
+        tabIndex={-1}
         data-slot="side-sheet"
         hidden={!open}
-        className="pointer-events-auto absolute inset-x-0 top-0 z-10 flex max-h-full"
+        className="pointer-events-auto absolute inset-x-0 top-0 z-10 flex max-h-full rounded-lg outline-none"
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.stopPropagation();
@@ -68,6 +79,7 @@ export function SidePanel({ id, side, title, sheet, open, onClose, layout, maxSi
   }
 
   const size = Math.min(layout.size, maxSize);
+  const resize = (value: number) => onLayoutChange({ ...layout, size: value });
   const splitter = layout.collapsed ? null : (
     <Splitter
       aria-label={t('app_panel_resize', { panel: title })}
@@ -76,7 +88,19 @@ export function SidePanel({ id, side, title, sheet, open, onClose, layout, maxSi
       value={size}
       min={PANEL_MIN}
       max={maxSize}
-      onValueChange={(value) => onLayoutChange({ ...layout, size: value })}
+      onValueChange={resize}
+    />
+  );
+  // Single-pointer alternative to dragging the splitter (WCAG 2.5.7).
+  const buttons = layout.collapsed ? null : (
+    <SplitterButtons
+      controls={id}
+      value={size}
+      min={PANEL_MIN}
+      max={maxSize}
+      onValueChange={resize}
+      narrowerLabel={t('app_panel_narrower', { panel: title })}
+      widerLabel={t('app_panel_wider', { panel: title })}
     />
   );
   return (
@@ -86,6 +110,7 @@ export function SidePanel({ id, side, title, sheet, open, onClose, layout, maxSi
         id={id}
         title={title}
         collapsible
+        actions={buttons}
         open={!layout.collapsed}
         onOpenChange={(isOpen) => onLayoutChange({ ...layout, collapsed: !isOpen })}
         className={surface}

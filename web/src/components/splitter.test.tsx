@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { axeViolations } from '@/test/axe';
 
-import { Splitter, type SplitterProps } from './splitter';
+import { Splitter, SplitterButtons, type SplitterProps } from './splitter';
 
 function Harness({ initial = 300, dir = 'ltr', ...props }: Partial<SplitterProps> & { initial?: number; dir?: 'ltr' | 'rtl' }) {
   const [value, setValue] = useState(initial);
@@ -107,6 +107,53 @@ describe('Splitter', () => {
 
   it('has no axe violations', async () => {
     render(<Harness />);
+    expect(await axeViolations()).toEqual([]);
+  });
+});
+
+function ButtonsHarness({ initial = 300 }: { initial?: number }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <>
+      <div id="pane" data-testid="pane" style={{ width: value }} />
+      <SplitterButtons
+        controls="pane"
+        value={value}
+        min={240}
+        max={560}
+        step={64}
+        onValueChange={setValue}
+        narrowerLabel="Make views narrower"
+        widerLabel="Make views wider"
+      />
+    </>
+  );
+}
+
+describe('SplitterButtons', () => {
+  it('resizes by single clicks, the alternative to dragging (WCAG 2.5.7)', () => {
+    render(<ButtonsHarness />);
+    const wider = screen.getByRole('button', { name: 'Make views wider' });
+    const narrower = screen.getByRole('button', { name: 'Make views narrower' });
+    expect(wider).toHaveAttribute('aria-controls', 'pane');
+    fireEvent.click(wider);
+    expect(screen.getByTestId('pane')).toHaveStyle({ width: '364px' });
+    fireEvent.click(narrower);
+    fireEvent.click(narrower);
+    expect(screen.getByTestId('pane')).toHaveStyle({ width: '240px' });
+  });
+
+  it('stops at the range ends and disables the button there', () => {
+    render(<ButtonsHarness initial={520} />);
+    const wider = screen.getByRole('button', { name: 'Make views wider' });
+    fireEvent.click(wider);
+    expect(screen.getByTestId('pane')).toHaveStyle({ width: '560px' });
+    expect(wider).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Make views narrower' })).toBeEnabled();
+  });
+
+  it('has no axe violations', async () => {
+    render(<ButtonsHarness />);
     expect(await axeViolations()).toEqual([]);
   });
 });
