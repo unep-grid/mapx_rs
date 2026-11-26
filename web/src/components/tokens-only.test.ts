@@ -29,14 +29,42 @@ const rules: { name: string; re: RegExp }[] = [
     name: 'alpha blend of a colour utility',
     re: new RegExp(`\\b(?:${COLOUR_UTILITY})-(?!(?:${TEXT_SIZE})\\/)[a-z][\\w-]*\\/(?:\\d|\\[|\\()`),
   },
-  {
-    name: 'named colour in a style',
-    re: new RegExp(
-      `\\b(?:color|background|backgroundColor|borderColor|outlineColor|fill|stroke)\\s*:\\s*['"\`](?:${NAMED})['"\`]`,
-      'i',
-    ),
-  },
   { name: 'dark: variant', re: /(?<![\w-])dark:[\w[]/ },
+];
+
+/** CSS system colours: forced-colors styling may name them. */
+const SYSTEM =
+  'canvas|canvastext|buttontext|buttonface|buttonborder|highlight|highlighttext|linktext|visitedtext|activetext|graytext|field|fieldtext|mark|marktext|accentcolor|accentcolortext|selecteditem|selecteditemtext';
+/** Values a colour property may take besides a token variable. */
+const ALLOWED_VALUE = new RegExp(`^(?:currentcolor|transparent|inherit|initial|unset|none|var\\(--[\\w-]+\\)|${SYSTEM})$`, 'i');
+const NAMED_WORD = new RegExp(`(?<![\\w-])(?:${NAMED})(?![\\w-])`, 'i');
+
+/** Properties that hold a colour only (any value but a token or keyword is a literal). */
+const COLOUR_ONLY = /^(?:color|fill|stroke|stop-?color|flood-?color|lighting-?color|[a-z-]*-?colou?r|[a-z]*Color)$/i;
+/** Shorthands that may embed a colour among other values (`1px solid red`). */
+const SHORTHAND = /^(?:background|border(?:-?[a-z]+)*|outline|box-?shadow|text-?shadow|text-?decoration|column-?rule|caret|accent)$/i;
+
+function badDeclaration(prop: string, value: string): boolean {
+  const v = value.trim().replace(/_/g, ' ').replace(/\s*!important$/, '');
+  if (COLOUR_ONLY.test(prop)) return !ALLOWED_VALUE.test(v);
+  return SHORTHAND.test(prop) && NAMED_WORD.test(v);
+}
+
+/** Checks that need the property name to judge the value. */
+const declarationRules: { name: string; re: RegExp; prop: number; value: number }[] = [
+  // JSX paint attributes: <path fill="red" />, <Icon color={'red'} />
+  {
+    name: 'colour attribute',
+    re: /(?<![\w-])(fill|stroke|color|stopColor|floodColor|lightingColor)=(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/g,
+    prop: 1,
+    value: 2,
+  },
+  // Style objects: style={{ border: '1px solid red' }}
+  { name: 'colour in a style object', re: /(?<![\w-])([a-zA-Z-]+)\s*:\s*["'`]([^"'`]*)["'`]/g, prop: 1, value: 2 },
+  // Tailwind arbitrary properties: [color:red], [border:1px_solid_red]
+  { name: 'arbitrary colour property', re: /\[([a-z-]+):([^\]\s'"`]+)\]/g, prop: 1, value: 2 },
+  // Stylesheets and CSS strings: color: red;
+  { name: 'colour declaration', re: /(?<![\w-])([a-z-]+)\s*:\s*([^;{}'"`]+);/g, prop: 1, value: 2 },
 ];
 
 /** Source without comments, so licence headers and docs may mention colours. */
@@ -51,6 +79,12 @@ export function colourLiterals(code: string): string[] {
       const m = re.exec(line);
       if (m) out.push(`${name}: ${m[0]}`);
     }
+    for (const { name, re, prop, value } of declarationRules) {
+      for (const m of line.matchAll(re)) {
+        const v = m.slice(value).find((x) => x !== undefined) ?? '';
+        if (badDeclaration(m[prop] ?? '', v)) out.push(`${name}: ${m[0]}`);
+      }
+    }
   }
   return out;
 }
@@ -59,7 +93,7 @@ function sources(dir: string): string[] {
   const full = path.join(src, dir);
   if (!existsSync(full)) return [];
   return readdirSync(full, { recursive: true, encoding: 'utf8' })
-    .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+    .filter((f) => /\.(?:tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f))
     .map((f) => path.join(full, f));
 }
 
@@ -86,6 +120,17 @@ describe('colour literal detector', () => {
     "'ring-ring/50'",
     "'border-input/[0.3]'",
     "'dark:bg-input'",
+    '<path fill="red" />',
+    "<Bell color={'tomato'} />",
+    '<stop stopColor="white" />',
+    "style={{ border: '1px solid red' }}",
+    "style={{ backgroundColor: 'Navy' }}",
+    "style={{ boxShadow: '0 0 0 2px black' }}",
+    "'[color:red]'",
+    "'[border:1px_solid_red]'",
+    "'hover:[background-color:gold]'",
+    '.thumb { color: red; }',
+    '.thumb { border: 1px solid rebeccapurple; }',
   ])('flags %s', (sample) => {
     expect(colourLiterals(sample)).not.toEqual([]);
   });
@@ -100,6 +145,12 @@ describe('colour literal detector', () => {
     "'p-(--mx-space-inset) bg-(--mx-color-card)'",
     "href='#panel'",
     "'focus-visible:outline-ring outline-offset-2'",
+    '<path fill="currentColor" stroke="none" />',
+    "style={{ color: 'var(--mx-color-link)', border: '1px solid transparent' }}",
+    "'[color:var(--mx-color-ring)] forced-colors:bg-[ButtonText] [border:1px_solid_currentColor]'",
+    '.thumb { color: inherit; border: 1px solid var(--mx-color-input); }',
+    "const variant: 'default' | 'destructive' = 'default';",
+    "style={{ borderRadius: '4px', boxShadow: 'var(--mx-elevation-1)' }}",
   ])('accepts %s', (sample) => {
     expect(colourLiterals(sample)).toEqual([]);
   });
