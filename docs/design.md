@@ -197,45 +197,46 @@ viewport, and attaches full-page screenshots to the test report.
 
 ## Layout
 
-The map shell (`web/src/shell/`, route `/`) keeps the map first: the MapLibre
-map fills the page (`<main>`), everything else floats over it at
-`space.inset` from the edges, on `card` surfaces with `elevation` 2 (`shadow-md`),
-so the theme switch recolours the shell through tokens alone. Map details:
+The shell (`web/src/shell/`, route `/`) follows board 05: the map is the
+canvas, full-bleed (`<main>`); all chrome is floating panels pinned to the
+corners, 15 px from the edges, so nothing reflows the map. Map details:
 [map.md](map.md).
 
-| Region        | Component                    | Content                                               |
-| ------------- | ---------------------------- | ----------------------------------------------------- |
-| Menu bar      | `shell/MenuBar.tsx` (`<header>`) | brand (h1), sheet toggles (narrow), language, theme |
-| Left panel    | `shell/SidePanel.tsx` + Panel | "Project's views": views list ([views.md](views.md)) |
-| Right panel   | `shell/SidePanel.tsx` + Panel | "Toolbox" (tools and details)                        |
-| Toolbox frame | `shell/Toolbox.tsx` (region "Controls panel") | zoom in/out, reset north, fullscreen; tooltips |
+| Region (board 05) | Component | Content |
+|---|---|---|
+| 1 Side panel, top left | `shell/MainPanel.tsx` | 470 px card: HOME (project title, upper case) and project button; Login and language; tabs Project's views ([views.md](views.md)), Toolbox (`ToolboxTab.tsx`), Catalog |
+| 2 Map controls, top right | `shell/MapControls.tsx` | 2-column circle grid: zoom, rotate, north, fullscreen, geocoder, dark / vegetation / water, terrain, aerial, globe, composer, draw, share, report, docs, source, about |
+| 3 Panel handles | `components/panel-handle.tsx` | 40 px handles showing or hiding the side panel and the controls |
+| 4 Notifications, bottom left | `shell/Shell.tsx` | bell handle and its panel |
+| 5 Feature popup, bottom right | `shell/FeatureInfo.tsx` | after a map click, one block per active view |
+| 6 Attribution, bottom right | `map/MapView.tsx` | single 12 px line on a translucent surface |
 
-**Wide screens (> 640 px).** Side panels dock left and right under the menu
-bar; the controls column sits at the end edge. Each panel folds from its
-title (Panel collapse) and is resized by a Splitter on its map side, or
-by the narrower / wider buttons in its header (64 px per click, no
-dragging needed) (240 px to 560 px, and at most 36 % of the viewport so both panels, the
-toolbox and some map stay visible). Panels never push the map: it keeps the
-full page, so no `map.resize()` is needed (MapLibre tracks its container).
+Tools that arrive with later milestones (geocoder, draw, spotlight, URL
+mirror, theme manager, catalog search) are shown disabled; composer, share,
+report, about and login show "Not available yet".
 
-**Narrow screens (≤ 640 px, `NARROW_QUERY`).** The side panels become sheets
-under the menu bar, full width, one open at a time, opened by the toggles in
-the menu bar (`aria-expanded`, `aria-controls`); the close button or Escape
-closes a sheet and returns focus to its toggle; an opened sheet takes focus,
-so Enter then Escape on a toggle round-trips. Theme and language move into
-a settings popover. Every target is at least 24 × 24 px, and nothing scrolls
-horizontally at 400 px.
+**Wide screens (> 640 px).** The side panel is resizable on its edge (a
+WAI-ARIA splitter: drag, arrows, Home / End) and by the narrower / wider
+buttons in the Toolbox (single-pointer alternative, WCAG 2.5.7), from 320 px
+to 720 px and at most the viewport minus 220 px. Its handle and the
+controls handle hide and show each region. "Reset default panel sizes" in
+the Toolbox restores 470 px and both regions.
 
-**Persistence.** Panel sizes and collapsed state are stored per browser under
-`mapx:layout` (`{ version: 1, left: { size, collapsed }, right: … }`,
-`web/src/shell/layout.ts`): validated on read (wrong version, type or shape
-gives the default), sizes clamped, storage failures ignored. Open sheets are
-not persisted.
+**Narrow screens (≤ 640 px, `NARROW_QUERY`).** The map comes first: the side
+panel opens as a full sheet from its handle and Escape closes it, returning
+focus to the handle; the map controls also start hidden behind theirs.
+Neither choice is persisted. Every target is at least 24 × 24 px and nothing
+scrolls horizontally at 400 px.
 
-**Checks.** `web/src/shell/Shell.test.tsx` (behaviour and axe, both widths)
-and `web/e2e/shell.spec.ts`: 400 × 800 and 1440 × 900 full-page screenshots
-attached to the report (no committed baselines), no horizontal overflow, the
-canvas filling the viewport, 24 px targets, keyboard resize and collapse
-persisted across reload, sheets, URL hash, the theme switch without reload,
-and axe (WCAG A/AA, contrast included) in light and dark.
+**Persistence.** `mapx:layout` per browser (`{ version: 2, panel: { width,
+open }, controls: { open } }`, `web/src/shell/layout.ts`), validated on
+read (other versions or shapes give the default), widths clamped, storage
+failures ignored.
 
+**Checks.** `web/src/shell/Shell.test.tsx` (behaviour, persistence, the map
+created once, sheets, axe) and `web/e2e/shell.spec.ts`: board-05 metrics at
+1600 × 1000 (panel at 15 / 15 and 470 px wide, 40 px handles, controls in
+two columns of 40 px circles, bell and attribution in their corners), the
+400 px sheet, no horizontal overflow, 24 px targets, resize by keyboard and
+by clicks persisted across reload, URL hash, axe in light and dark;
+screenshots are attached to the report (no committed baselines).

@@ -98,13 +98,17 @@ answer will be.
   unfolded by click or keyboard. While a query is active every group with a
   match starts open; folding during a search is kept for that search only,
   and clearing the query restores the folding chosen before it.
-- **Rows**: title, type badge, and a switch drawn with the Switch classes.
-  The row itself is the control. A title cut by the panel width shows in full
-  in a Tooltip when its row has focus or the pointer (only when clipped, so
-  screen readers do not hear it twice).
-- **Virtualised** with `@tanstack/react-virtual` (MIT): fixed 40 px rows,
-  only the visible rows plus a margin are in the DOM. The list scrolls inside
-  the panel under the search box (`SidePanel` `bodyClassName`).
+- **Rows**: a view item card (board 04, `components/view-item.tsx`): ring in
+  the view type colour, thicker when the view is on, and the title (two lines
+  at most); the type is read to screen readers. The row itself is the control.
+  A clipped title shows in full in a Tooltip when its row has focus or the
+  pointer (only when clipped, so screen readers do not hear it twice).
+- **Filter row** (board 04): "Filter activated views" (pressed: only the views
+  on the map) and "Advanced filter (shown / total)", disabled until M4.
+- **Virtualised** with `@tanstack/react-virtual` (MIT): fixed rows (60 px view
+  cards, 36 px group headers), only the visible rows plus a margin are in the
+  DOM. The list scrolls inside the Project's views tab, on the faded list
+  surface, under the search box.
 
 ### Accessibility
 

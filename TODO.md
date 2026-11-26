@@ -50,7 +50,7 @@ with the boards named.
     nginx/compose mount, invented palette.
   - Checks: e2e with routed asset fixtures (no internet in the gate) for
     requests, language, themes, persistence; opt-in live spec; boards 01, 06, 07.
-- [ ] **Interface grammar** (D-15)
+- [x] **Interface grammar** (D-15) — fonts, cards, MapX components and restyled primitives; gallery grammar sections
   - Noto Sans self-hosted, one weight, measured scale; cards r10 / shadow
     `0 0 14px var(--mx_ui_shadow)` / padding 5; inputs, tabs, checkbox,
     select, modal, list buttons, badges per board 04.
@@ -59,7 +59,7 @@ with the boards named.
     bar), notification bell, feature popup; lucide icons mapped to board 03.
   - Gallery `/gallery` as a design sheet in a light and a dark theme.
   - Checks: axe and token tests; boards 02, 03, 04.
-- [ ] **Shell per layout board**
+- [x] **Shell per layout board** — board-05 regions and metrics, narrow sheet, views as view items
   - Full-bleed map; 470 px side panel (HOME, login + language, Project's
     views / Toolbox / Catalog, filter bar, view list) resizable and
     collapsible by its 40 px handle; map controls top-right; bell
@@ -83,12 +83,13 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
   (`--mx_ui_text_faded`, 2.8:1 light / 3.9:1 dark) and MapX blue link text on
   white (2.4:1) are below WCAG AA in every theme. Fix the themes (here and
   upstream), then re-enable `color-contrast` in `web/e2e/lib/axe.ts`.
-- "Follow the system" theme choice in the Toolbox theme section (the map
-  control toggles always store an explicit theme).
 - CSP hash for the theme boot script in `index.html`.
 - Rust crate notices for the API binary at the first release build.
 - Production import needs a dedicated read-only legacy role (D-13).
 - M4 swaps the views fixture for the API; review the view shape in `docs/schema.md`.
+
+- Placeholder view layers: colour by view type (as MapX) instead of a hashed palette slot (M4, with real view layers).
+- View badges (public, shared, metadata issue, …) need access and metadata fields from the API (M4).
 
 ## Questions
 
