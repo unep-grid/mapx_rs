@@ -25,14 +25,21 @@ export interface UiColors {
   popoverForeground: Hex;
   primary: Hex;
   primaryForeground: Hex;
+  /** Opaque hover / pressed fills, so labels keep their contrast. */
+  primaryHover: Hex;
+  primaryActive: Hex;
   secondary: Hex;
   secondaryForeground: Hex;
+  secondaryHover: Hex;
+  secondaryActive: Hex;
   muted: Hex;
   mutedForeground: Hex;
   accent: Hex;
   accentForeground: Hex;
   destructive: Hex;
   destructiveForeground: Hex;
+  destructiveHover: Hex;
+  destructiveActive: Hex;
   /** Decorative separators; not required to meet 3:1. */
   border: Hex;
   /** Boundary of form controls (WCAG 1.4.11, 3:1). */
@@ -136,14 +143,20 @@ const light: ThemeTokens = {
     popoverForeground: '#353535',
     primary: '#0b6fae',
     primaryForeground: '#ffffff',
+    primaryHover: '#095e94',
+    primaryActive: '#084f7c',
     secondary: '#f2f2f2',
     secondaryForeground: '#353535',
+    secondaryHover: '#e6e6e6',
+    secondaryActive: '#dbdbdb',
     muted: '#f5f5f5',
     mutedForeground: '#5c5c5c',
     accent: '#ebebeb',
     accentForeground: '#353535',
     destructive: '#b42318',
     destructiveForeground: '#ffffff',
+    destructiveHover: '#9a1e14',
+    destructiveActive: '#821910',
     border: '#e3e3e3',
     input: '#858585',
     ring: '#0b6fae',
@@ -182,14 +195,20 @@ const dark: ThemeTokens = {
     popoverForeground: '#f5f5f5',
     primary: '#11b0f8',
     primaryForeground: '#1a1a1a',
+    primaryHover: '#3dbff9',
+    primaryActive: '#6ccffb',
     secondary: '#404040',
     secondaryForeground: '#f5f5f5',
+    secondaryHover: '#4a4a4a',
+    secondaryActive: '#545454',
     muted: '#333333',
     mutedForeground: '#b8b8b8',
     accent: '#454545',
     accentForeground: '#f5f5f5',
     destructive: '#ff7a70',
     destructiveForeground: '#1a1a1a',
+    destructiveHover: '#ff8f87',
+    destructiveActive: '#ffa39c',
     border: '#4a4a4a',
     input: '#8f8f8f',
     ring: '#4fc3f7',

@@ -55,3 +55,15 @@ describe('tokens.css', () => {
     expect(css).toContain("@media (prefers-color-scheme: dark) {\n  :root:not([data-theme='light']) {");
   });
 });
+
+describe('shadcn compatibility aliases', () => {
+  it('keeps --primary, --background, --radius, … pointing at the tokens', () => {
+    const css = renderTokensCss();
+    for (const name of Object.keys(themes.light.color)) {
+      const kebab = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      expect(css).toContain(`  --${kebab}: var(--mx-color-${kebab});`);
+    }
+    expect(css).toContain('  --radius: var(--mx-radius-lg);');
+    expect(css).toContain('  --chart-1: var(--mx-chart-1);');
+  });
+});

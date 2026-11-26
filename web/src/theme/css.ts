@@ -59,9 +59,18 @@ function tailwindMapping(theme: ThemeTokens): Record<string, string> {
   return map;
 }
 
+/** shadcn/ui names (`var(--primary)`, `var(--radius)`) for components that read variables directly. */
+function shadcnAliases(theme: ThemeTokens): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const name of Object.keys(theme.color)) map[`--${kebab(name)}`] = `var(--mx-color-${kebab(name)})`;
+  theme.chart.forEach((_, i) => (map[`--chart-${i + 1}`] = `var(--mx-chart-${i + 1})`));
+  map['--radius'] = 'var(--mx-radius-lg)';
+  return map;
+}
+
 /** The full content of tokens.css. */
 export function renderTokensCss(themes: Themes = builtInThemes): string {
-  const light = { ...cssVariables(themes.light), 'color-scheme': 'light' };
+  const light = { ...cssVariables(themes.light), ...shadcnAliases(themes.light), 'color-scheme': 'light' };
   const dark = { ...themeVariables(themes.dark), 'color-scheme': 'dark' };
   return [
     '/* SPDX-License-Identifier: GPL-3.0-or-later */',

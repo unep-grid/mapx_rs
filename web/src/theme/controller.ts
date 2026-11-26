@@ -37,6 +37,8 @@ export interface ThemeEnv {
 
 export interface ThemeController {
   getState(): ThemeState;
+  /** Fixed snapshot for server rendering and hydration: system, light. */
+  getServerState(): ThemeState;
   setPreference(preference: ThemePreference): void;
   /** Listen to theme changes; returns the unsubscribe function. */
   subscribe(listener: (state: ThemeState) => void): () => void;
@@ -46,8 +48,9 @@ export interface ThemeController {
 
 const isPreference = (v: unknown): v is ThemePreference => preferences.includes(v as ThemePreference);
 
-/** The real browser environment, tolerant of blocked storage. */
+/** The real browser environment, tolerant of blocked storage; inert outside a browser. */
 export function browserEnv(): ThemeEnv {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return { storage: null, media: null, root: null };
   let storage: ThemeEnv['storage'];
   try {
     storage = window.localStorage;
@@ -76,6 +79,7 @@ export function createThemeController(env: ThemeEnv = browserEnv(), themes: Them
   };
 
   let state = resolve(read());
+  const serverState: ThemeState = { preference: 'system', theme: 'light', tokens: themes.light };
 
   const apply = () => {
     if (!env.root) return;
@@ -96,6 +100,7 @@ export function createThemeController(env: ThemeEnv = browserEnv(), themes: Them
 
   return {
     getState: () => state,
+    getServerState: () => serverState,
     setPreference(preference) {
       try {
         env.storage?.setItem(STORAGE_KEY, preference);

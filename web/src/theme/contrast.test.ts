@@ -71,3 +71,39 @@ describe('project theme overrides', () => {
     expect(contrastIssues(merged.light).some((i) => i.fg === 'color.foreground')).toBe(true);
   });
 });
+
+describe('interactive states', () => {
+  const variants = ['primary', 'secondary', 'destructive'] as const;
+
+  it.each(variants)('checks the %s label on its opaque hover and active fills', (v) => {
+    for (const state of ['Hover', 'Active'] as const) {
+      expect(contrastPairs).toContainEqual({ fg: `color.${v}Foreground`, bg: `color.${v}${state}`, min: 4.5 });
+    }
+  });
+
+  it('checks the focus ring on every surface it can sit on', () => {
+    for (const bg of ['background', 'card', 'popover', 'muted', 'secondary', 'accent'] as const) {
+      expect(contrastPairs).toContainEqual({ fg: 'color.ring', bg: `color.${bg}`, min: 3 });
+    }
+  });
+});
+
+describe('link text', () => {
+  it('is validated on its own, whatever the primary colour', () => {
+    // Review regression: a grey primary passes as a button fill (3:1 boundary,
+    // black label) but would fail as link text; links use color.link.
+    const merged = applyOverride(themes, {
+      light: {
+        color: {
+          primary: '#858585',
+          primaryForeground: '#000000',
+          primaryHover: '#959595',
+          primaryActive: '#a5a5a5',
+        },
+      },
+    });
+    expect(contrastIssues(merged.light)).toEqual([]);
+    expect(contrastRatio(merged.light.color.primary, merged.light.color.background)).toBeLessThan(4.5);
+    expect(contrastRatio(merged.light.color.link, merged.light.color.background)).toBeGreaterThanOrEqual(4.5);
+  });
+});

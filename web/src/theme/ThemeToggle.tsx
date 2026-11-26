@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Monitor, Moon, Sun } from 'lucide-react';
 
+import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
 
 import type { ThemePreference } from './controller';
@@ -29,9 +30,12 @@ export function ThemeToggle({ className }: { className?: string }) {
           title={label}
           onClick={() => setPreference(value)}
           className={cn(
-            'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors',
-            'hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring',
-            'aria-pressed:bg-primary aria-pressed:text-primary-foreground',
+            'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors',
+            'hover:bg-accent hover:text-accent-foreground',
+            // Fill plus a bottom border: the border stays visible in forced-colors mode.
+            'aria-pressed:border-b-2 aria-pressed:border-current aria-pressed:bg-primary aria-pressed:text-primary-foreground',
+            'aria-pressed:hover:bg-primary-hover aria-pressed:hover:text-primary-foreground',
+            focusRing,
           )}
         >
           <Icon aria-hidden="true" className="size-4" />

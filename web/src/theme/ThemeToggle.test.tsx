@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+
+import { focusRing } from '@/lib/focus';
 
 import { createThemeController, STORAGE_KEY } from './controller';
 import { ThemeProvider } from './ThemeProvider';
@@ -69,5 +72,43 @@ describe('useTheme', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => render(<Probe />)).toThrow(/ThemeProvider/);
     vi.restoreAllMocks();
+  });
+});
+
+describe('ThemeToggle cues that survive forced-colors mode', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+  });
+
+  it('shows focus with the shared opaque outline', () => {
+    renderToggle();
+    for (const button of screen.getAllByRole('button')) {
+      expect(button.className).toContain(focusRing);
+      expect(button.className).not.toMatch(/(^|\s)outline-none(\s|$)/);
+    }
+  });
+
+  it('marks the pressed option with a border, not only a fill', () => {
+    renderToggle();
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    const pressed = screen.getByRole('button', { name: 'Light' });
+    expect(pressed.className).toMatch(/aria-pressed:border-b-2/);
+    expect(pressed.className).toMatch(/aria-pressed:border-current/);
+  });
+});
+
+describe('server rendering', () => {
+  it('renders the deterministic server snapshot', () => {
+    const controller = createThemeController({
+      storage: { getItem: () => 'dark', setItem: () => undefined },
+      media: null,
+      root: null,
+    });
+    const markup = renderToString(
+      <ThemeProvider controller={controller}>
+        <Probe />
+      </ThemeProvider>,
+    );
+    expect(markup).toContain('light #b9cde0');
   });
 });

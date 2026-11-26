@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { createThemeController, STORAGE_KEY, type ThemeEnv } from './controller';
+import { browserEnv, createThemeController, STORAGE_KEY, type ThemeEnv } from './controller';
 import { themes } from './tokens';
 
 /** Minimal MediaQueryList stand-in whose `matches` the test can flip. */
@@ -126,5 +126,23 @@ describe('theme controller', () => {
     const custom = { ...themes, dark: { ...themes.dark, map: { ...themes.dark.map, water: '#000080' as const } } };
     const controller = createThemeController({ storage: null, media: fakeMedia(true).media, root: null }, custom);
     expect(controller.getState().tokens.map.water).toBe('#000080');
+  });
+});
+
+describe('outside a browser', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('builds an inert environment when window is absent', () => {
+    vi.stubGlobal('window', undefined);
+    expect(browserEnv()).toEqual({ storage: null, media: null, root: null });
+    const controller = createThemeController();
+    expect(controller.getState()).toMatchObject({ preference: 'system', theme: 'light' });
+  });
+
+  it('serves a deterministic server snapshot', () => {
+    const { controller } = setup({ dark: true, stored: 'dark' });
+    const server = controller.getServerState();
+    expect(server).toEqual({ preference: 'system', theme: 'light', tokens: themes.light });
+    expect(controller.getServerState()).toBe(server);
   });
 });

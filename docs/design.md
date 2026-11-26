@@ -42,6 +42,13 @@ Colour roles follow shadcn/ui (`background`, `foreground`, `primary`,
 `-foreground` pair) plus MapX roles: `link`, `brand` (MapX blue, `#11b0f8`,
 never a text colour on light surfaces), and `highlight` (selected feature:
 magenta on light, yellow on dark, as in legacy MapX).
+Buttons with a filled background (`primary`, `secondary`, `destructive`) also
+have opaque `-hover` and `-active` fills, so the label keeps its contrast in
+every state; never use an alpha blend such as `bg-primary/90` for this.
+
+For components that read shadcn variables directly (`var(--primary)`,
+`var(--radius)`, `var(--chart-1)`), `tokens.css` also declares those names as
+aliases of the `--mx-*` variables.
 
 Colours are opaque `#rrggbb`. MapLibre and ECharts take them as they are,
 and the contrast check needs no colour-space conversion.
@@ -71,6 +78,17 @@ variables change, so the page, React tree and map are not reloaded. Before
 the app starts, `tokens.css` already follows the system preference through a
 media query.
 
+A saved explicit choice is applied even earlier by a small inline script in
+`web/index.html`, so a user who chose Dark on a light OS never sees a white
+flash before the bundle runs. It reads the same key and values as
+`controller.ts`; `boot.test.ts` runs it against the controller for every
+stored value and OS preference. When a Content-Security-Policy is added,
+allow this script by its hash (`script-src 'sha256-…'`), or move it to a
+small external file loaded before the bundle; do not add `'unsafe-inline'`.
+
+Outside a browser (server rendering, tests) the controller is inert, and
+`useTheme` serves a fixed snapshot (`system`, light) for hydration.
+
 Code that is not styled by CSS (map paint properties, chart options) reads
 resolved token values and restyles on change:
 
@@ -88,10 +106,19 @@ useEffect(() => chart.setOption({ color: [...tokens.chart] }), [tokens]);
 ## Accessibility
 
 `contrast.test.ts` checks every pair in `contrastPairs` for both themes
-against WCAG 2.2 AA: text at 4.5:1 (1.4.3), focus ring, control boundaries
-(`input`), primary buttons and chart series at 3:1 (1.4.11). Map labels are
-checked against land, halo and water. `border` is decorative and exempt;
-form controls carry their boundary with `input`.
+against WCAG 2.2 AA: text at 4.5:1 (1.4.3), including button labels on
+their hover and active fills; focus ring, control boundaries (`input`),
+primary buttons and chart series at 3:1 (1.4.11). The focus ring is checked
+against every surface it can sit on (background, card, popover, muted,
+secondary, accent). Link text uses `link`, validated on its own, never
+`primary`. Map labels are checked against land, halo and water. `border` is
+decorative and exempt; form controls carry their boundary with `input`.
+
+Keyboard focus is a solid 2 px outline in the opaque `ring` token, offset by
+2 px (`focusRing` in `web/src/lib/focus.ts`, shared by the button and the
+theme switch). Outlines, unlike box-shadow rings, stay visible in
+forced-colors mode. Selected states never rely on fill alone: the pressed
+theme option also carries a bottom border, which forced colors keep.
 
 ## Project themes
 
