@@ -13,8 +13,8 @@ import { zxyToTileId } from 'pmtiles';
 
 export const E2E_ASSET_BASE = 'http://assets.mapx.test/s3';
 export const THIRD_PARTY_HOSTS = ['tiles.mapterhorn.com', 'tiles.maps.eox.at'];
-/** Asset paths deliberately absent offline: label glyphs and sprites. */
-export const OFFLINE_MISSES = ['style/v1/glyphs/', 'style/v1/sprites/'];
+/** A 1×1 transparent PNG: the sprite sheet stand-in. */
+const EMPTY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const MAX_ZOOM = 4;
 
 type Feature = GeoFeature<Geometry, Record<string, string | number>>;
@@ -183,8 +183,20 @@ export async function routeAssets(page: Page): Promise<void> {
     if (key.startsWith('masks/')) {
       return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: MASK });
     }
-    // Glyphs and sprites: absent offline (MapLibre draws labels locally).
-    if (OFFLINE_MISSES.some((p) => key.startsWith(p))) return notFound(route);
+    const cors = { 'access-control-allow-origin': '*' };
+    // Glyph ranges: an empty protobuf is a valid range without glyphs, so
+    // labels draw nothing (deterministic and fast) instead of falling back
+    // to local rendering.
+    if (/^style\/v1\/glyphs\/[^/]+\/\d+-\d+\.pbf$/.test(decodeURIComponent(key))) {
+      return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/x-protobuf' }, body: Buffer.alloc(0) });
+    }
+    // Sprites: an empty index and a 1×1 sheet.
+    if (/^style\/v1\/sprites\/sprite(_patterns)?(@2x)?\.json$/.test(key)) {
+      return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: '{}' });
+    }
+    if (/^style\/v1\/sprites\/sprite(_patterns)?(@2x)?\.png$/.test(key)) {
+      return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'image/png' }, body: EMPTY_PNG });
+    }
     // Anything else is a request the app should not make: answer 500, so it
     // surfaces as an error in appErrors().
     return route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: `unexpected asset ${key}` });

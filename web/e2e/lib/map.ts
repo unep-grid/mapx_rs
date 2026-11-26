@@ -4,7 +4,6 @@ import type { Page } from '@playwright/test';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
 import type { MapxStyle } from '../../src/mapx-style/MapxStyle';
-import { expect } from './test';
 
 declare global {
   interface Window {
@@ -15,10 +14,23 @@ declare global {
   }
 }
 
-/** Waits for the first full render and the MapX style layers. */
+/**
+ * Waits until the map reports its style and tiles loaded. Asks the map
+ * itself, with a repaint request per poll: under a loaded CI machine the
+ * browser can starve animation frames, and MapLibre then fires its 'load'
+ * and 'idle' events late.
+ */
 export async function waitForMap(page: Page): Promise<void> {
-  await expect(page.locator('[data-map-state="loaded"]')).toBeAttached({ timeout: 20_000 });
-  await page.waitForFunction(() => window.__mapx_map?.getLayer('background') !== undefined);
+  await page.waitForFunction(
+    () => {
+      const map = window.__mapx_map;
+      if (!map) return false;
+      map.triggerRepaint();
+      return map.loaded() && map.getLayer('background') !== undefined;
+    },
+    undefined,
+    { timeout: 20_000, polling: 100 },
+  );
 }
 
 /** Resolves once the map has rendered everything it has loaded. */

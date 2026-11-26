@@ -87,7 +87,11 @@ export default function MapView({ onMap }: MapViewProps) {
     const m = created;
     styleRef.current = mx;
     void mx.attachMap(m);
-    m.once('load', () => setLoaded(true));
+    // First full render: 'load', or the first 'idle' (only fired once the
+    // style and its tiles are in), whichever MapLibre reports first.
+    const markLoaded = () => setLoaded(true);
+    m.once('load', markLoaded);
+    m.once('idle', markLoaded);
     const updateCredits = () => setCredits(attributionsOf(style, { satellite: mx.getState().satellite }));
     queueMicrotask(updateCredits);
     const unsubscribeStyle = mx.subscribe(updateCredits);

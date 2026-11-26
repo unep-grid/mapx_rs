@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { VIEW_PALETTE } from '../src/views/map-layers';
 import { generateViews } from '../src/views/fixture';
-import './lib/map';
+import { waitForMap } from './lib/map';
 import { axeBuilder } from './lib/axe';
 import { appErrors, expect, test } from './lib/test';
 
@@ -25,7 +25,7 @@ async function open(page: Page, path = '/'): Promise<string[]> {
   const errors = appErrors(page);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(path);
-  await expect(page.locator('[data-map-state="loaded"]')).toBeAttached({ timeout: 20_000 });
+  await waitForMap(page);
   return errors;
 }
 
