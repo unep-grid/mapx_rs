@@ -48,6 +48,14 @@ describe('Dialog', () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
+  it('caps its height to the viewport and scrolls inside', () => {
+    render(<Example />);
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    const cls = screen.getByRole('dialog').className;
+    expect(cls).toContain('max-h-[calc(100dvh-2rem)]');
+    expect(cls).toContain('overflow-y-auto');
+  });
+
   it('closes on Escape', () => {
     render(<Example />);
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));
