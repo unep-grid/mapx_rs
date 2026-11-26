@@ -1,4 +1,5 @@
 ---
+updated_date: '2026-11-26T13:32:36Z'
 id: decision-12
 title: rust-s3 as S3 client, user-data key layout
 date: '2026-11-26T13:24:00Z'
@@ -23,7 +24,7 @@ Key layout: bucket mapx, path-style, legacy files at user-data/<legacy user id>/
 ## Consequences
 
 <!-- SECTION:CONSEQUENCES:BEGIN -->
-No TLS backend: fine for the dev stack (HTTP on 127.0.0.1); an HTTPS production endpoint needs a TLS feature (rustls + a root store, or native-tls), to be cleared with cargo deny when the API gets uploads. rust-s3 has a single main maintainer and pulls sysinfo; swapping the client only touches crates/files/src/store.rs.
+No TLS backend in the client. Production TLS is terminated by Kubernetes ingress (Traefik + Let's Encrypt), so an in-cluster S3 reached over HTTP needs none. Only an external HTTPS S3 provider would require a TLS feature (rustls + root store), to be cleared with cargo deny. rust-s3 has a single main maintainer and pulls sysinfo; swapping the client only touches crates/files/src/store.rs.
 <!-- SECTION:CONSEQUENCES:END -->
 
 ## Alternatives
