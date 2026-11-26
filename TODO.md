@@ -18,7 +18,7 @@ in [docs/decisions.md](docs/decisions.md).
 - [x] New schema and idempotent importer (D-13) — 5154c17
 - [x] user_data to S3 migration script (D-12) — 326a013
 
-## M2 — Shell & design system (reopened 2026-11-26)
+## M2 — Shell & design system (done 2026-11-27, after the reset)
 
 Done and kept:
 
@@ -50,7 +50,7 @@ with the boards named.
     nginx/compose mount, invented palette.
   - Checks: e2e with routed asset fixtures (no internet in the gate) for
     requests, language, themes, persistence; opt-in live spec; boards 01, 06, 07.
-- [x] **Interface grammar** (D-15) — fonts, cards, MapX components and restyled primitives; gallery grammar sections
+- [x] **Interface grammar** (D-15) — 63eff26; fonts, cards, MapX components and restyled primitives; gallery grammar sections
   - Noto Sans self-hosted, one weight, measured scale; cards r10 / shadow
     `0 0 14px var(--mx_ui_shadow)` / padding 5; inputs, tabs, checkbox,
     select, modal, list buttons, badges per board 04.
@@ -59,7 +59,7 @@ with the boards named.
     bar), notification bell, feature popup; lucide icons mapped to board 03.
   - Gallery `/gallery` as a design sheet in a light and a dark theme.
   - Checks: axe and token tests; boards 02, 03, 04.
-- [x] **Shell per layout board** — board-05 regions and metrics, narrow sheet, views as view items
+- [x] **Shell per layout board** — 63eff26; board-05 regions and metrics, narrow sheet, views as view items
   - Full-bleed map; 470 px side panel (HOME, login + language, Project's
     views / Toolbox / Catalog, filter bar, view list) resizable and
     collapsible by its 40 px handle; map controls top-right; bell
