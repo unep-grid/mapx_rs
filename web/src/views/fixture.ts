@@ -19,10 +19,10 @@ interface Spec {
 
 const make = (s: Spec, i: number): View => ({
   id: s.id,
-  versionId: 1000 + i,
+  versionId: String(1000 + i),
   type: s.type,
   projectId: PROJECT,
-  editorId: 1,
+  editorId: '1',
   modifiedAt: `2026-0${(i % 9) + 1}-1${i % 10}T09:30:00Z`,
   readers: s.readers ?? ['public'],
   editorGroups: ['publishers'],
@@ -38,57 +38,61 @@ const make = (s: Spec, i: number): View => ({
 
 const ext = (lng1: number, lat1: number, lng2: number, lat2: number): ViewExtent => ({ lng1, lat1, lng2, lat2 });
 
-/** About twenty realistic views: several categories, multilingual titles, one Arabic only. */
-export const HAND_WRITTEN: View[] = (
-  [
-    {
-      id: 'MX-FX-001',
-      type: 'vt',
-      title: { en: 'Protected areas', fr: 'Aires protégées', es: 'Áreas protegidas', ru: 'Охраняемые территории' },
-      abstract: { en: 'Terrestrial and marine protected areas.' },
-      collections: ['Biodiversity'],
-      extent: ext(-170, -55, 175, 75),
-    },
-    {
-      id: 'MX-FX-002',
-      type: 'vt',
-      title: { en: 'Coastal ecosystems', fr: 'Écosystèmes côtiers' },
-      collections: ['Biodiversity'],
-      extent: ext(-20, -35, 55, 37),
-    },
-    { id: 'MX-FX-003', type: 'rt', title: { en: 'Forest cover 2020', fr: 'Couvert forestier 2020' }, collections: ['Biodiversity'], extent: ext(-180, -60, 180, 80) },
-    { id: 'MX-FX-004', type: 'vt', title: { en: 'Mangroves' }, collections: ['Biodiversity'], extent: ext(-110, -30, 160, 30) },
-    { id: 'MX-FX-005', type: 'rt', title: { en: 'Mean annual temperature', es: 'Temperatura media anual' }, collections: ['Climate'], extent: ext(-180, -60, 180, 85) },
-    { id: 'MX-FX-006', type: 'rt', title: { en: 'Annual precipitation', zh: '年降水量' }, collections: ['Climate'], extent: ext(-180, -60, 180, 85) },
-    { id: 'MX-FX-007', type: 'sm', title: { en: 'Drought in the Sahel', fr: 'La sécheresse au Sahel' }, collections: ['Climate'], extent: ext(-18, 10, 40, 22) },
-    { id: 'MX-FX-008', type: 'vt', title: { en: 'Flood events 2000–2025' }, collections: ['Disaster risk'], extent: ext(-125, -45, 150, 60) },
-    { id: 'MX-FX-009', type: 'vt', title: { en: 'Earthquake epicentres' }, collections: ['Disaster risk'], extent: ext(-180, -60, 180, 70) },
-    { id: 'MX-FX-010', type: 'vt', title: { fr: 'Zones exposées aux cyclones' }, collections: ['Disaster risk'], extent: ext(40, -30, 100, 25) },
-    { id: 'MX-FX-011', type: 'cc', title: { en: 'Live wildfire hotspots' }, collections: ['Disaster risk'], extent: ext(-180, -60, 180, 80) },
-    {
-      id: 'MX-FX-012',
-      type: 'vt',
-      title: { en: 'Mining concessions', fr: 'Concessions minières', es: 'Concesiones mineras' },
-      collections: ['Extractives'],
-      extent: ext(10, -15, 32, 6),
-    },
-    { id: 'MX-FX-013', type: 'vt', title: { en: 'Oil and gas fields' }, collections: ['Extractives'], extent: ext(-10, 15, 60, 40) },
-    { id: 'MX-FX-014', type: 'vt', title: { en: 'Artisanal gold mining sites' }, collections: ['Extractives'], extent: ext(-17, 4, 4, 16) },
-    { id: 'MX-FX-015', type: 'vt', title: { en: 'Rivers and lakes', fr: 'Rivières et lacs', de: 'Flüsse und Seen' }, collections: ['Water'], extent: ext(-180, -56, 180, 80) },
-    { id: 'MX-FX-016', type: 'vt', title: { en: 'Groundwater stress' }, collections: ['Water'], extent: ext(-180, -56, 180, 75) },
-    { id: 'MX-FX-017', type: 'vt', title: { ar: 'مصادر المياه في حوض النيل' }, collections: ['Water'], extent: ext(22, -4, 40, 32) },
-    { id: 'MX-FX-018', type: 'rt', title: { en: 'Population density', fa: 'تراکم جمعیت' }, collections: [], extent: ext(-180, -60, 180, 80) },
-    { id: 'MX-FX-019', type: 'vt', title: { en: 'Administrative boundaries' }, collections: [], extent: ext(-180, -60, 180, 85) },
-    {
-      id: 'MX-FX-020',
-      type: 'sm',
-      title: { en: 'Ecosystem restoration stories', fr: 'Récits de restauration des écosystèmes' },
-      collections: ['Biodiversity'],
-      extent: ext(-80, -40, 120, 50),
-      readers: ['members'],
-    },
-  ] satisfies Spec[]
-).map(make);
+const SPECS: Spec[] = [
+  {
+    id: 'MX-FX-001',
+    type: 'vt',
+    title: { en: 'Protected areas', fr: 'Aires protégées', es: 'Áreas protegidas', ru: 'Охраняемые территории' },
+    abstract: { en: 'Terrestrial and marine protected areas.' },
+    collections: ['Biodiversity'],
+    extent: ext(-170, -55, 175, 75),
+  },
+  {
+    id: 'MX-FX-002',
+    type: 'vt',
+    title: { en: 'Coastal ecosystems', fr: 'Écosystèmes côtiers' },
+    collections: ['Biodiversity'],
+    extent: ext(-20, -35, 55, 37),
+  },
+  { id: 'MX-FX-003', type: 'rt', title: { en: 'Forest cover 2020', fr: 'Couvert forestier 2020' }, collections: ['Biodiversity'], extent: ext(-180, -60, 180, 80) },
+  { id: 'MX-FX-004', type: 'vt', title: { en: 'Mangroves' }, collections: ['Biodiversity'], extent: ext(-110, -30, 160, 30) },
+  { id: 'MX-FX-005', type: 'rt', title: { en: 'Mean annual temperature', es: 'Temperatura media anual' }, collections: ['Climate'], extent: ext(-180, -60, 180, 85) },
+  { id: 'MX-FX-006', type: 'rt', title: { en: 'Annual precipitation', zh: '年降水量' }, collections: ['Climate'], extent: ext(-180, -60, 180, 85) },
+  { id: 'MX-FX-007', type: 'sm', title: { en: 'Drought in the Sahel', fr: 'La sécheresse au Sahel' }, collections: ['Climate'], extent: ext(-18, 10, 40, 22) },
+  { id: 'MX-FX-008', type: 'vt', title: { en: 'Flood events 2000–2025' }, collections: ['Disaster risk'], extent: ext(-125, -45, 150, 60) },
+  { id: 'MX-FX-009', type: 'vt', title: { en: 'Earthquake epicentres' }, collections: ['Disaster risk'], extent: ext(-180, -60, 180, 70) },
+  { id: 'MX-FX-010', type: 'vt', title: { fr: 'Zones exposées aux cyclones' }, collections: ['Disaster risk'], extent: ext(40, -30, 100, 25) },
+  { id: 'MX-FX-011', type: 'cc', title: { en: 'Live wildfire hotspots' }, collections: ['Disaster risk'], extent: ext(-180, -60, 180, 80) },
+  {
+    id: 'MX-FX-012',
+    type: 'vt',
+    title: { en: 'Mining concessions', fr: 'Concessions minières', es: 'Concesiones mineras' },
+    collections: ['Extractives'],
+    extent: ext(10, -15, 32, 6),
+  },
+  { id: 'MX-FX-013', type: 'vt', title: { en: 'Oil and gas fields' }, collections: ['Extractives'], extent: ext(-10, 15, 60, 40) },
+  { id: 'MX-FX-014', type: 'vt', title: { en: 'Artisanal gold mining sites' }, collections: ['Extractives'], extent: ext(-17, 4, 4, 16) },
+  { id: 'MX-FX-015', type: 'vt', title: { en: 'Rivers and lakes', fr: 'Rivières et lacs', de: 'Flüsse und Seen' }, collections: ['Water'], extent: ext(-180, -56, 180, 80) },
+  { id: 'MX-FX-016', type: 'vt', title: { en: 'Groundwater stress' }, collections: ['Water'], extent: ext(-180, -56, 180, 75) },
+  { id: 'MX-FX-021', type: 'vt', title: { it: 'Laghi alpini' }, collections: ['Water'], extent: ext(5, 44, 16, 48) },
+  { id: 'MX-FX-017', type: 'vt', title: { ar: 'مصادر المياه في حوض النيل' }, collections: ['Water'], extent: ext(22, -4, 40, 32) },
+  { id: 'MX-FX-018', type: 'rt', title: { en: 'Population density', fa: 'تراکم جمعیت' }, collections: [], extent: ext(-180, -60, 180, 80) },
+  { id: 'MX-FX-019', type: 'vt', title: { en: 'Administrative boundaries' }, collections: [], extent: ext(-180, -60, 180, 85) },
+  {
+    id: 'MX-FX-020',
+    type: 'sm',
+    title: { en: 'Ecosystem restoration stories', fr: 'Récits de restauration des écosystèmes' },
+    collections: ['Biodiversity'],
+    extent: ext(-80, -40, 120, 50),
+    readers: ['members'],
+  },
+];
+
+/**
+ * About twenty realistic views: several categories, multilingual titles, one
+ * Arabic only and one Italian only (not an interface language).
+ */
+export const HAND_WRITTEN: View[] = SPECS.map(make);
 
 /** Small fast PRNG (mulberry32): same seed, same sequence. */
 function random(seed: number): () => number {

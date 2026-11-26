@@ -4,50 +4,58 @@
 // keyboard navigation (docs/views.md).
 import { DEFAULT_LANGUAGE, type Language, LANGUAGES } from '@/i18n/languages';
 
-import type { I18nText, View } from './types';
+import type { I18nText, ViewItem } from './types';
 
 export interface ResolvedText {
   text: string;
-  /** Language of `text`, for `lang` on the element; null when empty. */
-  lang: Language | null;
+  /** Language tag of `text`, for `lang` on the element; null when empty. */
+  lang: string | null;
 }
 
 /**
  * Text of an i18n object, by the app's fallback rule (docs/i18n.md): the
- * language, then English; then, unlike the interface bundles, any other
- * language that has a text, because a view title may exist in one only.
+ * language, then English; then, unlike the interface bundles, the other
+ * interface languages and finally any other tag with a text (sorted, so the
+ * choice is stable), because a view title may exist in one language only.
  */
 export function resolveText(text: I18nText, lang: Language): ResolvedText {
-  for (const l of [lang, DEFAULT_LANGUAGE, ...LANGUAGES]) {
-    const value = text[l]?.trim();
-    if (value) return { text: value, lang: l };
+  const others = Object.keys(text).sort();
+  for (const tag of [lang, DEFAULT_LANGUAGE, ...LANGUAGES, ...others]) {
+    const value = Object.hasOwn(text, tag) ? text[tag]?.trim() : undefined;
+    if (value) return { text: value, lang: tag };
   }
   return { text: '', lang: null };
 }
 
-/** Search form of a text: no diacritics, lower case. */
+/**
+ * Search form of a text: lower case, without the combining diacritics of
+ * Latin, Greek and Cyrillic (U+0300–U+036F after NFD: é → e). Other marks
+ * are letters of their script (Bengali vowel signs: দিন ≠ দান) and stay; NFC
+ * puts back what NFD split but was not removed.
+ */
 export const foldText = (s: string): string =>
-  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().trim();
 
 /** Category of views without a collection. */
 export const OTHER = '';
 
 /** Category of a view: its first collection (docs/views.md). */
-export const categoryOf = (view: View): string => view.data.collections[0]?.trim() || OTHER;
+export const categoryOf = (view: ViewItem): string => view.collections[0]?.trim() || OTHER;
 
 export interface ViewEntry {
-  view: View;
+  view: ViewItem;
+  /** Resolved title, or the view id when it has none. */
   title: string;
-  titleLang: Language | null;
+  titleLang: string | null;
   category: string;
   /** Folded title, searched. */
   folded: string;
 }
 
 /** Resolved, searchable entries of `views` for a language (memoise per language). */
-export function indexViews(views: readonly View[], lang: Language): ViewEntry[] {
+export function indexViews(views: readonly ViewItem[], lang: Language): ViewEntry[] {
   return views.map((view) => {
-    const { text, lang: titleLang } = resolveText(view.data.title, lang);
+    const { text, lang: titleLang } = resolveText(view.title, lang);
     return { view, title: text || view.id, titleLang, category: categoryOf(view), folded: foldText(text || view.id) };
   });
 }
@@ -96,6 +104,8 @@ export interface ViewRow extends TreeRow {
   kind: 'view';
   entry: ViewEntry;
   group: string;
+  /** Index of the group row. */
+  parent: number;
 }
 
 export type Row = GroupRow | ViewRow;
@@ -110,8 +120,9 @@ export function flattenRows(groups: readonly ViewGroup[], collapsed: ReadonlySet
     const expanded = !collapsed.has(g.id);
     rows.push({ kind: 'group', key: groupKey(g.id), id: g.id, level: 1, posinset: gi + 1, setsize: groups.length, count: g.entries.length, expanded });
     if (!expanded) return;
+    const parent = rows.length - 1;
     g.entries.forEach((entry, i) => {
-      rows.push({ kind: 'view', key: viewKey(entry.view.id), entry, group: g.id, level: 2, posinset: i + 1, setsize: g.entries.length });
+      rows.push({ kind: 'view', key: viewKey(entry.view.id), entry, group: g.id, parent, level: 2, posinset: i + 1, setsize: g.entries.length });
     });
   });
   return rows;
@@ -149,7 +160,7 @@ export function navigate(rows: readonly Row[], index: number, key: string, dir: 
       return rows[index + 1]?.kind === 'view' ? { type: 'focus', index: index + 1 } : null;
     case back:
       if (row.kind === 'group') return row.expanded ? { type: 'expand', group: row.id, expanded: false } : null;
-      return { type: 'focus', index: rows.findIndex((r) => r.kind === 'group' && r.id === row.group) };
+      return { type: 'focus', index: row.parent };
     case ' ':
     case 'Enter':
       return row.kind === 'view' ? { type: 'toggle', id: row.entry.view.id } : { type: 'expand', group: row.id, expanded: !row.expanded };

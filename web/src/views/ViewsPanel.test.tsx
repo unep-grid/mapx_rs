@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { MapContext, type MaplibreMap } from '@/map/context';
 import { axeViolations } from '@/test/axe';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -9,7 +10,6 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 import { generateViews, HAND_WRITTEN } from './fixture';
 import { viewLayerIds } from './map-layers';
 import { useViews } from './store';
-import type { View } from './types';
 import { ViewsPanel } from './ViewsPanel';
 import { ViewsProvider } from './ViewsProvider';
 
@@ -55,15 +55,17 @@ function fakeMap() {
   };
 }
 
-async function renderPanel(views: View[] = HAND_WRITTEN, map: ReturnType<typeof fakeMap> | null = null) {
+async function renderPanel(views: unknown = HAND_WRITTEN, map: ReturnType<typeof fakeMap> | null = null) {
   const result = render(
     <ThemeProvider>
+      <TooltipProvider>
       <MapContext value={map as unknown as MaplibreMap | null}>
         <ViewsProvider load={() => Promise.resolve(views)}>
           <ViewsPanel />
           <ActiveIds />
         </ViewsProvider>
       </MapContext>
+      </TooltipProvider>
     </ThemeProvider>,
   );
   await screen.findByRole('tree');
@@ -72,6 +74,24 @@ async function renderPanel(views: View[] = HAND_WRITTEN, map: ReturnType<typeof 
 
 const items = () => screen.getAllByRole('treeitem');
 const search = () => screen.getByRole('searchbox', { name: 'Search views by title' });
+const header = (name: string) => items().find((el) => el.getAttribute('aria-level') === '1' && el.dataset.group === name) as HTMLElement;
+
+/** Every rendered view sits in a `group` owned by the rendered header of its category. */
+function expectOwned(): number {
+  const tree = screen.getByRole('tree');
+  const leaves = within(tree).getAllByRole('treeitem').filter((el) => el.getAttribute('aria-level') === '2');
+  for (const leaf of leaves) {
+    const group = leaf.parentElement as HTMLElement;
+    expect(group).toHaveAttribute('role', 'group');
+    const owner = tree.querySelector<HTMLElement>(`[aria-owns="${group.id}"]`);
+    expect(owner).toHaveAttribute('role', 'treeitem');
+    expect(owner).toHaveAttribute('aria-level', '1');
+    expect(owner?.dataset.group).toBe(leaf.dataset.group);
+    // The header comes before its group in the DOM.
+    expect(owner?.compareDocumentPosition(group) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+  return leaves.length;
+}
 
 describe('ViewsPanel', () => {
   it('lists the views grouped by category, with counts', async () => {
@@ -79,6 +99,9 @@ describe('ViewsPanel', () => {
     const groups = items().filter((el) => el.getAttribute('aria-level') === '1');
     expect(groups.length).toBeGreaterThanOrEqual(4);
     for (const g of groups) expect(g).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('tree')).toHaveAttribute('aria-multiselectable', 'true');
+    expect(expectOwned()).toBeGreaterThan(0);
+    expect(header('Climate')).toHaveAccessibleName('Climate 3');
     expect(screen.getByText(`Views shown: ${HAND_WRITTEN.length} of ${HAND_WRITTEN.length}`)).toHaveAttribute('aria-live', 'polite');
     const view = items().find((el) => el.getAttribute('aria-level') === '2');
     expect(view).toHaveAttribute('aria-checked', 'false');
@@ -87,12 +110,14 @@ describe('ViewsPanel', () => {
   });
 
   it('shows a loading state, then the list', async () => {
-    let resolve: (v: View[]) => void = () => {};
+    let resolve: (v: unknown) => void = () => {};
     render(
       <ThemeProvider>
-        <ViewsProvider load={() => new Promise((r) => (resolve = r))}>
-          <ViewsPanel />
-        </ViewsProvider>
+        <TooltipProvider>
+          <ViewsProvider load={() => new Promise((r) => (resolve = r))}>
+            <ViewsPanel />
+          </ViewsProvider>
+        </TooltipProvider>
       </ThemeProvider>,
     );
     expect(screen.getByText('Loading...')).toBeInTheDocument();
@@ -154,11 +179,91 @@ describe('ViewsPanel', () => {
     expect(document.activeElement).toBe(items()[0]);
   });
 
-  it('moves from the search box into the list with ArrowDown', async () => {
+  it('moves from the search box into the list with ArrowDown, again after going back', async () => {
     await renderPanel();
-    search().focus();
+    act(() => search().focus());
     fireEvent.keyDown(search(), { key: 'ArrowDown' });
     expect(document.activeElement).toBe(items()[0]);
+    // Same target again: no state change, no re-render; focus must still move.
+    act(() => search().focus());
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items()[0]);
+    // The list remembers the last row.
+    fireEvent.keyDown(screen.getByRole('tree'), { key: 'ArrowDown' });
+    const second = document.activeElement;
+    act(() => search().focus());
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(second);
+    expect(second).toBe(items()[1]);
+  });
+
+  it('opens groups with matches while searching, and restores the folded ones after', async () => {
+    await renderPanel();
+    fireEvent.click(header('Climate'));
+    expect(header('Climate')).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.change(search(), { target: { value: 'drought' } });
+    expect(screen.getByText(/^Views shown: 1 of/)).toBeInTheDocument();
+    expect(header('Climate')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('treeitem', { name: /^Drought in the Sahel/ })).toBeInTheDocument();
+    // Folding while searching is kept for this search only.
+    fireEvent.click(header('Climate'));
+    expect(screen.queryByRole('treeitem', { name: /^Drought in the Sahel/ })).toBeNull();
+    fireEvent.change(search(), { target: { value: 'drough' } });
+    expect(header('Climate')).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.change(search(), { target: { value: '' } });
+    expect(header('Climate')).toHaveAttribute('aria-expanded', 'false');
+    expect(header('Biodiversity')).toHaveAttribute('aria-expanded', 'true');
+    // A new search starts with every matching group open again.
+    fireEvent.change(search(), { target: { value: 'drought' } });
+    expect(header('Climate')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('shows a clipped title in full in a tooltip when its row has focus', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.slot === 'views-title' && this.textContent === 'Mangroves' ? 1000 : 0;
+      },
+    });
+    try {
+      await renderPanel();
+      const row = screen.getByRole('treeitem', { name: /^Mangroves/ });
+      act(() => row.focus());
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Mangroves');
+      // Not clipped: no tooltip.
+      const other = screen.getByRole('treeitem', { name: /^Protected areas/ });
+      act(() => other.focus());
+      await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    } finally {
+      delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+    }
+  });
+
+  it('survives broken rows: no title, a non-string title, no collections, a bad extent', async () => {
+    const map = fakeMap();
+    await renderPanel(
+      [
+        { id: 'MX-A', type: 'vt', data: {} },
+        { id: 'MX-B', type: 'rt', data: { title: { en: 42 }, collections: 'x' } },
+        { id: 'MX-C', type: 'vt', data: { title: { it: 'Lago' }, geometry: { extent: 'bad' } } },
+        { id: 'MX-D', type: 'bad', data: {} },
+        null,
+        'junk',
+      ],
+      map,
+    );
+    expect(screen.getByText('Views shown: 3 of 3')).toBeInTheDocument();
+    expect(header('')).toHaveAccessibleName('Other views 3');
+    expect(screen.getByRole('treeitem', { name: /^MX-A/ })).toBeInTheDocument();
+    expect(screen.getByRole('treeitem', { name: /^MX-B/ })).toBeInTheDocument();
+    const lago = screen.getByRole('treeitem', { name: /^Lago/ });
+    expect(lago.querySelector('[data-slot="views-title"]')).toHaveAttribute('lang', 'it');
+    fireEvent.change(search(), { target: { value: 'lago' } });
+    expect(screen.getByText('Views shown: 1 of 3')).toBeInTheDocument();
+    // No valid extent: on in the list, nothing on the map, no crash.
+    fireEvent.click(screen.getByRole('treeitem', { name: /^Lago/ }));
+    expect(screen.getByRole('treeitem', { name: /^Lago/ })).toHaveAttribute('aria-checked', 'true');
+    expect(map.layers.size).toBe(0);
   });
 
   it('has no axe violations, with a group folded and a view on', async () => {
@@ -200,6 +305,16 @@ describe('ViewsPanel with 1000 views', () => {
     act(() => scroller.scrollTo({ top: 0 }));
     expect(items()).toContain(last);
     expect(within(tree).getAllByRole('treeitem').length).toBeLessThan(80);
+    // Its header is rendered too, and owns it.
+    expect(header(last.dataset.group ?? '')).toBeInTheDocument();
+    expectOwned();
+
+    // Two views on: the first and the last; each stays in its own group.
+    const first = items().find((el) => el.getAttribute('aria-level') === '2') as HTMLElement;
+    fireEvent.click(first);
+    expect(screen.getByTestId('active')).toHaveTextContent(`${last.dataset.viewId},${first.dataset.viewId}`);
+    expect(first).toHaveAttribute('aria-checked', 'true');
+    expectOwned();
   });
 
   it('filters 1000 views quickly', async () => {

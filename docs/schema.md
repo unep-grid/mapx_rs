@@ -78,36 +78,41 @@ item (highest version id), like the legacy `mx_*_latest` views.
 ## View shape
 
 A view as the app reads it is one row of `views_current` (the latest version
-of a view). The web type `View` (`web/src/views/types.ts`) mirrors it: column
-names become camelCase fields, the `data` document keeps its keys.
-`web/src/views/types.test.ts` reads both tables below and fails when the type
-and this list differ (docs/views.md).
+of a view) as JSON. The web type `View` (`web/src/views/types.ts`) mirrors it:
+column names become camelCase fields, the `data` document keeps its keys.
+bigint columns travel as decimal strings, since ids may exceed
+`Number.MAX_SAFE_INTEGER`. `web/src/views/types.test.ts` reads both tables
+below and fails when the type and this list differ (docs/views.md).
 
 | Column          | Type                        | Web field      |
 | --------------- | --------------------------- | -------------- |
 | `view_id`       | text                        | `id`           |
-| `id`            | bigint (version id)         | `versionId`    |
+| `id`            | bigint (version id), decimal string | `versionId` |
 | `type`          | `vt`, `rt`, `sm` or `cc`    | `type`         |
 | `project_id`    | text, nullable              | `projectId`    |
-| `editor_id`     | bigint, nullable            | `editorId`     |
+| `editor_id`     | bigint, nullable, decimal string | `editorId` |
 | `modified_at`   | timestamptz, nullable       | `modifiedAt`   |
 | `readers`       | `access_groups`             | `readers`      |
 | `editor_groups` | `access_groups`             | `editorGroups` |
 | `data`          | jsonb object                | `data`         |
 
 Keys of the `data` document read so far; other legacy keys stay in the
-document untouched until a slice needs them:
+document untouched until a slice needs them. Any key may be **absent**: the
+document can be `{}` (`view_data(null)`), and the importer adds no missing
+key. The shapes below hold only when the key exists; "unchecked" keys pass
+through the importer as stored. The app decodes every row before use
+(`web/src/views/decode.ts`) and never trusts these shapes.
 
 | Key           | Shape                                                    |
 | ------------- | -------------------------------------------------------- |
-| `title`       | i18n object `{ "<language>": "<text>" }`                 |
-| `abstract`    | i18n object (normalised: `[]` → `{}`)                    |
+| `title`       | unchecked; meant as i18n object `{ "<language>": "<text>" }` |
+| `abstract`    | object (normalised: `[]` → `{}`); values unchecked       |
 | `classes`     | string array (normalised)                                |
 | `collections` | string array (normalised)                                |
 | `projects`    | string array (normalised)                                |
 | `style`       | object (normalised: `[]` → `{}`)                         |
-| `geometry`    | object; `extent` `{ lng1, lat1, lng2, lat2 }` (legacy)   |
-| `source`      | object, by view type (legacy)                            |
+| `geometry`    | unchecked; legacy `extent` `{ lng1, lat1, lng2, lat2 }`  |
+| `source`      | unchecked, by view type; `allowDownload` boolean         |
 | `_legacy`     | unexpected values by path (importer)                     |
 
 ## Not imported (reported with counts)

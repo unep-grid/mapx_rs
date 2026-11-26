@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where the views list comes from. Today the fixture, in its own chunk; in
-// M4 a fetch of the project's views returning the same `View[]`.
-import type { View } from './types';
-
+// M4 a fetch of the project's views. Either way the answer is untrusted JSON:
+// ViewsProvider decodes it (decode.ts).
 const MAX_GENERATED = 10_000;
 
 /**
@@ -18,7 +17,7 @@ export function fixtureSize(search: string, dev: boolean): number | null {
   return n > 0 ? Math.min(n, MAX_GENERATED) : null;
 }
 
-export async function loadViews(size: number | null = fixtureSize(window.location.search, import.meta.env.DEV)): Promise<View[]> {
+export async function loadViews(size: number | null = fixtureSize(window.location.search, import.meta.env.DEV)): Promise<unknown> {
   const fixture = await import('./fixture');
   return size === null ? fixture.HAND_WRITTEN : fixture.generateViews(size);
 }

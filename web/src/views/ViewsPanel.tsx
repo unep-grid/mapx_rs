@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The views list of the left panel (docs/views.md): search by title, groups
 // by category, a toggle per view. A WAI-ARIA tree, virtualised: only the rows
-// in view (plus the focused one) are in the DOM, so positions are given with
-// aria-level / aria-setsize / aria-posinset.
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
+// in view (plus the focused one and the headers of rendered views) are in the
+// DOM, so positions are given with aria-level / aria-setsize / aria-posinset,
+// and each group header owns (aria-owns) the `group` holding its rendered views.
+import { defaultRangeExtractor, useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { ChevronDown } from 'lucide-react';
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
@@ -11,6 +12,7 @@ import type * as React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { switchClass, switchThumbClass } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
 import { cn } from '@/lib/utils';
@@ -28,23 +30,39 @@ const rowClass = cn(
   'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
 );
 
+type Collapsed = ReadonlySet<string>;
+
+const toggled = (set: Collapsed, group: string, expanded: boolean): Collapsed => {
+  const next = new Set(set);
+  if (expanded) next.delete(group);
+  else next.add(group);
+  return next;
+};
+
 export function ViewsPanel() {
   const { t, language } = useI18n();
   const { views, active } = useViews();
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
   const [query, setQuery] = useState('');
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  // Folded groups: the user's choice, and a separate one while searching
+  // (every group with a match starts open), dropped when the query clears.
+  const [collapsed, setCollapsed] = useState<Collapsed>(() => new Set());
+  const [searchCollapsed, setSearchCollapsed] = useState<Collapsed>(() => new Set());
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  /** View row whose clipped title shows in a tooltip. */
+  const [tip, setTip] = useState<string | null>(null);
   const baseId = useId();
   const treeId = `${baseId}-tree`;
   const scrollRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef(false);
 
+  const searching = query.trim() !== '';
+  const folded = searching ? searchCollapsed : collapsed;
   const entries = useMemo(() => (views ? indexViews(views, language) : []), [views, language]);
   const groups = useMemo(() => groupViews(entries, query, language), [entries, query, language]);
-  const rows = useMemo(() => flattenRows(groups, collapsed), [groups, collapsed]);
+  const rows = useMemo(() => flattenRows(groups, folded), [groups, folded]);
   const shown = useMemo(() => groups.reduce((n, g) => n + g.entries.length, 0), [groups]);
   const found = rows.findIndex((r) => r.key === focusKey);
   /** The row holding the single tab stop (roving tabindex). */
@@ -58,22 +76,26 @@ export function ViewsPanel() {
     estimateSize: () => ROW,
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 6,
-    // The focused row stays in the DOM when scrolled away, so focus survives.
+    // Also render the focused row, so focus survives scrolling it away, and
+    // the header of every rendered view, so each view has its parent.
     rangeExtractor: (range) => {
-      const indexes = defaultRangeExtractor(range);
-      if (focusIndex < range.count && !indexes.includes(focusIndex)) {
-        indexes.push(focusIndex);
-        indexes.sort((a, b) => a - b);
+      const indexes = new Set(defaultRangeExtractor(range));
+      if (focusIndex < range.count) indexes.add(focusIndex);
+      for (const i of [...indexes]) {
+        const row = rows[i];
+        if (row?.kind === 'view') indexes.add(row.parent);
       }
-      return indexes;
+      return [...indexes].sort((a, b) => a - b);
     },
   });
 
-  // Move DOM focus after the row it goes to is rendered.
+  const rowElement = (index: number) => treeRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`) ?? null;
+
+  // A row that was not rendered yet gets focus once it is.
   useLayoutEffect(() => {
     if (!pendingFocus.current) return;
     pendingFocus.current = false;
-    treeRef.current?.querySelector<HTMLElement>(`[data-index="${focusIndex}"]`)?.focus();
+    rowElement(focusIndex)?.focus();
   });
 
   const run = (action: NavAction) => {
@@ -82,18 +104,15 @@ export function ViewsPanel() {
         const row = rows[action.index];
         if (!row) return;
         setFocusKey(row.key);
-        pendingFocus.current = true;
+        const el = rowElement(action.index);
+        if (el) el.focus();
+        else pendingFocus.current = true;
         virtualizer.scrollToIndex(action.index, { align: 'auto' });
         return;
       }
       case 'expand':
         setFocusKey(groupKey(action.group));
-        setCollapsed((c) => {
-          const next = new Set(c);
-          if (action.expanded) next.delete(action.group);
-          else next.add(action.group);
-          return next;
-        });
+        (searching ? setSearchCollapsed : setCollapsed)((c) => toggled(c, action.group, action.expanded));
         return;
       case 'toggle':
         active.toggle(action.id);
@@ -116,37 +135,128 @@ export function ViewsPanel() {
     else run({ type: 'expand', group: row.id, expanded: !row.expanded });
   };
 
+  const onSearch = (value: string) => {
+    if (!searching && value.trim()) setSearchCollapsed(new Set());
+    setQuery(value);
+  };
+
+  /** Whether the title of view row `index` is cut by its width. */
+  const clipped = (index: number): boolean => {
+    const title = rowElement(index)?.querySelector<HTMLElement>('[data-slot="views-title"]');
+    return title ? title.scrollWidth > title.clientWidth : false;
+  };
+
   const groupLabel = (id: string) => (id === OTHER ? t('app_views_other') : id);
 
-  // Rows are named by their content (title, then count or type), so the
-  // visible label is the accessible name (WCAG 2.5.3). The space keeps the
-  // parts apart in the name; flex layout does not draw it.
-  const renderGroup = (row: GroupRow) => (
-    <>
-      <ChevronDown
-        aria-hidden="true"
-        className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !row.expanded && '-rotate-90 rtl:rotate-90')}
-      />
-      <span className="min-w-0 flex-1 truncate font-medium">{groupLabel(row.id)}</span>{' '}
-      <Badge variant="secondary">{row.count}</Badge>
-    </>
-  );
+  const rowProps = (row: Row, item: VirtualItem) =>
+    ({
+      role: 'treeitem',
+      'data-index': item.index,
+      tabIndex: item.index === focusIndex ? 0 : -1,
+      'aria-level': row.level,
+      'aria-setsize': row.setsize,
+      'aria-posinset': row.posinset,
+      style: { height: item.size, transform: `translateY(${item.start}px)` },
+      onFocus: () => setFocusKey(row.key),
+      onClick: () => onRowClick(row),
+    }) as const;
 
-  const renderView = (row: ViewRow) => {
+  // A header owns its views (aria-owns), whose names would then join its own
+  // name from content: it is named by its label instead, the same visible text.
+  const renderGroup = (row: GroupRow, item: VirtualItem, owns: string | undefined) => {
+    const labelId = `${baseId}-l${item.index}`;
+    return (
+      <div
+        key={row.key}
+        {...rowProps(row, item)}
+        aria-expanded={row.expanded}
+        aria-labelledby={labelId}
+        aria-owns={owns}
+        data-group={row.id}
+        data-slot="views-group"
+        className={rowClass}
+      >
+        <ChevronDown
+          aria-hidden="true"
+          className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !row.expanded && '-rotate-90 rtl:rotate-90')}
+        />
+        <span id={labelId} className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-medium">{groupLabel(row.id)}</span>{' '}
+          <Badge variant="secondary">{row.count}</Badge>
+        </span>
+      </div>
+    );
+  };
+
+  // Views are named by their content (title, then type), so the visible label
+  // is the accessible name (WCAG 2.5.3); the space keeps the parts apart in the
+  // name, flex layout does not draw it. A clipped title shows in full in a
+  // tooltip on focus or hover.
+  const renderView = (row: ViewRow, item: VirtualItem) => {
     const checked = on.has(row.entry.view.id);
     const state = checked ? 'checked' : 'unchecked';
-    return (
-      <>
-        <span lang={row.entry.titleLang ?? undefined} dir="auto" title={row.entry.title} className="min-w-0 flex-1 truncate">
-          {row.entry.title}
-        </span>{' '}
-        <Badge variant="outline">{t(row.entry.view.type)}</Badge>
-        {/* The row is the control (aria-checked); this only draws the state. */}
-        <span aria-hidden="true" data-slot="switch" data-state={state} className={switchClass}>
-          <span data-state={state} className={switchThumbClass} />
-        </span>
-      </>
+    const title = (
+      <span lang={row.entry.titleLang ?? undefined} dir="auto">
+        {row.entry.title}
+      </span>
     );
+    return (
+      <Tooltip key={row.key} open={tip === row.key} onOpenChange={(open) => setTip(open && clipped(item.index) ? row.key : null)}>
+        <TooltipTrigger asChild>
+          <div
+            {...rowProps(row, item)}
+            aria-checked={checked}
+            data-view-id={row.entry.view.id}
+            data-group={row.group}
+            data-slot="views-item"
+            className={cn(rowClass, 'ps-6')}
+          >
+            <span data-slot="views-title" lang={row.entry.titleLang ?? undefined} dir="auto" className="min-w-0 flex-1 truncate">
+              {row.entry.title}
+            </span>{' '}
+            <Badge variant="outline">{t(row.entry.view.type)}</Badge>
+            {/* The row is the control (aria-checked); this only draws the state. */}
+            <span aria-hidden="true" data-slot="switch" data-state={state} className={switchClass}>
+              <span data-state={state} className={switchThumbClass} />
+            </span>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="start">
+          {title}
+        </TooltipContent>
+      </Tooltip>
+    );
+  };
+
+  /** Headers, each followed by a `group` with its rendered views. */
+  const renderRows = (): React.ReactNode[] => {
+    const items = virtualizer.getVirtualItems();
+    const out: React.ReactNode[] = [];
+    let i = 0;
+    while (i < items.length) {
+      const item = items[i] as VirtualItem;
+      const row = rows[item.index];
+      i += 1;
+      // A view always follows its header (rangeExtractor); skip defensively.
+      if (row?.kind !== 'group') continue;
+      const leaves: [ViewRow, VirtualItem][] = [];
+      for (; i < items.length; i += 1) {
+        const next = items[i] as VirtualItem;
+        const leaf = rows[next.index];
+        if (leaf?.kind !== 'view' || leaf.parent !== item.index) break;
+        leaves.push([leaf, next]);
+      }
+      const groupId = `${baseId}-g${item.index}`;
+      out.push(renderGroup(row, item, leaves.length > 0 ? groupId : undefined));
+      if (leaves.length > 0) {
+        out.push(
+          <div key={`${row.key}/views`} id={groupId} role="group" data-slot="views-group-items">
+            {leaves.map(([leaf, at]) => renderView(leaf, at))}
+          </div>,
+        );
+      }
+    }
+    return out;
   };
 
   let list: React.ReactNode;
@@ -162,42 +272,13 @@ export function ViewsPanel() {
           id={treeId}
           role="tree"
           aria-label={t('btn_tab_views')}
+          // Several views can be on the map at once.
+          aria-multiselectable="true"
           className="relative w-full"
           style={{ height: virtualizer.getTotalSize() }}
           onKeyDown={onTreeKeyDown}
         >
-          {virtualizer.getVirtualItems().map((item) => {
-            const row = rows[item.index];
-            if (!row) return null;
-            const common = {
-              role: 'treeitem',
-              'data-index': item.index,
-              tabIndex: item.index === focusIndex ? 0 : -1,
-              'aria-level': row.level,
-              'aria-setsize': row.setsize,
-              'aria-posinset': row.posinset,
-              style: { height: item.size, transform: `translateY(${item.start}px)` },
-              onFocus: () => setFocusKey(row.key),
-              onClick: () => onRowClick(row),
-            } as const;
-            return row.kind === 'group' ? (
-              <div key={row.key} {...common} aria-expanded={row.expanded} data-slot="views-group" className={rowClass}>
-                {renderGroup(row)}
-              </div>
-            ) : (
-              <div
-                key={row.key}
-                {...common}
-                aria-checked={on.has(row.entry.view.id)}
-               
-                data-view-id={row.entry.view.id}
-                data-slot="views-item"
-                className={cn(rowClass, 'ps-6')}
-              >
-                {renderView(row)}
-              </div>
-            );
-          })}
+          {renderRows()}
         </div>
       </div>
     );
@@ -211,7 +292,7 @@ export function ViewsPanel() {
         aria-controls={rows.length > 0 ? treeId : undefined}
         placeholder={t('view_filter_input')}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => onSearch(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' && rows.length > 0) {
             e.preventDefault();

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Placeholder map layers of active views (docs/views.md): one GeoJSON source
 // and a fill plus outline layer per view, drawn from its extent in a chart
-// colour. Recoloured in place on a theme switch, like the basemap. Real view
+// colour; a view without a valid extent draws nothing. Recoloured in place on a theme switch, like the basemap. Real view
 // layers (tiles, styles) replace this in M4.
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
 import type { ChartColors, Hex } from '@/theme/tokens';
 
-import type { View } from './types';
+import type { ViewItem } from './types';
 
 /**
  * The map methods used here, narrowed to what this module calls (a fake
@@ -29,11 +29,12 @@ export interface ViewLayerMap {
 
 /** Data layers go under the basemap labels (docs/map.md). */
 const LABELS_LAYER = 'water-label';
-const WORLD = { lng1: -180, lat1: -85, lng2: 180, lat2: 85 };
 
-export const viewSourceId = (id: string): string => `mx-view-${id}`;
+// One prefix per kind, ended by a colon: no view id can make one kind's id
+// equal another's (`a` and `a-outline` would collide with plain suffixes).
+export const viewSourceId = (id: string): string => `mx-view-src:${id}`;
 /** Fill layer, then outline layer. */
-export const viewLayerIds = (id: string): [fill: string, outline: string] => [`mx-view-${id}`, `mx-view-${id}-outline`];
+export const viewLayerIds = (id: string): [fill: string, outline: string] => [`mx-view-fill:${id}`, `mx-view-line:${id}`];
 
 export interface PlaceholderFeature {
   type: 'Feature';
@@ -41,9 +42,10 @@ export interface PlaceholderFeature {
   geometry: { type: 'Polygon'; coordinates: [number, number][][] };
 }
 
-/** The view extent as a polygon (the world when the view has none). */
-export function placeholderFeature(view: View): PlaceholderFeature {
-  const { lng1, lat1, lng2, lat2 } = view.data.geometry?.extent ?? WORLD;
+/** The view extent as a polygon; null without an extent (decode.ts validated it). */
+export function placeholderFeature(view: ViewItem): PlaceholderFeature | null {
+  if (!view.extent) return null;
+  const { lng1, lat1, lng2, lat2 } = view.extent;
   return {
     type: 'Feature',
     properties: { id: view.id },
@@ -65,7 +67,7 @@ export function viewColor(id: string, chart: ChartColors): Hex {
 export class ViewLayers {
   private readonly map: ViewLayerMap;
   private chart: ChartColors;
-  private wanted: readonly View[] = [];
+  private wanted: readonly ViewItem[] = [];
   private shown = new Set<string>();
   private waiting = false;
 
@@ -89,7 +91,7 @@ export class ViewLayers {
   }
 
   /** Show exactly `views`, in this order of addition. */
-  sync(views: readonly View[]): void {
+  sync(views: readonly ViewItem[]): void {
     this.wanted = views;
     this.apply();
   }
@@ -129,12 +131,14 @@ export class ViewLayers {
     }
   }
 
-  private add(view: View): void {
+  private add(view: ViewItem): void {
+    const feature = placeholderFeature(view);
+    if (!feature) return;
     const source = viewSourceId(view.id);
     const [fill, outline] = viewLayerIds(view.id);
     const color = viewColor(view.id, this.chart);
     const before = this.map.getLayer(LABELS_LAYER) ? LABELS_LAYER : undefined;
-    if (!this.map.getSource(source)) this.map.addSource(source, { type: 'geojson', data: placeholderFeature(view) });
+    if (!this.map.getSource(source)) this.map.addSource(source, { type: 'geojson', data: feature });
     if (!this.map.getLayer(fill)) {
       this.map.addLayer({ id: fill, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': 0.25 } }, before);
     }

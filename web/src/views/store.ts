@@ -3,7 +3,7 @@
 // useSyncExternalStore), so the map follows the panel and not the reverse.
 import { createContext, useContext } from 'react';
 
-import type { View } from './types';
+import type { ViewItem } from './types';
 
 export interface ActiveViews {
   subscribe(listener: () => void): () => void;
@@ -34,7 +34,7 @@ export function createActiveViews(initial: readonly string[] = []): ActiveViews 
 
 export interface ViewsState {
   /** Null while the list loads. */
-  views: readonly View[] | null;
+  views: readonly ViewItem[] | null;
   active: ActiveViews;
 }
 

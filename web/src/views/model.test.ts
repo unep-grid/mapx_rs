@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { generateViews, HAND_WRITTEN } from './fixture';
 import { categoryOf, flattenRows, foldText, groupViews, indexViews, navigate, OTHER, resolveText, type Row } from './model';
-import type { View } from './types';
+import { decodeViews } from './decode';
+import type { ViewItem } from './types';
 
-const view = (id: string, title: View['data']['title'], collections: string[] = ['Water'], type: View['type'] = 'vt'): View => ({
+const view = (id: string, title: ViewItem['title'], collections: string[] = ['Water'], type: ViewItem['type'] = 'vt'): ViewItem => ({
   id,
-  versionId: 1,
+  versionId: '1',
   type,
-  projectId: 'P',
-  editorId: null,
-  modifiedAt: null,
-  readers: ['public'],
-  editorGroups: [],
-  data: { title, abstract: {}, classes: [], collections, projects: [] },
+  title,
+  collections,
+  extent: null,
 });
 
 describe('resolveText', () => {
@@ -20,6 +18,12 @@ describe('resolveText', () => {
     expect(resolveText({ en: 'Rivers', fr: 'Rivières' }, 'fr')).toEqual({ text: 'Rivières', lang: 'fr' });
     expect(resolveText({ en: 'Rivers', fr: 'Rivières' }, 'de')).toEqual({ text: 'Rivers', lang: 'en' });
     expect(resolveText({ ar: 'الأنهار' }, 'fr')).toEqual({ text: 'الأنهار', lang: 'ar' });
+  });
+
+  it('then takes any other language tag, keeping it', () => {
+    expect(resolveText({ it: 'Lago' }, 'en')).toEqual({ text: 'Lago', lang: 'it' });
+    expect(resolveText({ 'pt-BR': 'Lagoa', it: 'Lago' }, 'fr')).toEqual({ text: 'Lago', lang: 'it' });
+    expect(resolveText({ it: 'Lago', ar: 'بحيرة' }, 'en')).toEqual({ text: 'بحيرة', lang: 'ar' });
   });
 
   it('skips blank texts and gives an empty text when none is left', () => {
@@ -32,6 +36,13 @@ describe('foldText', () => {
   it('ignores case and diacritics', () => {
     expect(foldText('Écosystèmes CÔTIERS')).toBe('ecosystemes cotiers');
     expect(foldText('São Tomé')).toBe(foldText('sao tome'));
+  });
+
+  it('keeps the marks that are letters of other scripts', () => {
+    // Bengali vowel signs: "din" (day) and "dan" (gift) differ.
+    expect(foldText('দিন')).not.toBe(foldText('দান'));
+    expect(foldText('দিন')).toBe('দিন'.normalize('NFC'));
+    expect(foldText('Écosystèmes')).toBe('ecosystemes');
   });
 });
 
@@ -69,7 +80,7 @@ describe('groupViews', () => {
   });
 
   it('filters 1000 generated views well within a frame budget', () => {
-    const entries = indexViews(generateViews(1000), 'en');
+    const entries = indexViews(decodeViews(generateViews(1000)), 'en');
     const start = performance.now();
     for (const q of ['f', 'fo', 'for', 'fore', 'fores', 'forest']) groupViews(entries, q, 'en');
     // Six keystrokes; generous bound so a slow CI never flakes.
@@ -88,7 +99,8 @@ describe('flattenRows', () => {
     const rows = flattenRows(groups, new Set());
     expect(rows.map((r) => r.key)).toEqual(['g:W', 'v:2', 'v:1', 'g:X', 'v:3']);
     expect(rows[0]).toMatchObject({ kind: 'group', level: 1, posinset: 1, setsize: 2, count: 2, expanded: true });
-    expect(rows[2]).toMatchObject({ kind: 'view', level: 2, posinset: 2, setsize: 2, group: 'W' });
+    expect(rows[2]).toMatchObject({ kind: 'view', level: 2, posinset: 2, setsize: 2, group: 'W', parent: 0 });
+    expect(rows[4]).toMatchObject({ kind: 'view', parent: 3 });
     expect(rows[3]).toMatchObject({ kind: 'group', posinset: 2, setsize: 2 });
   });
 
@@ -142,13 +154,15 @@ describe('navigate', () => {
 });
 
 describe('fixtures', () => {
+  const hand = decodeViews(HAND_WRITTEN);
   it('hand-written: about twenty views, several categories, unique ids, an RTL-only title', () => {
     expect(HAND_WRITTEN.length).toBeGreaterThanOrEqual(18);
     expect(new Set(HAND_WRITTEN.map((v) => v.id)).size).toBe(HAND_WRITTEN.length);
-    expect(new Set(HAND_WRITTEN.map(categoryOf)).size).toBeGreaterThanOrEqual(4);
-    expect(HAND_WRITTEN.some((v) => Object.keys(v.data.title).join() === 'ar')).toBe(true);
-    expect(HAND_WRITTEN.some((v) => Object.keys(v.data.title).length >= 3)).toBe(true);
-    expect(HAND_WRITTEN.every((v) => v.data.geometry?.extent)).toBe(true);
+    expect(new Set(hand.map(categoryOf)).size).toBeGreaterThanOrEqual(4);
+    expect(hand.some((v) => Object.keys(v.title).join() === 'ar')).toBe(true);
+    expect(hand.some((v) => Object.keys(v.title).join() === 'it')).toBe(true);
+    expect(hand.some((v) => Object.keys(v.title).length >= 3)).toBe(true);
+    expect(hand.every((v) => v.extent)).toBe(true);
   });
 
   it('generated: deterministic per seed, n views, unique ids, valid extents', () => {
@@ -158,9 +172,9 @@ describe('fixtures', () => {
     expect(generateViews(50, 2)).not.toEqual(generateViews(50, 1));
     expect(new Set(a.map((v) => v.id)).size).toBe(1000);
     for (const v of a) {
-      const e = v.data.geometry?.extent;
+      const e = decodeViews([v])[0]?.extent;
       expect(e && e.lng1 < e.lng2 && e.lat1 < e.lat2 && e.lng1 >= -180 && e.lng2 <= 180 && e.lat1 >= -85 && e.lat2 <= 85).toBe(true);
     }
-    expect(new Set(a.map(categoryOf)).size).toBeGreaterThan(5);
+    expect(new Set(decodeViews(a).map(categoryOf)).size).toBeGreaterThan(5);
   });
 });

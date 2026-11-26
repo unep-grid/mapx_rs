@@ -5,27 +5,28 @@ import type * as React from 'react';
 import { useMap } from '@/map/context';
 import { ThemeContext } from '@/theme/context';
 
+import { decodeViews } from './decode';
 import { ViewLayers } from './map-layers';
 import { loadViews } from './source';
 import { type ActiveViews, createActiveViews, ViewsContext, type ViewsState } from './store';
-import type { View } from './types';
+import type { ViewItem } from './types';
 
 export interface ViewsProviderProps {
   children: React.ReactNode;
-  /** Source of the list (default: the fixture, see source.ts). */
-  load?: () => Promise<View[]>;
+  /** Source of the rows, untrusted JSON (default: the fixture, see source.ts). */
+  load?: () => Promise<unknown>;
 }
 
-/** Loads the views, holds which are active, and keeps the map in step. */
+/** Loads and decodes the views, holds which are active, keeps the map in step. */
 export function ViewsProvider({ children, load = loadViews }: ViewsProviderProps) {
-  const [views, setViews] = useState<readonly View[] | null>(null);
+  const [views, setViews] = useState<readonly ViewItem[] | null>(null);
   const [active] = useState(() => createActiveViews());
 
   useEffect(() => {
     let current = true;
     load().then(
       (list) => {
-        if (current) setViews(list);
+        if (current) setViews(decodeViews(list));
       },
       () => {
         if (current) setViews([]);
@@ -46,7 +47,7 @@ export function ViewsProvider({ children, load = loadViews }: ViewsProviderProps
 }
 
 /** Placeholder layers of the active views on the shared map (map-layers.ts). */
-function ViewLayersSync({ views, active }: { views: readonly View[] | null; active: ActiveViews }) {
+function ViewLayersSync({ views, active }: { views: readonly ViewItem[] | null; active: ActiveViews }) {
   const map = useMap();
   const controller = useContext(ThemeContext);
   const ids = useSyncExternalStore(active.subscribe, active.getSnapshot);

@@ -39,20 +39,15 @@ const code = (cell: string | undefined): string => (cell ?? '').replace(/^`|`$/g
 
 const viewSample: Required<View> = {
   id: 'v',
-  versionId: 1,
+  versionId: '9007199254740993',
   type: 'vt',
   projectId: null,
   editorId: null,
   modifiedAt: null,
   readers: ['public'],
   editorGroups: [],
-  data: {
-    title: {},
-    abstract: {},
-    classes: [],
-    collections: [],
-    projects: [],
-  },
+  // The importer may store an empty document (view_data(null)).
+  data: {},
 };
 
 const dataSample: Required<ViewData> = {
@@ -90,18 +85,26 @@ describe('View mirrors docs/schema.md "View shape"', () => {
     expect(typeRow?.[1]?.match(/`(\w+)`/g)?.map(code)).toEqual([...VIEW_TYPES]);
   });
 
+  it('documents bigint columns as decimal strings (beyond Number.MAX_SAFE_INTEGER)', () => {
+    const bigints = columns?.filter((row) => row[1]?.includes('bigint')) ?? [];
+    expect(bigints.map((row) => code(row[0]))).toEqual(['id', 'editor_id']);
+    for (const row of bigints) expect(row[1]).toMatch(/decimal string/);
+    expect(typeof viewSample.versionId).toBe('string');
+  });
+
   it('has one data field per documented data key', () => {
     expect(dataKeys?.map((row) => code(row[0])).sort()).toEqual(Object.keys(dataSample).sort());
   });
 
-  it('documents title and abstract as i18n objects', () => {
-    const i18n = dataKeys?.filter((row) => row[1]?.startsWith('i18n object')).map((row) => code(row[0]));
-    expect(i18n).toEqual(['title', 'abstract']);
+  it('documents the keys the importer does not check, which decode.ts must handle', () => {
+    const unchecked = dataKeys?.filter((row) => row[1]?.includes('unchecked')).map((row) => code(row[0]));
+    expect(unchecked).toEqual(['title', 'abstract', 'geometry', 'source']);
+    expect(schema).toMatch(/Any key may be \*\*absent\*\*/);
   });
 });
 
 describe('hand-written fixture', () => {
-  it('only uses documented types and access groups', () => {
+  it('has the documented row shape and types', () => {
     for (const view of HAND_WRITTEN) {
       expect(VIEW_TYPES).toContain(view.type);
       expect(Object.keys(view).sort()).toEqual(Object.keys(viewSample).sort());

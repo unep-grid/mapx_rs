@@ -3,7 +3,8 @@ import { themes } from '@/theme/tokens';
 
 import { HAND_WRITTEN } from './fixture';
 import { placeholderFeature, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
-import type { View } from './types';
+import { decodeViews } from './decode';
+import type { ViewItem } from './types';
 
 type Handler = () => void;
 
@@ -79,20 +80,24 @@ class FakeMap implements ViewLayerMap {
   }
 }
 
-const [a, b] = HAND_WRITTEN as [View, View];
+const [a, b] = decodeViews(HAND_WRITTEN) as [ViewItem, ViewItem];
 const light = themes.light.chart;
 const dark = themes.dark.chart;
 
 describe('placeholder geometry and colour', () => {
   it('draws the extent of the view as a polygon', () => {
-    const f = placeholderFeature({ ...a, data: { ...a.data, geometry: { extent: { lng1: 1, lat1: 2, lng2: 3, lat2: 4 } } } });
-    expect(f.geometry).toEqual({ type: 'Polygon', coordinates: [[[1, 2], [3, 2], [3, 4], [1, 4], [1, 2]]] });
-    expect(f.properties).toEqual({ id: a.id });
+    const f = placeholderFeature({ ...a, extent: { lng1: 1, lat1: 2, lng2: 3, lat2: 4 } });
+    expect(f?.geometry).toEqual({ type: 'Polygon', coordinates: [[[1, 2], [3, 2], [3, 4], [1, 4], [1, 2]]] });
+    expect(f?.properties).toEqual({ id: a.id });
   });
 
-  it('falls back to the world without an extent', () => {
-    const f = placeholderFeature({ ...a, data: { ...a.data, geometry: undefined } });
-    expect(f.geometry.coordinates[0]?.[0]).toEqual([-180, -85]);
+  it('draws nothing without a valid extent', () => {
+    expect(placeholderFeature({ ...a, extent: null })).toBeNull();
+    const map = new FakeMap();
+    const layers = new ViewLayers(map, light);
+    expect(() => layers.sync([{ ...a, extent: null }, b])).not.toThrow();
+    expect(map.ids()).toEqual(['background', ...viewLayerIds(b.id), 'water-label']);
+    expect([...map.sources.keys()]).toEqual([viewSourceId(b.id)]);
   });
 
   it('takes a stable chart colour per view, from the given theme', () => {
@@ -109,7 +114,8 @@ describe('ViewLayers', () => {
     layers.sync([a, b]);
     expect(map.sources.has(viewSourceId(a.id))).toBe(true);
     expect(map.ids()).toEqual(['background', ...viewLayerIds(a.id), ...viewLayerIds(b.id), 'water-label']);
-    expect(viewLayerIds(a.id)[0]).toBe(`mx-view-${a.id}`);
+    expect(viewLayerIds(a.id)).toEqual([`mx-view-fill:${a.id}`, `mx-view-line:${a.id}`]);
+    expect(viewSourceId(a.id)).toBe(`mx-view-src:${a.id}`);
 
     layers.sync([b]);
     expect(map.sources.has(viewSourceId(a.id))).toBe(false);
@@ -173,5 +179,30 @@ describe('ViewLayers', () => {
     waiting.sync([a]);
     waiting.dispose();
     expect(pending.handlers.get('style.load')).toEqual([]);
+  });
+  it("keeps views whose ids extend one another apart ('a', 'a-outline')", () => {
+    const one = { ...a, id: 'a' };
+    const two = { ...a, id: 'a-outline' };
+    const all = [one, two].flatMap((v) => [viewSourceId(v.id), ...viewLayerIds(v.id)]);
+    expect(new Set(all).size).toBe(6);
+    for (const order of [
+      [one, two],
+      [two, one],
+    ]) {
+      const map = new FakeMap();
+      const layers = new ViewLayers(map, light);
+      layers.sync([one, two]);
+      expect(map.layers).toHaveLength(6);
+      expect(map.sources.size).toBe(2);
+      layers.recolour(dark);
+      expect(map.paint.map(([layer]) => layer).sort()).toEqual([...viewLayerIds('a'), ...viewLayerIds('a-outline')].sort());
+      // Remove one, then the other, in both orders.
+      layers.sync([order[1] as ViewItem]);
+      expect(map.ids()).toEqual(['background', ...viewLayerIds(order[1]?.id ?? ''), 'water-label']);
+      expect([...map.sources.keys()]).toEqual([viewSourceId(order[1]?.id ?? '')]);
+      layers.sync([]);
+      expect(map.ids()).toEqual(['background', 'water-label']);
+      expect(map.sources.size).toBe(0);
+    }
   });
 });
