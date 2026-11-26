@@ -31,6 +31,9 @@ export interface MainPanelProps {
   onResetLayout: () => void;
 }
 
+/** Tabs: icon and label side by side; on a narrow panel (container < 24 rem) stacked, smaller, long words broken. */
+const tabClass = 'text-center whitespace-normal [overflow-wrap:anywhere] @max-sm:flex-col @max-sm:gap-0.5 @max-sm:text-small';
+
 const rowButton = cn(
   'inline-flex min-h-7 items-center gap-1.5 rounded-sm px-1.5 text-control text-foreground transition-colors hover:bg-accent',
   focusRing,
@@ -52,7 +55,7 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
       id={id}
       aria-labelledby={titleId}
       data-slot="main-panel"
-      className={cn(cardClass, 'pointer-events-auto relative flex min-h-0 flex-col overflow-hidden', sheet ? 'h-full w-full' : 'h-full')}
+      className={cn(cardClass, '@container pointer-events-auto relative flex min-h-0 flex-col overflow-hidden', sheet ? 'h-full w-full' : 'h-full')}
       style={sheet ? undefined : { width }}
     >
       <header className="grid grid-cols-[40px_1fr_40px] items-center gap-1 px-1 pt-1">
@@ -75,15 +78,15 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
       </div>
       <Tabs defaultValue="views" className="flex min-h-0 flex-1 flex-col gap-0">
         <TabsList aria-label={t('btn_panel_main')} className="border-b border-input">
-          <TabsTrigger value="views">
+          <TabsTrigger value="views" className={tabClass}>
             <ViewsIcon aria-hidden="true" />
             {t('btn_tab_views')}
           </TabsTrigger>
-          <TabsTrigger value="tools">
+          <TabsTrigger value="tools" className={tabClass}>
             <ToolsIcon aria-hidden="true" />
             {t('btn_tab_tools')}
           </TabsTrigger>
-          <TabsTrigger value="catalog">
+          <TabsTrigger value="catalog" className={tabClass}>
             <CatalogIcon aria-hidden="true" />
             {t('btn_tab_search')}
           </TabsTrigger>

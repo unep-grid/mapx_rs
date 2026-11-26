@@ -64,6 +64,7 @@ export function ViewsPanel() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef(false);
+  const filterRef = useRef<HTMLButtonElement>(null);
 
   const searching = query.trim() !== '';
   const folded = searching ? searchCollapsed : collapsed;
@@ -123,8 +124,32 @@ export function ViewsPanel() {
         (searching ? setSearchCollapsed : setCollapsed)((c) => toggled(c, action.group, action.expanded));
         return;
       case 'toggle':
-        active.toggle(action.id);
+        toggleView(action.id);
         return;
+    }
+  };
+
+  /**
+   * Toggles a view. Under "Filter activated views" a view switched off leaves
+   * the list: focus moves to the next row (or the previous one at the end), or
+   * to the filter button when the list empties.
+   */
+  const toggleView = (id: string) => {
+    const leaving = activeOnly && on.has(id);
+    active.toggle(id);
+    if (!leaving) return;
+    const index = rows.findIndex((r) => r.kind === 'view' && r.entry.view.id === id);
+    const rest = rows.filter((r) => !(r.kind === 'view' && r.entry.view.id === id));
+    const views = rest.filter((r) => r.kind === 'view');
+    if (views.length === 0) {
+      setFocusKey(null);
+      queueMicrotask(() => filterRef.current?.focus());
+      return;
+    }
+    const next = rest[Math.min(index, rest.length - 1)];
+    if (next) {
+      setFocusKey(next.key);
+      pendingFocus.current = true;
     }
   };
 
@@ -139,7 +164,7 @@ export function ViewsPanel() {
 
   const onRowClick = (row: Row) => {
     setFocusKey(row.key);
-    if (row.kind === 'view') active.toggle(row.entry.view.id);
+    if (row.kind === 'view') toggleView(row.entry.view.id);
     else run({ type: 'expand', group: row.id, expanded: !row.expanded });
   };
 
@@ -301,7 +326,7 @@ export function ViewsPanel() {
       <Input
         className="mx-2 w-auto"
         type="search"
-        aria-label={t('app_views_search')}
+        aria-label={t('view_filter_input')}
         aria-controls={rows.length > 0 ? treeId : undefined}
         placeholder={t('view_filter_input')}
         value={query}
@@ -314,7 +339,7 @@ export function ViewsPanel() {
         }}
       />
       <div className="grid grid-cols-2 items-center justify-items-center px-2">
-        <button type="button" aria-pressed={activeOnly} className={filterButton} onClick={() => setActiveOnly((a) => !a)}>
+        <button ref={filterRef} type="button" aria-pressed={activeOnly} className={filterButton} onClick={() => setActiveOnly((a) => !a)}>
           {t('btn_filter_checked')}
         </button>
         <button type="button" disabled className={filterButton} title={t('app_coming_soon')}>

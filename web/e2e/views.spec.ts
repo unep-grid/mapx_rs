@@ -30,7 +30,7 @@ async function open(page: Page, path = '/'): Promise<string[]> {
 }
 
 const tree = (page: Page): Locator => page.getByRole('tree', { name: "Project's views" });
-const searchBox = (page: Page): Locator => page.getByRole('searchbox', { name: 'Search views by title' });
+const searchBox = (page: Page): Locator => page.getByRole('searchbox', { name: 'Filter views within current project...' });
 const focused = (page: Page): Locator => page.locator(':focus');
 
 /** Layer and source of a view on the map, and the number of its drawn features. */

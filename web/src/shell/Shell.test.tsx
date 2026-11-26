@@ -37,6 +37,7 @@ const fake = vi.hoisted(() => {
     getStyle: vi.fn(),
     getLayer: vi.fn(),
     queryRenderedFeatures: vi.fn(() => []),
+    getCanvas: () => document.createElement('canvas'),
     on: vi.fn(),
     once: vi.fn(),
     off: vi.fn(),
@@ -101,7 +102,9 @@ describe('Shell on wide screens', () => {
     for (const name of ['Zoom in', 'Zoom out', 'Toggle dark theme', 'Toggle water theme', 'Use globe mode', 'About']) {
       expect(within(controls).getByRole('button', { name })).toBeInTheDocument();
     }
-    expect(screen.getByRole('searchbox', { name: 'Search views by title' })).toHaveAttribute('placeholder', 'Filter views within current project...');
+    // Label in name: the accessible name is the visible placeholder text.
+    const search = screen.getByRole('searchbox', { name: 'Filter views within current project...' });
+    expect(search).toHaveAttribute('placeholder', search.getAttribute('aria-label'));
   });
 
   it('drives the map and its style from the controls', async () => {
@@ -209,5 +212,19 @@ describe('Shell sheet and Escape', () => {
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Toolbox' }), { key: 'Escape' });
     expect(panel()).toBeNull();
     expect(handle).toHaveFocus();
+  });
+});
+
+describe('Shell sheet covering the map', () => {
+  it('makes the chrome under an open sheet inert, and frees it when closed', async () => {
+    setNarrow(true);
+    await renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Controls panel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Main panel' }));
+    const controls = screen.getByRole('button', { name: 'Controls panel', hidden: true });
+    expect(controls.closest('[inert]')).not.toBeNull();
+    expect(document.querySelector('main')).toHaveAttribute('inert');
+    fireEvent.click(screen.getByRole('button', { name: 'Main panel' }));
+    expect(document.querySelector('main')).not.toHaveAttribute('inert');
   });
 });

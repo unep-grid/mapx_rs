@@ -56,7 +56,7 @@ export function ControlGroup({ label, className, ...props }: ControlGroupProps) 
       role="group"
       aria-label={label}
       data-slot="control-group"
-      className={cn('grid w-[120px] grid-cols-2 justify-items-center gap-[5px] rounded-lg bg-surface-transparent p-[10px]', className)}
+      className={cn('grid w-[120px] grid-cols-[40px_40px] justify-center gap-[5px] rounded-lg bg-surface-transparent p-[10px]', className)}
       {...props}
     />
   );

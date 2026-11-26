@@ -120,7 +120,7 @@ export class MapxStyle {
   private dirty = false;
   private ready: { promise: Promise<void>; resolve: () => void } | null = null;
   private readonly listeners = new Set<(state: MapxStyleState) => void>();
-  private snapshot: MapxStyleState | null = null;
+  private snapshot: Readonly<MapxStyleState> | null = null;
   private readonly onIdle = () => this.settle();
 
   constructor({ theme = DEFAULT_THEME_ID, language = 'en', boundary = 'un', mask = true, fetch: f, ...style }: MapxStyleOptions) {
@@ -139,13 +139,13 @@ export class MapxStyle {
   }
 
   /** The current options; the same object until something changes (React stores). */
-  getState(): MapxStyleState {
+  getState(): Readonly<MapxStyleState> {
     this.snapshot ??= this.readState();
     return this.snapshot;
   }
 
-  private readState(): MapxStyleState {
-    return {
+  private readState(): Readonly<MapxStyleState> {
+    return Object.freeze({
       themeId: this.theme.id,
       language: this.language,
       boundary: this.boundary,
@@ -154,7 +154,7 @@ export class MapxStyle {
       terrain: this.terrain,
       globe: this.globe,
       mask: this.maskEnabled,
-    };
+    });
   }
 
   /** Listen to option changes (satellite, globe, …); returns the unsubscribe function. */

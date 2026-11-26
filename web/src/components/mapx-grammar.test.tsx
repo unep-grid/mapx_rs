@@ -30,7 +30,7 @@ describe('map controls', () => {
         <MapControlButton label="Toggle dark theme" icon={controlIcons.dark} pressed />
       </ControlGroup>,
     );
-    expect(screen.getByRole('group', { name: 'Map controls' }).className).toContain('grid-cols-2');
+    expect(screen.getByRole('group', { name: 'Map controls' }).className).toContain('grid-cols-[40px_40px]');
     const zoom = screen.getByRole('button', { name: 'Zoom in' });
     expect(zoom).not.toHaveAttribute('aria-pressed');
     fireEvent.click(zoom);

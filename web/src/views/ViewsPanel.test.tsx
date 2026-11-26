@@ -73,7 +73,7 @@ async function renderPanel(views: unknown = HAND_WRITTEN, map: ReturnType<typeof
 }
 
 const items = () => screen.getAllByRole('treeitem');
-const search = () => screen.getByRole('searchbox', { name: 'Search views by title' });
+const search = () => screen.getByRole('searchbox', { name: 'Filter views within current project...' });
 const header = (name: string) => items().find((el) => el.getAttribute('aria-level') === '1' && el.dataset.group === name) as HTMLElement;
 
 /** Every rendered view sits in a `group` owned by the rendered header of its category. */
@@ -326,5 +326,24 @@ describe('ViewsPanel with 1000 views', () => {
     expect(screen.getByText(/^Views shown: \d+ of 1000$/)).toBeInTheDocument();
     // Includes the React render in jsdom; generous to avoid flakes.
     expect(elapsed).toBeLessThan(1000);
+  });
+});
+
+describe('ViewsPanel with "Filter activated views"', () => {
+  it('keeps focus in the list when a view switched off leaves it, then on the filter button', async () => {
+    await renderPanel();
+    const mangroves = screen.getByRole('treeitem', { name: /^Mangroves/ });
+    const protectedAreas = screen.getByRole('treeitem', { name: /^Protected areas/ });
+    fireEvent.click(mangroves);
+    fireEvent.click(protectedAreas);
+    const filter = screen.getByRole('button', { name: 'Filter activated views' });
+    fireEvent.click(filter);
+    expect(filter).toHaveAttribute('aria-pressed', 'true');
+    const first = screen.getByRole('treeitem', { name: /^Mangroves/ });
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: ' ' });
+    await waitFor(() => expect(screen.getByRole('treeitem', { name: /^Protected areas/ })).toHaveFocus());
+    fireEvent.keyDown(screen.getByRole('treeitem', { name: /^Protected areas/ }), { key: ' ' });
+    await waitFor(() => expect(filter).toHaveFocus());
   });
 });

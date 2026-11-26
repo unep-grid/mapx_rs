@@ -62,6 +62,11 @@ Both run in the gate (`npm run check`); advisory data needs network access.
 - every package must carry a licence from the allowlist in the script
   (`POLICY.prod`); build and test tools that never ship may also use
   `POLICY.devOnly` (CC-BY-4.0, the caniuse-lite browser data);
+- one scoped exception (`POLICY.scoped`): the SIL Open Font License 1.1 is
+  allowed only for packages named `@fontsource/*`, the self-hosted UI fonts
+  (Noto Sans and its Arabic, Armenian, Bengali and SC families). The OFL
+  allows bundling fonts with any software; they stay separate works under
+  their own licence, listed in the notices. Any other OFL package fails;
 - "production" is every package npm does not mark `dev`; a package whose
   code or CSS ends up in the bundle belongs in `dependencies` even when it
   works at build time (`tailwindcss`, `tw-animate-css` are imported by

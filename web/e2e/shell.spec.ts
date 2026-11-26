@@ -95,6 +95,16 @@ test('desktop: the regions and metrics of board 05', async ({ page }, testInfo) 
     if (b) xs.add(Math.round(b.x));
   }
   expect(xs.size, 'two columns').toBe(2);
+  const [left = 0, right = 0] = [...xs].sort((a, b) => a - b);
+  expect(right - (left + 40), '5 px between the columns').toBe(5);
+  const names = await circles.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+  expect(names, 'MapX order (board 05)').toEqual([
+    'Zoom in', 'Zoom out', 'Rotate the map to the left', 'Rotate the map to the right',
+    'Reset the tilt and orientation of the map', 'Display the app in fullscreen mode', 'Geocoder',
+    'Toggle dark theme', 'Toggle vegetation cover theme', 'Toggle water theme', 'Enable topography',
+    'Add an aerial imagery layer', 'Use globe mode', 'Map composer', 'Toggle the vector draw tools', 'Share',
+    'Flag/Report content', 'MapX documentation', 'App source code', 'About',
+  ]);
   // 4 · bell at the bottom left; 6 · attribution at the bottom right.
   const bell = await box(page, 'button[aria-label="Notifications"]');
   expect({ x: bell.x, bottom: vp.height - (bell.y + bell.h) }, 'bell').toEqual({ x: 15, bottom: 15 });
@@ -179,4 +189,38 @@ test('desktop: the side panel resizes by keyboard and by clicks, hides by its ha
   await page.reload();
   await waitForMap(page);
   await expect(page.locator('[data-slot="main-panel"]'), 'panel stays hidden').toHaveCount(0);
+});
+
+for (const lang of ['ru', 'ar'] as const) {
+  test(`tab labels fit the narrowest side panel (320 px) in ${lang}`, async ({ page }) => {
+    await page.addInitScript((l: string) => {
+      localStorage.setItem('mapx.language', l);
+      localStorage.setItem('mapx:layout', JSON.stringify({ version: 2, panel: { width: 320, open: true }, controls: { open: true } }));
+    }, lang);
+    await page.setViewportSize(VIEWPORTS.desktop);
+    await openShell(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    expect((await box(page, '[data-slot="main-panel"]')).w).toBe(320);
+    const clipped = await page.getByRole('tab').evaluateAll((tabs) =>
+      tabs.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent),
+    );
+    expect(clipped, 'clipped tab labels').toEqual([]);
+  });
+}
+
+test('narrow: with the sheet open, Tab and Shift+Tab stay in the sheet', async ({ page }) => {
+  await page.setViewportSize(VIEWPORTS.narrow);
+  await openShell(page);
+  await page.getByRole('button', { name: 'Controls panel' }).click();
+  await page.getByRole('button', { name: 'Main panel' }).click();
+  const region = page.locator('[data-slot="panel-region"]');
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press(key);
+      expect(await region.evaluate((el) => el.contains(document.activeElement) || document.activeElement === document.body), `${key} #${i} stays in the sheet`).toBe(true);
+    }
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-slot="main-panel"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Main panel' })).toBeFocused();
 });

@@ -64,13 +64,15 @@ export function Shell() {
   const toggleControls = () =>
     narrow ? setNarrowControls((o) => !o) : setLayout((l) => ({ ...l, controls: { open: !l.controls.open } }));
   const width = Math.min(layout.panel.width, maxPanelWidth(viewport));
+  // An open sheet covers the map: everything under it is inert, so focus stays in the sheet.
+  const covered = narrow && sheetOpen ? true : undefined;
 
   return (
     <MapContext value={map}>
       <MapStyleContext value={style}>
         <ViewsProvider>
           <div data-slot="shell" className="relative h-svh w-full overflow-hidden bg-background">
-            <main className="absolute inset-0">
+            <main className="absolute inset-0" inert={covered}>
               <Suspense fallback={null}>
                 <MapView onMap={onMap} />
               </Suspense>
@@ -111,7 +113,7 @@ export function Shell() {
             </div>
 
             {/* 2 · map controls and their handle */}
-            <div className="pointer-events-none absolute end-[15px] top-[15px] flex flex-col items-end gap-2">
+            <div className="pointer-events-none absolute end-[15px] top-[15px] flex flex-col items-end gap-2" inert={covered}>
               <PanelHandle
                 label={t('btn_panel_controls')}
                 icon={panelIcons.handle}
@@ -124,7 +126,7 @@ export function Shell() {
             </div>
 
             {/* 4 · notifications */}
-            <div className="pointer-events-none absolute start-[15px] bottom-[15px] z-20 flex flex-col-reverse items-start gap-2">
+            <div className="pointer-events-none absolute start-[15px] bottom-[15px] z-20 flex flex-col-reverse items-start gap-2" inert={covered}>
               <PanelHandle
                 label={t('nc_button')}
                 icon={panelIcons.notifications}
@@ -145,7 +147,7 @@ export function Shell() {
             </div>
 
             {/* 5 · feature popup, above the attribution line */}
-            <div className="pointer-events-none absolute end-[15px] bottom-[30px] flex max-w-[calc(100%-30px)] flex-col items-end">
+            <div className="pointer-events-none absolute end-[15px] bottom-[30px] flex max-w-[calc(100%-30px)] flex-col items-end" inert={covered}>
               <FeatureInfo />
             </div>
           </div>
