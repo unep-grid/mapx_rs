@@ -105,9 +105,9 @@ test('forced states draw component classes inside the gallery only', async ({ pa
   await openGallery(page);
   await pageTheme(page, 'Light');
   const col = column(page, 'Light');
+  const rest = await background(col.locator('[data-state-id="button/default/rest"]'));
   const hover = await background(col.locator('[data-state-id="button/default/hover"]'));
-  expect(hover, 'hover differs from rest').not.toBe(RGB.light.primary);
-  expect(hover).toMatch(/^(rgb|color)\(/);
+  expect(hover, 'forced hover differs from rest').not.toBe(rest);
   const focus = col.locator('[data-state-id="input/focus"] input');
   expect(await focus.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
   // The same attribute outside [data-gallery] changes nothing.
@@ -158,9 +158,12 @@ test('on a short viewport the dialog fits, its body scrolls, every control stays
   await settle(page);
   const box = await dialog.boundingBox();
   expect(box !== null && box.y >= 0 && box.y + box.height <= 240, 'dialog fits the viewport').toBe(true);
-  // Title bar and footer stay put; only the body scrolls, when it overflows.
+  // Title bar and footer stay put; only the body scrolls.
   const body = dialog.locator('[data-slot="dialog-body"]');
-  expect(await body.evaluate((el) => getComputedStyle(el).overflowY), 'body scrolls').toBe('auto');
+  expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight), 'body overflows').toBe(true);
+  await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(dialog.getByRole('heading', { name: 'Share view' })).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeInViewport();
   const controls = [
     dialog.getByRole('heading', { name: 'Share view' }),
     dialog.getByRole('textbox', { name: 'Link' }),

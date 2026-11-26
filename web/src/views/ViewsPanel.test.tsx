@@ -97,7 +97,8 @@ describe('ViewsPanel', () => {
   it('lists the views grouped by category, with counts', async () => {
     await renderPanel();
     const groups = items().filter((el) => el.getAttribute('aria-level') === '1');
-    expect(groups.length).toBeGreaterThanOrEqual(4);
+    // 60 px view cards: at least three groups fit the test viewport.
+    expect(groups.length).toBeGreaterThanOrEqual(3);
     for (const g of groups) expect(g).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('tree')).toHaveAttribute('aria-multiselectable', 'true');
     expect(expectOwned()).toBeGreaterThan(0);
@@ -222,7 +223,7 @@ describe('ViewsPanel', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
       configurable: true,
       get(this: HTMLElement) {
-        return this.dataset.slot === 'views-title' && this.textContent === 'Mangroves' ? 1000 : 0;
+        return this.dataset.slot === 'view-title' && this.textContent === 'Mangroves' ? 1000 : 0;
       },
     });
     try {
@@ -257,7 +258,7 @@ describe('ViewsPanel', () => {
     expect(screen.getByRole('treeitem', { name: /^MX-A/ })).toBeInTheDocument();
     expect(screen.getByRole('treeitem', { name: /^MX-B/ })).toBeInTheDocument();
     const lago = screen.getByRole('treeitem', { name: /^Lago/ });
-    expect(lago.querySelector('[data-slot="views-title"]')).toHaveAttribute('lang', 'it');
+    expect(lago.querySelector('[data-slot="view-title"]')).toHaveAttribute('lang', 'it');
     fireEvent.change(search(), { target: { value: 'lago' } });
     expect(screen.getByText('Views shown: 1 of 3')).toBeInTheDocument();
     // No valid extent: on in the list, nothing on the map, no crash.

@@ -21,8 +21,10 @@ export interface MapControlButtonProps extends Omit<React.ComponentProps<'button
 const mapControlClass = cn(
   'inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-foreground shadow-sm transition-colors',
   'hover:bg-accent disabled:pointer-events-none disabled:opacity-40',
-  // Filled = active toggle (board 03); the border keeps it visible in forced colors.
+  // Filled = active toggle (board 03). In forced colors the fill is dropped:
+  // a pressed control keeps a thicker border, a resting one a thin border.
   'border border-transparent aria-pressed:border-current aria-pressed:bg-foreground aria-pressed:text-background',
+  'forced-colors:border-current forced-colors:aria-pressed:border-[3px]',
   focusRing,
 );
 

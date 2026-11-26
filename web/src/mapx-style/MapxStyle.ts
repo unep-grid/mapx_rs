@@ -120,6 +120,7 @@ export class MapxStyle {
   private dirty = false;
   private ready: { promise: Promise<void>; resolve: () => void } | null = null;
   private readonly listeners = new Set<(state: MapxStyleState) => void>();
+  private snapshot: MapxStyleState | null = null;
   private readonly onIdle = () => this.settle();
 
   constructor({ theme = DEFAULT_THEME_ID, language = 'en', boundary = 'un', mask = true, fetch: f, ...style }: MapxStyleOptions) {
@@ -137,7 +138,13 @@ export class MapxStyle {
     return buildStyle(this.options);
   }
 
+  /** The current options; the same object until something changes (React stores). */
   getState(): MapxStyleState {
+    this.snapshot ??= this.readState();
+    return this.snapshot;
+  }
+
+  private readState(): MapxStyleState {
     return {
       themeId: this.theme.id,
       language: this.language,
@@ -321,6 +328,7 @@ export class MapxStyle {
   }
 
   private emit(): void {
+    this.snapshot = null;
     const state = this.getState();
     for (const l of this.listeners) l(state);
   }

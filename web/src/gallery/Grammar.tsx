@@ -9,7 +9,7 @@ import { PanelHandle } from '@/components/panel-handle';
 import { type ViewBadge, type ViewKind, ViewActionBar, ViewItem, ViewSection } from '@/components/view-item';
 
 import { forced } from './force-state';
-import { Row, Section } from './parts';
+import { Row, Section, Specimen } from './parts';
 import { sid } from './sid';
 
 const BADGE_LABELS: Record<ViewBadge, string> = {
@@ -58,6 +58,7 @@ function TypographySection() {
             المناطق المحمية
           </span>
           <span lang="bn">সংরক্ষিত এলাকা</span>
+          <span lang="hy">Պահպանվող տարածքներ</span>
         </p>
       </Row>
     </Section>
@@ -95,7 +96,8 @@ function MapControlSection() {
 function PanelHandleSection() {
   return (
     <Section name="Panel handle">
-      <Row label="40 × 40, radius 10: shows or hides one floating panel (board 05)">
+      <Row label="40 × 40, radius 10: shows or hides one floating panel (board 05); static previews, the live handles are in the shell">
+        <Specimen>
         <PanelHandle label="Main panel (closed)" icon={panelIcons.handle} expanded={false} controls="gallery-top" {...sid('panel-handle/closed')} />
         <PanelHandle label="Main panel (open)" icon={panelIcons.handle} expanded controls="gallery-top" {...sid('panel-handle/open')} />
         <PanelHandle label="Controls panel" icon={panelIcons.handle} expanded controls="gallery-top" {...forced('hover')} {...sid('panel-handle/hover')} />
@@ -108,6 +110,7 @@ function PanelHandleSection() {
           {...sid('panel-handle/focus')}
         />
         <PanelHandle label="Notifications" icon={panelIcons.notifications} expanded={false} controls="gallery-top" count={4} {...sid('panel-handle/count')} />
+        </Specimen>
       </Row>
     </Section>
   );

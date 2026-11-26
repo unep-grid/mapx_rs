@@ -31,8 +31,7 @@
 
 /*
  * Theme-independent MapX values (legacy app/src/css/mx_variables.css, the
- * design reference): view type colours (ring toggles), message colours,
- * the card shadow.
+ * design reference): view type colours (ring toggles), message colours.
  */
 :root {
   --mx_ui_view_vt: hsl(118, 100%, 45%);
@@ -49,7 +48,6 @@
   --mx_ui_message_warning: #f1d742;
   --mx_ui_message_danger: #f17642;
   --mx_ui_message_danger_text: #333333;
-  --mx_ui_box_shadow: 0 0 14px 0 var(--mx_ui_shadow);
 }
 
 /*
@@ -128,9 +126,10 @@
   --radius-lg: 10px;
   --radius-xl: 14px;
 
+  /* Inline, not via a :root composite: a themed region resolves its own --mx_ui_shadow. */
   --shadow-xs: 0 0 4px 0 var(--mx_ui_shadow);
-  --shadow-sm: var(--mx_ui_box_shadow);
-  --shadow-md: var(--mx_ui_box_shadow);
+  --shadow-sm: 0 0 14px 0 var(--mx_ui_shadow);
+  --shadow-md: 0 0 14px 0 var(--mx_ui_shadow);
   --shadow-lg: 0 0 24px 0 var(--mx_ui_shadow);
 }
 

@@ -181,7 +181,7 @@ test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filte
           last = now;
           if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1 || times.length > 400) resolve(times.slice(1));
           else {
-            el.scrollTop += 120;
+            el.scrollTop += Math.ceil(el.scrollHeight / 300);
             requestAnimationFrame(step);
           }
         };
@@ -251,12 +251,11 @@ test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filte
 test('narrow: the views sheet works with the keyboard and passes axe', async ({ page }) => {
   await page.setViewportSize(NARROW);
   const errors = await open(page);
-  const toggle = page.getByRole('button', { name: "Project's views" });
+  const toggle = page.getByRole('button', { name: 'Main panel' });
   await toggle.focus();
   await page.keyboard.press('Enter');
   await expect(tree(page)).toBeVisible();
-  await page.keyboard.press('Tab'); // close button
-  await page.keyboard.press('Tab');
+  await tabToSearch(page);
   await expect(searchBox(page)).toBeFocused();
   await page.keyboard.type('rivers');
   await page.keyboard.press('ArrowDown');

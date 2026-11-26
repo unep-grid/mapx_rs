@@ -11,7 +11,7 @@ import type * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { switchClass, switchThumbClass } from '@/components/ui/switch';
+import { type ViewBadge, ViewItem } from '@/components/view-item';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
@@ -20,12 +20,17 @@ import { cn } from '@/lib/utils';
 import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, type Row, type ViewRow } from './model';
 import { useViews } from './store';
 
-/** Row height in CSS pixels: a 24 px target and more (WCAG 2.5.8). */
-const ROW = 40;
+/** Row heights in CSS pixels: a view card (50 px and a 10 px gap), a group header. */
+const VIEW_ROW = 60;
+const GROUP_ROW = 36;
+
+const NO_BADGE_LABELS: Record<ViewBadge, string> = { public: '', shared: '', metadata: '', issue: '', restricted: '', stats: '' };
+
+const filterButton =
+  'rounded-sm px-2 py-1 text-small text-foreground transition-colors hover:bg-accent aria-pressed:underline aria-pressed:underline-offset-4 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 const rowClass = cn(
-  'absolute inset-x-0 top-0 flex cursor-pointer items-center gap-2 rounded-md px-1 text-body select-none',
-  'hover:bg-accent hover:text-accent-foreground',
+  'absolute inset-x-0 top-0 flex cursor-pointer items-center gap-2 rounded-lg px-1 text-body select-none',
   // Inset outline: the scroll container would clip an offset one.
   'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
 );
@@ -45,6 +50,8 @@ export function ViewsPanel() {
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
   const [query, setQuery] = useState('');
+  /** "Filter activated views": only the views on the map. */
+  const [activeOnly, setActiveOnly] = useState(false);
   // Folded groups: the user's choice, and a separate one while searching
   // (every group with a match starts open), dropped when the query clears.
   const [collapsed, setCollapsed] = useState<Collapsed>(() => new Set());
@@ -60,7 +67,8 @@ export function ViewsPanel() {
 
   const searching = query.trim() !== '';
   const folded = searching ? searchCollapsed : collapsed;
-  const entries = useMemo(() => (views ? indexViews(views, language) : []), [views, language]);
+  const allEntries = useMemo(() => (views ? indexViews(views, language) : []), [views, language]);
+  const entries = useMemo(() => (activeOnly ? allEntries.filter((e) => on.has(e.view.id)) : allEntries), [allEntries, activeOnly, on]);
   const groups = useMemo(() => groupViews(entries, query, language), [entries, query, language]);
   const rows = useMemo(() => flattenRows(groups, folded), [groups, folded]);
   const shown = useMemo(() => groups.reduce((n, g) => n + g.entries.length, 0), [groups]);
@@ -73,7 +81,7 @@ export function ViewsPanel() {
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW,
+    estimateSize: (i) => (rows[i]?.kind === 'view' ? VIEW_ROW : GROUP_ROW),
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 6,
     // Also render the focused row, so focus survives scrolling it away, and
@@ -142,8 +150,8 @@ export function ViewsPanel() {
 
   /** Whether the title of view row `index` is cut by its width. */
   const clipped = (index: number): boolean => {
-    const title = rowElement(index)?.querySelector<HTMLElement>('[data-slot="views-title"]');
-    return title ? title.scrollWidth > title.clientWidth : false;
+    const title = rowElement(index)?.querySelector<HTMLElement>('[data-slot="view-title"]');
+    return title ? title.scrollWidth > title.clientWidth || title.scrollHeight > title.clientHeight : false;
   };
 
   const groupLabel = (id: string) => (id === OTHER ? t('app_views_other') : id);
@@ -209,16 +217,20 @@ export function ViewsPanel() {
             data-view-id={row.entry.view.id}
             data-group={row.group}
             data-slot="views-item"
-            className={cn(rowClass, 'ps-6')}
+            data-state={state}
+            className={cn(rowClass, 'py-[5px]')}
           >
-            <span data-slot="views-title" lang={row.entry.titleLang ?? undefined} dir="auto" className="min-w-0 flex-1 truncate">
-              {row.entry.title}
-            </span>{' '}
-            <Badge variant="outline">{t(row.entry.view.type)}</Badge>
-            {/* The row is the control (aria-checked); this only draws the state. */}
-            <span aria-hidden="true" data-slot="switch" data-state={state} className={switchClass}>
-              <span data-state={state} className={switchThumbClass} />
-            </span>
+            {/* The row is the control (aria-checked); the card only draws the state. */}
+            <ViewItem
+              kind={row.entry.view.type}
+              on={checked}
+              title={row.entry.title}
+              titleLang={row.entry.titleLang ?? undefined}
+              titleClassName="line-clamp-2"
+              badgeLabels={NO_BADGE_LABELS}
+              className="h-full justify-center"
+            />{' '}
+            <span className="sr-only">{t(row.entry.view.type)}</span>
           </div>
         </TooltipTrigger>
         <TooltipContent side="bottom" align="start">
@@ -266,7 +278,7 @@ export function ViewsPanel() {
     list = <p className="text-small text-muted-foreground">{t('search_results_empty')}</p>;
   } else {
     list = (
-      <div ref={scrollRef} data-slot="views-scroll" className="min-h-0 flex-1 overflow-auto">
+      <div ref={scrollRef} data-slot="views-scroll" className="min-h-0 flex-1 overflow-auto bg-surface-faded px-2 py-1">
         <div
           ref={treeRef}
           id={treeId}
@@ -285,8 +297,9 @@ export function ViewsPanel() {
   }
 
   return (
-    <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col gap-2">
+    <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col gap-1.5 pt-2">
       <Input
+        className="mx-2 w-auto"
         type="search"
         aria-label={t('app_views_search')}
         aria-controls={rows.length > 0 ? treeId : undefined}
@@ -300,8 +313,16 @@ export function ViewsPanel() {
           }
         }}
       />
+      <div className="grid grid-cols-2 items-center justify-items-center px-2">
+        <button type="button" aria-pressed={activeOnly} className={filterButton} onClick={() => setActiveOnly((a) => !a)}>
+          {t('btn_filter_checked')}
+        </button>
+        <button type="button" disabled className={filterButton} title={t('app_coming_soon')}>
+          {t('btn_filter_show_panel')} ({shown} / {views?.length ?? 0})
+        </button>
+      </div>
       {views !== null && (
-        <p aria-live="polite" className="text-meta text-muted-foreground">
+        <p aria-live="polite" className="sr-only">
           {t('app_views_count', { count: shown, total: views.length })}
         </p>
       )}

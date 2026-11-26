@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   auditLock,
   licenceAllowed,
+  POLICY,
   renderNotices,
   type Lockfile,
   type Policy,
@@ -148,4 +149,22 @@ test('auditLock compares the lockfile with the installed manifests', () => {
     'b@1.0.0 (production): not installed; run npm ci',
     'c@1.0.0 (dev): lockfile says MIT, installed package says SSPL-1.0',
   ]);
+});
+
+test('auditLock: a scoped licence is allowed only under its name prefix', () => {
+  const scopedPolicy = { prod: ['MIT'], devOnly: [], scoped: { 'OFL-1.1': ['@fontsource/'] } };
+  const fonts: Lockfile = {
+    packages: {
+      'node_modules/@fontsource/noto-sans': { version: '5.3.0', license: 'OFL-1.1' },
+      'node_modules/some-font-tool': { version: '1.0.0', license: 'OFL-1.1' },
+    },
+  };
+  const { problems, prod } = auditLock(fonts, scopedPolicy);
+  assert.deepEqual(problems, ['some-font-tool@1.0.0 (production): OFL-1.1']);
+  assert.deepEqual(prod.map((p) => p.name), ['@fontsource/noto-sans']);
+});
+
+test('POLICY admits the OFL only for @fontsource packages', () => {
+  assert.ok(!POLICY.prod.includes('OFL-1.1'));
+  assert.deepEqual(POLICY.scoped?.['OFL-1.1'], ['@fontsource/']);
 });

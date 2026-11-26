@@ -101,7 +101,7 @@ describe('view item', () => {
     expect(screen.getByText('Protected areas')).toBeInTheDocument();
     expect(screen.getByText('Public')).toHaveClass('sr-only');
     expect(screen.getByText('Metadata issue')).toHaveClass('sr-only');
-    expect(screen.getByRole('toolbar', { name: 'View actions' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'View actions' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Attribute table' })).toBeDisabled();
     expect(await axeViolations(container)).toEqual([]);
   });

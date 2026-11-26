@@ -145,7 +145,7 @@ export class ViewLayers {
     const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
     if (!this.map.getSource(source)) this.map.addSource(source, { type: 'geojson', data: feature });
     if (!this.map.getLayer(fill)) {
-      this.map.addLayer({ id: fill, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': 0.25 } }, before);
+      this.map.addLayer({ id: fill, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': 0.12 } }, before);
     }
     if (!this.map.getLayer(outline)) {
       this.map.addLayer({ id: outline, type: 'line', source, paint: { 'line-color': color, 'line-width': 2 } }, before);

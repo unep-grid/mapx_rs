@@ -87,9 +87,11 @@ export interface ViewItemProps extends Omit<React.ComponentProps<'div'>, 'title'
   titleLang?: string;
   /** Open content (legend, description, action bar); the item is closed without it. */
   children?: React.ReactNode;
+  /** Extra classes for the title (a list may clamp it). */
+  titleClassName?: string;
 }
 
-export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang, children, className, ...props }: ViewItemProps) {
+export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang, titleClassName, children, className, ...props }: ViewItemProps) {
   return (
     <div
       data-slot="view-item"
@@ -99,7 +101,7 @@ export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang,
     >
       <div className="flex min-h-[50px] items-center gap-3 px-2.5">
         <RingToggle kind={kind} on={on} />
-        <span lang={titleLang} className="min-w-0 flex-1 truncate text-body">
+        <span data-slot="view-title" lang={titleLang} dir="auto" className={cn('min-w-0 flex-1 text-body break-words', titleClassName)}>
           {title}
         </span>
         <ViewBadges badges={badges} labels={badgeLabels} />
@@ -130,7 +132,7 @@ export interface ViewAction {
 /** The action bar at the foot of an open view item (board 03). */
 export function ViewActionBar({ label, actions }: { label: string; actions: readonly ViewAction[] }) {
   return (
-    <div role="toolbar" aria-label={label} className="flex flex-wrap items-center justify-center gap-1 border-t border-input pt-2">
+    <div role="group" aria-label={label} className="flex flex-wrap items-center justify-center gap-1 border-t border-input pt-2">
       {actions.map(({ id, label: name, icon: Icon, onSelect, disabled }) => (
         <button
           key={id}

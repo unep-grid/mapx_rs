@@ -33,6 +33,8 @@ export interface Policy {
   prod: string[];
   /** Licences allowed only for build and test tools that never ship. */
   devOnly: string[];
+  /** Licences allowed only for packages whose name starts with one of the prefixes. */
+  scoped?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface Package {
@@ -56,9 +58,6 @@ export const POLICY: Policy = {
     'BSD-3-Clause',
     'Apache-2.0',
     'MPL-2.0',
-    // Fonts only (@fontsource/noto-sans*, self-hosted UI fonts): the OFL allows
-    // bundling with any software; the fonts stay separate works (docs/licensing.md).
-    'OFL-1.1',
     'BlueOak-1.0.0',
     'CC0-1.0',
     'Unlicense',
@@ -66,6 +65,9 @@ export const POLICY: Policy = {
   ],
   // caniuse-lite: browser support data read by build tools, not bundled.
   devOnly: ['CC-BY-4.0'],
+  // Fonts only: the self-hosted UI fonts (@fontsource/*). The OFL allows
+  // bundling fonts with any software; they stay separate works (docs/licensing.md).
+  scoped: { 'OFL-1.1': ['@fontsource/'] },
 };
 
 /** One SPDX licence id, optionally with an exception: `Apache-2.0 WITH LLVM-exception`. */
@@ -130,7 +132,10 @@ export function auditLock(
     const isDev = entry.dev === true;
     const label = `${name}@${version} (${isDev ? 'dev' : 'production'})`;
     const allow = isDev ? [...policy.prod, ...policy.devOnly] : policy.prod;
-    if (!licenceAllowed(entry.license, allow)) {
+    const scopedOk = Object.entries(policy.scoped ?? {}).some(
+      ([licence, prefixes]) => entry.license === licence && prefixes.some((p) => name.startsWith(p)),
+    );
+    if (!scopedOk && !licenceAllowed(entry.license, allow)) {
       problems.push(`${label}: ${entry.license || 'no licence'}`);
       continue;
     }

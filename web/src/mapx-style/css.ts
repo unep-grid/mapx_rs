@@ -33,7 +33,7 @@ const FONT_FALLBACK = 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, s
 
 /** Noto Sans covers Latin, Cyrillic and Greek; its sister families the other UN scripts and Bengali (as upstream). */
 const SCRIPT_FAMILIES: Readonly<Record<string, readonly string[]>> = {
-  'Noto Sans': ['Noto Sans', 'Noto Sans Arabic', 'Noto Sans Bengali', 'Noto Sans SC'],
+  'Noto Sans': ['Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC'],
 };
 
 export function entryColor(entry: ColorEntry): string {

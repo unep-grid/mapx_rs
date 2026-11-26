@@ -13,7 +13,7 @@ test.skip(
   'needs the e2e dev server (map hook, asset stand-in); unset MAPX_E2E_BASE_URL',
 );
 
-const VIEWPORTS = { narrow: { width: 400, height: 800 }, desktop: { width: 1440, height: 900 } } as const;
+const VIEWPORTS = { narrow: { width: 400, height: 800 }, desktop: { width: 1600, height: 1000 } } as const;
 
 /** Opens the shell and waits until the map style is in (layers queryable). */
 async function openShell(page: Page, path = '/'): Promise<string[]> {
@@ -60,44 +60,77 @@ async function targetsAtLeast24(page: Page): Promise<void> {
   expect(small, 'targets under 24 px').toEqual([]);
 }
 
-async function setDark(page: Page, narrow: boolean): Promise<void> {
-  if (narrow) await page.getByRole('button', { name: 'Settings' }).click();
+async function setDark(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Toggle dark theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  if (narrow) await page.keyboard.press('Escape');
 }
 
-for (const [size, viewport] of Object.entries(VIEWPORTS)) {
-  const narrow = size === 'narrow';
+const box = async (page: Page, selector: string) => {
+  const b = await page.locator(selector).first().boundingBox();
+  if (!b) throw new Error(`no box for ${selector}`);
+  return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
+};
 
-  test(`${size}: the map fills the page, nothing overflows, axe passes in both themes`, async ({ page }, testInfo) => {
-    await page.setViewportSize(viewport);
-    const errors = await openShell(page);
-    await mapCanvasVisible(page);
-    await noHorizontalOverflow(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'MapX' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Controls panel' })).toBeVisible();
-    await targetsAtLeast24(page);
-    await axe(page, `${size} light`);
-    await testInfo.attach(`shell-${size}-light.png`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+test('desktop: the regions and metrics of board 05', async ({ page }, testInfo) => {
+  await page.setViewportSize(VIEWPORTS.desktop);
+  const errors = await openShell(page);
+  await mapCanvasVisible(page);
+  await noHorizontalOverflow(page);
+  const vp = VIEWPORTS.desktop;
+  // 1 · side panel: 470 px card at the 15 px corner inset, its 40 px handle on the corner.
+  const panel = await box(page, '[data-slot="main-panel"]');
+  expect({ x: panel.x, y: panel.y, w: panel.w }, 'side panel').toEqual({ x: 15, y: 15, w: 470 });
+  const handle = await box(page, 'button[aria-label="Main panel"]');
+  expect(handle, 'panel handle').toEqual({ x: 15, y: 15, w: 40, h: 40 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: "Project's views" })).toHaveAttribute('aria-selected', 'true');
+  // 2 · map controls: handle at the top right corner, then a 2-column group of 40 px circles.
+  const controlsHandle = await box(page, 'button[aria-label="Controls panel"]');
+  expect({ right: vp.width - (controlsHandle.x + controlsHandle.w), top: controlsHandle.y }, 'controls handle').toEqual({ right: 15, top: 15 });
+  const circles = page.getByRole('group', { name: 'Map controls' }).locator('[data-slot="map-control"]');
+  const xs = new Set<number>();
+  for (const c of await circles.all()) {
+    const b = await c.boundingBox();
+    expect(b && Math.round(b.width) === 40 && Math.round(b.height) === 40, 'control is a 40 px circle').toBe(true);
+    if (b) xs.add(Math.round(b.x));
+  }
+  expect(xs.size, 'two columns').toBe(2);
+  // 4 · bell at the bottom left; 6 · attribution at the bottom right.
+  const bell = await box(page, 'button[aria-label="Notifications"]');
+  expect({ x: bell.x, bottom: vp.height - (bell.y + bell.h) }, 'bell').toEqual({ x: 15, bottom: 15 });
+  const attribution = await box(page, '[data-slot="map-attribution"]');
+  expect(attribution.x + attribution.w, 'attribution at the right edge').toBe(vp.width);
+  await targetsAtLeast24(page);
+  await axe(page, 'desktop light');
+  await testInfo.attach('shell-desktop-light.png', { body: await page.screenshot(), contentType: 'image/png' });
+  await setDark(page);
+  await axe(page, 'desktop dark');
+  await testInfo.attach('shell-desktop-dark.png', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors, 'console errors').toEqual([]);
+});
 
-    if (narrow) {
-      await page.getByRole('button', { name: "Project's views" }).click();
-      await expect(page.getByRole('region', { name: "Project's views" })).toBeVisible();
-      await noHorizontalOverflow(page);
-      await targetsAtLeast24(page);
-      await axe(page, `${size} light, views sheet open`);
-      await testInfo.attach(`shell-${size}-views-sheet.png`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-      await page.keyboard.press('Escape');
-    }
-
-    await setDark(page, narrow);
-    await axe(page, `${size} dark`);
-    await testInfo.attach(`shell-${size}-dark.png`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    await noHorizontalOverflow(page);
-    expect(errors, 'console errors').toEqual([]);
-  });
-}
+test('narrow: the map first, the side panel as a full sheet from its handle', async ({ page }, testInfo) => {
+  await page.setViewportSize(VIEWPORTS.narrow);
+  const errors = await openShell(page);
+  await mapCanvasVisible(page);
+  await expect(page.locator('[data-slot="main-panel"]')).toHaveCount(0);
+  await noHorizontalOverflow(page);
+  await axe(page, 'narrow, panel closed');
+  await testInfo.attach('shell-narrow-map.png', { body: await page.screenshot(), contentType: 'image/png' });
+  const handle = page.getByRole('button', { name: 'Main panel' });
+  await handle.click();
+  await expect(handle).toHaveAttribute('aria-expanded', 'true');
+  const sheet = await box(page, '[data-slot="main-panel"]');
+  expect({ x: sheet.x, w: sheet.w }, 'full-width sheet').toEqual({ x: 0, w: VIEWPORTS.narrow.width });
+  await expect(page.getByRole('separator')).toHaveCount(0);
+  await noHorizontalOverflow(page);
+  await targetsAtLeast24(page);
+  await axe(page, 'narrow, sheet open');
+  await testInfo.attach('shell-narrow-sheet.png', { body: await page.screenshot(), contentType: 'image/png' });
+  await handle.click();
+  await expect(page.locator('[data-slot="main-panel"]')).toHaveCount(0);
+  expect(errors, 'console errors').toEqual([]);
+});
 
 test('the map position goes into the URL hash and is restored on reload', async ({ page }) => {
   await page.setViewportSize(VIEWPORTS.desktop);
@@ -108,7 +141,6 @@ test('the map position goes into the URL hash and is restored on reload', async 
       return map ? { zoom: map.getZoom(), lat: map.getCenter().lat, lng: map.getCenter().lng } : null;
     });
   expect(await center()).toEqual({ zoom: 5, lat: 10, lng: 20 });
-
   await page.evaluate(() => window.__mapx_map?.jumpTo({ center: [6.1432, 46.2044], zoom: 9 }));
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#map=9/46.204/6.143');
   await page.reload();
@@ -117,98 +149,34 @@ test('the map position goes into the URL hash and is restored on reload', async 
   expect(restored?.zoom).toBe(9);
   expect(restored?.lat).toBeCloseTo(46.204, 3);
   expect(restored?.lng).toBeCloseTo(6.143, 3);
-
-  // An invalid hash falls back to the default view, without errors.
   await page.goto('about:blank');
   await page.goto('/#map=99/x/1');
   await waitForMap(page);
   expect((await center())?.zoom).toBe(2);
 });
 
-test('desktop: side panels resize and collapse with the keyboard, and keep their layout after a reload', async ({ page }) => {
+test('desktop: the side panel resizes by keyboard and by clicks, hides by its handle, and keeps all after a reload', async ({ page }) => {
   await page.setViewportSize(VIEWPORTS.desktop);
   await openShell(page);
-  const views = page.getByRole('region', { name: "Project's views" });
-  const splitter = page.getByRole('separator', { name: "Resize Project's views" });
-  const start = Number(await splitter.getAttribute('aria-valuenow'));
-  const width0 = (await views.boundingBox())?.width ?? 0;
+  const splitter = page.getByRole('separator', { name: /Resize/ });
   await splitter.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await expect(splitter).toHaveAttribute('aria-valuenow', String(start + 32));
-  expect((await views.boundingBox())?.width).toBeCloseTo(width0 + 32, 0);
-
-  // Pointer drag on the right panel's splitter: moving left grows it.
-  const right = page.getByRole('separator', { name: 'Resize Toolbox' });
-  const rightStart = Number(await right.getAttribute('aria-valuenow'));
-  const box = await right.boundingBox();
-  if (!box) throw new Error('no splitter box');
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, { steps: 4 });
-  await page.mouse.up();
-  await expect(right).toHaveAttribute('aria-valuenow', String(rightStart + 40));
-
-  const toggle = page.getByRole('button', { name: 'Toolbox', exact: true });
-  await toggle.focus();
-  await page.keyboard.press('Enter');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(right).toBeHidden();
-
+  await expect(splitter).toHaveAttribute('aria-valuenow', '502');
+  // Single-pointer alternative (WCAG 2.5.7), in the Toolbox.
+  await page.getByRole('tab', { name: 'Toolbox' }).click();
+  await page.getByRole('button', { name: /narrower/ }).click();
+  await expect(splitter).toHaveAttribute('aria-valuenow', '438');
+  expect((await box(page, '[data-slot="main-panel"]')).w).toBe(438);
+  await page.getByRole('button', { name: 'Controls panel' }).click();
+  await expect(page.getByRole('group', { name: 'Map controls' })).toHaveCount(0);
   await page.reload();
   await waitForMap(page);
-  await expect(page.getByRole('separator', { name: "Resize Project's views" })).toHaveAttribute('aria-valuenow', String(start + 32));
-  await expect(page.getByRole('button', { name: 'Toolbox', exact: true })).toHaveAttribute('aria-expanded', 'false');
-  await noHorizontalOverflow(page);
-});
-
-test('narrow: side panels open as sheets one at a time from the menu bar', async ({ page }) => {
-  await page.setViewportSize(VIEWPORTS.narrow);
-  await openShell(page);
-  const viewsToggle = page.getByRole('button', { name: "Project's views" });
-  const toolsToggle = page.getByRole('button', { name: 'Toolbox' });
-  await expect(page.getByRole('region', { name: "Project's views" })).toBeHidden();
-
-  await viewsToggle.click();
-  const views = page.getByRole('region', { name: "Project's views" });
-  await expect(views).toBeVisible();
-  const box = await views.boundingBox();
-  expect(box && box.x >= 0 && box.x + box.width <= VIEWPORTS.narrow.width, 'sheet within the viewport').toBe(true);
-
-  await toolsToggle.click();
-  await expect(views).toBeHidden();
-  await expect(page.getByRole('region', { name: 'Toolbox' })).toBeVisible();
-  await expect(toolsToggle).toHaveAttribute('aria-expanded', 'true');
-
-  await page.getByRole('region', { name: 'Toolbox' }).getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('region', { name: 'Toolbox' })).toBeHidden();
-
-  // Keyboard only: Enter on the toggle opens the sheet and moves focus into
-  // it, Escape closes it and returns focus to the toggle.
-  await toolsToggle.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('region', { name: 'Toolbox' })).toBeVisible();
-  await expect(page.locator('[data-slot="side-sheet"]:visible')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('region', { name: 'Toolbox' })).toBeHidden();
-  await expect(toolsToggle).toBeFocused();
-  await expect(toolsToggle).toHaveAttribute('aria-expanded', 'false');
-
-  // The map controls stay reachable and work.
-  const zoom = await page.evaluate(() => window.__mapx_map?.getZoom());
-  await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect.poll(() => page.evaluate(() => window.__mapx_map?.getZoom())).toBeGreaterThan(zoom ?? 0);
-  await noHorizontalOverflow(page);
-});
-
-test('desktop: panels resize by clicks alone (no dragging)', async ({ page }) => {
-  await page.setViewportSize(VIEWPORTS.desktop);
-  await openShell(page);
-  const splitter = page.getByRole('separator', { name: "Resize Project's views" });
-  const start = Number(await splitter.getAttribute('aria-valuenow'));
-  await page.getByRole('button', { name: "Make Project's views wider" }).click();
-  await expect(splitter).toHaveAttribute('aria-valuenow', String(start + 64));
-  await page.getByRole('button', { name: "Make Project's views narrower" }).click();
-  await page.getByRole('button', { name: "Make Project's views narrower" }).click();
-  await expect(splitter).toHaveAttribute('aria-valuenow', String(start - 64));
+  expect((await box(page, '[data-slot="main-panel"]')).w, 'width kept').toBe(438);
+  await expect(page.getByRole('group', { name: 'Map controls' }), 'controls stay hidden').toHaveCount(0);
+  await page.getByRole('button', { name: 'Main panel' }).click();
+  await expect(page.locator('[data-slot="main-panel"]')).toHaveCount(0);
+  await page.reload();
+  await waitForMap(page);
+  await expect(page.locator('[data-slot="main-panel"]'), 'panel stays hidden').toHaveCount(0);
 });

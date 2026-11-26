@@ -383,3 +383,16 @@ describe('MapxStyle', () => {
     expect(isExpectedDemMiss({ error: { message: 'Not Found (404): https://tiles.mapterhorn.com/3/4/2.webp' } })).toBe(true);
   });
 });
+
+describe('MapxStyle state snapshot', () => {
+  it('returns the same object until an option changes', () => {
+    const s = new MapxStyle({ base: BASE, mask: false });
+    const a = s.getState();
+    expect(s.getState()).toBe(a);
+    s.setGlobe(true);
+    const b = s.getState();
+    expect(b).not.toBe(a);
+    expect(b.globe).toBe(true);
+    expect(s.getState()).toBe(b);
+  });
+});

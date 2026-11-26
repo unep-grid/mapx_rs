@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+// The shell of board 05: side panel with handle, tabs, login and language;
+// map controls with handle; notifications; layout persistence; narrow sheet.
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect } from 'react';
 
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -10,13 +12,44 @@ import { DEFAULT_LAYOUT, LAYOUT_KEY } from './layout';
 import { Shell } from './Shell';
 
 // getStyle: undefined, the style never loads here, so view layers wait (views/map-layers.ts).
-const fakeMap = vi.hoisted(() => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), resetNorthPitch: vi.fn(), getStyle: vi.fn(), once: vi.fn(), off: vi.fn() }));
+const fake = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  let state = { themeId: 'color_light', language: 'en', boundary: 'un', satellite: false, hillshade: true, terrain: false, globe: false, mask: true };
+  const style = {
+    getState: () => state,
+    subscribe: (fn: () => void) => {
+      listeners.add(fn);
+      return () => void listeners.delete(fn);
+    },
+    setGlobe: vi.fn((on: boolean) => {
+      state = { ...state, globe: on };
+      for (const l of listeners) l();
+    }),
+    setSatellite: vi.fn(),
+    setTerrain: vi.fn(),
+  };
+  const map = {
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
+    resetNorthPitch: vi.fn(),
+    easeTo: vi.fn(),
+    getBearing: () => 10,
+    getStyle: vi.fn(),
+    getLayer: vi.fn(),
+    queryRenderedFeatures: vi.fn(() => []),
+    on: vi.fn(),
+    once: vi.fn(),
+    off: vi.fn(),
+  };
+  return { map, style, mounts: { count: 0 }, reset: () => (state = { ...state, globe: false }) };
+});
 
 vi.mock('@/map/MapView', () => ({
-  default: function FakeMapView({ onMap }: { onMap: (m: unknown) => void }) {
+  default: function FakeMapView({ onMap }: { onMap: (m: unknown, s: unknown) => void }) {
     useEffect(() => {
-      onMap(fakeMap);
-      return () => onMap(null);
+      fake.mounts.count += 1;
+      onMap(fake.map, fake.style);
+      return () => onMap(null, null);
     }, [onMap]);
     return <div data-slot="map" />;
   },
@@ -40,162 +73,141 @@ const renderShell = async () => {
     </ThemeProvider>,
   );
   // The lazy map chunk resolves.
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled());
+  await waitFor(() => expect(document.querySelector('[data-slot="map"]')).not.toBeNull());
   return view;
 };
 
 const stored = () => JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null');
+const panel = () => screen.queryByRole('region', { name: 'Home' });
 
 beforeEach(() => {
   localStorage.clear();
   setNarrow(false);
   vi.clearAllMocks();
+  fake.reset();
 });
 
 describe('Shell on wide screens', () => {
-  it('shows the menu bar, both side panels, the toolbox and the map', async () => {
+  it('shows the side panel (project, login, language, three tabs) and the map controls', async () => {
     await renderShell();
-    expect(document.querySelector('[data-slot="menu-bar"]')).toContainElement(screen.getByRole('heading', { level: 1, name: 'MapX' }));
-    expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: "Project's views" })).toBeVisible();
-    // The views list (views/ViewsPanel.tsx) fills the left panel.
-    expect(await within(screen.getByRole('region', { name: "Project's views" })).findByRole('tree', { name: "Project's views" })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Toolbox' })).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Controls panel' })).toBeInTheDocument();
-    expect(screen.getByRole('main')).toContainElement(document.querySelector('[data-slot="map"]') as HTMLElement);
-    // Sheet toggles are for narrow screens only.
-    expect(document.querySelector('button[aria-expanded][aria-controls="mx-panel-views"]')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    const side = panel();
+    expect(side).toBeInTheDocument();
+    expect(within(side as HTMLElement).getByRole('heading', { level: 1, name: 'Home' })).toHaveClass('uppercase');
+    expect(within(side as HTMLElement).getByRole('button', { name: 'Login' })).toBeInTheDocument();
+    expect(within(side as HTMLElement).getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
+    const tabs = within(side as HTMLElement).getAllByRole('tab').map((t) => t.textContent);
+    expect(tabs).toEqual(["Project's views", 'Toolbox', 'Catalog']);
+    const controls = screen.getByRole('group', { name: 'Map controls' });
+    for (const name of ['Zoom in', 'Zoom out', 'Toggle dark theme', 'Toggle water theme', 'Use globe mode', 'About']) {
+      expect(within(controls).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('searchbox', { name: 'Search views by title' })).toHaveAttribute('placeholder', 'Filter views within current project...');
   });
 
-  it('drives the map from the toolbox', async () => {
+  it('drives the map and its style from the controls', async () => {
     await renderShell();
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset the tilt and orientation of the map' }));
-    expect(fakeMap.zoomIn).toHaveBeenCalledOnce();
-    expect(fakeMap.zoomOut).toHaveBeenCalledOnce();
-    expect(fakeMap.resetNorthPitch).toHaveBeenCalledOnce();
+    expect(fake.map.zoomIn).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate the map to the right' }));
+    expect(fake.map.easeTo).toHaveBeenCalledWith({ bearing: 40 });
+    const globe = screen.getByRole('button', { name: 'Use globe mode' });
+    expect(globe).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(globe);
+    expect(fake.style.setGlobe).toHaveBeenCalledWith(true);
+    expect(globe).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('resizes a panel with its splitter and persists the size', async () => {
-    await renderShell();
-    const sep = screen.getByRole('separator', { name: "Resize Project's views" });
-    expect(sep).toHaveAttribute('aria-controls', 'mx-panel-views');
-    fireEvent.keyDown(sep, { key: 'ArrowRight' });
-    expect(sep).toHaveAttribute('aria-valuenow', String(DEFAULT_LAYOUT.left.size + 16));
-    expect(screen.getByRole('region', { name: "Project's views" })).toHaveStyle({ width: `${DEFAULT_LAYOUT.left.size + 16}px` });
-    expect(stored()).toMatchObject({ version: 1, left: { size: DEFAULT_LAYOUT.left.size + 16, collapsed: false } });
-    // The right splitter grows its panel towards the map (to the left).
-    const right = screen.getByRole('separator', { name: 'Resize Toolbox' });
-    fireEvent.keyDown(right, { key: 'ArrowLeft' });
-    expect(stored().right.size).toBe(DEFAULT_LAYOUT.right.size + 16);
-  });
-
-  it('resizes a panel by clicks alone, without dragging', async () => {
-    await renderShell();
-    fireEvent.click(screen.getByRole('button', { name: "Make Project's views narrower" }));
-    expect(stored().left.size).toBe(DEFAULT_LAYOUT.left.size - 64);
-    // jsdom is 1024 px wide: at most 36 % = 368 px.
-    fireEvent.click(screen.getByRole('button', { name: "Make Project's views wider" }));
-    fireEvent.click(screen.getByRole('button', { name: "Make Project's views wider" }));
-    expect(stored().left.size).toBe(368);
-    expect(screen.getByRole('button', { name: "Make Project's views wider" })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Make Toolbox narrower' }));
-    expect(stored().right.size).toBe(DEFAULT_LAYOUT.right.size - 64);
-    expect(screen.getByRole('separator', { name: 'Resize Toolbox' })).toHaveAttribute(
-      'aria-valuenow',
-      String(DEFAULT_LAYOUT.right.size - 64),
+  it('hides and shows each panel with its handle, and persists it', async () => {
+    const { unmount } = await renderShell();
+    const main = screen.getByRole('button', { name: 'Main panel' });
+    expect(main).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(main);
+    expect(panel()).toBeNull();
+    expect(main).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Controls panel' }));
+    expect(screen.queryByRole('group', { name: 'Map controls' })).toBeNull();
+    expect(stored()).toMatchObject({ version: 2, panel: { open: false }, controls: { open: false } });
+    unmount();
+    render(
+      <ThemeProvider>
+        <TooltipProvider>
+          <Shell />
+        </TooltipProvider>
+      </ThemeProvider>,
     );
+    expect(panel()).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Map controls' })).toBeNull();
   });
 
-  it('collapses a panel from its title, hides its splitter and restores both after a reload', async () => {
-    const first = await renderShell();
-    fireEvent.click(screen.getByRole('button', { name: 'Toolbox' }));
-    expect(screen.getByRole('button', { name: 'Toolbox' })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('separator', { name: 'Resize Toolbox' })).toBeNull();
-    expect(stored().right.collapsed).toBe(true);
-    fireEvent.keyDown(screen.getByRole('separator', { name: "Resize Project's views" }), { key: 'End' });
-    first.unmount();
-
+  it('resizes the side panel with its splitter, persists it, and resets it from the toolbox', async () => {
     await renderShell();
-    expect(screen.getByRole('button', { name: 'Toolbox' })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByRole('separator', { name: "Resize Project's views" })).toHaveAttribute(
-      'aria-valuenow',
-      String(stored().left.size),
-    );
+    const splitter = screen.getByRole('separator', { name: /Resize/ });
+    expect(splitter).toHaveAttribute('aria-valuenow', String(DEFAULT_LAYOUT.panel.width));
+    fireEvent.keyDown(splitter, { key: 'ArrowRight' });
+    await waitFor(() => expect(stored().panel.width).toBeGreaterThan(DEFAULT_LAYOUT.panel.width));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Toolbox' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset default panel sizes' }));
+    await waitFor(() => expect(stored().panel.width).toBe(DEFAULT_LAYOUT.panel.width));
+  });
+
+  it('offers the theme choice, system included, in the toolbox', async () => {
+    await renderShell();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Toolbox' }));
+    const select = await screen.findByRole('combobox', { name: 'Theme' });
+    fireEvent.change(select, { target: { value: 'water_dark' } });
+    expect(document.documentElement.dataset.mxTheme).toBe('water_dark');
+    fireEvent.change(select, { target: { value: 'system' } });
+    expect(document.documentElement.dataset.mxTheme).toBe('color_light');
+  });
+
+  it('opens the notification panel from the bell', async () => {
+    await renderShell();
+    const bell = screen.getByRole('button', { name: 'Notifications' });
+    fireEvent.click(bell);
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent('No notifications');
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('has no axe violations', async () => {
-    await renderShell();
-    expect(await axeViolations()).toEqual([]);
+    const { container } = await renderShell();
+    expect(await axeViolations(container)).toEqual([]);
   });
 });
 
 describe('Shell on narrow screens', () => {
-  beforeEach(() => setNarrow(true));
-
-  it('opens the side panels as sheets, one at a time, from the menu bar', async () => {
+  it('starts with the panel closed and opens it as a full sheet', async () => {
+    setNarrow(true);
     await renderShell();
-    const views = screen.getByRole('button', { name: "Project's views" });
-    const tools = screen.getByRole('button', { name: 'Toolbox' });
-    expect(views).toHaveAttribute('aria-expanded', 'false');
-    expect(views).toHaveAttribute('aria-controls', 'mx-panel-views');
-    expect(screen.queryByRole('region', { name: "Project's views" })).toBeNull();
+    expect(panel()).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Map controls' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Controls panel' }));
+    expect(screen.getByRole('group', { name: 'Map controls' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Main panel' }));
+    expect(panel()).toBeInTheDocument();
     expect(screen.queryByRole('separator')).toBeNull();
-
-    fireEvent.click(views);
-    expect(views).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('region', { name: "Project's views" })).toBeVisible();
-
-    fireEvent.click(tools);
-    expect(views).toHaveAttribute('aria-expanded', 'false');
-    expect(tools).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.queryByRole('region', { name: "Project's views" })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Toolbox' })).toBeVisible();
   });
+});
 
-  it('closes a sheet with its close button or Escape, focus back on its toggle', async () => {
+describe('Shell and the map', () => {
+  it('creates the map once: shell state changes never re-create it', async () => {
+    fake.mounts.count = 0;
     await renderShell();
-    const views = screen.getByRole('button', { name: "Project's views" });
-    fireEvent.click(views);
-    const sheet = screen.getByRole('region', { name: "Project's views" });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
-    expect(views).toHaveAttribute('aria-expanded', 'false');
-    expect(views).toHaveFocus();
-
-    fireEvent.click(views);
-    fireEvent.keyDown(within(screen.getByRole('region', { name: "Project's views" })).getByRole('button', { name: 'Close' }), {
-      key: 'Escape',
-    });
-    expect(views).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Controls panel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Controls panel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Main panel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(fake.mounts.count).toBe(1);
   });
+});
 
-  it('moves focus into an opened sheet; Escape closes it and returns focus to the toggle', async () => {
+describe('Shell sheet and Escape', () => {
+  it('closes the narrow sheet with Escape and returns focus to its handle', async () => {
+    setNarrow(true);
     await renderShell();
-    const tools = screen.getByRole('button', { name: 'Toolbox' });
-    tools.focus();
-    fireEvent.click(tools);
-    const sheet = screen.getByRole('region', { name: 'Toolbox' });
-    await waitFor(() => expect(sheet.parentElement).toHaveFocus());
-    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
-    expect(tools).toHaveAttribute('aria-expanded', 'false');
-    expect(tools).toHaveFocus();
-  });
-
-  it('moves theme and language into a settings popover', async () => {
-    await renderShell();
-    expect(screen.queryByRole('group', { name: 'Colour theme' })).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    });
-    expect(await screen.findByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
-  });
-
-  it('has no axe violations with a sheet open', async () => {
-    await renderShell();
-    fireEvent.click(screen.getByRole('button', { name: 'Toolbox' }));
-    expect(await axeViolations()).toEqual([]);
+    const handle = screen.getByRole('button', { name: 'Main panel' });
+    fireEvent.click(handle);
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Toolbox' }), { key: 'Escape' });
+    expect(panel()).toBeNull();
+    expect(handle).toHaveFocus();
   });
 });

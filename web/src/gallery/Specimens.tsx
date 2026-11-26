@@ -482,6 +482,13 @@ function DialogSection() {
             </DialogHeader>
             <DialogBody>
               <Input aria-label="Link" readOnly defaultValue="https://app.mapx.org/view/abc" />
+              <ul className="flex list-disc flex-col gap-1 ps-5">
+                <li>The link opens MapX at this view, in its project.</li>
+                <li>People without access to the project see the view only if it is public.</li>
+                <li>The map position and the active views are kept in the link.</li>
+                <li>Links stay valid when the view is edited; deleted views open the project.</li>
+                <li>Share links of story maps open the story at its first step.</li>
+              </ul>
             </DialogBody>
             <DialogFooter>
               <DialogClose asChild>

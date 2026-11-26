@@ -8,6 +8,7 @@ import { I18nProvider } from './i18n/I18nProvider';
 // browser downloads only the scripts a page shows.
 import '@fontsource/noto-sans/400.css';
 import '@fontsource/noto-sans-arabic/400.css';
+import '@fontsource/noto-sans-armenian/400.css';
 import '@fontsource/noto-sans-bengali/400.css';
 import '@fontsource/noto-sans-sc/400.css';
 import './index.css';
