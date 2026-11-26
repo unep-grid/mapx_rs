@@ -1,5 +1,6 @@
 {
   "brand": "MapX",
+  "btn_close": "Закрывать",
   "btn_language": "Язык",
   "mx_theme_manager_dark": "Темный"
 }

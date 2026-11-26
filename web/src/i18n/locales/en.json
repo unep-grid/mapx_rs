@@ -1,9 +1,11 @@
 {
   "app_get_started": "Get started",
+  "app_notifications": "Notifications ({hotkey})",
   "app_theme": "Colour theme",
   "app_theme_light": "Light",
   "app_theme_system": "System",
   "brand": "MapX",
+  "btn_close": "Close",
   "btn_language": "Language",
   "mx_theme_manager_dark": "Dark"
 }
