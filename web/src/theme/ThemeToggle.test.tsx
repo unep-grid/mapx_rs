@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 
+import { I18nContext } from '@/i18n/context';
 import { focusRing } from '@/lib/focus';
 
 import { createThemeController, STORAGE_KEY } from './controller';
@@ -110,5 +111,28 @@ describe('server rendering', () => {
       </ThemeProvider>,
     );
     expect(markup).toContain('light #b9cde0');
+  });
+});
+
+describe('ThemeToggle translations', () => {
+  it('takes its labels from the i18n dictionary', () => {
+    const fr: Record<string, string> = {
+      app_theme: 'Thème de couleur',
+      app_theme_system: 'Système',
+      app_theme_light: 'Clair',
+      mx_theme_manager_dark: 'Sombre',
+    };
+    const controller = createThemeController({ storage: null, media: null, root: null });
+    render(
+      <I18nContext
+        value={{ language: 'fr', requestedLanguage: 'fr', setLanguage: async () => {}, t: (k) => fr[k] ?? k }}
+      >
+        <ThemeProvider controller={controller}>
+          <ThemeToggle />
+        </ThemeProvider>
+      </I18nContext>,
+    );
+    expect(screen.getByRole('group', { name: 'Thème de couleur' })).toBeInTheDocument();
+    for (const name of ['Système', 'Clair', 'Sombre']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
   });
 });
