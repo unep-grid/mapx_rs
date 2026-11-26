@@ -26,6 +26,8 @@ interface Active {
   messages: Messages;
 }
 
+const ENGLISH: Active = { language: DEFAULT_LANGUAGE, messages: {} };
+
 function initialLanguage(): Language {
   const browser = typeof navigator === 'undefined' ? [] : navigator.languages;
   return resolveLanguage([readStoredLanguage(), ...browser]);
@@ -34,24 +36,35 @@ function initialLanguage(): Language {
 export function I18nProvider({ children, loadBundle = defaultLoadBundle, fallback = null }: Props) {
   const [wanted] = useState(initialLanguage);
   const [active, setActive] = useState<Active | null>(() =>
-    wanted === DEFAULT_LANGUAGE ? { language: DEFAULT_LANGUAGE, messages: {} } : null,
+    wanted === DEFAULT_LANGUAGE ? ENGLISH : null,
   );
+  /** Choice whose bundle is still loading, if any. */
+  const [pending, setPending] = useState<Language | null>(null);
+  /** Successful loads only, so a failed chunk is retried on the next choice. */
   const cache = useRef(new Map<Language, Messages>());
   const request = useRef(0);
 
   const switchTo = useCallback(
     async (lang: Language, persist: boolean) => {
+      // The latest request wins: an older one that resolves later is ignored.
       const id = ++request.current;
       let messages = lang === DEFAULT_LANGUAGE ? {} : cache.current.get(lang);
       if (!messages) {
+        setPending(lang);
         try {
           messages = await loadBundle(lang);
+          cache.current.set(lang, messages);
         } catch {
-          messages = {};
+          // Keep the current language (English on first load); not persisted.
+          if (id === request.current) {
+            setPending(null);
+            setActive((a) => a ?? ENGLISH);
+          }
+          return;
         }
-        cache.current.set(lang, messages);
       }
       if (id !== request.current) return;
+      setPending(null);
       setActive({ language: lang, messages });
       if (persist) storeLanguage(lang);
     },
@@ -73,10 +86,11 @@ export function I18nProvider({ children, loadBundle = defaultLoadBundle, fallbac
     const messages = active?.messages ?? {};
     return {
       language,
+      requestedLanguage: pending ?? language,
       setLanguage: (lang) => switchTo(lang, true),
       t: (key, params) => translate(key, messages, params),
     };
-  }, [active, language, switchTo]);
+  }, [active, language, pending, switchTo]);
 
   if (!active) return fallback;
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

@@ -70,6 +70,7 @@ describe('typed keys', () => {
       for (const [key, text] of Object.entries(bundle)) {
         expect(Object.keys(en), `${file}: ${key}`).toContain(key);
         expect(typeof text === 'string' && text.trim() !== '', `${file}: ${key}`).toBe(true);
+        expect(text, `${file}: ${key} keeps a legacy printf token`).not.toMatch(/%(?:\d+\$)?[a-z]/);
         expect(placeholders(text as string), `${file}: ${key}`).toEqual(
           placeholders(en[key as keyof typeof en]),
         );
@@ -136,6 +137,65 @@ describe('I18nProvider and LanguageSwitcher', () => {
     });
     expect(screen.getByTestId('probe')).toHaveTextContent('Langue / Get started');
     expect(calls).toEqual(['fr']);
+  });
+
+  it('keeps the current language when a bundle fails, and retries on the next choice', async () => {
+    let failures = 1;
+    const calls: Language[] = [];
+    const load = async (lang: Language): Promise<Messages> => {
+      calls.push(lang);
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error('chunk failed');
+      }
+      return ar;
+    };
+    renderApp(load);
+    await choose('ar');
+    expect(screen.getByTestId('probe')).toHaveTextContent('Language / Get started');
+    expect(screen.getByRole('combobox')).toHaveValue('en');
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(document.documentElement).toHaveAttribute('lang', 'en');
+    expect(document.documentElement).toHaveAttribute('dir', 'ltr');
+
+    await choose('ar');
+    expect(calls).toEqual(['ar', 'ar']);
+    expect(screen.getByTestId('probe')).toHaveTextContent('اللغة / Get started');
+    expect(screen.getByRole('combobox')).toHaveValue('ar');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('ar');
+    expect(document.documentElement).toHaveAttribute('lang', 'ar');
+    expect(document.documentElement).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('falls back to English when the persisted language fails to load', async () => {
+    localStorage.setItem(STORAGE_KEY, 'fr');
+    const load = async (): Promise<Messages> => {
+      throw new Error('offline');
+    };
+    await act(async () => {
+      renderApp(load);
+    });
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-lang', 'en');
+    expect(screen.getByRole('combobox')).toHaveValue('en');
+    expect(document.documentElement).toHaveAttribute('lang', 'en');
+  });
+
+  it('lets the latest choice win while a bundle is still loading (en, fr, en)', async () => {
+    let resolveFr: (m: Messages) => void = () => {};
+    const load = (lang: Language): Promise<Messages> =>
+      lang === 'fr' ? new Promise((r) => (resolveFr = r)) : Promise.resolve({});
+    renderApp(load);
+    await choose('fr');
+    expect(screen.getByRole('combobox')).toHaveValue('fr');
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-lang', 'en');
+
+    await choose('en');
+    expect(screen.getByRole('combobox')).toHaveValue('en');
+    await act(async () => resolveFr(fr));
+    expect(screen.getByTestId('probe')).toHaveTextContent('Language / Get started');
+    expect(screen.getByRole('combobox')).toHaveValue('en');
+    expect(document.documentElement).toHaveAttribute('lang', 'en');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('en');
   });
 
   it('ignores an invalid persisted value', () => {
