@@ -12,6 +12,8 @@
     "dev": "npm run dev -w web",
     "build": "cargo build --workspace --release && npm run build -w web",
     "check": "sh scripts/check.sh",
+    "e2e": "npm run e2e -w web --",
+    "e2e:install": "npm run e2e:install -w web",
     "stack:up": "docker compose -p mapx-rs -f docker/compose.yml up -d --build --wait",
     "stack:down": "docker compose -p mapx-rs -f docker/compose.yml down",
     "stack:smoke": "sh scripts/stack-smoke.sh",

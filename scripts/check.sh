@@ -69,6 +69,15 @@ step "web lint" npm run lint -w web
 step "web typecheck" npm run typecheck -w web
 step "web test" npm test -w web
 step "web build" npm run build -w web
+# End-to-end (docs/e2e.md): runs when the dev stack answers (Mailpit, later
+# the API), against this checkout's own Vite dev server unless
+# MAPX_E2E_BASE_URL points elsewhere. Needs Chromium: npm run e2e:install.
+e2e_probe=${MAPX_E2E_BASE_URL:-http://app.mapx.rs}
+if curl -fsS -o /dev/null --max-time 3 "$e2e_probe/" 2>/dev/null; then
+  step "e2e" npm run e2e -w web
+else
+  echo "skip e2e (${e2e_probe#*://} unreachable; npm run stack:up)"
+fi
 if command -v docker >/dev/null 2>&1; then
   step "compose config" docker compose -p mapx-rs -f docker/compose.yml config -q
 else

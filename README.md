@@ -7,6 +7,7 @@ Licence: GPL-3.0-or-later ([docs/licensing.md](docs/licensing.md)).
 - **Kanban, decisions, docs**: `backlog/` (Backlog.md)
 - **Rules for agents**: [AGENTS.md](AGENTS.md)
 - **Dev stack details**: [docs/stack.md](docs/stack.md)
+- **End-to-end tests**: [docs/e2e.md](docs/e2e.md)
 
 ## Prerequisites
 
@@ -23,6 +24,7 @@ Licence: GPL-3.0-or-later ([docs/licensing.md](docs/licensing.md)).
 cargo install --locked cargo-deny
 npm install -g backlog.md
 npm ci                               # install the web and script dependencies
+npm run e2e:install                  # Playwright's Chromium for e2e tests (user cache, not the repo)
 ```
 
 The dev hosts must resolve to `127.0.0.1`; add this line to `/etc/hosts`:
@@ -59,7 +61,11 @@ cargo run -p mapx-api            # API on 127.0.0.1:3000 (MAPX_API_ADDR override
 ```sh
 npm run check          # quality gate; the last line must be "gate exit=0"
 npm run check:data     # same, always including the legacy import test (~5 min)
+npm run e2e            # Playwright e2e suite, headless (docs/e2e.md)
 ```
+
+The e2e suite starts this checkout's Vite dev server by default;
+`MAPX_E2E_BASE_URL=http://app.mapx.rs npm run e2e` tests the docker stack.
 
 The legacy import test (light dump imported twice) runs only when the branch
 touches data paths (`migrations/`, `crates/importer`, `crates/core`, `.sqlx/`,
@@ -68,8 +74,9 @@ stack and the restored fixture (`npm run stack:up && npm run legacy:restore`).
 
 The gate runs SPDX headers, `cargo fmt`, `clippy -D warnings`, `cargo test`,
 `cargo deny`, `npm ci`, typecheck and tests of `scripts/`, the npm licence
-check, `npm audit`, web lint, typecheck, tests and build, and the compose
-config check (skipped without docker). Advisory checks need network access.
+check, `npm audit`, web lint, typecheck, tests and build, the compose
+config check (skipped without docker) and the e2e suite (skipped with an
+explicit line when app.mapx.rs is unreachable). Advisory checks need network access.
 After a change to npm dependencies, regenerate the third-party notices:
 `node scripts/npm-licenses.mts --write`.
 
