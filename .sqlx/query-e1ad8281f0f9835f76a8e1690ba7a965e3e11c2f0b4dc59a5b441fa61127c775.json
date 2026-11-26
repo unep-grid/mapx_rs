@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select tablename::text as \"t!\" from pg_tables where schemaname = 'layers'\n           order by tablename limit 3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "t!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e1ad8281f0f9835f76a8e1690ba7a965e3e11c2f0b4dc59a5b441fa61127c775"
+}

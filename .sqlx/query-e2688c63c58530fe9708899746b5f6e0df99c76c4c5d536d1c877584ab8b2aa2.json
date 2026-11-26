@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select coalesce(l.chk, t.chk) as \"chk!\",\n             count(l.k) as \"legacy!\", count(t.k) as \"target!\",\n             coalesce(array_agg(coalesce(l.k, t.k)) filter (\n               where l.k is null or t.k is null or l.v is distinct from t.v), '{}')\n               as \"diff!: Vec<String>\"\n           from importer.expected l\n           full join importer.actual t on t.chk = l.chk and t.k = l.k\n           group by 1 order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chk!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "legacy!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "target!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "diff!: Vec<String>",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "e2688c63c58530fe9708899746b5f6e0df99c76c4c5d536d1c877584ab8b2aa2"
+}

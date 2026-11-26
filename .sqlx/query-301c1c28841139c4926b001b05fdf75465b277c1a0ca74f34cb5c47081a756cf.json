@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_version_editors (version_id, user_id) select * from unnest($1::bigint[], $2::bigint[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "301c1c28841139c4926b001b05fdf75465b277c1a0ca74f34cb5c47081a756cf"
+}

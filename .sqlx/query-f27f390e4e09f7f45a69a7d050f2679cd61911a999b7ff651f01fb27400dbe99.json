@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into project_contacts (project_id, user_id) select * from unnest($1::text[], $2::bigint[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f27f390e4e09f7f45a69a7d050f2679cd61911a999b7ff651f01fb27400dbe99"
+}

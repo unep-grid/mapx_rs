@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (id, view_id, type, project_id, editor_id, modified_at, readers, editor_groups, data) select pid, item, kind, project, editor, modified, array(select jsonb_array_elements_text(readers))::text[], array(select jsonb_array_elements_text(editor_groups))::text[], data from unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::bigint[], $6::timestamptz[], $7::jsonb[], $8::jsonb[], $9::jsonb[]) as x (pid, item, kind, project, editor, modified, readers, editor_groups, data)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        "TimestamptzArray",
+        "JsonbArray",
+        "JsonbArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b1e9a4995dc822fb9a343e07e70de4c6f3810acb6ed6c7dae78a042fe10a40e0"
+}

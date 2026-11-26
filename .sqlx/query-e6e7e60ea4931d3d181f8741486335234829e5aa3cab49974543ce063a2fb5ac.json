@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into source_versions (id, source_id, type, project_id, editor_id, modified_at, readers, editor_groups, services, is_validated, is_global, data) select pid, item, kind, project, editor, modified, array(select jsonb_array_elements_text(readers))::text[], array(select jsonb_array_elements_text(editor_groups))::text[], array(select jsonb_array_elements_text(services)), validated, global, data from unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::bigint[], $6::timestamptz[], $7::jsonb[], $8::jsonb[], $9::jsonb[], $10::bool[], $11::bool[], $12::jsonb[]) as x (pid, item, kind, project, editor, modified, readers, editor_groups, services, validated, global, data)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        "TimestamptzArray",
+        "JsonbArray",
+        "JsonbArray",
+        "JsonbArray",
+        "BoolArray",
+        "BoolArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e6e7e60ea4931d3d181f8741486335234829e5aa3cab49974543ce063a2fb5ac"
+}

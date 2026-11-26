@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into project_members (project_id, user_id, role) select p, u, r::project_role from unnest($1::text[], $2::bigint[], $3::text[]) as x (p, u, r)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "00ff2c5dfd10137766d1660853711256e9d06ba676abe903ec7d9f761620907f"
+}

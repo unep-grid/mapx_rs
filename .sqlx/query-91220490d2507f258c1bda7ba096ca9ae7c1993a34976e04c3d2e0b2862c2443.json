@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into users (id, email, is_validated, validated_at, is_hidden, hidden_at, last_visit_at, language, preferences) select * from unnest($1::bigint[], $2::text[], $3::bool[], $4::timestamptz[], $5::bool[], $6::timestamptz[], $7::timestamptz[], $8::text[], $9::jsonb[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "BoolArray",
+        "TimestamptzArray",
+        "BoolArray",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "TextArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "91220490d2507f258c1bda7ba096ca9ae7c1993a34976e04c3d2e0b2862c2443"
+}

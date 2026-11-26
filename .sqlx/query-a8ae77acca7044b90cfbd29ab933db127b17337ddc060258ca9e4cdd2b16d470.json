@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update importer.import_runs set status = 'failed', finished_at = now() where status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "a8ae77acca7044b90cfbd29ab933db127b17337ddc060258ca9e4cdd2b16d470"
+}

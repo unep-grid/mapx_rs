@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id as \"id!\", keep as \"keep!\" from (\n             select id, min(id) over (partition by email::citext) as keep\n             from legacy.mx_users\n             where id is not null and nullif(btrim(email), '') is not null) x\n           where id <> keep",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "keep!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "057a075929c892c902b2801913baf8b006b3d1329df8b7d58e39a923064f28ec"
+}

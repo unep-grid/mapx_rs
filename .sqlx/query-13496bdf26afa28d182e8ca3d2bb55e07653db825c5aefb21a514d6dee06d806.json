@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select chk as \"chk!\",\n             md5(string_agg(md5(k || '=' || coalesce(v, '')), '' order by k)) as \"digest!\"\n           from importer.actual group by chk",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chk!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "digest!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "13496bdf26afa28d182e8ca3d2bb55e07653db825c5aefb21a514d6dee06d806"
+}

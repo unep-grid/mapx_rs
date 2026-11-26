@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into views (id, type) select * from unnest($1::text[], $2::text[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eb32822471c7e1cfd501ad16bf998d6842858f7eaeb54c0d889934dd491aed5c"
+}

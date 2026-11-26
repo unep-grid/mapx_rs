@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into projects (id, legacy_short_id, alias, title, description, is_active, is_public, allow_join, creator_id, created_at, modified_at, map_position, map_projection, map_boundary_type, countries, topics, states_views, theme_ref, logo, org_name, org_contact_name, org_contact_email, terms_of_use, featured_rank, is_legacy) select id, short_id, alias, title, description, active, public, allow_join, creator, created, modified, map_position, map_projection, boundary, array(select jsonb_array_elements_text(countries)), array(select jsonb_array_elements_text(topics)), states_views, theme_ref, logo, org_name, org_contact_name, org_contact_email, terms, rank, legacy from unnest($1::text[], $2::text[], $3::text[], $4::jsonb[], $5::jsonb[], $6::bool[], $7::bool[], $8::bool[], $9::bigint[], $10::timestamptz[], $11::timestamptz[], $12::jsonb[], $13::jsonb[], $14::text[], $15::jsonb[], $16::jsonb[], $17::jsonb[], $18::text[], $19::text[], $20::text[], $21::text[], $22::text[], $23::text[], $24::int[], $25::bool[]) as x (id, short_id, alias, title, description, active, public, allow_join, creator, created, modified, map_position, map_projection, boundary, countries, topics, states_views, theme_ref, logo, org_name, org_contact_name, org_contact_email, terms, rank, legacy)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "JsonbArray",
+        "JsonbArray",
+        "BoolArray",
+        "BoolArray",
+        "BoolArray",
+        "Int8Array",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "JsonbArray",
+        "JsonbArray",
+        "TextArray",
+        "JsonbArray",
+        "JsonbArray",
+        "JsonbArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "BoolArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8362f805a2b4076f5093cd70f776cc2b597d29e66e5a75e0d9916377fb87b6db"
+}

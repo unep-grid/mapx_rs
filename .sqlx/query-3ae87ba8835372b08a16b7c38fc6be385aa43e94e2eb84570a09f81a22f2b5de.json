@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into importer.quarantine (legacy_table, legacy_pid, reason) select $1, pid, 'unsupported type' from unnest($2::int[]) as x (pid)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3ae87ba8835372b08a16b7c38fc6be385aa43e94e2eb84570a09f81a22f2b5de"
+}

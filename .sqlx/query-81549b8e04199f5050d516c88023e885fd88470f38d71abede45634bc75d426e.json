@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"groups!\", coalesce(sum(n - 1), 0)::bigint as \"extra!\"\n           from (select count(*) as n from legacy.mx_users\n                 where id is not null and nullif(btrim(email), '') is not null\n                 group by email::citext having count(*) > 1) d",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "groups!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "extra!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "81549b8e04199f5050d516c88023e885fd88470f38d71abede45634bc75d426e"
+}
