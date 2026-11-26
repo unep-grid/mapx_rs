@@ -19,12 +19,14 @@ import { basemapStyle, mapPaint } from './style';
 
 declare global {
   interface Window {
-    /** The live map, in development and test builds only (e2e checks). */
+    /** The live map, only in the e2e dev server (`vite --mode e2e`) and unit tests. */
     __mapx_map?: MaplibreMap;
   }
 }
 
-const TEST_HOOKS = import.meta.env.DEV || import.meta.env.VITE_MAPX_TEST_HOOKS === 'true';
+// Statically false in any other build: the bundler drops the hook entirely
+// (scripts/web-build-check.mts checks the production build).
+const TEST_HOOKS = import.meta.env.MODE === 'e2e' || import.meta.env.MODE === 'test';
 
 // Protocol handlers are global to MapLibre: register them once per page.
 let registered = false;
@@ -67,7 +69,6 @@ export default function MapView({ onMap }: MapViewProps) {
     if (!el || !controller) return;
     const config = basemapConfig(import.meta.env, window.location.origin);
     registerProtocols(config);
-    reportStatus = setBasemap;
     const start = parseMapHash(window.location.hash) ?? DEFAULT_VIEW;
     let created: MaplibreMap;
     try {
@@ -128,6 +129,9 @@ export default function MapView({ onMap }: MapViewProps) {
       if (import.meta.env.DEV) console.warn('map:', e.error?.message ?? e);
     });
 
+    // Bound only once the map exists: a failed construction never reports.
+    const report = (status: BasemapStatus) => setBasemap(status);
+    reportStatus = report;
     if (TEST_HOOKS) window.__mapx_map = m;
     queueMicrotask(() => setMap(m));
     onMap(m);
@@ -136,7 +140,7 @@ export default function MapView({ onMap }: MapViewProps) {
       window.removeEventListener('hashchange', onHashChange);
       onMap(null);
       if (TEST_HOOKS && window.__mapx_map === m) delete window.__mapx_map;
-      reportStatus = () => {};
+      if (reportStatus === report) reportStatus = () => {};
       m.remove();
     };
   }, [controller, onMap]);

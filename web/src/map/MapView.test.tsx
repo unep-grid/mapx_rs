@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { act, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 
 import { createThemeController } from '@/theme/controller';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -54,14 +55,26 @@ const fake = vi.hoisted(() => {
       return 0;
     }
   }
-  return { FakeMap, addProtocol: vi.fn(), setWorkerUrl: vi.fn() };
+  // Handlers by protocol, kept across tests (registration happens once per page).
+  const handlers = new Map<string, unknown>();
+  return { FakeMap, addProtocol: vi.fn(), setWorkerUrl: vi.fn(), handlers };
 });
 
-vi.mock('maplibre-gl', () => ({ Map: fake.FakeMap, addProtocol: fake.addProtocol, setWorkerUrl: fake.setWorkerUrl }));
+vi.mock('maplibre-gl', () => ({
+  Map: fake.FakeMap,
+  addProtocol: (name: string, handler: unknown) => {
+    fake.handlers.set(name, handler);
+    fake.addProtocol(name, handler);
+  },
+  setWorkerUrl: fake.setWorkerUrl,
+}));
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?url', () => ({ default: '/worker.mjs' }));
 vi.mock('pmtiles', () => ({
   Protocol: class {
-    tile = vi.fn();
+    // No archive: every request fails, as with a missing file.
+    tile = vi.fn(async () => {
+      throw new Error('missing archive');
+    });
   },
 }));
 
@@ -173,5 +186,54 @@ describe('MapView', () => {
       'https://www.openstreetmap.org/copyright',
     );
     expect(screen.getByRole('link', { name: 'Protomaps' })).toBeInTheDocument();
+  });
+
+  describe('basemap status', () => {
+    type Handler = (req: { url: string; type?: string }, abort: AbortController) => Promise<unknown>;
+    const pmtiles = (): Handler => {
+      const handler = fake.handlers.get('pmtiles');
+      if (!handler) throw new Error('pmtiles protocol not registered');
+      return handler as Handler;
+    };
+    const requestArchive = () =>
+      act(async () => {
+        await pmtiles()({ url: 'pmtiles://http://h/basemap/world.pmtiles', type: 'json' }, new AbortController());
+      });
+    const wrapper = (container: HTMLElement) => container.querySelector('[data-basemap]');
+
+    it('marks a missing archive on the live map', async () => {
+      const { container } = renderMap();
+      await requestArchive();
+      expect(wrapper(container)).toHaveAttribute('data-basemap', 'missing');
+    });
+
+    it('is not reported to a view whose map failed to construct', async () => {
+      fake.FakeMap.fail = true;
+      const { container } = renderMap();
+      await screen.findByRole('alert');
+      await requestArchive();
+      expect(wrapper(container)).toHaveAttribute('data-basemap', 'loading');
+    });
+
+    it('is dropped after unmount', async () => {
+      const { unmount } = renderMap();
+      unmount();
+      await expect(requestArchive()).resolves.toBeUndefined();
+    });
+
+    it('reaches the remounted view under StrictMode', async () => {
+      const { container } = render(
+        <StrictMode>
+          <ThemeProvider controller={controller()}>
+            <MapView onMap={vi.fn()} />
+          </ThemeProvider>
+        </StrictMode>,
+      );
+      // StrictMode mounts, unmounts and mounts again: two maps, the first removed.
+      expect(fake.FakeMap.instances).toHaveLength(2);
+      expect(fake.FakeMap.instances[0]?.remove).toHaveBeenCalledOnce();
+      await requestArchive();
+      expect(wrapper(container)).toHaveAttribute('data-basemap', 'missing');
+    });
   });
 });
