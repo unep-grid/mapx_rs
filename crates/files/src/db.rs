@@ -1,31 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only lookup of `/userdata/<user id>/<md5>` references in the restored
 //! legacy database. Static SQL through `sqlx::query_scalar`: no string-built
-//! SQL and no compile-time database (the gate builds offline).
+//! SQL, no compile-time database (the gate builds offline). SQL only
+//! prefilters rows; `link::extract_refs` parses references with a boundary.
 
 use std::collections::BTreeSet;
 
+use futures_util::TryStreamExt;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{PgPool, Row};
+
+use crate::link::extract_refs;
 
 /// Comment set on the scratch database by scripts/legacy-restore.sh.
 const SCRATCH_MARK: &str = "mapx legacy scratch";
 
-/// References held by current records: latest view versions and projects.
-const CURRENT_REFS: &str = r"
-select distinct m[1] || '/' || m[2]
-from (
+/// Text of current records (latest view versions, projects) that mention
+/// `/userdata/`; references are parsed in Rust (`link::extract_refs`).
+const CURRENT_TEXTS: &str = r"
+select s.t from (
   select v.data::text as t from mx_views_latest v
   union all
   select p::text from mx_projects p
-) s,
-regexp_matches(s.t, '/userdata/([0-9]+)/([0-9a-f]{32})', 'g') as m";
+) s
+where strpos(s.t, '/userdata/') > 0";
 
-/// References held by any view version (history included).
-const HISTORY_REFS: &str = r"
-select distinct m[1] || '/' || m[2]
-from mx_views v,
-regexp_matches(v.data::text, '/userdata/([0-9]+)/([0-9a-f]{32})', 'g') as m";
+/// Text of every view version (history included) that mentions `/userdata/`.
+const HISTORY_TEXTS: &str = r"
+select v.data::text from mx_views v
+where strpos(v.data::text, '/userdata/') > 0";
 
 /// References found in the legacy database.
 #[derive(Debug, Default)]
@@ -69,20 +72,24 @@ pub async fn references(url: &str) -> Result<Refs, DbError> {
     if mark.as_deref() != Some(SCRATCH_MARK) {
         return Err(DbError("database is not marked 'mapx legacy scratch'"));
     }
-    let fetch = |sql: &'static str| {
-        let pool = pool.clone();
-        async move {
-            sqlx::query_scalar::<_, String>(sql)
-                .fetch_all(&pool)
-                .await
-                .map(|v| v.into_iter().collect::<BTreeSet<_>>())
-                .map_err(|_| DbError("reference query failed"))
-        }
-    };
     let refs = Refs {
-        current: fetch(CURRENT_REFS).await?,
-        history: fetch(HISTORY_REFS).await?,
+        current: collect(&pool, CURRENT_TEXTS).await?,
+        history: collect(&pool, HISTORY_TEXTS).await?,
     };
     pool.close().await;
     Ok(refs)
+}
+
+/// Stream the texts of `sql` (one text column) and collect their references.
+async fn collect(pool: &PgPool, sql: &'static str) -> Result<BTreeSet<String>, DbError> {
+    let mut rows = sqlx::query_scalar::<_, String>(sql).fetch(pool);
+    let mut out = BTreeSet::new();
+    while let Some(text) = rows
+        .try_next()
+        .await
+        .map_err(|_| DbError("reference query failed"))?
+    {
+        out.extend(extract_refs(&text));
+    }
+    Ok(out)
 }

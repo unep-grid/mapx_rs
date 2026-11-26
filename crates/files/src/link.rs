@@ -6,6 +6,36 @@
 
 use std::collections::BTreeSet;
 
+const MARKER: &str = "/userdata/";
+
+/// Characters that can continue a file name: a reference must not be followed
+/// by one, so `.../<md5>` matches but `.../<md5>x` or `.../<md5>.png` does not.
+fn continues_name(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')
+}
+
+/// References `<user id>/<md5>` in `text`: `/userdata/`, 1 to 18 digits, `/`,
+/// 32 lowercase hex digits, then the end of the text or a character that
+/// cannot continue a file name (`?`, `#`, `/`, a quote, a backslash, space…).
+pub fn extract_refs(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.match_indices(MARKER).filter_map(move |(i, _)| {
+        let rest = text.get(i + MARKER.len()..)?.as_bytes();
+        let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+        if digits == 0 || digits > 18 || rest.get(digits) != Some(&b'/') {
+            return None;
+        }
+        let hash = rest.get(digits + 1..digits + 33)?;
+        if !hash.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+            return None;
+        }
+        if rest.get(digits + 33).is_some_and(|&b| continues_name(b)) {
+            return None;
+        }
+        let r = std::str::from_utf8(rest.get(..digits + 33)?).ok()?;
+        Some(r.to_owned())
+    })
+}
+
 /// Counts of the link report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LinkReport {
@@ -76,6 +106,41 @@ mod tests {
                 references: 3,
             }
         );
+    }
+
+    const H: &str = "0123456789abcdef0123456789abcdef";
+
+    fn refs(text: &str) -> Vec<String> {
+        extract_refs(text).collect()
+    }
+
+    #[test]
+    fn extracts_exact_path_query_and_fragment() {
+        let want = vec![format!("98/{H}")];
+        assert_eq!(refs(&format!("/userdata/98/{H}")), want);
+        assert_eq!(refs(&format!("https://x.org/userdata/98/{H}?w=200")), want);
+        assert_eq!(refs(&format!("/userdata/98/{H}#top")), want);
+        assert_eq!(refs(&format!("/userdata/98/{H}/")), want);
+        assert_eq!(
+            refs(&format!(r#"{{"src":"<img src=\\"/userdata/98/{H}\\">"}}"#)),
+            want
+        );
+        assert_eq!(
+            refs(&format!("a /userdata/1/{H} b /userdata/2/{H}\"")).len(),
+            2
+        );
+    }
+
+    #[test]
+    fn rejects_longer_names_and_bad_shapes() {
+        assert!(refs(&format!("/userdata/98/{H}0")).is_empty());
+        assert!(refs(&format!("/userdata/98/{H}.png")).is_empty());
+        assert!(refs(&format!("/userdata/98/{H}_x")).is_empty());
+        assert!(refs(&format!("/userdata/98/{}", H.to_uppercase())).is_empty());
+        assert!(refs(&format!("/userdata/x/{H}")).is_empty());
+        assert!(refs(&format!("/userdata//{H}")).is_empty());
+        assert!(refs("/userdata/98/0123").is_empty());
+        assert!(refs(&format!("/userdata/1234567890123456789/{H}")).is_empty());
     }
 
     #[test]

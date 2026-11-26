@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 clap = { workspace = true, features = ["env"] }
 tokio.workspace = true
+futures-util = { version = "0.3.34", default-features = false }
 rust-s3 = { version = "0.38.0", default-features = false, features = ["with-tokio"] }
 sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "postgres"] }
 sha2 = "0.10.9"

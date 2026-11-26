@@ -12,7 +12,11 @@ use mapx_files::store::{Bucket, S3Config, Store};
 use mapx_files::{db, link, migrate, scan};
 
 #[derive(Debug, Parser)]
-#[command(version, about = "Copy legacy MapX user_data to S3 and report links")]
+#[command(
+    version,
+    about = "Copy legacy MapX user_data to S3 and report links",
+    after_help = "Secrets come from the environment only: MAPX_S3_SECRET_KEY (required),\nMAPX_LEGACY_DATABASE_URL (optional, link report; password via PGPASSWORD)."
+)]
 struct Args {
     /// Legacy `user_data` directory (`<user id>/<md5>` files).
     #[arg(long, env = "MAPX_USER_DATA")]
@@ -22,8 +26,6 @@ struct Args {
     endpoint: String,
     #[arg(long, env = "MAPX_S3_ACCESS_KEY", hide_env_values = true)]
     access_key: String,
-    #[arg(long, env = "MAPX_S3_SECRET_KEY", hide_env_values = true)]
-    secret_key: String,
     #[arg(long, env = "MAPX_S3_BUCKET", default_value = "mapx")]
     bucket: String,
     #[arg(long, env = "MAPX_S3_REGION", default_value = "us-east-1")]
@@ -31,12 +33,14 @@ struct Args {
     /// Key prefix of migrated files.
     #[arg(long, default_value = DEFAULT_PREFIX)]
     prefix: String,
-    /// Restored legacy database (marked 'mapx legacy scratch'), for the link report.
-    #[arg(long, env = "MAPX_LEGACY_DATABASE_URL", hide_env_values = true)]
-    database_url: Option<String>,
     /// Decide and count only; write nothing.
     #[arg(long)]
     dry_run: bool,
+}
+
+/// Non-empty environment variable.
+fn env_value(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
 fn finish(code: u8) -> ExitCode {
@@ -57,6 +61,11 @@ async fn main() -> ExitCode {
             return finish(2);
         }
     };
+    let Some(secret_key) = env_value("MAPX_S3_SECRET_KEY") else {
+        println!("FAIL MAPX_S3_SECRET_KEY not set");
+        return finish(2);
+    };
+    let database_url = env_value("MAPX_LEGACY_DATABASE_URL");
     let files = match scan::scan(&args.dir) {
         Ok(s) => s,
         Err(e) => {
@@ -69,7 +78,7 @@ async fn main() -> ExitCode {
         region: args.region.clone(),
         bucket: args.bucket.clone(),
         access_key: args.access_key.clone(),
-        secret_key: args.secret_key.clone(),
+        secret_key,
     };
     let store = match Store::new(&cfg) {
         Ok(s) => s,
@@ -92,24 +101,25 @@ async fn main() -> ExitCode {
     }
     let st = migrate::run(&store, &args.dir, &files.files, &args.prefix, args.dry_run).await;
     println!(
-        "scan files={} bytes={} skipped_links={} nonstandard={} name_md5_mismatch={}",
+        "scan files={} bytes={} skipped_special={} nonstandard={} name_md5_mismatch={}",
         st.files, st.bytes, files.skipped, st.nonstandard, st.name_md5_mismatch
     );
     println!(
-        "upload{} uploaded={} replaced={} skipped={} verified={} failed={}",
+        "upload{} uploaded={} replaced={} skipped={} verified={} failed={} etag_notes={}",
         if args.dry_run { " (dry run)" } else { "" },
         st.uploaded,
         st.replaced,
         st.skipped,
         st.verified,
-        st.failed
+        st.failed,
+        st.etag_notes
     );
     let mut code = 0;
     if let Some(why) = &st.first_error {
         println!("FAIL first error: {why}");
         code = 1;
     }
-    match &args.database_url {
+    match &database_url {
         None => println!("link skipped (no legacy database url)"),
         Some(url) => match db::references(url).await {
             Ok(refs) => {

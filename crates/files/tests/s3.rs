@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Integration against a live S3 endpoint (`SeaweedFS` in the dev stack).
-//! Skipped, with the reason printed, when `MAPX_S3_ENDPOINT`,
-//! `MAPX_S3_ACCESS_KEY` or `MAPX_S3_SECRET_KEY` is unset (`npm run legacy:files`
-//! sets them from the running stack; the gate runs without them).
+//! Skipped, with the reason printed, only when `MAPX_S3_ENDPOINT`,
+//! `MAPX_S3_ACCESS_KEY` and `MAPX_S3_SECRET_KEY` are all unset (the gate runs
+//! without them). A partial configuration or a setup error fails the test.
+//! Assertion messages print counts only (`Stats` debug), never references.
 
 use std::path::PathBuf;
 
@@ -13,39 +14,50 @@ use mapx_files::scan::scan;
 use mapx_files::store::{S3Config, Store};
 use mapx_files::testdir::TestDir;
 
-fn config(bucket: &str) -> Option<S3Config> {
-    let var = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
-    let (Some(endpoint), Some(access_key), Some(secret_key)) = (
-        var("MAPX_S3_ENDPOINT"),
-        var("MAPX_S3_ACCESS_KEY"),
-        var("MAPX_S3_SECRET_KEY"),
-    ) else {
-        eprintln!("skip: MAPX_S3_ENDPOINT / MAPX_S3_ACCESS_KEY / MAPX_S3_SECRET_KEY not set");
-        return None;
-    };
-    Some(S3Config {
-        endpoint,
-        region: "us-east-1".into(),
-        bucket: bucket.into(),
-        access_key,
-        secret_key,
-    })
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const VARS: [&str; 3] = [
+    "MAPX_S3_ENDPOINT",
+    "MAPX_S3_ACCESS_KEY",
+    "MAPX_S3_SECRET_KEY",
+];
+
+/// `Ok(None)` when no S3 variable is set; an error when only some are.
+fn config(bucket: &str) -> Result<Option<S3Config>, String> {
+    let vals: Vec<Option<String>> = VARS
+        .iter()
+        .map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+        .collect();
+    match vals.as_slice() {
+        [None, None, None] => {
+            eprintln!("skip: {} not set", VARS.join(" / "));
+            Ok(None)
+        }
+        [Some(endpoint), Some(access_key), Some(secret_key)] => Ok(Some(S3Config {
+            endpoint: endpoint.clone(),
+            region: "us-east-1".into(),
+            bucket: bucket.into(),
+            access_key: access_key.clone(),
+            secret_key: secret_key.clone(),
+        })),
+        _ => Err(format!(
+            "partial S3 configuration: set all of {}",
+            VARS.join(", ")
+        )),
+    }
 }
 
-async fn store_or_skip(bucket: &str) -> Option<Store> {
-    let store = Store::new(&config(bucket)?).ok()?;
-    if let Err(e) = store.ensure_bucket().await {
-        eprintln!("skip: S3 endpoint not usable ({e})");
-        return None;
-    }
-    Some(store)
+fn counts(s: &Stats) -> (usize, usize, usize, usize) {
+    (s.uploaded, s.replaced, s.skipped, s.failed)
 }
 
 #[tokio::test]
-async fn upload_is_verified_and_idempotent() -> Result<(), Box<dyn std::error::Error>> {
-    let Some(store) = store_or_skip("mapx-test").await else {
+async fn upload_is_verified_and_idempotent() -> TestResult {
+    let Some(cfg) = config("mapx-test")? else {
         return Ok(());
     };
+    let store = Store::new(&cfg)?;
+    store.ensure_bucket().await?;
     let dir = TestDir::new("s3")?;
     let jpeg = [0xFF_u8, 0xD8, 0xFF, 0xE0, 1, 2, 3];
     let hash = digest(&jpeg).md5;
@@ -67,7 +79,8 @@ async fn upload_is_verified_and_idempotent() -> Result<(), Box<dyn std::error::E
     );
     assert_eq!(
         (first.nonstandard, first.name_md5_mismatch, first.refs.len()),
-        (1, 1, 2)
+        (1, 1, 2),
+        "{first:?}"
     );
 
     let second = migrate::run(&store, dir.path(), &files, &prefix, false).await;
@@ -78,16 +91,7 @@ async fn upload_is_verified_and_idempotent() -> Result<(), Box<dyn std::error::E
     assert_eq!(counts(&dry), (0, 1, 2, 0), "{dry:?}");
     let third = migrate::run(&store, dir.path(), &files, &prefix, false).await;
     assert_eq!(counts(&third), (0, 1, 2, 0), "{third:?}");
-    assert_eq!(third.verified, 1);
-
-    let remote = store
-        .head(&object_key(&prefix, &PathBuf::from("7").join(&hash))?)
-        .await?;
-    let remote = remote.ok_or("object missing")?;
-    assert_eq!(
-        remote.sha256.as_deref(),
-        Some(digest(&jpeg).sha256.as_str())
-    );
+    assert_eq!(third.verified, 1, "{third:?}");
 
     for rel in &files {
         store.delete(&object_key(&prefix, rel)?).await?;
@@ -95,28 +99,58 @@ async fn upload_is_verified_and_idempotent() -> Result<(), Box<dyn std::error::E
     Ok(())
 }
 
-fn counts(s: &Stats) -> (usize, usize, usize, usize) {
-    (s.uploaded, s.replaced, s.skipped, s.failed)
+/// Regression: an object whose metadata is right but whose body is not (as
+/// after a failed verification) is replaced on the next run, never skipped,
+/// and a third run skips it.
+#[tokio::test]
+async fn object_failing_verification_is_never_skipped() -> TestResult {
+    let Some(cfg) = config("mapx-test")? else {
+        return Ok(());
+    };
+    let store = Store::new(&cfg)?;
+    store.ensure_bucket().await?;
+    let dir = TestDir::new("s3-corrupt")?;
+    let good = b"\x89PNG\r\n\x1a\n good body";
+    let d = digest(good);
+    let rel = format!("8/{}", d.md5);
+    dir.write(&rel, good)?;
+    let prefix = format!(
+        "test-corrupt-{}-{}",
+        std::process::id(),
+        d.md5.get(..8).unwrap_or("x")
+    );
+    let key = object_key(&prefix, &PathBuf::from(&rel))?;
+    // Same size and the good file's metadata, wrong body.
+    let bad = b"\x89PNG\r\n\x1a\n evil body";
+    assert_eq!(bad.len(), good.len());
+    store.put(&key, bad, &d, "image/png").await?;
+
+    let files = scan(dir.path())?.files;
+    let run1 = migrate::run(&store, dir.path(), &files, &prefix, false).await;
+    assert_eq!(counts(&run1), (0, 1, 0, 0), "{run1:?}");
+    assert_eq!(run1.verified, 1, "{run1:?}");
+    let run2 = migrate::run(&store, dir.path(), &files, &prefix, false).await;
+    assert_eq!(counts(&run2), (0, 0, 1, 0), "{run2:?}");
+
+    store.delete(&key).await?;
+    Ok(())
 }
 
 /// Dry run over the real legacy files when `MAPX_USER_DATA` points at them.
+/// Read-only: no bucket creation, no upload.
 #[tokio::test]
-async fn real_user_data_dry_run() -> Result<(), Box<dyn std::error::Error>> {
+async fn real_user_data_dry_run() -> TestResult {
     let Some(dir) = std::env::var_os("MAPX_USER_DATA").map(PathBuf::from) else {
         eprintln!("skip: MAPX_USER_DATA not set");
         return Ok(());
     };
-    if !dir.is_dir() {
-        eprintln!("skip: MAPX_USER_DATA is not a directory");
-        return Ok(());
-    }
-    let Some(store) = store_or_skip("mapx").await else {
+    let Some(cfg) = config("mapx")? else {
         return Ok(());
     };
+    let store = Store::new(&cfg)?;
     let files = scan(&dir)?.files;
     let st = migrate::run(&store, &dir, &files, "user-data", true).await;
-    assert!(st.files > 0);
-    assert_eq!(st.failed, 0, "{st:?}");
-    assert_eq!(st.name_md5_mismatch, 0);
+    assert!(st.files > 0, "{st:?}");
+    assert_eq!((st.failed, st.name_md5_mismatch), (0, 0), "{st:?}");
     Ok(())
 }

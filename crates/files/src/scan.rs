@@ -13,18 +13,28 @@ pub struct Scan {
     pub skipped: usize,
 }
 
-/// Walk `root` recursively without following symlinks.
+/// Walk `root` recursively without following symlinks: a symlink root is
+/// refused, symlinks and special files below it are counted and skipped.
+/// Assumes a trusted source with no concurrent writer (docs/storage.md).
 ///
 /// # Errors
-/// Returns the first I/O error met while reading a directory.
+/// Returns an error when `root` is a symlink or not a directory, or the
+/// first I/O error met while reading a directory.
 pub fn scan(root: &Path) -> io::Result<Scan> {
+    let meta = std::fs::symlink_metadata(root)?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "root must be a real directory, not a symlink",
+        ));
+    }
     let mut out = Scan::default();
     let mut stack = vec![PathBuf::new()];
     while let Some(rel) = stack.pop() {
         for entry in std::fs::read_dir(root.join(&rel))? {
             let entry = entry?;
-            let kind = entry.file_type()?;
             let child = rel.join(entry.file_name());
+            let kind = std::fs::symlink_metadata(root.join(&child))?.file_type();
             if kind.is_dir() {
                 stack.push(child);
             } else if kind.is_file() {
@@ -65,6 +75,18 @@ mod tests {
         let s = scan(dir.path())?;
         assert_eq!(s.files.len(), 1);
         assert_eq!(s.skipped, 1);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_symlink_root() -> io::Result<()> {
+        let dir = TestDir::new("scan-root")?;
+        dir.write("real/1/a", b"a")?;
+        std::os::unix::fs::symlink(dir.path().join("real"), dir.path().join("link"))?;
+        assert!(scan(&dir.path().join("link")).is_err());
+        assert!(scan(&dir.path().join("real/1/a")).is_err());
+        assert!(scan(&dir.path().join("real")).is_ok());
         Ok(())
     }
 }

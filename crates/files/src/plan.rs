@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Idempotency: what to do with a file given what the store already holds,
-//! and whether a stored object matches the local file.
+//! Idempotency and integrity: one criterion, [`verify`], decides both whether
+//! a stored object can be skipped and whether an upload succeeded, so an
+//! object that failed verification is never skipped on a later run.
 
 use crate::checksum::Digests;
 
@@ -16,6 +17,20 @@ pub struct Remote {
     pub e_tag: Option<String>,
     pub sha256: Option<String>,
     pub md5: Option<String>,
+    /// SHA-256 of the object body read back from the store; `None` when not
+    /// read (metadata already mismatched) or unreadable.
+    pub content_sha256: Option<String>,
+}
+
+impl Remote {
+    /// Whether size and checksum metadata match, i.e. the body is worth
+    /// reading back for the authoritative digest.
+    #[must_use]
+    pub fn metadata_matches(&self, local: &Digests) -> bool {
+        self.size == local.size
+            && self.sha256.as_deref() == Some(local.sha256.as_str())
+            && self.md5.as_deref() == Some(local.md5.as_str())
+    }
 }
 
 /// Action for one file.
@@ -23,20 +38,18 @@ pub struct Remote {
 pub enum Action {
     /// No object at the key.
     Upload,
-    /// Object present with the same size and SHA-256: nothing to do.
+    /// Object passes [`verify`]: nothing to do.
     Skip,
-    /// Object present but different or without checksum: overwrite.
+    /// Object present but fails [`verify`]: overwrite.
     Replace,
 }
 
-/// Decide from key presence, size and stored SHA-256.
+/// Decide with the same criterion as the post-upload check.
 #[must_use]
 pub fn decide(local: &Digests, remote: Option<&Remote>) -> Action {
     match remote {
         None => Action::Upload,
-        Some(r) if r.size == local.size && r.sha256.as_deref() == Some(local.sha256.as_str()) => {
-            Action::Skip
-        }
+        Some(r) if verify(local, r).is_ok() => Action::Skip,
         Some(_) => Action::Replace,
     }
 }
@@ -47,7 +60,7 @@ pub enum Mismatch {
     Size,
     Sha256,
     Md5,
-    ETag,
+    Content,
 }
 
 impl Mismatch {
@@ -57,14 +70,14 @@ impl Mismatch {
             Self::Size => "size",
             Self::Sha256 => "sha256 metadata",
             Self::Md5 => "md5 metadata",
-            Self::ETag => "etag",
+            Self::Content => "read-back content digest",
         }
     }
 }
 
-/// Check an object read back after upload. The `ETag` of a single-part
-/// upload is the MD5 of the content, so it proves what the server stored;
-/// the metadata proves the stored checksums travel with the object.
+/// Integrity check: size, both metadata digests, and the SHA-256 of the body
+/// read back (authoritative). The `ETag` is not required (multipart uploads
+/// and server-side encryption change it); see [`etag_differs`].
 ///
 /// # Errors
 /// Returns the first [`Mismatch`] found.
@@ -78,14 +91,19 @@ pub fn verify(local: &Digests, remote: &Remote) -> Result<(), Mismatch> {
     if remote.md5.as_deref() != Some(local.md5.as_str()) {
         return Err(Mismatch::Md5);
     }
-    let etag = remote
-        .e_tag
-        .as_deref()
-        .map(|e| e.trim_matches('"').to_ascii_lowercase());
-    if etag.as_deref() != Some(local.md5.as_str()) {
-        return Err(Mismatch::ETag);
+    if remote.content_sha256.as_deref() != Some(local.sha256.as_str()) {
+        return Err(Mismatch::Content);
     }
     Ok(())
+}
+
+/// Informational: the `ETag` is present and is not the content MD5.
+#[must_use]
+pub fn etag_differs(local: &Digests, remote: &Remote) -> bool {
+    remote
+        .e_tag
+        .as_deref()
+        .is_some_and(|e| !e.trim_matches('"').eq_ignore_ascii_case(&local.md5))
 }
 
 #[cfg(test)]
@@ -99,6 +117,7 @@ mod tests {
             e_tag: Some(format!("\"{}\"", d.md5)),
             sha256: Some(d.sha256.clone()),
             md5: Some(d.md5.clone()),
+            content_sha256: Some(d.sha256.clone()),
         }
     }
 
@@ -123,6 +142,11 @@ mod tests {
             ..stored(&d)
         };
         assert_eq!(decide(&d, Some(&no_meta)), Action::Replace);
+        let no_md5 = Remote {
+            md5: None,
+            ..stored(&d)
+        };
+        assert_eq!(decide(&d, Some(&no_md5)), Action::Replace);
         let bigger = Remote {
             size: 9,
             ..stored(&d)
@@ -131,20 +155,27 @@ mod tests {
     }
 
     #[test]
-    fn verify_accepts_matching_object() {
-        let d = digest(b"hello");
-        assert_eq!(verify(&d, &stored(&d)), Ok(()));
-        let upper = Remote {
-            e_tag: Some(d.md5.to_uppercase()),
+    fn object_with_right_metadata_but_wrong_body_is_never_skipped() {
+        let d = digest(b"x");
+        let corrupt = Remote {
+            content_sha256: Some(digest(b"z").sha256),
             ..stored(&d)
         };
-        assert_eq!(verify(&d, &upper), Ok(()));
+        assert!(corrupt.metadata_matches(&d));
+        assert_eq!(verify(&d, &corrupt), Err(Mismatch::Content));
+        assert_eq!(decide(&d, Some(&corrupt)), Action::Replace);
+        let unread = Remote {
+            content_sha256: None,
+            ..stored(&d)
+        };
+        assert_eq!(decide(&d, Some(&unread)), Action::Replace);
     }
 
     #[test]
     fn verify_reports_each_mismatch() {
         let d = digest(b"hello");
         let ok = stored(&d);
+        assert_eq!(verify(&d, &ok), Ok(()));
         assert_eq!(
             verify(
                 &d,
@@ -175,15 +206,29 @@ mod tests {
             ),
             Err(Mismatch::Md5)
         );
-        assert_eq!(
-            verify(
-                &d,
-                &Remote {
-                    e_tag: Some("\"abc-2\"".into()),
-                    ..ok
-                }
-            ),
-            Err(Mismatch::ETag)
-        );
+    }
+
+    #[test]
+    fn etag_is_not_required() {
+        let d = digest(b"hello");
+        let multipart = Remote {
+            e_tag: Some("\"abc-2\"".into()),
+            ..stored(&d)
+        };
+        assert_eq!(verify(&d, &multipart), Ok(()));
+        assert!(etag_differs(&d, &multipart));
+        assert!(!etag_differs(&d, &stored(&d)));
+        let upper = Remote {
+            e_tag: Some(d.md5.to_uppercase()),
+            ..stored(&d)
+        };
+        assert!(!etag_differs(&d, &upper));
+        assert!(!etag_differs(
+            &d,
+            &Remote {
+                e_tag: None,
+                ..stored(&d)
+            }
+        ));
     }
 }

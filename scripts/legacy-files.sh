@@ -28,6 +28,9 @@ case $db in
   ""|*[!a-z0-9_]*) fail "db name must match [a-z0-9_]+" 2 ;;
 esac
 
+# Build before any credential is in the environment of a child process.
+cargo build -q --release --locked -p mapx-files 2>/dev/null || fail "cargo build failed (cargo build -p mapx-files)" 2
+
 s3_port=$(published s3 8333)
 db_port=$(published db 5432)
 [ -n "$s3_port" ] && [ -n "$db_port" ] || fail "stack not running (npm run stack:up)" 2
@@ -42,5 +45,4 @@ MAPX_USER_DATA=$dir
 export MAPX_S3_ACCESS_KEY MAPX_S3_SECRET_KEY MAPX_S3_ENDPOINT PGUSER PGPASSWORD \
   MAPX_LEGACY_DATABASE_URL MAPX_USER_DATA
 
-cargo build -q --release --locked -p mapx-files 2>/dev/null || fail "cargo build failed (cargo build -p mapx-files)" 2
 exec target/release/mapx-files "$@"

@@ -929,6 +929,7 @@ name = "mapx-files"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "futures-util",
  "hex",
  "md-5",
  "rust-s3",

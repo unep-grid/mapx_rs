@@ -5,7 +5,7 @@
 use s3::creds::Credentials;
 use s3::{Bucket as S3Bucket, BucketConfiguration, Region};
 
-use crate::checksum::Digests;
+use crate::checksum::{Digests, digest};
 use crate::plan::{META_MD5, META_SHA256, Remote};
 
 /// Connection settings.
@@ -46,6 +46,23 @@ fn kind(e: &s3::error::S3Error) -> StoreError {
 
 fn status(code: u16) -> StoreError {
     StoreError(format!("http {code}"))
+}
+
+/// Outcome of a create-bucket call: 200 created; 409 accepted only with
+/// `BucketAlreadyOwnedByYou`. `BucketAlreadyExists` (someone else's) and any
+/// other answer fail closed.
+///
+/// # Errors
+/// Returns an error for every other status or 409 code.
+pub fn classify_create(code: u16, body: &str) -> Result<Bucket, StoreError> {
+    match code {
+        200 => Ok(Bucket::Created),
+        409 if body.contains("<Code>BucketAlreadyOwnedByYou</Code>") => Ok(Bucket::Existing),
+        409 if body.contains("<Code>BucketAlreadyExists</Code>") => Err(StoreError(
+            "bucket name taken by another account (BucketAlreadyExists)".into(),
+        )),
+        code => Err(StoreError(format!("bucket creation failed (http {code})"))),
+    }
 }
 
 /// Whether the bucket was created by this run.
@@ -104,11 +121,7 @@ impl Store {
         )
         .await
         .map_err(|e| kind(&e))?;
-        match resp.response_code {
-            200 => Ok(Bucket::Created),
-            409 => Ok(Bucket::Existing),
-            code => Err(StoreError(format!("bucket creation failed (http {code})"))),
-        }
+        classify_create(resp.response_code, &resp.response_text)
     }
 
     /// Size, `ETag` and checksum metadata of `key`, `None` when absent.
@@ -129,11 +142,32 @@ impl Store {
                     e_tag: h.e_tag.clone(),
                     sha256: meta(META_SHA256),
                     md5: meta(META_MD5),
+                    content_sha256: None,
                 }))
             }
             404 => Ok(None),
             code => Err(status(code)),
         }
+    }
+
+    /// [`Self::head`], then, when size and metadata match `local`, the body is
+    /// read back and hashed (`content_sha256`). The body is held in memory;
+    /// its size equals the local size, already bounded by the caller.
+    ///
+    /// # Errors
+    /// Returns an error when a request fails.
+    pub async fn inspect(&self, key: &str, local: &Digests) -> Result<Option<Remote>, StoreError> {
+        let Some(mut remote) = self.head(key).await? else {
+            return Ok(None);
+        };
+        if remote.metadata_matches(local) {
+            let resp = self.bucket.get_object(key).await.map_err(|e| kind(&e))?;
+            if resp.status_code() != 200 {
+                return Err(status(resp.status_code()));
+            }
+            remote.content_sha256 = Some(digest(resp.bytes()).sha256);
+        }
+        Ok(Some(remote))
     }
 
     /// Single-part upload with checksums as object metadata.
@@ -173,5 +207,22 @@ impl Store {
             200 | 204 => Ok(()),
             code => Err(status(code)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bucket_creation_fails_closed() {
+        let owned = "<Error><Code>BucketAlreadyOwnedByYou</Code></Error>";
+        let taken = "<Error><Code>BucketAlreadyExists</Code></Error>";
+        assert_eq!(classify_create(200, "").ok(), Some(Bucket::Created));
+        assert_eq!(classify_create(409, owned).ok(), Some(Bucket::Existing));
+        assert!(classify_create(409, taken).is_err());
+        assert!(classify_create(409, "<Error><Code>OperationAborted</Code></Error>").is_err());
+        assert!(classify_create(409, "").is_err());
+        assert!(classify_create(403, owned).is_err());
     }
 }
