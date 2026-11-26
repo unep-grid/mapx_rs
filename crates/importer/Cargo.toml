@@ -8,9 +8,24 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+name = "mapx_importer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mapx-importer"
+path = "src/main.rs"
+
 [dependencies]
 mapx-core.workspace = true
-clap.workspace = true
+clap = { workspace = true, features = ["env"] }
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["arbitrary_precision"] }
+time.workspace = true
+sha2.workspace = true
+url.workspace = true
 
 [lints]
 workspace = true

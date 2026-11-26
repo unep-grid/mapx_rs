@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into countries (gid, iso3, name, status, disp_area, m49_region_code, m49_subregion_code, m49_intermediate_region_code, geom) select gid, iso3code, adm0_name, status, disp_area, m49_region_code, m49_subregion_code, m49_intermediate_region_code, geom from legacy.mx_countries where gid is not null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "9a0daf8f310dd35b88b75a530a21f746c98e343c9ce92ef0a6585a19a2d44bae"
+}

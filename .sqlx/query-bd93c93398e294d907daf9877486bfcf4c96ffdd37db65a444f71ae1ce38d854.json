@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select importer.prune_layers($1) as \"n!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "bd93c93398e294d907daf9877486bfcf4c96ffdd37db65a444f71ae1ce38d854"
+}

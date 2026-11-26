@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select\n             (select count(*) from legacy.mx_patches) as \"patches!\",\n             (select count(*) from legacy.mx_views_tiles_check) as \"tiles_check!\",\n             (select count(*) from legacy.mx_logs) as \"logs!\",\n             (select count(*) from legacy.mx_ip) as \"ip!\",\n             (select count(*) from legacy.mx_pycsw_records) as \"pycsw!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "patches!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "tiles_check!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "logs!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "ip!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "pycsw!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "dc1ccc1542665582f91e63fb2149b7d172968597b7a1aa1505c99500fab9c161"
+}

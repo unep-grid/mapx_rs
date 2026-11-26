@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select key as \"key!\", data as \"data!\", date_modified as modified_at\n           from legacy.mx_config where key is not null and data is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "data!",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "modified_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "885b8a15f9da14d1408b0e7d636a0a2ca268849842374b87e87948dab9a61e66"
+}

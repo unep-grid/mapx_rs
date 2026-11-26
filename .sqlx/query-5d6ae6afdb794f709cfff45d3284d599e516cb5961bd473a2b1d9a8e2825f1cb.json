@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, view_id, project_id, editor_id, modified_at,\n             readers::text[] as \"readers!\", editor_groups::text[] as \"editor_groups!\",\n             data from view_versions",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "view_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "editor_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "modified_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "readers!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "editor_groups!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "data",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      null,
+      null,
+      false
+    ]
+  },
+  "hash": "5d6ae6afdb794f709cfff45d3284d599e516cb5961bd473a2b1d9a8e2825f1cb"
+}

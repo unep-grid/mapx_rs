@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into translations (id, language, value) select t.id, l.language, l.value from legacy.mx_dict_translate t cross join lateral (values ('en', t.en), ('fr', t.fr), ('es', t.es), ('ru', t.ru), ('zh', t.zh), ('de', t.de), ('bn', t.bn), ('fa', t.fa), ('ps', t.ps), ('ar', t.ar)) as l (language, value) where t.id is not null and l.value is not null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "dd3063adca3e25ec573692c07daad674cef7fd6d9921f47622b6ec39c40782bf"
+}

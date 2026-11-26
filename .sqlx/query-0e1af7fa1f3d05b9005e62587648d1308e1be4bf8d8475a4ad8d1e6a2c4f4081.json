@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, project_id, creator_id, last_editor_id, modified_at, label, description, colors, is_dark, has_tree, has_water from themes",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "creator_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_editor_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "modified_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "label",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "description",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "colors",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "is_dark",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "has_tree",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "has_water",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0e1af7fa1f3d05b9005e62587648d1308e1be4bf8d8475a4ad8d1e6a2c4f4081"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into gemet_terms (id, concept, concept_id, language, label, definition) select id, concept, concept_id, language, label, definition from legacy.mx_gemet where id is not null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "5bf81ce23370b94868de89275ff6c327ab95723f900aea4c4eaa199375a3e534"
+}

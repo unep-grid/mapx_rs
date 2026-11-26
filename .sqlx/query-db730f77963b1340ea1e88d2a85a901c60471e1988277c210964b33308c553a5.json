@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select project_id, user_id, role::text as \"role!\" from project_members",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "role!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "db730f77963b1340ea1e88d2a85a901c60471e1988277c210964b33308c553a5"
+}

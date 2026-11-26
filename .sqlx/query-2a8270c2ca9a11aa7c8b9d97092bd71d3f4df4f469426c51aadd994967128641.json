@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select true as \"ok!\" from importer.disconnect_legacy()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ok!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2a8270c2ca9a11aa7c8b9d97092bd71d3f4df4f469426c51aadd994967128641"
+}

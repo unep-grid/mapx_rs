@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select version_id, user_id from source_version_editors",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d1c530e34196080e52983812f3062140632dd3e8205c25f030f316b4fc34efb5"
+}

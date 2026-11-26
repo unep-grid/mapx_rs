@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select true as \"ok!\" from importer.connect_legacy($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ok!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "30251e156a2b3647020af186a39987cfb5d2748da87df2f8f5753a9da87a452b"
+}

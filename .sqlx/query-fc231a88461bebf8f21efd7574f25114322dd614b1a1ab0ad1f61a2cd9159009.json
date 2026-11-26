@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, source_id, project_id, editor_id, modified_at,\n             readers::text[] as \"readers!\", editor_groups::text[] as \"editor_groups!\",\n             services, is_validated, is_global, data from source_versions",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "editor_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "modified_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "readers!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "editor_groups!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "services",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 8,
+        "name": "is_validated",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "is_global",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "data",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fc231a88461bebf8f21efd7574f25114322dd614b1a1ab0ad1f61a2cd9159009"
+}

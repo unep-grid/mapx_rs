@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, id_project, creator, last_editor, date_modified, colors, dark, tree, water, description, label from legacy.mx_themes order by pid",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "id_project",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "creator",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_editor",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "date_modified",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "colors",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "dark",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "tree",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "water",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "description",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 10,
+        "name": "label",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "6920a4d04d31afcba5340918681331f1319f7921b580d39d17ad5bd029af83ce"
+}

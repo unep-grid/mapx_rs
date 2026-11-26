@@ -1,0 +1,194 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select pid, id, id_old, title, description, active, public, admins, members, publishers, map_position, countries, creator, date_created, date_modified, alias, allow_join, contacts, states_views, map_projection, theme, logo, org_name, org_contact_name, org_contact_email, terms_of_use, map_boundary_type, themes, featured_rank, legacy from legacy.mx_projects order by pid",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "id_old",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "active",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "public",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "admins",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "members",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "publishers",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 10,
+        "name": "map_position",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 11,
+        "name": "countries",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 12,
+        "name": "creator",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "date_created",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "date_modified",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "alias",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 16,
+        "name": "allow_join",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 17,
+        "name": "contacts",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 18,
+        "name": "states_views",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 19,
+        "name": "map_projection",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 20,
+        "name": "theme",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 21,
+        "name": "logo",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 22,
+        "name": "org_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 23,
+        "name": "org_contact_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 24,
+        "name": "org_contact_email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 25,
+        "name": "terms_of_use",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 26,
+        "name": "map_boundary_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 27,
+        "name": "themes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 28,
+        "name": "featured_rank",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 29,
+        "name": "legacy",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "d5d60f5855ae7480ffaff12b546b1d04b84b791028ae49cf51daa4afceb027ee"
+}

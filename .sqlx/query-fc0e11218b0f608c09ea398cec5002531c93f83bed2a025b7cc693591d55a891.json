@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select gid as \"gid!\", iso3code as iso3, adm0_name as name, status, disp_area,\n             m49_region_code, m49_subregion_code, m49_intermediate_region_code,\n             md5(st_asewkb(geom)) as geom_md5\n           from legacy.mx_countries where gid is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "gid!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "iso3",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "disp_area",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "m49_region_code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "m49_subregion_code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "m49_intermediate_region_code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "geom_md5",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "fc0e11218b0f608c09ea398cec5002531c93f83bed2a025b7cc693591d55a891"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into config (key, data, modified_at) select key, data, date_modified from legacy.mx_config where key is not null and data is not null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "59730a679a3526717b79f49c95c0d05566dbe9dd2e9e545d8c6c71ff4715ca20"
+}
