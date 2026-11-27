@@ -69,11 +69,11 @@ pub fn routes(
             axum::routing::post(crate::invitations::invite),
         )
         .route(
-            "/projects/invitations/{token}",
-            get(crate::invitations::preview),
+            "/projects/invitations/preview",
+            axum::routing::post(crate::invitations::preview),
         )
         .route(
-            "/projects/invitations/{token}/accept",
+            "/projects/invitations/accept",
             axum::routing::post(crate::invitations::accept),
         )
         .route(

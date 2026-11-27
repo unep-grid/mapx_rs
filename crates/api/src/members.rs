@@ -344,28 +344,35 @@ async fn apply(
 
 /// Stores the new state of one user.
 async fn write(tx: &mut sqlx::PgConnection, project: &str, c: &Change) -> sqlx::Result<()> {
-    match c.next.role {
-        Some(role) => {
-            sqlx::query!(
-                "insert into project_members (project_id, user_id, role)
-                 values ($1, $2, $3::text::project_role)
-                 on conflict (project_id, user_id) do update set role = excluded.role",
-                project,
-                c.user_id,
-                db_role(role)
-            )
-            .execute(&mut *tx)
-            .await?;
-        }
-        None => {
-            sqlx::query!(
-                "delete from project_members where project_id = $1 and user_id = $2",
-                project,
-                c.user_id
-            )
-            .execute(&mut *tx)
-            .await?;
-        }
+    if let Some(role) = c.next.role {
+        sqlx::query!(
+            "insert into project_members (project_id, user_id, role)
+             values ($1, $2, $3::text::project_role)
+             on conflict (project_id, user_id) do update set role = excluded.role",
+            project,
+            c.user_id,
+            db_role(role)
+        )
+        .execute(&mut *tx)
+        .await?;
+    } else {
+        sqlx::query!(
+            "delete from project_members where project_id = $1 and user_id = $2",
+            project,
+            c.user_id
+        )
+        .execute(&mut *tx)
+        .await?;
+        // Out of the project: an open invitation of the address no longer lets them back.
+        sqlx::query!(
+            "update project_invitations i set expires_at = now() from users u
+             where i.project_id = $1 and u.id = $2 and i.email = u.email
+               and i.accepted_at is null and i.expires_at > now()",
+            project,
+            c.user_id
+        )
+        .execute(&mut *tx)
+        .await?;
     }
     if c.next.contact {
         sqlx::query!(

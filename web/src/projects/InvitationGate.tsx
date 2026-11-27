@@ -3,8 +3,10 @@
 // loaded with `?invitation=<token>` shows the project and the invited
 // address. Signed out, it asks for a sign-in with that address (the login
 // dialog starts with it); signed in as that address, it accepts and opens
-// the project; signed in as another, it says so. The token leaves the URL
-// once used or dismissed.
+// the project; signed in as another, it offers to switch account. Whether
+// the session is the invited address is the API's answer (`forYou`), read
+// again after every sign-in or sign-out. The token leaves the URL once used
+// or dismissed.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { LoginDialog } from '@/auth/LoginDialog';
@@ -44,9 +46,11 @@ export function InvitationGate({
   const [loginOpen, setLoginOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const caller = state.status === 'signed_in' ? `user:${state.user.id}` : state.status;
 
+  // Read again for every caller: whether the session is the invited address.
   useEffect(() => {
-    if (!token) return;
+    if (!token || caller === 'unknown') return;
     let current = true;
     void api.preview(token).then((r) => {
       if (!current) return;
@@ -56,7 +60,7 @@ export function InvitationGate({
     return () => {
       current = false;
     };
-  }, [api, token]);
+  }, [api, token, caller]);
 
   if (!token) return null;
 
@@ -66,12 +70,11 @@ export function InvitationGate({
   };
 
   const preview = loaded.kind === 'found' ? loaded.preview : null;
-  const project = preview ? resolveText(preview.projectTitle, language).text || preview.projectId : '';
+  const invited = preview?.state === 'open' ? preview : null;
+  const project = invited ? resolveText(invited.projectTitle, language).text || invited.projectId : '';
   const me = state.status === 'signed_in' ? state.user.email : null;
-  const mine = Boolean(preview && me && me.toLowerCase() === preview.email.toLowerCase());
 
   const accept = async () => {
-    if (!preview) return;
     setBusy(true);
     setError(null);
     const r = await api.accept(token);
@@ -85,17 +88,26 @@ export function InvitationGate({
     toast({ title: t('app_invite_joined', { project }) });
   };
 
+  const switchAccount = async () => {
+    setBusy(true);
+    const r = await session.signOut();
+    setBusy(false);
+    if (r.ok) setLoginOpen(true);
+    else setError(t('app_login_signout_failed'));
+  };
+
   let text: string;
   if (loaded.kind === 'loading') text = t('search_results_loading');
   else if (loaded.kind === 'failed') text = t('app_invite_failed');
   else if (!preview) text = t('app_invite_invalid');
   else if (preview.state === 'expired') text = t('app_invite_expired');
-  else if (preview.state === 'accepted') text = t('app_invite_used');
-  else if (!me) text = `${t('app_invite_text', { project, email: preview.email })} ${t('app_invite_login')}`;
-  else if (!mine) text = t('app_invite_wrong', { email: preview.email, me });
-  else text = t('app_invite_text', { project, email: preview.email });
-  const canAccept = preview?.state === 'open' && mine;
-  const canLogIn = preview?.state === 'open' && !me;
+  else if (!invited) text = t('app_invite_used');
+  else if (!me) text = `${t('app_invite_text', { project, email: invited.email })} ${t('app_invite_login')}`;
+  else if (!invited.forYou) text = t('app_invite_wrong', { email: invited.email, me });
+  else text = t('app_invite_text', { project, email: invited.email });
+  const canAccept = Boolean(invited && me && invited.forYou);
+  const canLogIn = Boolean(invited && !me);
+  const canSwitch = Boolean(invited && me && invited.forYou === false);
 
   return (
     <>
@@ -118,11 +130,16 @@ export function InvitationGate({
               </p>
             )}
           </DialogBody>
-          <DialogFooter className="justify-end gap-2">
+          <DialogFooter className="flex-wrap justify-end gap-2">
             <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
             {canLogIn && (
               <button type="button" className={cn(roundButtonClass, 'border-ring')} onClick={() => setLoginOpen(true)}>
                 {t('login_label')}
+              </button>
+            )}
+            {canSwitch && invited && (
+              <button type="button" className={cn(roundButtonClass, 'border-ring')} disabled={busy} onClick={() => void switchAccount()}>
+                {t('app_invite_switch', { email: invited.email })}
               </button>
             )}
             {canAccept && (
@@ -134,7 +151,7 @@ export function InvitationGate({
         </DialogContent>
       </Dialog>
       {/* Back to the invitation once the login dialog closes, signed in or not. */}
-      <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} email={preview?.email} />
+      <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} email={invited?.email} />
     </>
   );
 }

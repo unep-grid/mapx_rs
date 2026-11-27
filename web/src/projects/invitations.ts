@@ -9,21 +9,21 @@ export const INVITATION_PARAM = 'invitation';
 
 export type InvitationState = 'open' | 'accepted' | 'expired';
 
-export interface InvitationPreview {
-  projectId: string;
-  projectTitle: I18nText;
-  email: string;
-  state: InvitationState;
-}
+/** An open link names its project and address; a spent or expired one, only its state. */
+export type InvitationPreview =
+  | { state: 'open'; projectId: string; projectTitle: I18nText; email: string; /** Null when signed out. */ forYou: boolean | null }
+  | { state: 'accepted' | 'expired' };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const STATES: readonly InvitationState[] = ['open', 'accepted', 'expired'];
 
 export function decodePreview(raw: unknown): InvitationPreview | null {
-  if (!isObject(raw) || typeof raw.projectId !== 'string' || typeof raw.email !== 'string') return null;
+  if (!isObject(raw)) return null;
   const state = STATES.find((s) => s === raw.state);
-  if (!state) return null;
-  return { projectId: raw.projectId, projectTitle: decodeI18n(raw.projectTitle), email: raw.email, state };
+  if (state === 'accepted' || state === 'expired') return { state };
+  if (state !== 'open' || typeof raw.projectId !== 'string' || typeof raw.email !== 'string') return null;
+  const forYou = typeof raw.forYou === 'boolean' ? raw.forYou : null;
+  return { state, projectId: raw.projectId, projectTitle: decodeI18n(raw.projectTitle), email: raw.email, forYou };
 }
 
 export type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -58,13 +58,13 @@ export function createInvitationsApi(fetchFn: typeof fetch = (...a) => fetch(...
       return r?.status === 201 ? { ok: true, value: { email } } : { ok: false, error: errorOf(r) };
     },
     async preview(token) {
-      const r = await call(`/invitations/${encodeURIComponent(token)}`);
+      const r = await call('/invitations/preview', { method: 'POST', body: JSON.stringify({ token }) });
       if (r?.status === 404) return { ok: true, value: null };
       const preview = r?.status === 200 ? decodePreview(r.body) : null;
       return preview ? { ok: true, value: preview } : { ok: false, error: errorOf(r) };
     },
     async accept(token) {
-      const r = await call(`/invitations/${encodeURIComponent(token)}/accept`, { method: 'POST' });
+      const r = await call('/invitations/accept', { method: 'POST', body: JSON.stringify({ token }) });
       const projectId = r?.status === 200 && isObject(r.body) && typeof r.body.projectId === 'string' ? r.body.projectId : null;
       return projectId ? { ok: true, value: { projectId } } : { ok: false, error: errorOf(r) };
     },
@@ -92,6 +92,8 @@ export function inviteErrorKey(code: string): string {
       return 'app_invite_mail_failed';
     case 'message_too_long':
       return 'app_invite_message_long';
+    case 'too_many_requests':
+      return 'app_invite_too_many';
     default:
       return 'app_invite_failed';
   }

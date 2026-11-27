@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into project_members (project_id, user_id, role)\n             values ($1, $2, $3::text::project_role)\n             on conflict (project_id, user_id) do update set role = excluded.role",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "be0bec49f306b2f223d361df56fff249414c4fab52d93896e9b52f7b6b0764a7"
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select i.project_id, i.email::text as \"email!\", p.title,\n                  i.accepted_at is not null as \"accepted!\", i.expires_at < now() as \"expired!\"\n           from project_invitations i join projects p on p.id = i.project_id\n           where i.token_hash = $1 and p.is_active",
+  "query": "select i.project_id, i.email::text as \"email!\", p.title,\n                  i.accepted_at is not null as \"accepted!\", i.expires_at < now() as \"expired!\",\n                  i.email = $2::text::citext as \"for_caller?\"\n           from project_invitations i join projects p on p.id = i.project_id\n           where i.token_hash = $1 and p.is_active",
   "describe": {
     "columns": [
       {
@@ -27,11 +27,17 @@
         "ordinal": 4,
         "name": "expired!",
         "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "for_caller?",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
       "Left": [
-        "Bytea"
+        "Bytea",
+        "Text"
       ]
     },
     "nullable": [
@@ -39,8 +45,9 @@
       null,
       false,
       null,
+      null,
       null
     ]
   },
-  "hash": "7e751c3df49b3c061bb01a44b0f85b11c06c6610c67fb8dbfc8a9aad265972fc"
+  "hash": "3736779e82178a24454967456b9b5464877b444f8905515672bd68fd6a44916a"
 }

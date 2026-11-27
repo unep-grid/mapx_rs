@@ -183,7 +183,8 @@ address (`InvitationGate`):
   sign-in creates the account;
 - signed in with that address: "Accept invitation to the project …" makes
   the account a member (a higher role is kept) and opens the project;
-- signed in with another address: says so; nothing is granted;
+- signed in with another address: says so, and offers to log out and log
+  in with the invited address (the link stays);
 - expired, used, or unknown: says so.
 
 The token leaves the URL once used or dismissed. The link never signs
@@ -192,12 +193,19 @@ address can accept, once.
 
 | Route | Answer |
 |---|---|
-| `POST /projects/{id}/invitations` `{email, message?}` | 201 `{email, expiresAt}`; admins only; 409 `already_member`, 422 `email_invalid` / `message_too_long`, 502 `mail_failed` |
-| `GET /projects/invitations/{token}` | `{projectId, projectTitle, email, state}` (`open`, `accepted`, `expired`); 404 for an unknown token or an inactive project |
-| `POST /projects/invitations/{token}/accept` | `{projectId}`; 401 `sign_in_required`, 403 `wrong_account`, 409 `used`, 410 `expired`; again by the same account: 200 |
+| `POST /projects/{id}/invitations` `{email, message?}` | 201 `{email, expiresAt}`; admins only; 409 `already_member`, 422 `email_invalid` / `message_too_long`, 429 `too_many_requests`, 502 `mail_failed` |
+| `POST /projects/invitations/preview` `{token}` | open: `{state, projectId, projectTitle, email, forYou}` (`forYou`: the session is the invited address, null when signed out); spent or expired: `{state}` only; 404 for an unknown token or an inactive project |
+| `POST /projects/invitations/accept` `{token}` | `{projectId}`; 401 `sign_in_required`, 403 `wrong_account`, 409 `used`, 410 `expired`; again by the account that used it: 200 |
 
-Not yet: listing and cancelling pending invitations, a limit on invitations
-per admin.
+The token travels in JSON bodies only, never in API paths; the app
+server logs no query strings and sends no referrer from its pages. A JSON
+body needs a CORS preflight from another origin, which the API never
+grants. The address is matched as accounts are (`citext`). A new
+invitation of the same address replaces the open one (which expires), an
+admin sends at most 20 in an hour and an address gets at most 3 a day per
+project (429), and taking a member out expires their open invitations.
+
+Not yet: listing and cancelling pending invitations.
 
 ## Map settings on open
 
