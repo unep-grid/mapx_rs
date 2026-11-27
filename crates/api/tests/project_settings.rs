@@ -114,6 +114,11 @@ async fn admins_read_and_save_the_settings(db: PgPool) {
     assert_eq!(item["title"], json!({ "en": "Alps", "fr": "Alpes" }));
     assert_eq!(item["isPublic"], false);
     assert_eq!(item["allowJoin"], true);
+    assert_eq!(item["mapBoundaryType"], "wmo");
+    assert_eq!(item["countries"], json!(["CHE", "FRA"]));
+    assert_eq!(item["mapProjection"], saved["mapProjection"]);
+    assert_eq!(item["mapPosition"], saved["mapPosition"]);
+    assert_eq!(item["theme"], "color_dark");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

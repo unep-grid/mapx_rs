@@ -89,6 +89,13 @@ pub struct ProjectItem {
     pub is_favorite: bool,
     pub view_count: i64,
     pub member_count: i64,
+    /// Map settings applied when the project opens (docs/projects.md, "Map
+    /// settings on open"): legacy `map_position`, `map_projection` as stored.
+    pub map_position: Option<Value>,
+    pub map_projection: Option<Value>,
+    pub map_boundary_type: String,
+    pub countries: Vec<String>,
+    pub theme: Option<String>,
 }
 
 /// The projects `user` may see (one when `only` is set), by id.
@@ -112,6 +119,7 @@ async fn visible(
            )
            select p.id, p.title, p.description, p.org_name, p.topics, p.featured_rank,
                   p.is_legacy, p.is_public, p.is_active, p.allow_join,
+                  p.map_position, p.map_projection, p.map_boundary_type, p.countries, p.theme_ref,
                   coalesce(p.logo, '') <> '' as "has_logo!",
                   to_json(p.created_at) #>> '{}' as created_at,
                   to_json(p.modified_at) #>> '{}' as modified_at,
@@ -156,6 +164,11 @@ async fn visible(
                 is_favorite: r.is_favorite,
                 view_count: r.view_count,
                 member_count: r.member_count,
+                map_position: r.map_position,
+                map_projection: r.map_projection,
+                map_boundary_type: r.map_boundary_type,
+                countries: r.countries,
+                theme: r.theme_ref,
             })
         })
         .collect())

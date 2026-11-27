@@ -148,6 +148,11 @@ async fn a_list_item_carries_what_the_browser_shows(db: PgPool) {
     assert_eq!(p["memberCount"], 1);
     assert_eq!(p["hasLogo"], false);
     assert!(p["createdAt"].is_string());
+    // Map settings, as stored (the settings route edits them).
+    assert_eq!(p["mapBoundaryType"], "un");
+    assert_eq!(p["mapPosition"], Value::Null);
+    assert_eq!(p["countries"], json!([]));
+    assert_eq!(p["theme"], Value::Null);
     assert_eq!(find(&body, "PRIV")["role"], "publisher");
     assert_eq!(find(&body, "OLD")["archived"], true);
     assert_eq!(find(&body, "OLD")["role"], "guest");
