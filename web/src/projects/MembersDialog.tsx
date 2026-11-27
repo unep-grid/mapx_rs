@@ -16,7 +16,7 @@ import { roundButtonClass } from '@/lib/form';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
-import { changesOf, type Column, COLUMNS, createMembersApi, type Member, memberErrorKey, type MembersApi, ticked, toggle } from './members';
+import { changesOf, type Column, COLUMNS, createMembersApi, type Member, memberErrorKey, type MembersApi, rebase, ticked, toggle } from './members';
 
 export interface MembersDialogProps {
   projectId: string;
@@ -129,11 +129,9 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
     const r = await api.add(projectId, address);
     setBusy(false);
     if (r.ok) {
-      // Keep the edits in progress; the new member joins them.
-      const before = new Set(saved.map((m) => m.id));
-      const added = r.members.filter((m) => !before.has(m.id));
-      setSaved((s) => [...(s ?? []), ...added]);
-      setDraft((d) => [...d, ...added].sort((a, b) => a.email.localeCompare(b.email)));
+      // The whole list from the API; the edits in progress stay where it still agrees.
+      setDraft(rebase(saved, draft, r.members));
+      setSaved(r.members);
       setEmail('');
       setMessage(t('app_members_added', { email: address }));
     } else setMessage(t(memberErrorKey(r.error) as MessageKey));

@@ -10,7 +10,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use serde_json::json;
-use sqlx::PgPool;
 
 use crate::auth::store::User;
 
@@ -66,7 +65,7 @@ pub fn require(user: Option<&User>, role: Option<Role>, needed: Role) -> Result<
 /// # Errors
 /// A database error.
 pub async fn project_role(
-    db: &PgPool,
+    db: impl sqlx::PgExecutor<'_>,
     user: Option<&User>,
     project: &str,
 ) -> sqlx::Result<Option<Role>> {

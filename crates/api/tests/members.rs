@@ -109,10 +109,10 @@ async fn changes_apply_together_and_mail_each_user_concerned(db: PgPool) {
     let (app, outbox) = app_and_outbox(db, &[ROOT_ID], None);
     let body = json!({ "changes": [
         // Member to admin and contact; the old contact keeps admin only.
-        { "userId": w.member_id, "role": "admin", "contact": true },
-        { "userId": w.admin_id, "role": "admin", "contact": false },
+        { "userId": w.member_id, "role": "admin", "contact": true, "expected": { "role": "member", "contact": false } },
+        { "userId": w.admin_id, "role": "admin", "contact": false, "expected": { "role": "admin", "contact": true } },
         // Removed from the project.
-        { "userId": w.publisher_id, "role": null, "contact": false },
+        { "userId": w.publisher_id, "role": null, "contact": false, "expected": { "role": "publisher", "contact": false } },
     ]});
     let (status, answer) = send(&app, "PUT", "/projects/P/members", Some(&w.admin), &body).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
@@ -149,7 +149,7 @@ async fn changes_apply_together_and_mail_each_user_concerned(db: PgPool) {
     assert!(mails[2].text.contains("removed"), "{}", mails[2].text);
 
     // Nothing changes: no mail.
-    let same = json!({ "changes": [{ "userId": w.member_id, "role": "admin", "contact": true }] });
+    let same = json!({ "changes": [{ "userId": w.member_id, "role": "admin", "contact": true, "expected": { "role": "admin", "contact": true } }] });
     assert_eq!(
         send(&app, "PUT", "/projects/P/members", Some(&w.admin), &same)
             .await
@@ -165,23 +165,44 @@ async fn the_legacy_rules_refuse_a_change_whole(db: PgPool) {
     let (app, outbox) = app_and_outbox(db, &[ROOT_ID], None);
     let cases = [
         (
-            json!([{ "userId": w.publisher_id, "role": "admin", "contact": true }]),
+            json!([{ "userId": w.publisher_id, "role": "admin", "contact": true, "expected": { "role": "publisher", "contact": false } }]),
             "one_contact",
         ),
         (
-            json!([{ "userId": w.member_id, "role": "member", "contact": true }]),
+            json!([{ "userId": w.member_id, "role": "member", "contact": true, "expected": { "role": "member", "contact": false } }]),
             "contact_must_be_admin",
         ),
         (
-            json!([{ "userId": w.admin_id, "role": "publisher", "contact": false }]),
+            json!([{ "userId": w.admin_id, "role": "publisher", "contact": false, "expected": { "role": "admin", "contact": true } }]),
             "own_admin_role",
         ),
         (
-            json!([{ "userId": 999_999, "role": "member", "contact": false }]),
+            json!([{ "userId": 999_999, "role": "member", "contact": false, "expected": { "role": "member", "contact": false } }]),
             "unknown_user",
         ),
         (
-            json!([{ "userId": w.member_id, "role": "boss", "contact": false }]),
+            // Not a member: accounts join by address only.
+            json!([{ "userId": w.outsider_id, "role": "member", "contact": false, "expected": { "role": "member", "contact": false } }]),
+            "unknown_user",
+        ),
+        (
+            // Changed since the view the edit started from.
+            json!([{ "userId": w.member_id, "role": "publisher", "contact": false, "expected": { "role": "publisher", "contact": false } }]),
+            "conflict",
+        ),
+        (
+            json!([
+                { "userId": w.member_id, "role": "publisher", "contact": false, "expected": { "role": "member", "contact": false } },
+                { "userId": w.member_id, "role": "admin", "contact": false, "expected": { "role": "member", "contact": false } },
+            ]),
+            "bad_request",
+        ),
+        (
+            json!([{ "userId": w.member_id, "role": "publisher" }]),
+            "bad_request",
+        ),
+        (
+            json!([{ "userId": w.member_id, "role": "boss", "contact": false, "expected": { "role": "member", "contact": false } }]),
             "bad_request",
         ),
     ];
@@ -195,10 +216,10 @@ async fn the_legacy_rules_refuse_a_change_whole(db: PgPool) {
             &json!({ "changes": changes }),
         )
         .await;
-        let expected = if error == "bad_request" {
-            StatusCode::BAD_REQUEST
-        } else {
-            StatusCode::UNPROCESSABLE_ENTITY
+        let expected = match error {
+            "bad_request" => StatusCode::BAD_REQUEST,
+            "conflict" => StatusCode::CONFLICT,
+            _ => StatusCode::UNPROCESSABLE_ENTITY,
         };
         assert_eq!(status, expected, "{changes}");
         assert_eq!(answer["error"], error, "{changes}");
@@ -208,16 +229,37 @@ async fn the_legacy_rules_refuse_a_change_whole(db: PgPool) {
         before
     );
     assert!(take(&outbox).is_empty());
-    // Root, not a member, may change any admin.
+    // Root, not a member, may change any admin, but the project keeps one.
+    let demote = json!({ "userId": w.admin_id, "role": "member", "contact": false, "expected": { "role": "admin", "contact": true } });
+    assert_eq!(
+        send(
+            &app,
+            "PUT",
+            "/projects/P/members",
+            Some(&w.root),
+            &json!({ "changes": [demote] })
+        )
+        .await,
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!({ "error": "last_admin" })
+        )
+    );
+    let promote = json!({ "userId": w.publisher_id, "role": "admin", "contact": false, "expected": { "role": "publisher", "contact": false } });
     let (status, _) = send(
         &app,
         "PUT",
         "/projects/P/members",
         Some(&w.root),
-        &json!({ "changes": [{ "userId": w.admin_id, "role": "member", "contact": false }] }),
+        &json!({ "changes": [demote, promote] }),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
+    // The admin is out of power at once.
+    assert_eq!(
+        get(&app, "/projects/P/members", Some(&w.admin)).await.0,
+        StatusCode::FORBIDDEN
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -271,5 +313,34 @@ async fn an_account_is_added_by_its_address(db: PgPool) {
         .await
         .0,
         StatusCode::FORBIDDEN
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_other_admins_get_a_summary(db: PgPool) {
+    let w = world(&db).await;
+    let (app, outbox) = app_and_outbox(db, &[ROOT_ID], None);
+    let change = json!({ "changes": [{ "userId": w.publisher_id, "role": "member", "contact": false, "expected": { "role": "publisher", "contact": false } }] });
+    assert_eq!(
+        send(&app, "PUT", "/projects/P/members", Some(&w.root), &change)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let mut mails = take(&outbox);
+    mails.sort_by(|a, b| a.to.cmp(&b.to));
+    assert_eq!(
+        mails.iter().map(|m| m.to.as_str()).collect::<Vec<_>>(),
+        ["admin@mapx.test", "publisher@mapx.test"]
+    );
+    assert!(
+        mails[0].text.contains("publisher@mapx.test"),
+        "{}",
+        mails[0].text
+    );
+    assert!(
+        mails[0].text.contains("removed: Publisher"),
+        "{}",
+        mails[0].text
     );
 }

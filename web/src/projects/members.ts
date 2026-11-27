@@ -54,6 +54,8 @@ export interface MemberChange {
   userId: number;
   role: MemberRole | null;
   contact: boolean;
+  /** The state the edit started from: the API refuses the change (409) when it is no longer so. */
+  expected: { role: MemberRole | null; contact: boolean };
 }
 
 /** One line of the recap: what a user gains and loses. */
@@ -76,7 +78,8 @@ export function changesOf(saved: readonly Member[], draft: readonly Member[]): {
     const added = now.filter((c) => !was.includes(c));
     const removed = was.filter((c) => !now.includes(c));
     if (added.length === 0 && removed.length === 0) continue;
-    changes.push({ userId: m.id, role: m.role, contact: m.contact });
+    const prior = before.get(m.id);
+    changes.push({ userId: m.id, role: m.role, contact: m.contact, expected: { role: prior?.role ?? null, contact: prior?.contact ?? false } });
     summary.push({ email: m.email, added, removed });
   }
   return { changes, summary };
@@ -112,6 +115,22 @@ export function createMembersApi(fetchFn: typeof fetch = (...a) => fetch(...a)):
   };
 }
 
+/**
+ * The draft on a new list from the API (after adding an account): rows
+ * edited here keep their edit while the API still has the state they
+ * started from; every other row takes the new state.
+ */
+export function rebase(saved: readonly Member[], draft: readonly Member[], next: readonly Member[]): Member[] {
+  const before = new Map(saved.map((m) => [m.id, m]));
+  const edited = new Map(draft.map((m) => [m.id, m]));
+  return next.map((m) => {
+    const was = before.get(m.id);
+    const edit = edited.get(m.id);
+    const same = was !== undefined && was.role === m.role && was.contact === m.contact;
+    return same && edit ? edit : m;
+  });
+}
+
 /** Message key of an API error code. */
 export function memberErrorKey(code: string): string {
   switch (code) {
@@ -121,6 +140,10 @@ export function memberErrorKey(code: string): string {
       return 'project_roles_error_contact_inheritance';
     case 'own_admin_role':
       return 'app_members_own_admin';
+    case 'last_admin':
+      return 'app_members_last_admin';
+    case 'conflict':
+      return 'app_members_conflict';
     case 'already_member':
       return 'error_email_is_member';
     case 'no_account':

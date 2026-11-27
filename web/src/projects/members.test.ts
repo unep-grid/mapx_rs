@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { changesOf, createMembersApi, decodeMembers, type Member, memberErrorKey, ticked, toggle } from './members';
+import { changesOf, createMembersApi, decodeMembers, type Member, memberErrorKey, rebase, ticked, toggle } from './members';
 
 const SAVED: Member[] = [
   { id: 1, email: 'a@x.org', role: 'admin', contact: true },
@@ -31,9 +31,9 @@ describe('role matrix', () => {
     const draft = toggle(toggle(SAVED, 3, 'contact', true), 2, 'member', false);
     expect(changesOf(SAVED, draft)).toEqual({
       changes: [
-        { userId: 1, role: 'admin', contact: false },
-        { userId: 2, role: null, contact: false },
-        { userId: 3, role: 'admin', contact: true },
+        { userId: 1, role: 'admin', contact: false, expected: { role: 'admin', contact: true } },
+        { userId: 2, role: null, contact: false, expected: { role: 'publisher', contact: false } },
+        { userId: 3, role: 'admin', contact: true, expected: { role: 'member', contact: false } },
       ],
       summary: [
         { email: 'a@x.org', added: [], removed: ['contact'] },
@@ -42,6 +42,18 @@ describe('role matrix', () => {
       ],
     });
     expect(changesOf(SAVED, SAVED).changes).toEqual([]);
+  });
+});
+
+describe('rebase', () => {
+  it('keeps the edits where the new list still has their start, takes the new state elsewhere', () => {
+    const draft = toggle(toggle(SAVED, 3, 'publisher', true), 2, 'admin', true);
+    // Meanwhile: b@ was made a member by someone else, d@ joined.
+    const next: Member[] = [SAVED[0] as Member, { ...(SAVED[1] as Member), role: 'member' }, SAVED[2] as Member, { id: 4, email: 'd@x.org', role: 'member', contact: false }];
+    const out = rebase(SAVED, draft, next);
+    expect(get(out, 3)?.role).toBe('publisher');
+    expect(get(out, 2)?.role).toBe('member');
+    expect(get(out, 4)?.role).toBe('member');
   });
 });
 
@@ -54,11 +66,11 @@ describe('members API', () => {
   it('calls the routes and answers the error codes', async () => {
     const fetchFn = vi.fn(async () => Response.json({ members: SAVED }));
     const api = createMembersApi(fetchFn);
-    await expect(api.update('P', [{ userId: 3, role: null, contact: false }])).resolves.toEqual({ ok: true, members: SAVED });
+    await expect(api.update('P', [{ userId: 3, role: null, contact: false, expected: { role: 'member', contact: false } }])).resolves.toEqual({ ok: true, members: SAVED });
     expect(fetchFn).toHaveBeenCalledWith('/api/projects/P/members', {
       credentials: 'same-origin',
       method: 'PUT',
-      body: JSON.stringify({ changes: [{ userId: 3, role: null, contact: false }] }),
+      body: JSON.stringify({ changes: [{ userId: 3, role: null, contact: false, expected: { role: 'member', contact: false } }] }),
       headers: { 'content-type': 'application/json' },
     });
     const refused = createMembersApi(vi.fn(async () => Response.json({ error: 'no_account' }, { status: 404 })));

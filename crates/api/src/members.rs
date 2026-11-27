@@ -4,12 +4,11 @@
 //! an existing account by its address. The rules follow the legacy role
 //! matrix (`api/modules/project/roles_matrix.js`): one contact at most, who
 //! is an admin; an admin never removes their own admin role; a user without
-//! a role leaves the project. Every user whose roles changed gets a mail in
-//! their language, from the legacy dictionary.
+//! a role leaves the project. Here also: the project keeps an admin, and a
+//! change made from a stale view is refused (409). Every user whose roles
+//! changed gets a mail in their language; the other admins get a summary.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::fmt::Write as _;
-use std::sync::LazyLock;
 
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
@@ -17,12 +16,13 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::auth::mail::{Mail, language};
+use crate::auth::mail::language;
 use crate::auth::store::User;
 use crate::authz::{self, Refusal, Role};
+use crate::project_mail::{Diff, project_name, project_url, roles_mail, summary_mail};
 use crate::projects::{ProjectsState, internal, personal, unavailable};
 
 /// A member as the role manager shows it.
@@ -34,51 +34,87 @@ pub struct Member {
     pub contact: bool,
 }
 
-/// The whole new state of one user in the project.
+/// One user's state: a role (None: out of the project) and the contact flag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Grant {
+    role: Option<Role>,
+    contact: bool,
+}
+
+/// A change as sent: every field required (`role: null` removes).
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Change {
-    pub user_id: i64,
-    /// None: the user leaves the project.
-    pub role: Option<ChangeRole>,
-    #[serde(default)]
-    pub contact: bool,
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RawChange {
+    user_id: i64,
+    role: Value,
+    contact: bool,
+    /// The state the edit started from (`{role, contact}`).
+    expected: RawGrant,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ChangeRole {
-    Member,
-    Publisher,
-    Admin,
-}
-
-impl ChangeRole {
-    const fn role(self) -> Role {
-        match self {
-            Self::Member => Role::Member,
-            Self::Publisher => Role::Publisher,
-            Self::Admin => Role::Admin,
-        }
-    }
-
-    const fn db(self) -> &'static str {
-        match self {
-            Self::Member => "member",
-            Self::Publisher => "publisher",
-            Self::Admin => "admin",
-        }
-    }
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RawGrant {
+    role: Value,
+    contact: bool,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Changes {
-    pub changes: Vec<Change>,
+    changes: Vec<RawChange>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct AddBody {
     pub email: String,
+}
+
+/// A checked change.
+#[derive(Debug)]
+struct Change {
+    user_id: i64,
+    next: Grant,
+    expected: Grant,
+}
+
+/// A role or null (out of the project); `Err` for anything else.
+fn parse_role(v: &Value) -> Result<Option<Role>, ()> {
+    match v.as_str() {
+        None if v.is_null() => Ok(None),
+        Some("member") => Ok(Some(Role::Member)),
+        Some("publisher") => Ok(Some(Role::Publisher)),
+        Some("admin") => Ok(Some(Role::Admin)),
+        _ => Err(()),
+    }
+}
+
+/// The changes, or None for a malformed body (unknown role, a user twice).
+fn parse(raw: Vec<RawChange>) -> Option<Vec<Change>> {
+    let mut seen = BTreeSet::new();
+    raw.into_iter()
+        .map(|c| {
+            seen.insert(c.user_id).then_some(())?;
+            Some(Change {
+                user_id: c.user_id,
+                next: Grant {
+                    role: parse_role(&c.role).ok()?,
+                    contact: c.contact,
+                },
+                expected: Grant {
+                    role: parse_role(&c.expected.role).ok()?,
+                    contact: c.expected.contact,
+                },
+            })
+        })
+        .collect()
+}
+
+const fn db_role(role: Role) -> &'static str {
+    match role {
+        Role::Admin => "admin",
+        Role::Publisher => "publisher",
+        Role::Member | Role::Guest => "member",
+    }
 }
 
 fn role_of(db: &str) -> Role {
@@ -121,16 +157,36 @@ fn listed(list: &[Member]) -> Response {
 }
 
 /// The caller, when an admin (or root) of the visible project `id`.
-async fn admin(state: &ProjectsState, headers: &HeaderMap, id: &str) -> Result<User, Response> {
-    let Some(auth) = state.auth() else {
-        return Err(unavailable());
-    };
-    let user = auth.user(headers).await.map_err(|e| internal(&e))?;
-    let role = authz::project_role(auth.db(), user.as_ref(), id)
+async fn admin(
+    db: impl sqlx::PgExecutor<'_>,
+    user: Option<User>,
+    id: &str,
+) -> Result<User, Response> {
+    let role = authz::project_role(db, user.as_ref(), id)
         .await
         .map_err(|e| internal(&e))?;
     authz::require(user.as_ref(), role, Role::Admin).map_err(|r| personal(r.into_response()))?;
     user.ok_or_else(|| personal(Refusal::SignInRequired.into_response()))
+}
+
+/// The signed-in caller, when an admin (or root) of `id`.
+async fn caller(state: &ProjectsState, headers: &HeaderMap, id: &str) -> Result<User, Response> {
+    let Some(auth) = state.auth() else {
+        return Err(unavailable());
+    };
+    let user = auth.user(headers).await.map_err(|e| internal(&e))?;
+    admin(auth.db(), user, id).await
+}
+
+/// One change of the members of a project at a time.
+async fn lock(tx: &mut sqlx::PgConnection, project: &str) -> sqlx::Result<()> {
+    sqlx::query!(
+        "select pg_advisory_xact_lock(hashtext('mapx.members.' || $1))",
+        project
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
 }
 
 /// `GET /projects/{id}/members`: admins only.
@@ -139,7 +195,7 @@ pub(crate) async fn list(
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    if let Err(res) = admin(&state, &headers, &id).await {
+    if let Err(res) = caller(&state, &headers, &id).await {
         return res;
     }
     let Some(auth) = state.auth() else {
@@ -156,129 +212,139 @@ pub(crate) async fn list(
 }
 
 /// Roles a state grants, lowest first: a role includes the ones below it.
-fn granted(role: Option<Role>, contact: bool) -> Vec<&'static str> {
+fn granted(g: Option<Grant>) -> Vec<&'static str> {
     let mut out = Vec::new();
-    for (r, name) in [
-        (Role::Member, "member"),
-        (Role::Publisher, "publisher"),
-        (Role::Admin, "admin"),
-    ] {
+    let role = g.and_then(|g| g.role);
+    for r in [Role::Member, Role::Publisher, Role::Admin] {
         if role.is_some_and(|x| x >= r) {
-            out.push(name);
+            out.push(db_role(r));
         }
     }
-    if contact {
+    if g.is_some_and(|g| g.contact) {
         out.push("contact");
     }
     out
 }
 
-/// What one user gained and lost.
-#[derive(Debug, Default)]
-struct Diff {
-    added: Vec<&'static str>,
-    removed: Vec<&'static str>,
+fn diff(before: Option<Grant>, after: Option<Grant>) -> Diff {
+    let (old, new) = (granted(before), granted(after));
+    Diff {
+        added: new.iter().filter(|r| !old.contains(r)).copied().collect(),
+        removed: old.iter().filter(|r| !new.contains(r)).copied().collect(),
+    }
 }
 
 enum Outcome {
     Done(Vec<Member>, BTreeMap<i64, Diff>),
-    Refused(&'static str),
+    Refused(StatusCode, &'static str),
 }
 
-/// The legacy rule a set of changes breaks, if any.
+/// The rule a set of changes breaks, if any (`before`: the members now,
+/// `contacts`: every contact of the project).
 fn refusal(
     before: &HashMap<i64, Member>,
-    known: &BTreeSet<i64>,
+    contacts: &BTreeSet<i64>,
     caller: &User,
     changes: &[Change],
-) -> Option<&'static str> {
-    let mut contacts: BTreeSet<i64> = before
+) -> Option<(StatusCode, &'static str)> {
+    let unprocessable = |code| Some((StatusCode::UNPROCESSABLE_ENTITY, code));
+    let mut contacts = contacts.clone();
+    let mut admins: BTreeSet<i64> = before
         .values()
-        .filter(|m| m.contact)
+        .filter(|m| m.role == Role::Admin)
         .map(|m| m.id)
         .collect();
+    let had_admin = !admins.is_empty();
     for c in changes {
-        if !known.contains(&c.user_id) {
-            return Some("unknown_user");
+        // Only members are changed here; accounts join by address (POST).
+        let Some(now) = before.get(&c.user_id) else {
+            return unprocessable("unknown_user");
+        };
+        let current = Grant {
+            role: Some(now.role),
+            contact: now.contact,
+        };
+        if current != c.expected {
+            return Some((StatusCode::CONFLICT, "conflict"));
         }
-        if c.contact && c.role != Some(ChangeRole::Admin) {
-            return Some("contact_must_be_admin");
+        if c.next.contact && c.next.role != Some(Role::Admin) {
+            return unprocessable("contact_must_be_admin");
         }
-        let was_admin = before
-            .get(&c.user_id)
-            .is_some_and(|m| m.role == Role::Admin);
-        if c.user_id == caller.id && was_admin && c.role != Some(ChangeRole::Admin) {
-            return Some("own_admin_role");
+        if c.user_id == caller.id && now.role == Role::Admin && c.next.role != Some(Role::Admin) {
+            return unprocessable("own_admin_role");
         }
-        if c.contact {
+        if c.next.contact {
             contacts.insert(c.user_id);
         } else {
             contacts.remove(&c.user_id);
         }
+        if c.next.role == Some(Role::Admin) {
+            admins.insert(c.user_id);
+        } else {
+            admins.remove(&c.user_id);
+        }
     }
-    (contacts.len() > 1).then_some("one_contact")
+    if contacts.len() > 1 {
+        return unprocessable("one_contact");
+    }
+    if had_admin && admins.is_empty() {
+        return unprocessable("last_admin");
+    }
+    None
 }
 
-/// Applies `changes` to `project` in one transaction, or refuses them all.
+/// Checks the caller again and applies `changes` to `project` in one
+/// transaction, under the project lock, or refuses them all.
 async fn apply(
     db: &PgPool,
     project: &str,
-    caller: &User,
+    user: User,
     changes: &[Change],
-) -> sqlx::Result<Outcome> {
-    let mut tx = db.begin().await?;
-    // One change of the members of a project at a time.
-    sqlx::query!(
-        "select pg_advisory_xact_lock(hashtext('mapx.members.' || $1))",
-        project
-    )
-    .execute(&mut *tx)
-    .await?;
+) -> Result<Outcome, Response> {
+    let fail = |e: sqlx::Error| internal(&e);
+    let mut tx = db.begin().await.map_err(fail)?;
+    lock(&mut tx, project).await.map_err(fail)?;
+    // Under the lock: a concurrent change may have taken the caller's role.
+    let caller = admin(&mut *tx, Some(user), project).await?;
     let before: HashMap<i64, Member> = members(&mut tx, project)
-        .await?
+        .await
+        .map_err(fail)?
         .into_iter()
         .map(|m| (m.id, m))
         .collect();
-    let ids: Vec<i64> = changes.iter().map(|c| c.user_id).collect();
-    let known: BTreeSet<i64> = sqlx::query_scalar!("select id from users where id = any($1)", &ids)
-        .fetch_all(&mut *tx)
-        .await?
-        .into_iter()
-        .collect();
-    if let Some(code) = refusal(&before, &known, caller, changes) {
-        return Ok(Outcome::Refused(code));
+    let contacts: BTreeSet<i64> = sqlx::query_scalar!(
+        "select user_id from project_contacts where project_id = $1",
+        project
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(fail)?
+    .into_iter()
+    .collect();
+    if let Some((status, code)) = refusal(&before, &contacts, &caller, changes) {
+        return Ok(Outcome::Refused(status, code));
     }
     let mut diffs = BTreeMap::new();
     for c in changes {
-        let old = before.get(&c.user_id);
-        let old_roles = granted(old.map(|m| m.role), old.is_some_and(|m| m.contact));
-        let new_roles = granted(c.role.map(ChangeRole::role), c.contact);
-        let diff = Diff {
-            added: new_roles
-                .iter()
-                .filter(|r| !old_roles.contains(r))
-                .copied()
-                .collect(),
-            removed: old_roles
-                .iter()
-                .filter(|r| !new_roles.contains(r))
-                .copied()
-                .collect(),
-        };
-        if diff.added.is_empty() && diff.removed.is_empty() {
+        let old = before.get(&c.user_id).map(|m| Grant {
+            role: Some(m.role),
+            contact: m.contact,
+        });
+        let d = diff(old, Some(c.next));
+        if d.added.is_empty() && d.removed.is_empty() {
             continue;
         }
-        write(&mut tx, project, c).await?;
-        diffs.insert(c.user_id, diff);
+        write(&mut tx, project, c).await.map_err(fail)?;
+        diffs.insert(c.user_id, d);
     }
-    let after = members(&mut tx, project).await?;
-    tx.commit().await?;
+    let after = members(&mut tx, project).await.map_err(fail)?;
+    tx.commit().await.map_err(fail)?;
     Ok(Outcome::Done(after, diffs))
 }
 
 /// Stores the new state of one user.
 async fn write(tx: &mut sqlx::PgConnection, project: &str, c: &Change) -> sqlx::Result<()> {
-    match c.role {
+    match c.next.role {
         Some(role) => {
             sqlx::query!(
                 "insert into project_members (project_id, user_id, role)
@@ -286,7 +352,7 @@ async fn write(tx: &mut sqlx::PgConnection, project: &str, c: &Change) -> sqlx::
                  on conflict (project_id, user_id) do update set role = excluded.role",
                 project,
                 c.user_id,
-                role.db()
+                db_role(role)
             )
             .execute(&mut *tx)
             .await?;
@@ -301,7 +367,7 @@ async fn write(tx: &mut sqlx::PgConnection, project: &str, c: &Change) -> sqlx::
             .await?;
         }
     }
-    if c.contact {
+    if c.next.contact {
         sqlx::query!(
             "insert into project_contacts (project_id, user_id) values ($1, $2)
              on conflict do nothing",
@@ -322,30 +388,32 @@ async fn write(tx: &mut sqlx::PgConnection, project: &str, c: &Change) -> sqlx::
     Ok(())
 }
 
-/// `PUT /projects/{id}/members` `{changes: [{userId, role, contact}]}`:
-/// admins only; the new list, or 422 with the broken rule.
+/// `PUT /projects/{id}/members` `{changes: [{userId, role, contact,
+/// expected: {role, contact}}]}`: admins only; the new list, 422 with the
+/// broken rule, or 409 `conflict` when a member changed since `expected`.
 pub(crate) async fn update(
     State(state): State<ProjectsState>,
     Path(id): Path<String>,
     headers: HeaderMap,
     body: Result<Json<Changes>, JsonRejection>,
 ) -> Response {
-    let caller = match admin(&state, &headers, &id).await {
+    // Refusals of a non-admin come before any word on the body.
+    let user = match caller(&state, &headers, &id).await {
         Ok(u) => u,
         Err(res) => return res,
     };
-    let Ok(Json(Changes { changes })) = body else {
+    let Some(changes) = body.ok().and_then(|Json(b)| parse(b.changes)) else {
         return error(StatusCode::BAD_REQUEST, "bad_request");
     };
     let Some(auth) = state.auth() else {
         return unavailable();
     };
-    let (list, diffs) = match apply(auth.db(), &id, &caller, &changes).await {
+    let (list, diffs) = match apply(auth.db(), &id, user, &changes).await {
         Ok(Outcome::Done(list, diffs)) => (list, diffs),
-        Ok(Outcome::Refused(code)) => return error(StatusCode::UNPROCESSABLE_ENTITY, code),
-        Err(e) => return internal(&e),
+        Ok(Outcome::Refused(status, code)) => return error(status, code),
+        Err(res) => return res,
     };
-    notify(&state, &id, &diffs).await;
+    notify(&state, &id, &diffs, &list).await;
     listed(&list)
 }
 
@@ -357,9 +425,10 @@ pub(crate) async fn add(
     headers: HeaderMap,
     body: Result<Json<AddBody>, JsonRejection>,
 ) -> Response {
-    if let Err(res) = admin(&state, &headers, &id).await {
-        return res;
-    }
+    let user = match caller(&state, &headers, &id).await {
+        Ok(u) => u,
+        Err(res) => return res,
+    };
     let Ok(Json(AddBody { email })) = body else {
         return error(StatusCode::BAD_REQUEST, "bad_request");
     };
@@ -370,115 +439,68 @@ pub(crate) async fn add(
     let Some(auth) = state.auth() else {
         return unavailable();
     };
-    let found = sqlx::query!(
-        r#"select u.id, exists (select 1 from project_members m
-                                where m.project_id = $2 and m.user_id = u.id) as "member!"
-           from users u where u.email = $1::text::citext"#,
-        email,
-        id
-    )
-    .fetch_optional(auth.db())
-    .await;
-    let user = match found {
-        Ok(Some(u)) => u,
-        Ok(None) => return error(StatusCode::NOT_FOUND, "no_account"),
-        Err(e) => return internal(&e),
-    };
-    if user.member {
-        return error(StatusCode::CONFLICT, "already_member");
+    match add_member(auth.db(), &id, user, email).await {
+        Ok(Ok(list)) => listed(&list),
+        Ok(Err((status, code))) => error(status, code),
+        Err(res) => res,
     }
-    let done = sqlx::query!(
+}
+
+type AddOutcome = Result<Vec<Member>, (StatusCode, &'static str)>;
+
+async fn add_member(
+    db: &PgPool,
+    project: &str,
+    user: User,
+    email: &str,
+) -> Result<AddOutcome, Response> {
+    let fail = |e: sqlx::Error| internal(&e);
+    let mut tx = db.begin().await.map_err(fail)?;
+    lock(&mut tx, project).await.map_err(fail)?;
+    admin(&mut *tx, Some(user), project).await?;
+    let Some(account) =
+        sqlx::query_scalar!("select id from users where email = $1::text::citext", email)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(fail)?
+    else {
+        return Ok(Err((StatusCode::NOT_FOUND, "no_account")));
+    };
+    let added = sqlx::query!(
         "insert into project_members (project_id, user_id, role) values ($1, $2, 'member')
          on conflict do nothing",
-        id,
-        user.id
+        project,
+        account
     )
-    .execute(auth.db())
-    .await;
-    if let Err(e) = done {
-        return internal(&e);
+    .execute(&mut *tx)
+    .await
+    .map_err(fail)?;
+    if added.rows_affected() == 0 {
+        return Ok(Err((StatusCode::CONFLICT, "already_member")));
     }
-    let mut conn = match auth.db().acquire().await {
-        Ok(c) => c,
-        Err(e) => return internal(&e),
-    };
-    match members(&mut conn, &id).await {
-        Ok(list) => listed(&list),
-        Err(e) => internal(&e),
-    }
+    let list = members(&mut tx, project).await.map_err(fail)?;
+    tx.commit().await.map_err(fail)?;
+    Ok(Ok(list))
 }
 
-/// Texts of the project mails, by language (legacy dictionary).
-static STRINGS: LazyLock<HashMap<String, HashMap<String, String>>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("project_mail_strings.json")).unwrap_or_default()
-});
-
-fn text(lang: &str, key: &str) -> String {
-    STRINGS
-        .get(lang)
-        .and_then(|s| s.get(key))
-        .or_else(|| STRINGS.get("en").and_then(|s| s.get(key)))
-        .cloned()
-        .unwrap_or_default()
-}
-
-fn escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
-}
-
-/// The roles mail of one user (legacy `project_roles_updated_mail_*`).
-fn roles_mail(to: &str, lang: &str, project_name: &str, project_url: &str, diff: &Diff) -> Mail {
-    let names = |roles: &[&str]| {
-        roles
-            .iter()
-            .map(|r| escape(&text(lang, &format!("project_role_{r}"))))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let mut list = String::from("<ul>");
-    if !diff.added.is_empty() {
-        let _ = write!(
-            list,
-            "<li>✓ {}: {}</li>",
-            escape(&text(lang, "role_added")),
-            names(&diff.added)
-        );
-    }
-    if !diff.removed.is_empty() {
-        let _ = write!(
-            list,
-            "<li>✗ {}: {}</li>",
-            escape(&text(lang, "role_removed")),
-            names(&diff.removed)
-        );
-    }
-    list.push_str("</ul>");
-    let html = text(lang, "project_roles_updated_mail_content")
-        .replace("{{projectUrl}}", &escape(project_url))
-        .replace("{{projectName}}", &escape(project_name))
-        .replace("{{roleChangesList}}", &list);
-    let subject =
-        text(lang, "project_roles_updated_mail_subject").replace("{{nameProject}}", project_name);
-    Mail {
-        to: to.to_owned(),
-        subject,
-        text: crate::auth::mail::text_of(&html),
-        html,
-    }
-}
-
-/// Mails every user in `diffs`; a failed mail is logged, never fatal (the
-/// change is made).
-async fn notify(state: &ProjectsState, project: &str, diffs: &BTreeMap<i64, Diff>) {
+/// Mails every user in `diffs`, and a summary to the admins after the
+/// change who are not among them. A failed mail is logged, never fatal: the
+/// change is made.
+async fn notify(
+    state: &ProjectsState,
+    project: &str,
+    diffs: &BTreeMap<i64, Diff>,
+    after: &[Member],
+) {
     let Some(auth) = state.auth() else { return };
     if diffs.is_empty() {
         return;
     }
-    let ids: Vec<i64> = diffs.keys().copied().collect();
+    let admins = after
+        .iter()
+        .filter(|m| m.role == Role::Admin && !diffs.contains_key(&m.id))
+        .map(|m| m.id);
+    let ids: Vec<i64> = diffs.keys().copied().chain(admins).collect();
     let rows = sqlx::query!(
         r#"select u.id, u.email::text as "email!", u.language, p.title
            from users u, projects p where u.id = any($1) and p.id = $2"#,
@@ -494,37 +516,21 @@ async fn notify(state: &ProjectsState, project: &str, diffs: &BTreeMap<i64, Diff
             return;
         }
     };
-    let url = state.app_url().map_or_else(String::new, |base| {
-        format!("{base}/?project={}", urlencoding(project))
-    });
-    for r in rows {
-        let Some(diff) = diffs.get(&r.id) else {
-            continue;
-        };
+    let url = project_url(state.app_url(), project);
+    let emails: HashMap<i64, &str> = rows.iter().map(|r| (r.id, r.email.as_str())).collect();
+    let changes: Vec<(String, Diff)> = diffs
+        .iter()
+        .filter_map(|(id, d)| Some(((*emails.get(id)?).to_owned(), d.clone())))
+        .collect();
+    for r in &rows {
         let lang = language(r.language.as_deref());
-        let name = r
-            .title
-            .get(lang)
-            .or_else(|| r.title.get("en"))
-            .and_then(|v| v.as_str())
-            .unwrap_or(project)
-            .to_owned();
-        let mail = roles_mail(&r.email, lang, &name, &url, diff);
+        let name = project_name(&r.title, lang, project);
+        let mail = match diffs.get(&r.id) {
+            Some(d) => roles_mail(&r.email, lang, &name, &url, d),
+            None => summary_mail(&r.email, lang, &name, &url, &changes),
+        };
         if let Err(e) = auth.mailer().send(mail).await {
             tracing::warn!(error = %e, "members: roles mail");
         }
     }
-}
-
-/// Project ids are `[A-Za-z0-9-]` in practice; anything else is escaped.
-fn urlencoding(s: &str) -> String {
-    s.bytes()
-        .map(|b| {
-            if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' {
-                (b as char).to_string()
-            } else {
-                format!("%{b:02X}")
-            }
-        })
-        .collect()
 }

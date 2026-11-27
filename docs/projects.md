@@ -143,19 +143,24 @@ member by its address.
 | Route | Answer |
 |---|---|
 | `GET /projects/{id}/members` | `{members: [{id, email, role, contact}]}`, sorted by address |
-| `PUT /projects/{id}/members` `{changes: [{userId, role, contact}]}` | the new list; `role: null` takes the user out |
+| `PUT /projects/{id}/members` `{changes: [{userId, role, contact, expected: {role, contact}}]}` | the new list; `role: null` takes the user out; every field required, one change per user (else 400) |
 | `POST /projects/{id}/members` `{email}` | the new list; 404 `no_account` (invite the person), 409 `already_member`, 422 `email_invalid` |
 
-Rules (422, nothing applied): `unknown_user`; `contact_must_be_admin`;
-`one_contact` (one contact per project, `project_contacts`); `own_admin_role`
-(an admin member never removes their own admin role; root, without a
-membership, may). Changes of one project run one at a time (an advisory lock
-per project).
+Rules (nothing applied): 409 `conflict` when a member is no longer in the
+`expected` state (another admin changed them since the view the edit
+started from); 422 `unknown_user` (not a member: accounts join by address
+only), `contact_must_be_admin`, `one_contact` (one contact per project,
+counted in `project_contacts`), `own_admin_role` (an admin member never
+removes their own admin role; root, without a membership, may),
+`last_admin` (a project with an admin keeps one). Changes and additions of
+one project run one at a time (an advisory lock per project), and the
+caller's admin role is checked again under that lock.
 
 Every user whose roles changed gets a mail in their language
 (`users.language`, else English), from the legacy dictionary
 (`project_roles_updated_mail_*`, in `crates/api/src/project_mail_strings.json`):
-the roles added and removed, and a link to the project
+the roles added and removed, and a link to the project; the admins not
+concerned get a summary of every change, as in legacy
 (`MAPX_APP_URL/?project=<id>`; no link without `MAPX_APP_URL`). A failed
 mail is logged; the change stays made. Adding by address mails nobody, as
 in legacy.

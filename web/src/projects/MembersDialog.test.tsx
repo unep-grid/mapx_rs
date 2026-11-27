@@ -69,9 +69,9 @@ describe('MembersDialog', () => {
     expect(recap).toHaveTextContent('mem@x.org: added Contact, Admin, Publisher');
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes (3)' })));
     expect(api.update).toHaveBeenCalledWith('P', [
-      { userId: 1, role: 'admin', contact: false },
-      { userId: 2, role: null, contact: false },
-      { userId: 3, role: 'admin', contact: true },
+      { userId: 1, role: 'admin', contact: false, expected: { role: 'admin', contact: true } },
+      { userId: 2, role: null, contact: false, expected: { role: 'publisher', contact: false } },
+      { userId: 3, role: 'admin', contact: true, expected: { role: 'member', contact: false } },
     ]);
     expect(onSaved).toHaveBeenCalled();
   });
