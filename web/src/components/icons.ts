@@ -31,13 +31,16 @@ import {
   Flag,
   Folder,
   FolderOpen,
+  FolderPlus,
   Forward,
   Globe,
+  HeartPulse,
   House,
   Info,
   KeyRound,
   Languages,
   Lightbulb,
+  ListTree,
   Lock,
   type LucideIcon,
   Map as MapIcon,
@@ -67,6 +70,7 @@ import {
   TreePine,
   TriangleAlert,
   Undo2,
+  UserPlus,
   Unlink,
   Waves,
   Bell,
@@ -150,6 +154,14 @@ export const panelIcons = {
   /** Map controls handle: a menu. */
   controlsHandle: Menu,
   notifications: Bell,
+  /** Projects tools of the toolbox (legacy `title_tools_admin_project`). */
+  addProject: FolderPlus,
+  externalViews: Share2,
+  roleManager: Users,
+  tilesReport: HeartPulse,
+  inviteMember: UserPlus,
+  projectSettings: Settings,
+  viewsStates: ListTree,
 } satisfies Record<string, LucideIcon>;
 
 /** View action bar (board 03, from the docs). */

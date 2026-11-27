@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { focusRing } from '@/lib/focus';
+import { roundButtonClass, selectFieldClass } from '@/lib/form';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
@@ -40,10 +41,7 @@ const SORT_LABEL: Record<ProjectSort, MessageKey> = {
 /** Legacy theme keys (`project_theme_<topic>`), when the dictionary has one. */
 const themeKey = (topic: string) => `project_theme_${topic}` as MessageKey;
 
-const roundButton = cn(
-  'inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-background px-3 text-body text-foreground hover:bg-surface-contrast',
-  focusRing,
-);
+const roundButton = roundButtonClass;
 
 export function ProjectBrowser({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
@@ -268,7 +266,7 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
   const ids = { role: useId(), sort: useId() };
   const active = filters.scope !== 'all' || filters.role !== 'any' || filters.topics.length > 0 || filters.sort !== 'default';
   const ToolsIcon = projectIcons.tools;
-  const field = cn('h-9 w-full rounded-[5px] border border-input bg-background px-2 text-body text-foreground', focusRing);
+  const field = selectFieldClass;
   return (
     <Popover>
       <PopoverTrigger asChild>

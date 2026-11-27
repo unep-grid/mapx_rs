@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Toolbox tab (board 04): grouped list buttons, theme configuration, version.
 // Tools arrive with their milestones; until then they are shown, disabled.
+import { useContext, useState, useSyncExternalStore } from 'react';
+
+import { SessionContext } from '@/auth/session';
 import { panelIcons } from '@/components/icons';
 import { ListButton, ListGroup } from '@/components/list-button';
 import { SplitterButtons } from '@/components/splitter';
 import { useI18n } from '@/i18n/context';
 import { getTheme, THEME_IDS } from '@/mapx-style/themes';
+import { ProjectSettingsDialog } from '@/projects/ProjectSettingsDialog';
+import { useOptionalProjects, useOptionalProjectStore } from '@/projects/store';
 import { isPreference } from '@/theme/controller';
 import { useTheme } from '@/theme/useTheme';
 
@@ -32,6 +37,7 @@ export function ToolboxTab({ onResetLayout, resize }: ToolboxTabProps) {
   const { preference, setPreference } = useTheme();
   return (
     <div className="flex flex-col gap-6 px-2.5 py-3">
+      <ProjectTools />
       <ListGroup title={t('title_config_spotlight')}>
         <ListButton icon={panelIcons.spotlight} disabled title={t('app_coming_soon')}>
           {t('title_config_spotlight')}
@@ -99,3 +105,62 @@ export function ToolboxTab({ onResetLayout, resize }: ToolboxTabProps) {
     </div>
   );
 }
+
+/**
+ * Project tools for signed-in users, by role in the current project (legacy
+ * `tools_project_main.R`): adding a project, external views (publishers),
+ * roles, tile report, invitations, settings and views list state (admins).
+ * Tools of later items are shown, disabled.
+ */
+function ProjectTools() {
+  const { t } = useI18n();
+  const session = useContext(SessionContext);
+  const signedIn = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot().status === 'signed_in');
+  const { current } = useOptionalProjects();
+  const store = useOptionalProjectStore();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  if (!signedIn) return null;
+  const role = current?.role ?? 'guest';
+  const publisher = role === 'publisher' || role === 'admin';
+  const admin = role === 'admin';
+  const soon = { disabled: true, title: t('app_coming_soon') };
+  return (
+    <ListGroup title={t('title_tools_admin_project')}>
+      <ListButton icon={panelIcons.addProject} {...soon}>
+        {t('btn_show_add_project')}
+      </ListButton>
+      {publisher && (
+        <ListButton icon={panelIcons.externalViews} {...soon}>
+          {t('btn_show_project_external_views')}
+        </ListButton>
+      )}
+      {admin && current && (
+        <>
+          <ListButton icon={panelIcons.roleManager} {...soon}>
+            {t('btn_show_role_manager')}
+          </ListButton>
+          <ListButton icon={panelIcons.tilesReport} {...soon}>
+            {t('btn_show_tiles_report')}
+          </ListButton>
+          <ListButton icon={panelIcons.inviteMember} {...soon}>
+            {t('btn_show_invite_member')}
+          </ListButton>
+          <ListButton icon={panelIcons.projectSettings} onClick={() => setSettingsOpen(true)}>
+            {t('btn_show_project_config')}
+          </ListButton>
+          <ListButton icon={panelIcons.viewsStates} {...soon}>
+            {t('btn_show_project_views_states')}
+          </ListButton>
+          <ProjectSettingsDialog
+            projectId={current.id}
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            onSaved={() => void store?.reloadProject(current.id)}
+          />
+        </>
+      )}
+    </ListGroup>
+  );
+}
+
+const noSubscribe = () => () => {};

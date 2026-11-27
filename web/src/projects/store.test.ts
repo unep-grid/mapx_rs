@@ -217,4 +217,22 @@ describe('project store: races, history and failures', () => {
     expect(s.getSnapshot().pendingFavorites.has('A')).toBe(false);
     expect(s.getSnapshot().list?.find((x) => x.id === 'A')?.isFavorite).toBe(true);
   });
+
+  it('reloads one edited project where it is shown, without navigating', async () => {
+    const visible = { HOME: p('HOME'), A: p('A') };
+    const api = fakeApi(visible);
+    const where = fakeLocation('http://app.test/?project=A');
+    const s = createProjectStore({ api, ...where });
+    await s.start();
+    await s.loadList();
+    visible.A = p('A', { title: { en: 'Renamed' }, isPublic: false });
+    await s.reloadProject('A');
+    expect(s.getSnapshot().current).toMatchObject({ id: 'A', title: { en: 'Renamed' }, isPublic: false });
+    expect(s.getSnapshot().list?.find((x) => x.id === 'A')?.title).toEqual({ en: 'Renamed' });
+    expect(where.loc.pushed).toEqual([]);
+    // Another project open meanwhile: left as is.
+    await s.switchTo('HOME');
+    await s.reloadProject('A');
+    expect(s.getSnapshot().current?.id).toBe('HOME');
+  });
 });

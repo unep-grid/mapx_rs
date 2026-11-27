@@ -34,6 +34,8 @@ export interface ProjectStore {
   /** At once in the state; undone when the API refuses; false when one is pending. */
   setFavorite(id: string, favorite: boolean): Promise<boolean>;
   clearMissing(): void;
+  /** Reads one project again after an edit (settings): updates it where shown; no navigation. */
+  reloadProject(id: string): Promise<void>;
 }
 
 export type NavigateMode = 'push' | 'replace';
@@ -151,6 +153,10 @@ export function createProjectStore({ api, url = () => window.location.href, navi
       return ok;
     },
     clearMissing: () => set({ missing: null }),
+    async reloadProject(id) {
+      const found = await api.get(id).catch(() => null);
+      if (found) patchProject(id, found);
+    },
   };
 }
 
@@ -175,4 +181,9 @@ const noop = () => () => {};
 export function useOptionalProjects(): ProjectsState {
   const store = useContext(ProjectsContext);
   return useSyncExternalStore(store?.subscribe ?? noop, store?.getSnapshot ?? (() => NO_PROJECTS));
+}
+
+/** The store when a provider is present (components also shown without one). */
+export function useOptionalProjectStore(): ProjectStore | null {
+  return useContext(ProjectsContext);
 }
