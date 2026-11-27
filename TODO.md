@@ -83,7 +83,8 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Members** — role manager from the legacy role matrix (contact, admin, publisher, member; one contact; own admin kept; project keeps an admin; stale edits refused), account added by address, roles mail to each user concerned and a summary to the other admins (9e1fd75).
 - [x] **Invitations** — admins invite an address (legacy text or own message, mail caps, one open link per address); the link opens the app, the owner of the address signs in and accepts once (D-17: the link never signs anyone in); token kept out of paths, logs and referrers (3d1eb16).
 - [x] **Project creation** — root and `MAPX_PROJECT_CREATOR_IDS` (legacy Helm `projectCreators`, user ids) create a private project from an English name (3–50, free in every language); legacy ids; creator admin and contact; opened at once (fe769c6).
-- [ ] **Staged project deletion** — request, confirm by mail, purge.
+- [ ] **Project deletion** — archived projects, by root and creators: analysis,
+  typed name, one transaction (legacy staged deletion).
 
 ## M4 – M7
 
@@ -121,4 +122,11 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
 ## Questions
 
-- (none open)
+- Project deletion (PLAN §9): legacy ran a staged session (start, progress,
+  commit or stop) and also deleted the views and sources of other projects
+  that used the deleted sources. Default taken: analysis and typed name,
+  then one transaction; sources used elsewhere block the deletion instead.
+  Soft delete with a later purge is the other option.
+- Archiving a project (the legacy `legacy` flag, required before deletion)
+  has no screen yet. Default: a root-only switch in the project settings,
+  with featured curation.

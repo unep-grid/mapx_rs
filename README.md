@@ -62,7 +62,8 @@ publisher@ and member@ have their roles in `MX-DEV-PRIVATE` and
 a guest of the public one only.
 `MX-DEV-PUBLIC` holds one view per reader group (public, members,
 publishers): each account sees a different views list. `MX-DEV-OPEN` is a
-second public project with one view.
+second public project with one view. `MX-DEV-ARCHIVED` is archived: root
+and creators may delete it (it comes back at every seed).
 Stack only, never production. Any other address gets an account at its first
 sign-in. Details: [docs/auth.md](docs/auth.md) ("Roles").
 

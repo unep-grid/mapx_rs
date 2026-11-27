@@ -151,3 +151,20 @@ test('a project creator adds a project and lands in it as its admin', async ({ p
   // The 409 of the taken name is an expected answer, not an app error.
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
+
+test('a project creator deletes an archived project from the list', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto('/');
+  await signIn(page, ADMIN);
+  await page.getByRole('button', { name: 'List of projects' }).click();
+  const list = page.getByRole('dialog', { name: 'List of projects' });
+  await list.getByRole('button', { name: 'Delete project: Dev archived project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Project deletion' });
+  await expect(dialog.getByText('Views to delete (1)')).toBeVisible();
+  expect((await axeBuilder(page).include('[role="dialog"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  await dialog.getByLabel(/Write the project name you want to delete/).fill('Dev archived project');
+  await dialog.getByRole('button', { name: 'Delete project' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(list.locator('[data-project-id="MX-DEV-ARCHIVED"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

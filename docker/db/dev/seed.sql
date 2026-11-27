@@ -64,6 +64,20 @@ insert into projects (id, title, description, is_public, map_boundary_type) valu
 on conflict (id) do update
     set title = excluded.title, description = excluded.description, is_public = excluded.is_public;
 
+-- MX-DEV-ARCHIVED: an archived project with one view, deleted by the e2e
+-- specs (docs/projects.md, "Deletion") and back at every seed.
+insert into projects (id, title, description, is_public, is_legacy, map_boundary_type) values
+    ('MX-DEV-ARCHIVED', '{"en": "Dev archived project"}',
+        '{"en": "Archived: root and creators may delete it."}', true, true, 'un')
+on conflict (id) do update
+    set title = excluded.title, description = excluded.description, is_public = true,
+        is_legacy = true, is_active = true;
+insert into views (id, type) values ('MX-DEV-V-ARCHIVED', 'vt') on conflict (id) do nothing;
+delete from view_versions where view_id = 'MX-DEV-V-ARCHIVED';
+insert into view_versions (view_id, type, project_id, readers, data)
+values ('MX-DEV-V-ARCHIVED', 'vt', 'MX-DEV-ARCHIVED', '{public}',
+    '{"title": {"en": "Dev archived view"}}');
+
 -- MX-DEV-OPEN opens on Spain, Spain highlighted, WMO boundaries: the e2e
 -- specs check that a project's map settings apply when it opens.
 update projects set

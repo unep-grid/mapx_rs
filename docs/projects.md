@@ -13,6 +13,7 @@ answers 404 `not_found`, as a missing one.
 |---|---|
 | `GET /projects` | `{projects: [...]}`: every project the caller may see |
 | `POST /projects` `{name}` | a new project; root and creators only ("Creation") |
+| `GET /projects/{id}/deletion`, `DELETE /projects/{id}` | deletion of an archived project; root and creators ("Deletion") |
 | `GET /projects/default` | `{id}`: `MAPX_PROJECT_DEFAULT` when the caller may see it, else `null` |
 | `GET /projects/{id}` | one project, as in the list |
 | `GET /projects/{id}/role` | `{project, role, root}` |
@@ -96,6 +97,34 @@ Mercator, UN boundaries. The project and its answer are written and read
 in one transaction. The app opens it at once (a dialog never closes on a
 creation on its way); its settings are then
 edited in "Project configuration".
+
+## Deletion
+
+Root and the project creators delete archived projects, as legacy MapX
+(`api/modules/project/delete/`): from the list of projects, a delete
+button on archived rows (never on the open project), then a dialog with the
+analysis and the project name (English) typed again.
+
+| Route | Answer |
+|---|---|
+| `GET /projects/{id}/deletion` | `{projectId, title, views, sources, themes, usedElsewhere}`: what goes, and what other projects use |
+| `DELETE /projects/{id}` `{confirm}` | 204; 401, 403 `forbidden` (not a creator), 404, 409 `not_archived` / `default_project` / `in_use`, 422 `confirm_mismatch` |
+
+Guards (both routes): the caller is root or a creator (an admin of the
+project is not enough, as in legacy), the project is active and archived
+(legacy `legacy` flag), and it is not the default project. The deletion
+runs in one transaction, under the project lock: the project's views (their
+external references in other projects follow), its sources and their data
+tables (`layers.<source id>`, dropped by the SQL function `mapx_drop_layer`
+with the id as a bound parameter), its themes, then the project (members,
+contacts, invitations follow).
+
+Unlike legacy, a source of the project that a view or a join source of
+another project still uses blocks the deletion (409 `in_use`, listed in the
+analysis); legacy deleted those views and sources of the other projects
+too. Legacy's staged session (start, progress over WebSocket, commit or
+stop) becomes the analysis and the typed confirmation before a single
+transaction (question in TODO.md).
 
 ## Settings
 
@@ -289,9 +318,13 @@ for the theme manager (the user's theme choice stays).
   state, the invite dialog.
 - `crates/api/tests/project_creation.rs`, `web/src/projects/create.test.tsx`:
   who creates, name rules, defaults, the dialog and the toolbox button.
+- `crates/api/tests/project_deletion.rs`, `web/src/projects/delete.test.tsx`:
+  analysis, guards, blockers, the transaction (data table dropped), the
+  dialog and the row button.
 - `web/e2e/settings.spec.ts`: the seeded admin `e2e-admin@mapx.test` edits
   `MX-DEV-SETTINGS` (a taken title refused, a description saved and read
   back), adds visitor@ as a member, makes them publisher (the mail checked
   in Mailpit), and takes them out again; invites a new address, which
   opens the mailed link in its own browser, signs in from the gate and
-  joins; creates a project (a taken name refused) and lands in it.
+  joins; creates a project (a taken name refused) and lands in it; deletes
+  the seeded archived project `MX-DEV-ARCHIVED` from the list.

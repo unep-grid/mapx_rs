@@ -9,7 +9,7 @@ import { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
 import { useSession } from '@/auth/session';
-import { projectIcons } from '@/components/icons';
+import { panelIcons, projectIcons } from '@/components/icons';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,7 @@ import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 import { PROJECT_ROLES } from './api';
+import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { ROLE_LABEL } from './roles';
 import { type BrowserState, DEFAULT_BROWSER_STATE, indexProjects, PROJECT_SORTS, type ProjectEntry, type ProjectSort, selectProjects } from './select';
 import { useProjectStore } from './store';
@@ -69,7 +70,11 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
   const store = useProjectStore();
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const session = useSession();
-  const signedIn = useSyncExternalStore(session.subscribe, session.getSnapshot).status === 'signed_in';
+  const sessionState = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const signedIn = sessionState.status === 'signed_in';
+  // Root and creators delete archived projects, never the open one (legacy).
+  const creator = sessionState.status === 'signed_in' && sessionState.user.isProjectCreator === true;
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [filters, setFilters] = useState<BrowserState>(DEFAULT_BROWSER_STATE);
   const listId = useId();
   const entries = useMemo(() => indexProjects(state.list ?? [], language, (topic) => t(themeKey(topic))), [state.list, language, t]);
@@ -96,6 +101,7 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
             current={entry.project.id === state.current?.id}
             favorites={signedIn}
             onOpen={() => void openProject(entry.project.id)}
+            onDelete={creator && entry.project.archived && entry.project.id !== state.current?.id ? () => setDeleting(entry.project.id) : undefined}
             pending={state.pendingFavorites.has(entry.project.id)}
             onFavorite={(on) =>
               void store.setFavorite(entry.project.id, on).then((ok) => {
@@ -126,6 +132,17 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
         <SearchTools filters={filters} onChange={setFilters} topics={topics} />
       </div>
       <DialogBody className="bg-surface-faded p-0">{list}</DialogBody>
+      {deleting && (
+        <DeleteProjectDialog
+          projectId={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(title) => {
+            setDeleting(null);
+            toast({ title: t('app_project_deleted', { title }) });
+            void store.loadList();
+          }}
+        />
+      )}
       <DialogFooter className="justify-between">
         <p aria-live="polite" className="text-small text-muted-foreground">
           {t('app_projects_shown', { count: shown.length, total })}
@@ -154,9 +171,11 @@ interface RowProps {
   pending: boolean;
   onOpen: () => void;
   onFavorite: (on: boolean) => void;
+  /** Offered for an archived project to root and creators. */
+  onDelete?: () => void;
 }
 
-function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite }: RowProps) {
+function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, onDelete }: RowProps) {
   const { t } = useI18n();
   const { project: p } = entry;
   const I = projectIcons;
@@ -228,6 +247,17 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite }: 
         )}
       </span>
       <span className="flex shrink-0 items-center gap-3 text-small text-muted-foreground">
+        {onDelete && (
+          <button
+            type="button"
+            aria-label={`${t('project_delete_action')}: ${entry.title}`}
+            title={t('project_delete_action')}
+            onClick={onDelete}
+            className={cn('relative z-10 inline-flex size-7 items-center justify-center rounded-full text-destructive hover:bg-surface-contrast', focusRing)}
+          >
+            <panelIcons.delete aria-hidden="true" className="size-4" />
+          </button>
+        )}
         <Stat icon={I.views} value={p.viewCount} label={t('project_list_views')} />
         <Stat icon={I.members} value={p.memberCount} label={t('project_list_collaborators')} />
         <I.open aria-hidden="true" className="size-4 rtl:rotate-180" />

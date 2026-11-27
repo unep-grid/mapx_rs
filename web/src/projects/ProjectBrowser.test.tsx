@@ -57,6 +57,17 @@ const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('listitem');
 const titles = (dialog: HTMLElement) => rows(dialog).map((r) => r.querySelector('[data-slot="project-title"]')?.textContent);
 
 describe('ProjectBrowser', () => {
+  it('offers deletion of archived projects to creators only', async () => {
+    const { dialog } = await setup({ status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator: true } } as SessionState);
+    expect(within(dialog).getByRole('button', { name: 'Delete project: Old project' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Delete project: Fred demo' })).not.toBeInTheDocument();
+  });
+
+  it('offers no deletion to the others', async () => {
+    const { dialog } = await setup();
+    expect(within(dialog).queryByRole('button', { name: /Delete project/ })).not.toBeInTheDocument();
+  });
+
   it('lists the projects in the default order with their marks', async () => {
     const { dialog } = await setup();
     expect(titles(dialog)).toEqual(['Fred demo', 'UN Environment Afghanistan', 'World', 'Old project']);
