@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into views (id, type) values ($1, 'vt') on conflict (id) do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "907327f05af08c424bec4ec52909fa21c0366bc41635302f59a335c6c2356353"
+}

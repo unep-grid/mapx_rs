@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_version_readers (version_id, user_id) values ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "13d0a616fbec79d8d8a876b7dd7e80748e7fdd85ff6ccf193b6971fb488ec331"
+}

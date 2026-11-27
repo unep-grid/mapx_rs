@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Project browser (docs/projects.md) against the stack API, on the seeded
 // dev projects (npm run stack:seed; the gate runs it): open the list, switch
-// from MX-DEV-PUBLIC to MX-DEV-OPEN, back and forward, and axe on the dialog.
+// from MX-DEV-PUBLIC to MX-DEV-OPEN, back and forward, and axe on the dialog;
+// the views list follows the project (the views of each caller: API tests).
 import { axeBuilder } from './lib/axe';
 import { appErrors, expect, test } from './lib/test';
 
@@ -33,5 +34,28 @@ test('switches project from the list; URL and header follow back and forward', a
   await page.goForward();
   await expect(heading).toHaveText(OPEN.title);
   await expect(page).toHaveURL(new RegExp(`[?&]project=${OPEN.id}`));
+  expect(errors).toEqual([]);
+});
+
+test('lists the views of the current project that the caller reads', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto(`/?project=${PUBLIC.id}`);
+  const tree = page.getByRole('tree', { name: "Project's views" });
+  // A guest reads the public view only, not the members and publishers ones.
+  await expect(tree.getByRole('treeitem', { name: /Dev public view/ })).toBeVisible();
+  await expect(tree.getByRole('treeitem', { name: /Dev (members|publishers) view/ })).toHaveCount(0);
+
+  const toggle = tree.getByRole('treeitem', { name: /Dev public view/ });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+  await page.getByRole('button', { name: 'List of projects' }).click();
+  const dialog = page.getByRole('dialog', { name: 'List of projects' });
+  await dialog.locator(`[data-project-id="${OPEN.id}"]`).getByRole('button', { name: OPEN.title }).click();
+  await expect(tree.getByRole('treeitem', { name: /Dev open view/ })).toBeVisible();
+  await expect(tree.getByRole('treeitem', { name: /Dev public view/ })).toHaveCount(0);
+  // A new project starts with an empty map.
+  await page.goBack();
+  await expect(tree.getByRole('treeitem', { name: /Dev public view/ })).toHaveAttribute('aria-checked', 'false');
   expect(errors).toEqual([]);
 });

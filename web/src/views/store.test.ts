@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { fixtureSize } from './source';
+import { fetchProjectViews, viewsFixture } from './source';
 import { createActiveViews } from './store';
 
 describe('createActiveViews', () => {
@@ -22,15 +22,44 @@ describe('createActiveViews', () => {
   });
 });
 
-describe('fixtureSize', () => {
-  it('reads ?views=N in development only, within bounds', () => {
-    expect(fixtureSize('?views=1000', true)).toBe(1000);
-    expect(fixtureSize('?a=1&views=50', true)).toBe(50);
-    expect(fixtureSize('?views=1000', false)).toBeNull();
-    expect(fixtureSize('', true)).toBeNull();
-    expect(fixtureSize('?views=abc', true)).toBeNull();
-    expect(fixtureSize('?views=0', true)).toBeNull();
-    expect(fixtureSize('?views=1e9', true)).toBeNull();
-    expect(fixtureSize('?views=20000', true)).toBe(10000);
+describe('retain', () => {
+  it('keeps the active ids still listed, in order, and notifies only on change', () => {
+    const store = createActiveViews(['a', 'b', 'c']);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.retain(new Set(['c', 'a', 'z']));
+    expect(store.getSnapshot()).toEqual(['a', 'c']);
+    store.retain(new Set(['a', 'c']));
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.retain(new Set());
+    expect(store.getSnapshot()).toEqual([]);
+  });
+});
+
+describe('viewsFixture', () => {
+  it('reads ?views=fixture or ?views=N in development only, within bounds', () => {
+    expect(viewsFixture('?views=fixture', true)).toEqual({ size: null });
+    expect(viewsFixture('?views=1000', true)).toEqual({ size: 1000 });
+    expect(viewsFixture('?a=1&views=50', true)).toEqual({ size: 50 });
+    expect(viewsFixture('?views=20000', true)).toEqual({ size: 10000 });
+    // The API otherwise.
+    expect(viewsFixture('?views=1000', false)).toBeNull();
+    expect(viewsFixture('?views=fixture', false)).toBeNull();
+    expect(viewsFixture('', true)).toBeNull();
+    for (const bad of ['abc', '0', '1e9']) expect(viewsFixture(`?views=${bad}`, true)).toBeNull();
+  });
+});
+
+describe('fetchProjectViews', () => {
+  it('asks the API for the project views, with the session cookie, and returns the untrusted list', async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ views: [{ id: 'V1' }] }), { status: 200 }));
+    const signal = new AbortController().signal;
+    await expect(fetchProjectViews('MX-A/B', signal, fetchFn)).resolves.toEqual([{ id: 'V1' }]);
+    expect(fetchFn).toHaveBeenCalledWith('/api/projects/MX-A%2FB/views', { credentials: 'same-origin', signal });
+  });
+
+  it('rejects on an error answer', async () => {
+    const fetchFn = vi.fn(async () => new Response('{}', { status: 500 }));
+    await expect(fetchProjectViews('P', new AbortController().signal, fetchFn)).rejects.toThrow('HTTP 500');
   });
 });

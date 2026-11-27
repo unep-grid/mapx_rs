@@ -11,6 +11,8 @@ export interface ActiveViews {
   getSnapshot(): readonly string[];
   toggle(id: string): void;
   set(id: string, on: boolean): void;
+  /** Keeps only the active ids in `listed` (a new list arrived). */
+  retain(listed: ReadonlySet<string>): void;
 }
 
 export function createActiveViews(initial: readonly string[] = []): ActiveViews {
@@ -29,12 +31,20 @@ export function createActiveViews(initial: readonly string[] = []): ActiveViews 
     getSnapshot: () => ids,
     toggle: (id) => set(id, !ids.includes(id)),
     set,
+    retain(listed) {
+      const kept = ids.filter((id) => listed.has(id));
+      if (kept.length === ids.length) return;
+      ids = kept;
+      for (const l of listeners) l();
+    },
   };
 }
 
 export interface ViewsState {
   /** Null while the list loads. */
   views: readonly ViewItem[] | null;
+  /** The last load failed (the list is then empty). */
+  error: boolean;
   active: ActiveViews;
 }
 

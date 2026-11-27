@@ -15,6 +15,7 @@ answers 404 `not_found`, as a missing one.
 | `GET /projects/default` | `{id}`: `MAPX_PROJECT_DEFAULT` when the caller may see it, else `null` |
 | `GET /projects/{id}` | one project, as in the list |
 | `GET /projects/{id}/role` | `{project, role, root}` |
+| `GET /projects/{id}/views` | `{views: [...]}`: the views the caller reads (docs/views.md, "API") |
 | `PUT` / `DELETE /projects/{id}/favorite` | 204; signed-in callers only (401 `sign_in_required`) |
 
 A project item: `id`, `title` and `description` (i18n objects: the app picks

@@ -52,7 +52,7 @@ const toggled = (set: Collapsed, group: string, expanded: boolean): Collapsed =>
 
 export function ViewsPanel() {
   const { t, language } = useI18n();
-  const { views, active } = useViews();
+  const { views, active, error } = useViews();
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
   const [query, setQuery] = useState('');
@@ -309,6 +309,8 @@ export function ViewsPanel() {
   let list: React.ReactNode;
   if (views === null) {
     list = <EmptyList>{t('search_results_loading')}</EmptyList>;
+  } else if (error) {
+    list = <EmptyList>{t('app_views_error')}</EmptyList>;
   } else if (rows.length === 0) {
     list = <EmptyList>{t('search_results_empty')}</EmptyList>;
   } else {

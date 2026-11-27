@@ -2,20 +2,62 @@
 
 The left panel of the map shell ("Project's views") lists the views of the
 project, grouped by category, with a search by title and a toggle that puts
-a view on the map. Until the API serves views (M4) the list comes from a
-fixture and the map shows a placeholder per view. Code: `web/src/views/`.
+a view on the map. The list comes from the API, for the current project and
+the caller (see "API" below); the map still shows a placeholder per view
+until the real view layers (M4). Code: `web/src/views/` and
+`crates/api/src/views.rs`.
 
 | File               | Role                                                                 |
 | ------------------ | -------------------------------------------------------------------- |
 | `types.ts`         | `View`: a row of `views_current` as JSON (docs/schema.md); `ViewItem` |
 | `decode.ts`        | Untrusted rows → `ViewItem` (never throws)                           |
 | `fixture.ts`       | Hand-written views and the seeded generator; its own lazy chunk      |
-| `source.ts`        | Where the list comes from (`loadViews`), `?views=N` in dev           |
+| `source.ts`        | Where the list comes from: the API, or the fixture in dev (`?views=`) |
 | `model.ts`         | i18n text, search, grouping, flat row model, keyboard navigation     |
 | `store.ts`         | Active views (external store) and the `ViewsContext`                 |
 | `map-layers.ts`    | Placeholder source and layers per active view                        |
-| `ViewsProvider.tsx`| Loads the list, holds the store, keeps the map in step               |
+| `ViewsProvider.tsx`| Loads the list of the current project, holds the store, keeps the map in step |
 | `ViewsPanel.tsx`   | Search box, count, virtualised tree                                  |
+
+## API
+
+`GET /projects/{id}/views` answers `{views: [View, ...]}`: the current
+version of every view shown in the project that the caller reads, as rows of
+the "View shape" (docs/schema.md), without `data.attribute.table` (legacy
+summary rows, left out as legacy MapX did). A project the caller may not see
+answers 404 `not_found`; answers are never cached (`no-store`).
+
+A view is shown in a project when it belongs to it (`project_id`), lists it
+in `data.projects`, or is one of its external views
+(`project_external_views`). The caller reads it, as in legacy MapX
+(`getViewsByProject.sql`), when one of these holds:
+
+| Rule | Who |
+| --- | --- |
+| `readers` holds `public` | anyone who may see the project, guests included |
+| edited it (`editor_id`), or granted read or edit by id (`view_version_readers` / `_editors`) | that user |
+| `readers` holds `members` / `publishers` / `admins` | that role in the project or higher |
+| `editor_groups` holds `publishers` | publishers and admins |
+| `editor_groups` holds `admins` | admins |
+
+Root reads as an admin of every project (docs/auth.md, "Roles"). Only the
+latest version of a view counts. Legacy user-made categories (project view
+states) and the `includeAllPublic` option are not served yet.
+
+### Following the project and the caller
+
+`ViewsProvider` loads the views of the current project (docs/projects.md):
+
+- while the project store or the session is loading, the panel shows
+  "Loading..."; no project: an empty list;
+- another project: the list is loaded again and the map starts empty (no
+  view stays on);
+- a sign-in or sign-out (the project store reloads): the list is loaded
+  again; views still listed stay on, the others leave the map. A list
+  belongs to a caller and a project and is never shown to another, not even
+  while the next one loads;
+- an answer for a project left meanwhile is aborted and ignored;
+- a failed load: an empty list and "Views could not be loaded".
 
 ## Types and the schema
 
@@ -28,8 +70,7 @@ keeps its stored keys (`title`, `abstract`, `classes`, `collections`,
 `projects`, `style`, `geometry`, `source`, `_legacy`), all typed `unknown`:
 the importer guarantees a key's shape only when the key exists (the
 document may be `{}`) and does not check `title`, `geometry` or `source`.
-No API naming convention is documented yet; M4 either serves this shape or
-maps to it in `source.ts`.
+The API serves this shape ("API" above).
 
 ### Decoding
 
@@ -80,12 +121,12 @@ collation of the current language.
 - `generateViews(n, seed = 1)`: `n` views from word lists (some with a French
   title), twelve collections and some without one, random extents;
   deterministic per seed (mulberry32).
-- Dev and e2e servers only: `/?views=1000` loads 1000 generated views
-  (`fixtureSize`, up to 10 000). `import.meta.env.DEV` is false in a build,
+- Dev and e2e servers only: `/?views=fixture` loads the hand-written set and
+  `/?views=1000` 1000 generated views (`viewsFixture`, up to 10 000), in
+  place of the API. `import.meta.env.DEV` is false in a build,
   so the parameter does nothing there.
 
-The fixture is its own chunk, loaded with a dynamic import like the API
-answer will be.
+The fixture is its own chunk, loaded with a dynamic import.
 
 ## Panel
 
@@ -181,8 +222,7 @@ follow the store.
 
 ## M4: the real API
 
-1. `source.ts`: replace the fixture import with a fetch of the project's
-   views returning `View[]` (or mapped to it); keep `?views=N` for dev.
+1. Done: the list comes from the API ("API" above).
 2. `map-layers.ts`: replace the placeholder with the real view layers (tile
    sources and styles by view type), keeping the `ViewLayers` contract
    (`sync`, `recolour`, `dispose`).
@@ -198,14 +238,21 @@ follow the store.
 - `types.test.ts`: the type against docs/schema.md.
 - `map-layers.test.ts`: fake map; add, remove, order under labels, recolour,
   waiting for the style, dispose, no extent, ids that extend one another.
+- `crates/api/tests/views.rs`: the views each caller reads (guest, granted
+  user, member, publisher, admin, root), shared and external views, the
+  latest version only, the row shape, 404 and `no-store`.
+- `ViewsProvider.test.tsx`: loading per project, reload after a sign-in or
+  sign-out, map cleared on a project switch, late answers aborted, errors.
 - `ViewsPanel.test.tsx` (jsdom with mocked sizes): grouping, search, count,
-  empty and loading states, broken rows, search-time folding, toggling with a
+  empty, loading and error states, broken rows, search-time folding, toggling with a
   fake map, keyboard (re-entry from the search box), the clipped-title
   tooltip, axe, and with 1000 views: fewer than 80 rows in the DOM, End
   reaches and toggles the last view, the focused row survives scrolling,
   every rendered view owned by its rendered header (two views on), filtering
   time.
-- `web/e2e/views.spec.ts` (Chromium, real map): keyboard-only search,
+- `web/e2e/projects.spec.ts`: the seeded dev views (npm run stack:seed) as
+  a guest, the list following a project switch and back.
+- `web/e2e/views.spec.ts` (Chromium, real map, `?views=fixture`): keyboard-only search,
   navigation and toggling with the layer and source checked on the map and
   the placeholder drawn; theme switch keeping layers and changing their
   colour; 1000 views: bounded DOM, smoothness (the list scrolled to the end

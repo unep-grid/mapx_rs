@@ -24,6 +24,7 @@
   "app_panel_resize": "Resize {{panel}}",
   "app_panel_wider": "Make {{panel}} wider",
   "app_projects_shown": "Projects shown: {{count}} of {{total}}",
+  "app_views_error": "Views could not be loaded. Reload the page to try again.",
   "app_role_guest": "Guest",
   "app_theme": "Colour theme",
   "app_theme_choose": "Theme",

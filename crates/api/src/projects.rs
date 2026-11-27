@@ -27,6 +27,12 @@ pub struct ProjectsState {
     default_project: Option<Arc<str>>,
 }
 
+impl ProjectsState {
+    pub(crate) fn auth(&self) -> Option<&Auth> {
+        self.auth.as_ref()
+    }
+}
+
 /// Routes under `/projects`; without the auth service every request answers 503.
 pub fn routes(auth: Option<Auth>, default_project: Option<String>) -> Router {
     let state = ProjectsState {
@@ -38,6 +44,7 @@ pub fn routes(auth: Option<Auth>, default_project: Option<String>) -> Router {
         .route("/projects/default", get(default))
         .route("/projects/{id}", get(one))
         .route("/projects/{id}/role", get(role))
+        .route("/projects/{id}/views", get(crate::views::list))
         .route(
             "/projects/{id}/favorite",
             put(favorite_set).delete(favorite_clear),
@@ -146,7 +153,7 @@ async fn visible(
         .collect())
 }
 
-fn unavailable() -> Response {
+pub(crate) fn unavailable() -> Response {
     (
         StatusCode::SERVICE_UNAVAILABLE,
         Json(json!({ "error": "unavailable" })),
@@ -154,7 +161,7 @@ fn unavailable() -> Response {
         .into_response()
 }
 
-fn internal(e: &dyn std::fmt::Display) -> Response {
+pub(crate) fn internal(e: &dyn std::fmt::Display) -> Response {
     tracing::error!(error = %e, "projects");
     (
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -165,7 +172,7 @@ fn internal(e: &dyn std::fmt::Display) -> Response {
 
 /// Personal answers, refusals included: never cached (a 404 seen before
 /// signing in must not hide the project after).
-fn personal(res: Response) -> Response {
+pub(crate) fn personal(res: Response) -> Response {
     ([(header::CACHE_CONTROL, "no-store")], res).into_response()
 }
 

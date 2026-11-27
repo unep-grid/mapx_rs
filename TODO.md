@@ -77,6 +77,9 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Views filter bar** — one row: rounded search, activated-views toggle, Filters popover (View type, Rights) with faceted counts and Clear all; icon and count on a panel ≤ 469 px; Features wait for M4 (4cfef68); icon-only Filters with a fixed-width count, toggle greyed out while no view is on, MapX empty list (8450724)
 - [x] **Roles and authorization** — legacy rules (root ⊃ admin ⊃ publisher ⊃ member, guest on public projects), root from MAPX_ROOT_IDS (user ids, legacy Helm rootModeMembers), hidden private and inactive projects (404), one guard for project routes, GET /projects/{id}/role, dev accounts seeded with their roles (npm run stack:seed) (3fa995e)
 - [x] **Projects: list, search, switch** — GET /projects (visibility from the roles), one project, favourites, default project (MAPX_PROJECT_DEFAULT); project from ?project= or the default, title in the header, "email – role" in the login row; "List of projects" browser rebuilt from legacy (search, scope, role, themes, sort, favourites, featured, archived); races, history and sign-out handled; anonymised dump imported into the dev stack (bf12982). Not yet: logos, featured curation, join.
+- [ ] **Project views from the API** — GET /projects/{id}/views with the legacy
+  read rules (roles, groups, grants, shared and external views); the panel
+  follows the project and the caller; placeholder layers until M4.
 - [ ] **Project configuration** — info, appearance (theme), map settings,
   access; admins only.
 - [ ] **Members and invitations** — add by email, change role, remove;
@@ -100,7 +103,8 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 - CSP hash for the theme boot script in `index.html`.
 - Rust crate notices for the API binary at the first release build.
 - Production import needs a dedicated read-only legacy role (D-13).
-- M4 swaps the views fixture for the API; review the view shape in `docs/schema.md`.
+- Views list size: the World project sends about 0.5 MB of JSON to a guest (whole `data` documents). Compress `/api` answers and serve a list shape (title, abstract, collections, extent, rights) with the full document on demand.
+- Views: legacy user-made categories (project view states) and the "all public views" option of the list are not served yet.
 
 - Placeholder view layers: colour by view type (as MapX) instead of a hashed palette slot (M4, with real view layers).
 - View badges (public, shared, metadata issue, …) need access and metadata fields from the API (M4).

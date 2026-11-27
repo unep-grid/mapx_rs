@@ -1,49 +1,118 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
+import { SessionContext } from '@/auth/session';
 import { useMap } from '@/map/context';
+import { useOptionalProjects } from '@/projects/store';
 
 import { decodeViews } from './decode';
 import { VIEW_PALETTE, ViewLayers } from './map-layers';
-import { loadViews } from './source';
+import { fetchProjectViews, loadFixture, viewsFixture } from './source';
 import { type ActiveViews, createActiveViews, ViewsContext, type ViewsState } from './store';
 import type { ViewItem } from './types';
 
 export interface ViewsProviderProps {
   children: React.ReactNode;
-  /** Source of the rows, untrusted JSON (default: the fixture, see source.ts). */
+  /** A fixed list, untrusted JSON (tests; the dev fixture, see source.ts). Default: the views of the current project. */
   load?: () => Promise<unknown>;
+  /** The views of a project, untrusted JSON (default: the API). */
+  loadProject?: (id: string, signal: AbortSignal) => Promise<unknown>;
 }
 
-/** Loads and decodes the views, holds which are active, keeps the map in step. */
-export function ViewsProvider({ children, load = loadViews }: ViewsProviderProps) {
-  const [views, setViews] = useState<readonly ViewItem[] | null>(null);
+interface Loaded {
+  /** Fixed list, or caller and project the list belongs to. */
+  key: string | null;
+  views: readonly ViewItem[] | null;
+  error: boolean;
+}
+
+/** In the dev and e2e servers, `?views=` asks for the fixture instead of the API (source.ts). */
+function devFixture(): (() => Promise<unknown>) | undefined {
+  const asked = viewsFixture(window.location.search, import.meta.env.DEV);
+  return asked ? () => loadFixture(asked.size) : undefined;
+}
+
+/**
+ * Loads and decodes the views, holds which are active, keeps the map in
+ * step. Without `load`, the views are those of the current project: loaded
+ * again when the project changes (the map starts empty) and when the project
+ * store reloads after a sign-in or sign-out (the active views still listed
+ * stay on).
+ */
+export function ViewsProvider({ children, load: given, loadProject = fetchProjectViews }: ViewsProviderProps) {
+  const [load] = useState(() => given ?? devFixture());
   const [active] = useState(() => createActiveViews());
+  const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
+  const projects = useOptionalProjects();
+  const caller = useCallerKey();
+  // What to show: null waits (the project store is loading), "" is no
+  // project, undefined keeps what is shown (the project store failed).
+  const project = load ? null : projects.status === 'loading' ? null : projects.status === 'ready' ? (projects.current?.id ?? '') : undefined;
+  // A list belongs to a project and a caller: another one is not shown, even for a moment.
+  // Waits for the session too, so the first list is not loaded twice.
+  const wanted = load ? FIXED : project && caller !== 'unknown' ? `${caller}|${project}` : null;
+  const shownProject = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!load) return;
     let current = true;
     load().then(
-      (list) => {
-        if (current) setViews(decodeViews(list));
-      },
-      () => {
-        if (current) setViews([]);
-      },
+      (list) => current && setLoaded({ key: FIXED, views: decodeViews(list), error: false }),
+      () => current && setLoaded({ key: FIXED, views: [], error: true }),
     );
     return () => {
       current = false;
     };
   }, [load]);
 
-  const value = useMemo<ViewsState>(() => ({ views, active }), [views, active]);
+  useEffect(() => {
+    if (load || project === null || project === undefined) return;
+    // Another project starts with an empty map.
+    if (project !== shownProject.current) {
+      active.retain(new Set());
+      shownProject.current = project;
+    }
+    if (!wanted) return;
+    const abort = new AbortController();
+    loadProject(project, abort.signal).then(
+      (list) => {
+        if (abort.signal.aborted) return;
+        const views = decodeViews(list);
+        active.retain(new Set(views.map((v) => v.id)));
+        setLoaded({ key: wanted, views, error: false });
+      },
+      () => {
+        if (!abort.signal.aborted) setLoaded({ key: wanted, views: [], error: true });
+      },
+    );
+    return () => abort.abort();
+  }, [load, project, wanted, loadProject, active]);
+
+  const shown: Pick<Loaded, 'views' | 'error'> =
+    project === '' ? NONE : project === undefined || loaded.key === wanted ? loaded : LOADING;
+  const value = useMemo<ViewsState>(() => ({ views: shown.views, error: shown.error, active }), [shown.views, shown.error, active]);
   return (
     <ViewsContext value={value}>
-      <ViewLayersSync views={views} active={active} />
+      <ViewLayersSync views={shown.views} active={active} />
       {children}
     </ViewsContext>
   );
 }
+
+const FIXED = 'fixed';
+const NONE = { views: [], error: false } as const;
+const LOADING = { views: null, error: false } as const;
+
+/** Who calls the API: the views of a project differ by caller (grants by user id). */
+function useCallerKey(): string {
+  const session = useContext(SessionContext);
+  const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot() ?? null);
+  if (!state) return 'none';
+  return state.status === 'signed_in' ? `user:${state.user.id}` : state.status;
+}
+
+const noSubscribe = () => () => {};
 
 /** Placeholder layers of the active views on the shared map (map-layers.ts). */
 function ViewLayersSync({ views, active }: { views: readonly ViewItem[] | null; active: ActiveViews }) {

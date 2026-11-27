@@ -128,6 +128,20 @@ describe('ViewsPanel', () => {
     expect(screen.getByRole('tree')).toBeInTheDocument();
   });
 
+  it('says when the views could not be loaded', async () => {
+    render(
+      <ThemeProvider>
+        <TooltipProvider>
+          <ViewsProvider load={() => Promise.reject(new Error('HTTP 500'))}>
+            <ViewsPanel />
+          </ViewsProvider>
+        </TooltipProvider>
+      </ThemeProvider>,
+    );
+    expect(await screen.findByText('Views could not be loaded. Reload the page to try again.')).toBeInTheDocument();
+    expect(screen.queryByRole('tree')).not.toBeInTheDocument();
+  });
+
   it('filters by title without case or diacritics and announces the count', async () => {
     await renderPanel();
     fireEvent.change(search(), { target: { value: 'ÉCOSYSTEM' } });

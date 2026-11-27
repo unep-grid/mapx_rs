@@ -8,6 +8,7 @@ pub mod auth;
 pub mod authz;
 pub mod projects;
 pub mod s3;
+mod views;
 
 /// API configuration, read once at start-up.
 #[derive(Debug, Clone, Default)]

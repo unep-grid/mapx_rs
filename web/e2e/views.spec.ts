@@ -21,7 +21,7 @@ const NARROW = { width: 400, height: 800 };
 /** Hand-written fixture view "Mangroves" (web/src/views/fixture.ts). */
 const MANGROVES = 'MX-FX-004';
 
-async function open(page: Page, path = '/'): Promise<string[]> {
+async function open(page: Page, path = '/?views=fixture'): Promise<string[]> {
   const errors = appErrors(page);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(path);

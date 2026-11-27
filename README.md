@@ -55,10 +55,13 @@ Use the reserved `.test` domain:
 | `visitor@mapx.test` | signed in, no role |
 | `e2e-<uuid>@mapx.test` | e2e specs, one fresh address per test |
 
-`npm run stack:seed` creates the accounts above and two projects,
-`MX-DEV-PRIVATE` and `MX-DEV-PUBLIC`, where publisher@ and member@ have
-their roles; admin@ (id 910001) is root (the stack's `MAPX_ROOT_IDS`), visitor@ is
+`npm run stack:seed` creates the accounts above and three projects.
+publisher@ and member@ have their roles in `MX-DEV-PRIVATE` and
+`MX-DEV-PUBLIC`; admin@ (id 910001) is root (the stack's `MAPX_ROOT_IDS`), visitor@ is
 a guest of the public one only.
+`MX-DEV-PUBLIC` holds one view per reader group (public, members,
+publishers): each account sees a different views list. `MX-DEV-OPEN` is a
+second public project with one view.
 Stack only, never production. Any other address gets an account at its first
 sign-in. Details: [docs/auth.md](docs/auth.md) ("Roles").
 

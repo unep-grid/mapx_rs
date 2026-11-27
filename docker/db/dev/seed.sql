@@ -77,6 +77,33 @@ join users u on u.email = r.email
 cross join (values ('MX-DEV-PRIVATE'), ('MX-DEV-PUBLIC')) as p (id);
 
 
+-- Views of the dev projects, one per reader group: the list differs by role
+-- (docs/views.md). Rewritten on every run.
+insert into views (id, type) values
+    ('MX-DEV-V-PUBLIC', 'vt'),
+    ('MX-DEV-V-MEMBERS', 'vt'),
+    ('MX-DEV-V-PUBLISHERS', 'vt'),
+    ('MX-DEV-V-OPEN', 'vt')
+on conflict (id) do nothing;
+delete from view_versions
+where view_id in ('MX-DEV-V-PUBLIC', 'MX-DEV-V-MEMBERS', 'MX-DEV-V-PUBLISHERS', 'MX-DEV-V-OPEN');
+insert into view_versions (view_id, type, project_id, modified_at, readers, data)
+select v.id, 'vt', v.project, now(), v.readers::text[], jsonb_build_object(
+    'title', jsonb_build_object('en', v.title),
+    'abstract', jsonb_build_object('en', v.abstract),
+    'collections', jsonb_build_array('Dev'),
+    'geometry', jsonb_build_object('extent', v.extent))
+from (values
+    ('MX-DEV-V-PUBLIC', 'MX-DEV-PUBLIC', '{public}', 'Dev public view', 'Readable by anyone.',
+        '{"lng1": 5.9, "lat1": 45.8, "lng2": 10.5, "lat2": 47.8}'::jsonb),
+    ('MX-DEV-V-MEMBERS', 'MX-DEV-PUBLIC', '{members}', 'Dev members view', 'Readable by members and up.',
+        '{"lng1": -5.1, "lat1": 41.3, "lng2": 9.6, "lat2": 51.1}'::jsonb),
+    ('MX-DEV-V-PUBLISHERS', 'MX-DEV-PUBLIC', '{publishers}', 'Dev publishers view', 'Readable by publishers and admins.',
+        '{"lng1": 6.6, "lat1": 36.6, "lng2": 18.5, "lat2": 47.1}'::jsonb),
+    ('MX-DEV-V-OPEN', 'MX-DEV-OPEN', '{public}', 'Dev open view', 'The view of the open project.',
+        '{"lng1": -9.5, "lat1": 36.0, "lng2": 3.3, "lat2": 43.8}'::jsonb)
+) as v (id, project, readers, title, abstract, extent);
+
 select u.email, coalesce(string_agg(m.project_id || ':' || m.role, ', ' order by m.project_id), '-') as roles
 from users u
 left join project_members m on m.user_id = u.id
