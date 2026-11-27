@@ -186,13 +186,13 @@ test('the settings of a view, inline in its card, filter its features by value f
   expect(errors).toEqual([]);
 });
 
-test('the attribute table of a view: docked under the map, paged by the API, following the legend filter', async ({ page }) => {
+test('the attribute table of a view: a window over the map, loaded from the API, following the legend filter', async ({ page }) => {
   const errors = appErrors(page);
   await page.goto(`/?project=${PUBLIC.id}`);
   await viewToggle(page, /Dev public view/).click();
   const card = viewCard(page, /Dev public view/);
   await card.getByRole('button', { name: 'Attribute table' }).click();
-  const table = page.getByRole('region', { name: 'Attribute table of Dev public view' });
+  const table = page.getByRole('dialog', { name: /Attribute table Dev public view/ });
   await expect(table).toBeVisible();
   await expect(table.getByRole('status')).toHaveText('3 rows');
   await expect(table.getByText('Geneva')).toBeVisible();
@@ -202,7 +202,7 @@ test('the attribute table of a view: docked under the map, paged by the API, fol
   await expect(table.getByText('Aletsch')).toBeVisible();
   await expect(table.getByText('Geneva')).toHaveCount(0);
   expect((await axeBuilder(page).include('[data-slot="attribute-table"]').analyze()).violations.map((v) => v.id)).toEqual([]);
-  await table.getByRole('button', { name: 'Close' }).click();
+  await table.getByRole('button', { name: 'Close' }).first().click();
   await expect(table).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -219,7 +219,7 @@ test('the attribute table shows values and names as text, never as markup', asyn
   await page.goto(`/?project=${PUBLIC.id}`);
   await viewToggle(page, /Dev public view/).click();
   await viewCard(page, /Dev public view/).getByRole('button', { name: 'Attribute table' }).click();
-  const table = page.getByRole('region', { name: 'Attribute table of Dev public view' });
+  const table = page.getByRole('dialog', { name: /Attribute table Dev public view/ });
   await expect(table.getByText('<img id="c" src="x">')).toBeVisible();
   await expect(table.getByText('<b id="t">x</b>')).toBeVisible();
   await expect(page.locator('#c, #t')).toHaveCount(0);

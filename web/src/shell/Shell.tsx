@@ -176,17 +176,10 @@ export function Shell() {
               )}
             </div>
 
-            {/* The attribute table of a view, docked at the foot of the map (docs/views.md). */}
-            <div
-              data-slot="table-region"
-              className="pointer-events-none absolute bottom-[30px] end-[15px] h-[40%] min-h-48"
-              style={{ insetInlineStart: !narrow && panelOpen ? width + 30 : 15 }}
-              inert={covered}
-            >
-              <Suspense fallback={null}>
-                <AttributeTable />
-              </Suspense>
-            </div>
+            {/* The attribute table of a view: a floating window (docs/views.md). */}
+            <Suspense fallback={null}>
+              <AttributeTable />
+            </Suspense>
 
             {/* 5 · feature popup, above the attribution line */}
             <div className="pointer-events-none absolute end-[15px] bottom-[30px] flex max-w-[calc(100%-30px)] flex-col items-end" inert={covered}>

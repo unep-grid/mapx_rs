@@ -1,29 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Attribute table of a vector view (docs/views.md, "Attribute table"),
-// legacy `viewToTableAttributeModal`: docked at the foot of the map, so the
-// map and the view card stay usable; it follows the view's filters (a
-// change reloads it from the first page). Tabulator (D-8) shows pages the
-// API answers (`GET /projects/{p}/views/{v}/table`), sorted by the API.
+// legacy `viewToTableAttributeModal`: a floating window (move, resize) over
+// the map, so the map and the view card stay usable; it follows the view's
+// filters (a change reloads it). Tabulator (D-8) scrolls through the rows,
+// loading pages from the API as it goes (`GET /projects/{p}/views/{v}/table`,
+// sorted by the API), with row numbers and wrapped text, as legacy.
 // Loaded on demand: Tabulator stays out of the first bundle.
-import { X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AjaxModule, FormatModule, PageModule, ResizeColumnsModule, SortModule, Tabulator, type Options } from 'tabulator-tables';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 
+import { FloatingWindow } from '@/components/floating-window';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
-import { cardClass } from '@/lib/surface';
-import { cn } from '@/lib/utils';
 
 import { NO_FILTER } from './filters';
 import { resolveText } from './model';
 import { useViews } from './store';
 import { tableQuery } from './table-query';
+import type { ViewItem } from './types';
 import './attribute-table.css';
 
 // FormatModule: cells and titles as plain text (source values are untrusted).
 Tabulator.registerModule([AjaxModule, FormatModule, PageModule, SortModule, ResizeColumnsModule]);
 
-const PAGE = 100;
+/** Rows a request: Tabulator asks for the next block when the scroll nears the end. */
+const BLOCK = 100;
 
 interface Page {
   columns: { name: string; type: string }[];
@@ -44,54 +46,59 @@ function decodePage(body: unknown): Page | null {
   return { columns, rows: b.rows.filter(Array.isArray) as unknown[][], total: typeof b.total === 'number' ? b.total : null };
 }
 
+/** The open table, or nothing. */
 export default function AttributeTable() {
-  const { t, language } = useI18n();
-  const { views, project, filters, table } = useViews();
+  const { views, table } = useViews();
   const id = useSyncExternalStore(table.subscribe, table.getSnapshot);
+  const view = id ? (views?.find((v) => v.id === id) ?? null) : null;
+  // A window per view: another view starts a new one.
+  return view ? <TableWindow key={view.id} view={view} onClose={() => table.close()} /> : null;
+}
+
+function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void }) {
+  const { t, language } = useI18n();
+  const { project, filters } = useViews();
   const states = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
-  const view = id ? views?.find((v) => v.id === id) ?? null : null;
-  const state = (view && states.get(view.id)) ?? NO_FILTER;
+  const state = states.get(view.id) ?? NO_FILTER;
   const host = useRef<HTMLDivElement>(null);
-  const pager = useRef<HTMLDivElement>(null);
   const grid = useRef<Tabulator | null>(null);
-  // Read by the request function: the latest view and filters.
-  const latest = useRef({ view, state, project });
+  /** Built: data may be reloaded. */
+  const ready = useRef(false);
+  // Read by the request function: the latest filters.
+  const latest = useRef({ state, project });
   useLayoutEffect(() => {
-    latest.current = { view, state, project };
+    latest.current = { state, project };
   });
   const [total, setTotal] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
-  const baseId = useId();
-  const titleId = `${baseId}-title`;
-  const gridId = `${baseId}-grid`;
+  const gridName = useId();
 
-  // One grid per view: built when the table opens, destroyed when it closes.
   useEffect(() => {
-    if (!view || !host.current || !pager.current) return;
-    // Requests of this grid only: a late answer for another view is dropped.
+    const root = host.current;
+    if (!root) return;
     const abort = new AbortController();
     let g: Tabulator | null = null;
-    /** The total of the current filters: later pages do not count again. */
+    /** The total of the current filters: later blocks do not count again. */
     const counted = { key: '', total: 0 };
     const options: Options = {
       height: '100%',
-      layout: 'fitDataFill',
+      layout: 'fitDataStretch',
       nestedFieldSeparator: false,
       placeholder: t('search_results_empty'),
       ajaxURL: 'table',
       ajaxRequestFunc: async (_url: string, _config: unknown, params: { page?: number; size?: number; sort?: { field: string; dir: string }[] }) => {
-        const { view: v, state: s, project: p } = latest.current;
-        if (!v || !p || abort.signal.aborted) return { last_page: 1, data: [] };
-        const size = params.size ?? PAGE;
+        const { state: s, project: p } = latest.current;
+        if (!p || abort.signal.aborted) return { last_page: 1, data: [] };
+        const size = params.size ?? BLOCK;
         const page = params.page ?? 1;
         const sort = params.sort?.[0];
-        const q = tableQuery(v, s, { offset: (page - 1) * size, limit: size, sort: sort?.field ?? null, desc: sort?.dir === 'desc' });
-        const key = tableQuery(v, s, { offset: 0, limit: size, sort: null, desc: false }).toString();
+        const q = tableQuery(view, s, { offset: (page - 1) * size, limit: size, sort: sort?.field ?? null, desc: sort?.dir === 'desc' });
+        const key = tableQuery(view, s, { offset: 0, limit: size, sort: null, desc: false }).toString();
         const known = counted.key === key;
         if (known) q.set('count', '0');
         let body: Page | null = null;
         try {
-          const res = await fetch(`/api/projects/${encodeURIComponent(p)}/views/${encodeURIComponent(v.id)}/table?${q}`, {
+          const res = await fetch(`/api/projects/${encodeURIComponent(p)}/views/${encodeURIComponent(view.id)}/table?${q}`, {
             credentials: 'same-origin',
             signal: abort.signal,
           });
@@ -99,123 +106,124 @@ export default function AttributeTable() {
         } catch {
           body = null;
         }
+        // Closed, or another grid since: the answer is not this grid's.
         if (abort.signal.aborted || grid.current !== g) return { last_page: 1, data: [] };
-        if (body && !known) {
-          counted.key = key;
-          counted.total = body.total ?? 0;
-        }
         if (!body) {
           setFailed(true);
           return { last_page: 1, data: [] };
         }
+        if (!known) {
+          counted.key = key;
+          counted.total = body.total ?? 0;
+        }
         setFailed(false);
         setTotal(counted.total);
-        const data = body.rows.map((row) => Object.fromEntries(body.columns.map((c, i) => [c.name, row[i]])));
         if (g && g.getColumns().length === 0) {
-          g.setColumns(
-            body.columns.map((c) => ({
+          g.setColumns([
+            // Row numbers, as legacy.
+            { title: '#', formatter: 'rownum', headerSort: false, hozAlign: 'right', width: 56, frozen: false, cssClass: 'mx-table-rownum' },
+            ...body.columns.map((c) => ({
               title: c.name,
               field: c.name,
               // Legacy hides gid: it identifies rows, it is not data.
               visible: c.name !== 'gid',
               hozAlign: /int|numeric|double|real/.test(c.type) ? ('right' as const) : ('left' as const),
-              formatter: 'plaintext' as const,
+              // Long text wraps (escaped: `textarea` writes text, not markup).
+              formatter: 'textarea' as const,
               titleFormatter: 'plaintext' as const,
+              maxInitialWidth: 360,
             })),
-          );
+          ]);
         }
+        const data = body.rows.map((row) => Object.fromEntries(body.columns.map((c, i) => [c.name, row[i]])));
         return { last_page: Math.max(1, Math.ceil(counted.total / size)), data };
       },
-      pagination: true,
-      // The pager in our footer: a grid may hold rows only.
-      paginationElement: pager.current,
-      paginationMode: 'remote',
-      paginationSize: PAGE,
+      // Continuous scroll: blocks load as the scroll nears the end.
+      progressiveLoad: 'scroll',
+      progressiveLoadScrollMargin: 300,
+      paginationSize: BLOCK,
       sortMode: 'remote',
       columns: [],
-      locale: 'mapx',
-      langs: {
-        mapx: {
-          pagination: {
-            first: t('app_table_first'),
-            first_title: t('app_table_first'),
-            last: t('app_table_last'),
-            last_title: t('app_table_last'),
-            prev: t('app_table_prev'),
-            prev_title: t('app_table_prev'),
-            next: t('app_table_next'),
-            next_title: t('app_table_next'),
-            page_title: t('app_table_page'),
-          },
-        },
-      },
     };
-    g = new Tabulator(host.current, options);
-    grid.current = g;
-    const built = g;
-    const root = host.current;
+    // Built a tick later: a mount torn down at once (StrictMode) builds
+    // nothing, so no load of a destroyed grid is left running.
+    let built: Tabulator | null = null;
+    const timer = setTimeout(() => {
+      built = g = new Tabulator(root, options);
+      grid.current = g;
+      g.on('tableBuilt', () => {
+        ready.current = true;
+        roles();
+      });
+    }, 0);
     // ARIA: Tabulator makes its root the grid, around a focusable scroll box
     // that is no row. The scroll box becomes the grid, owning the header.
-    built.on('tableBuilt', () => {
+    const roles = () => {
       const holder = root.querySelector<HTMLElement>('.tabulator-tableholder');
       const header = root.querySelector<HTMLElement>('.tabulator-header');
       if (!holder || !header) return;
       root.removeAttribute('role');
-      header.id ||= `${root.id}-header`;
+      header.id ||= `${gridName}-header`;
       holder.setAttribute('role', 'grid');
       holder.setAttribute('aria-owns', header.id);
-      holder.setAttribute('aria-labelledby', titleId);
-    });
-    return () => {
-      abort.abort();
-      built.destroy();
-      if (grid.current === built) grid.current = null;
-      setTotal(null);
+      holder.setAttribute('aria-label', t('btn_opt_attribute_table'));
     };
-    // Rebuilt for another view only; filters reload the data (below).
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+      ready.current = false;
+      if (built) {
+        if (grid.current === built) grid.current = null;
+        built.destroy();
+      }
+    };
+    // One grid per window (keyed by view); filters reload the data (below).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view?.id]);
+  }, []);
 
-  // The filters of the view changed: back to the first page.
+  // The filters of the view changed: reload from the top.
   useEffect(() => {
     const g = grid.current;
-    if (!g) return;
+    if (!g || !ready.current) return;
     void g.setData().catch(() => setFailed(true));
   }, [state]);
 
-  if (!view) return null;
   const title = resolveText(view.title, language).text || view.id;
+  const vw = typeof window === 'undefined' ? 1600 : window.innerWidth;
+  const vh = typeof window === 'undefined' ? 1000 : window.innerHeight;
   return (
-    <section
+    <FloatingWindow
       data-slot="attribute-table"
-      aria-label={t('app_table_title', { title })}
-      className={cn(cardClass, 'pointer-events-auto flex h-full min-h-0 w-full flex-col overflow-hidden')}
+      title={
+        <>
+          {t('btn_opt_attribute_table')} <span className="text-muted-foreground italic">{title}</span>
+        </>
+      }
+      aside={total !== null ? <span role="status">{t('app_table_rows', { count: total })}</span> : undefined}
+      onClose={onClose}
+      initial={{ x: Math.max(15, Math.round(vw * 0.3)), y: 60, width: Math.min(900, vw - 30), height: Math.round(vh * 0.6) }}
+      minWidth={360}
+      minHeight={240}
+      footer={
+        <>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            {t('btn_close')}
+          </Button>
+          <Button variant="secondary" size="sm" aria-disabled="true" title={t('app_coming_soon')} className="aria-disabled:opacity-50">
+            {t('btn_edit_table_modal_export_csv')}
+          </Button>
+        </>
+      }
     >
-      <header className="flex items-center gap-3 border-b border-input px-4 py-1.5">
-        <h2 id={titleId} className="m-0 min-w-0 flex-1 truncate text-body">
-          {t('btn_opt_attribute_table')} <span className="text-muted-foreground">{title}</span>
-        </h2>
-        {total !== null && (
-          <span role="status" className="text-small text-muted-foreground tabular-nums">
-            {t('app_table_rows', { count: total })}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => table.close()}
-          className="inline-flex size-6 items-center justify-center rounded-full border border-faded text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <X aria-hidden="true" className="size-3.5" />
-          <span className="sr-only">{t('btn_close')}</span>
-        </button>
-      </header>
       {failed && (
         <p role="alert" className="px-4 py-2 text-small text-destructive">
           {t('app_table_error')}
         </p>
       )}
-      <div ref={host} id={gridId} data-slot="attribute-table-grid" className="mx-attribute-table min-h-0 flex-1" />
-      <div ref={pager} data-slot="attribute-table-pager" className="mx-attribute-table-pager flex justify-end border-t border-input px-2 py-1" />
-    </section>
+      <div className="relative min-h-0 flex-1">
+        {/* A definite box: Tabulator sizes itself to 100% of it. */}
+        <div ref={host} data-slot="attribute-table-grid" className="mx-attribute-table absolute inset-0" />
+      </div>
+    </FloatingWindow>
   );
 }

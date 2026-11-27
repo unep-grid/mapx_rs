@@ -61,51 +61,12 @@
   border-color: var(--color-border);
 }
 
-.mx-attribute-table .tabulator-footer {
-  background-color: var(--color-background);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-  font-weight: 400;
+
+.mx-attribute-table .tabulator-row .tabulator-cell {
+  padding: 4px 8px;
+  line-height: 1.45;
 }
 
-.mx-attribute-table-pager .tabulator-page {
-  min-height: 24px;
-  min-width: 24px;
-  background-color: var(--color-background);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-  border-radius: 5px;
-}
-
-.mx-attribute-table-pager .tabulator-page.active {
-  color: var(--color-link);
-  border-color: var(--color-link);
-}
-
-.mx-attribute-table-pager .tabulator-page:not(:disabled):hover {
-  background-color: var(--color-surface-contrast);
-  color: var(--color-foreground);
-}
-
-.mx-attribute-table-pager .tabulator-page:focus-visible,
-.mx-attribute-table .tabulator-col:focus-visible,
-.mx-attribute-table .tabulator-tableholder:focus-visible {
-  outline: 2px solid var(--color-ring);
-  outline-offset: -2px;
-}
-
-.mx-attribute-table .tabulator-placeholder .tabulator-placeholder-contents {
+.mx-attribute-table .tabulator-row .tabulator-cell.mx-table-rownum {
   color: var(--color-muted-foreground);
-  font-weight: 400;
-}
-
-.mx-attribute-table-pager .tabulator-page {
-  margin-inline: 2px;
-  padding: 2px 8px;
-  border: 1px solid var(--color-border);
-  font-size: 13px;
-}
-
-.mx-attribute-table-pager .tabulator-page:disabled {
-  opacity: 0.4;
 }

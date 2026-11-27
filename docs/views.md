@@ -267,10 +267,11 @@ Redis): TODO follow-up.
 
 The "Attribute table" action of a vector view with an attribute opens its
 table (`web/src/views/AttributeTable.tsx`, legacy
-`viewToTableAttributeModal`), docked at the foot of the map beside the side
-panel: the map and the card stay usable, one table at a time. Tabulator
-(D-8, MIT) shows the pages the API answers, 100 rows a page, sorted by the
-API; `gid` is hidden, as legacy. The table follows the filters of the view
+`viewToTableAttributeModal`), in a floating window (move, resize, maximize;
+`components/floating-window.tsx`): the map and the card stay usable, one
+table at a time. Tabulator (D-8, MIT) scrolls through the rows, loading
+blocks of 100 from the API as the scroll nears the end, sorted by the API;
+row numbers first and long text wrapped, as legacy; `gid` is hidden. The table follows the filters of the view
 (a change reloads it from the first page), as the map filters: legend
 classes (categories as values, compared as text; numeric classes as ranges
 with the bounds the map uses; the null class, or its null value; a class
@@ -280,9 +281,11 @@ the view shows `mx_t0`, with `mx_t1` when it shows it; text times stay).
 Cells and titles are plain text (Tabulator `plaintext` formatter): source
 values are never markup. Column titles are the attribute
 names; aliases from the source metadata come with "Metadata and source
-summary". ARIA: Tabulator makes its root the grid around a focusable scroll
-box; the scroll box becomes the grid (owning the header row), and the pager
-sits in the table footer, outside the grid.
+summary". Export CSV shows, unavailable until downloads (M5). ARIA:
+Tabulator makes its root the grid around a focusable scroll box; the scroll
+box becomes the grid (owning the header row). The grid is built a tick
+after mount (a StrictMode remount builds nothing), so no load of a
+destroyed grid is left running.
 
 `GET /projects/{p}/views/{v}/table` (`crates/api/src/view_table.rs`,
 `mapx_view_table`): `offset`, `limit` (at most 500), `sort`, `desc=1`,
