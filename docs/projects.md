@@ -126,8 +126,27 @@ Rules, from the legacy validation (`validation.json`, `db_projects.R`):
 Not ported: the legacy profanity check of titles, the logo (with project
 logos), and the browser-side draft of unsaved settings. After a save the
 header and the project list read the project again
-(`ProjectStore.reloadProject`). Applying the map settings when a project
-opens is the next item.
+(`ProjectStore.reloadProject`).
+
+## Map settings on open
+
+Project items carry their map settings (`mapPosition`, `mapProjection`,
+`mapBoundaryType`, `countries`, `theme`, as stored). When a project opens,
+`ProjectMapSync` (`web/src/projects/`) applies them, as legacy MapX:
+
+| Setting | On the map |
+|---|---|
+| position | jump to the centre, zoom, pitch and bearing given; with "fit to extent", fit the extent instead; animated on a switch |
+| limit panning | the extent becomes the map's `maxBounds` (none otherwise); no globe then |
+| projection | globe or Web Mercator; "disable globe" (or a panning limit) disables the globe button |
+| boundary type | UN, WMO, OSM or none (`MapxStyle.setBoundaryType`) |
+| countries | every other country masked with the theme's mask colour (layer `country-code`, `MapxStyle.setCountryHighlight`); none, or `WLD`, masks nothing; kept through theme changes |
+
+A position in the URL (`#map=`, a shared link or a reload) wins over the
+first project's own; a malformed one is ignored. The same settings are not
+applied twice: a sign-in or sign-out reloads the project without moving the
+map, a saved settings dialog applies the new ones. The project theme waits
+for the theme manager (the user's theme choice stays).
 
 ## Tests
 
@@ -145,6 +164,11 @@ opens is the next item.
   decoding and body, local checks, error messages, the dialog (save, field
   errors focused, conflict, folded languages, axe) and the toolbox tools by
   role.
+- `web/src/projects/map-settings.test.ts`, `ProjectMapSync.test.tsx` and
+  `web/src/map/mapx-style.test.ts` (highlight): decoding, camera and
+  limits, the order of application, URL position, no reapplication.
+- `web/e2e/projects.spec.ts`: `MX-DEV-OPEN` (seeded: Spain, WMO) keeps a
+  URL position, then opens on Spain after a switch and back.
 - `web/e2e/settings.spec.ts`: the seeded admin `e2e-admin@mapx.test` edits
   `MX-DEV-SETTINGS` (a taken title refused, a description saved and read
   back).
