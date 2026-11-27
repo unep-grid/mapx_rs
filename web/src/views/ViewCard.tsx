@@ -8,11 +8,11 @@
 // The header button is the toggle (aria-pressed), named by the title and
 // type, described by the badges; it is the list's roving tab stop. The open
 // content follows it: Tab reaches the legend, the actions and the settings.
-import { useId } from 'react';
+import { useContext, useId, useRef, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
-import { viewActionIcons as I } from '@/components/icons';
-import { RingToggle, type LegendEntry, type ViewAction, ViewActionBar, type ViewBadge, ViewBadges, ViewDescription, ViewSection } from '@/components/view-item';
+import { RingToggle, type LegendEntry, ViewActionBar, type ViewBadge, ViewBadges, ViewDescription, ViewSection } from '@/components/view-item';
+import { SessionContext } from '@/auth/session';
 import { useI18n } from '@/i18n/context';
 import { useOverflows } from '@/lib/overflow';
 import { cardClass, cardPadding } from '@/lib/surface';
@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { resolveText } from './model';
 import type { ToolsState } from './useViewTools';
 import { ViewSettingsSection } from './ViewSettings';
+import { actionsOf } from './view-actions';
 import type { ViewItem } from './types';
 
 export interface ViewCardProps {
@@ -57,6 +58,9 @@ export function ViewCard(p: ViewCardProps) {
   const settingsId = `${id}-settings`;
   const issues = view.metadataCheck && !view.metadataCheck.valid;
   const abstract = view.abstract ? resolveText(view.abstract, language) : null;
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const session = useContext(SessionContext);
+  const signedIn = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot().status === 'signed_in');
   return (
     <article
       data-slot="view-item"
@@ -72,6 +76,7 @@ export function ViewCard(p: ViewCardProps) {
           aria-pressed={on}
           aria-labelledby={`${titleId} ${typeId}`}
           aria-describedby={badgesId}
+          ref={toggleRef}
           onClick={p.onToggle}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 self-stretch rounded-sm text-start outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           {...p.toggleProps}
@@ -110,13 +115,17 @@ export function ViewCard(p: ViewCardProps) {
                   referrerPolicy="no-referrer"
                   data-slot="view-legend-image"
                   className="max-h-[120px] max-w-full object-contain object-left"
-                  onError={p.onRasterLegendFail}
+                  onError={(e) => {
+                    // The legend goes: focus inside it moves to the toggle first.
+                    if (e.currentTarget.parentElement?.contains(document.activeElement)) toggleRef.current?.focus();
+                    p.onRasterLegendFail();
+                  }}
                 />
               </button>
             </ViewSection>
           )}
           {abstract?.text && <ViewDescription lang={abstract.lang ?? undefined}>{abstract.text}</ViewDescription>}
-          <ViewActionBar label={t('app_view_tools', { title: p.title })} actions={actionsOf(p, settingsId, t)} />
+          <ViewActionBar label={t('app_view_tools', { title: p.title })} actions={actionsOf(p, settingsId, t, signedIn)} />
           {p.settingsOpen && <ViewSettingsSection view={view} id={settingsId} />}
         </div>
       )}
@@ -172,41 +181,4 @@ function LegendFilter({ entries, onClass }: { entries: readonly LegendEntry[]; o
   );
 }
 
-type T = ReturnType<typeof useI18n>['t'];
-
-/**
- * The action bar, as legacy `view_controls.js` builds it for each type and
- * right. Actions of later milestones show disabled, saying so.
- */
-function actionsOf(p: ViewCardProps, settingsId: string, t: T): ViewAction[] {
-  const { view } = p;
-  const later = t('app_coming_soon');
-  const vt = view.type === 'vt';
-  const rt = view.type === 'rt';
-  const cc = view.type === 'cc';
-  const sm = view.type === 'sm';
-  const vtAttr = vt && Boolean(view.vector?.attribute);
-  const shared = view.projectId !== null && p.project !== null && view.projectId !== p.project;
-  const edit = view.editable && !shared;
-  const soon = (id: string, icon: ViewAction['icon'], label: string): ViewAction => ({ id, icon, label, disabled: true, hint: later });
-  const out: ViewAction[] = [];
-  if (sm) out.push(soon('story', I.readStory, t('btn_opt_start_story')));
-  if (sm && edit) out.push(soon('edit-story', I.editStory, t('btn_opt_edit_story')));
-  if (view.vector || rt) out.push({ id: 'zoom', icon: I.zoomAll, label: t('btn_opt_zoom_all'), onSelect: () => void p.tools.zoom(view) });
-  if (view.vector) out.push(soon('zoom-visible', I.zoomFeatures, t('btn_opt_zoom_visible')));
-  if (!sm) out.push({ id: 'reset', icon: I.reset, label: t('btn_opt_reset'), onSelect: p.onReset });
-  if (vt || rt) {
-    out.push({ id: 'settings', icon: I.settings, label: t('btn_opt_settings'), onSelect: p.onSettings, expanded: p.settingsOpen, controls: p.settingsOpen ? settingsId : undefined });
-  }
-  if (rt || cc || vtAttr) out.push(soon('download', I.download, t('btn_opt_download')));
-  if (vtAttr) out.push(soon('code', I.code, t('btn_opt_code_integration')));
-  if (vtAttr) out.push(soon('table', I.table, t('btn_opt_attribute_table')));
-  if (edit) out.push(soon('edit', I.edit, t('btn_opt_edit_config')));
-  if (edit && (vt || rt || cc)) out.push(soon('dashboard', I.dashboard, t('btn_opt_edit_dashboard')));
-  if (edit && cc) out.push(soon('edit-code', I.editCode, t('btn_opt_edit_custom_code')));
-  if (edit && vtAttr) out.push(soon('style', I.style, t('btn_opt_edit_style')));
-  if (edit) out.push(soon('delete', I.remove, t('btn_opt_delete')));
-  out.push(soon('share', I.share, t('btn_opt_share_to_project')));
-  if (shared) out.push(soon('home', I.home, t('btn_opt_home_project')));
-  return out;
-}
+const noSubscribe = () => () => {};

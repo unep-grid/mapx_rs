@@ -209,10 +209,10 @@ test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filte
   await page.keyboard.press('Home');
   await page.keyboard.press('End');
   await expect(lastRow).toBeFocused();
-  // The last of every row: views and group headers (1000 + groups).
+  // The last view of the last group: its position within its group.
   const lastItem = tree(page).getByRole('listitem').filter({ has: lastCard });
-  await expect(lastItem).toHaveAttribute('aria-posinset', String(1000 + want.groups));
-  await expect(lastItem).toHaveAttribute('aria-setsize', String(1000 + want.groups));
+  await expect(lastItem).toHaveAttribute('aria-posinset', String(want.lastGroupSize));
+  await expect(lastItem).toHaveAttribute('aria-setsize', String(want.lastGroupSize));
   await expect(lastRow).toBeInViewport();
   await page.keyboard.press('Space');
   await expect(lastRow).toHaveAttribute('aria-pressed', 'true');

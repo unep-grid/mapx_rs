@@ -203,18 +203,19 @@ and Right fold groups); Tab from a toggle enters its open card, whose keys
 are its controls' own. (An ARIA tree cannot hold the controls of an open
 card: axe `aria-required-children`.)
 
-Action bar, as legacy `view_controls.js` per type and right (`actionsOf`);
-later ones show disabled, saying so:
+Action bar, as legacy `view_controls.js` per type and right (`view-actions.ts`);
+later ones stay focusable, `aria-disabled`, described "Not available yet".
+The metadata issue badge is a button (dialog of the failed tests).
 
 | Action | Shown for | Now |
 |---|---|---|
-| Zoom to all features | vector, raster | fits the map to the view: its stored extent (`data.geometry.extent`), else the bounds of its raster source, else `GET /projects/{p}/views/{v}/extent`; padding 40 px, zoom 16 at most; no extent: said |
-| Zoom on displayed features | vector | later |
+| Zoom to all features | vector with an attribute and a declared geometry, WMS raster | fits the map to the view: its stored extent (`data.geometry.extent`), else the bounds of its raster source, else `GET /projects/{p}/views/{v}/extent`; padding 40 px, zoom 16 at most; no extent: said |
+| Zoom on displayed features | vector with an attribute and a declared geometry | later |
 | Reset the view | all but story maps | clears its filters and transparency |
 | Settings | vector, raster | shows the settings section ("Filters") |
 | Download, code template, attribute table | vector with an attribute (download: raster, custom code too) | later (M4, M5) |
-| Edit, dashboard, edit code, style, remove | editors of the view, in its own project | later (M5) |
-| Share in another project | all | later |
+| Edit, dashboard, edit code, style, remove | editors of the view, in its own project (style: declared geometry) | later (M5) |
+| Share in another project | signed in | later |
 | Open original project | shared views | later |
 | Read / edit story map | story maps | later (M6) |
 
@@ -384,8 +385,8 @@ The fixture is its own chunk, loaded with a dynamic import.
 ### Accessibility
 
 A **list** of cards (`role="list"`, one `listitem` per row, group headers
-included, with `aria-setsize` and `aria-posinset` for the whole list, since
-only some rows are rendered). A group header is a heading holding a button
+included; since only some rows are rendered, each carries `aria-setsize` and
+`aria-posinset`: a group among the groups, a view within its group). A group header is a heading holding a button
 with `aria-expanded`, named by its label and count. A view card is an
 `article` named by its title; its header button is the toggle
 (`aria-pressed`: on the map or not), named by the title and type and

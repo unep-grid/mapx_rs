@@ -121,7 +121,7 @@ describe('view item', () => {
     expect(screen.getByText('Public')).toHaveClass('sr-only');
     expect(screen.getByText('Metadata issue')).toHaveClass('sr-only');
     expect(screen.getByRole('group', { name: 'View actions' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Attribute table' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Attribute table' })).toHaveAttribute('aria-disabled', 'true');
     expect(await axeViolations(container)).toEqual([]);
   });
 });

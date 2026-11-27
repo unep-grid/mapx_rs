@@ -100,7 +100,8 @@ describe('ViewsPanel', () => {
     expect(view).toHaveAttribute('aria-pressed', 'false');
     const item = view?.closest('[role="listitem"]');
     expect(item).toHaveAttribute('aria-setsize');
-    expect(item).toHaveAttribute('aria-posinset', '2');
+    // Its position within its group.
+    expect(item).toHaveAttribute('aria-posinset', '1');
   });
 
   it('shows a loading state, then the list', async () => {
@@ -160,7 +161,7 @@ describe('ViewsPanel', () => {
             abstract: { en: 'Lakes of the Alps.' },
             source: { layerInfo: { name: 'mx_src' } },
             attribute: { name: 'kind', type: 'string' },
-            geometry: { extent: { lng1: 6, lat1: 46, lng2: 7, lat2: 47 } },
+            geometry: { type: 'polygon', extent: { lng1: 6, lat1: 46, lng2: 7, lat2: 47 } },
           },
         },
       ],
@@ -175,7 +176,10 @@ describe('ViewsPanel', () => {
     expect(within(c).getByText('Lakes of the Alps.')).toBeInTheDocument();
     const bar = within(c).getByRole('group', { name: 'Tools of Lakes' });
     // Later actions show, disabled; the bar follows the type (a vector view with an attribute).
-    expect(within(bar).getByRole('button', { name: 'Attribute table' })).toBeDisabled();
+    // Unavailable, still focusable, saying why.
+    const table = within(bar).getByRole('button', { name: 'Attribute table' });
+    expect(table).toHaveAttribute('aria-disabled', 'true');
+    expect(table).toHaveAccessibleDescription('Not available yet');
     expect(within(bar).queryByRole('button', { name: 'Remove this view' })).toBeNull();
     fireEvent.click(within(bar).getByRole('button', { name: 'Zoom to all features' }));
     await waitFor(() => expect(map.fitBounds).toHaveBeenCalledTimes(1));
@@ -190,12 +194,16 @@ describe('ViewsPanel', () => {
     ]);
     const view = viewToggle(/^Lakes /);
     expect(view).toHaveAccessibleDescription(/publicly available.*incomplete metadata.*editor rights.*Display metadata/);
-    const badge = card(view).querySelector('[data-badge="issue"]') as HTMLElement;
+    // A button: keyboard users reach it; focus goes back to it.
+    const badge = within(card(view)).getByRole('button', { name: /incomplete metadata/ });
+    act(() => badge.focus());
     fireEvent.click(badge);
     const dialog = await screen.findByRole('dialog', { name: 'Metadata validation' });
     expect(within(dialog).getByRole('heading', { name: 'Title' })).toBeInTheDocument();
     expect(within(dialog).getByText('Invalid title')).toBeInTheDocument();
     expect(view).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(badge).toHaveFocus());
   });
 
   it('filters by legend class from the card legend, shows its settings inline, and resets', async () => {
@@ -230,6 +238,11 @@ describe('ViewsPanel', () => {
     expect(c).toContainElement(section);
     expect(within(section).getByRole('slider', { name: 'Transparency' })).toHaveAttribute('aria-valuenow', '0');
     expect(await axeViolations(c)).toEqual([]);
+    // Every class pressed is no filter: none pressed, none dimmed.
+    fireEvent.click(within(c).getByRole('button', { name: 'Lake' }));
+    expect(within(c).getByRole('button', { name: 'Lake' })).toHaveAttribute('aria-pressed', 'false');
+    expect(pond).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(pond);
     fireEvent.click(within(c).getByRole('button', { name: 'Reset the view' }));
     expect(within(c).getByRole('button', { name: 'Lake' })).not.toHaveAttribute('data-off');
     // Switched off: the card closes with its settings; on again, they stay closed.
@@ -374,7 +387,7 @@ describe('ViewsPanel with 1000 views', () => {
     expect(items.length).toBeGreaterThan(5);
     expect(items.length).toBeLessThan(80);
     // Positions describe the whole list, not the rendered window.
-    expect(Number(items[0]?.getAttribute('aria-setsize'))).toBeGreaterThan(1000);
+    expect(Number(items[0]?.getAttribute('aria-setsize'))).toBeGreaterThan(5);
   });
 
   it('reaches the last view with End, keeps the focused row rendered, and toggles it', async () => {

@@ -45,6 +45,8 @@ export interface VectorSpec {
   /** Attributes in the tiles besides the styled one (`attribute.names`). */
   names: string[];
   geometry: GeometryKind;
+  /** `geometry.type` is point, line or polygon (legacy `geomOk`); else drawn as points. */
+  geometryKnown: boolean;
   rules: StyleRule[];
   /** Style of the features without a value (or with the null value); null: legacy default. */
   nulls: StyleRule | null;
@@ -137,6 +139,7 @@ export function decodeVector(data: Record<string, unknown>): VectorSpec | null {
     attributeType: typeof attributeType === 'string' && attributeType.trim() ? attributeType.trim() : null,
     names: isObject(data.attribute) && Array.isArray(data.attribute.names) ? data.attribute.names.filter((n): n is string => typeof n === 'string' && n.trim() !== '') : [],
     geometry,
+    geometryKnown: geometryType === 'point' || geometryType === 'line' || geometryType === 'polygon',
     rules,
     nulls: nullsOf(style.nulls),
     hideNulls: bool(style.hideNulls),

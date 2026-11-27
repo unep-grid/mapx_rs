@@ -8,6 +8,7 @@
  * The item is presentational: the list owning it decides its semantics (a
  * tree item in the views panel); the ring is drawn, not a control.
  */
+import { useId } from 'react';
 import type * as React from 'react';
 
 import { cardClass, cardPadding } from '@/lib/surface';
@@ -59,7 +60,7 @@ export interface ViewBadgesProps {
   labels: Readonly<Record<ViewBadge, string>>;
   /** Id of the row, for a list describing its item with it. */
   id?: string;
-  /** Pointer actions of some badges (the list gives keyboard users the same in a menu). */
+  /** Actions of some badges: those badges are buttons. */
   onBadge?: Partial<Record<ViewBadge, () => void>>;
 }
 
@@ -74,23 +75,28 @@ export function ViewBadges({ badges, labels, id, onBadge }: ViewBadgesProps) {
       {badges.map((b) => {
         const Icon: LucideIcon = badgeIcons[b];
         return (
-          <span
-            key={b}
-            title={labels[b]}
-            data-badge={b}
-            className={cn('inline-flex', BADGE_COLOR[b], onBadge?.[b] && 'cursor-pointer')}
-            onClick={
-              onBadge?.[b]
-                ? (e) => {
-                    e.stopPropagation();
-                    onBadge[b]?.();
-                  }
-                : undefined
-            }
-          >
-            <Icon aria-hidden="true" className="size-3.5" />
-            <span className="sr-only">{labels[b]}</span>
-          </span>
+          onBadge?.[b] ? (
+            // A badge with an action (the metadata issues) is a button, as legacy.
+            <button
+              key={b}
+              type="button"
+              title={labels[b]}
+              data-badge={b}
+              className={cn('inline-flex cursor-pointer rounded-sm', BADGE_COLOR[b], 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
+              onClick={(e) => {
+                e.stopPropagation();
+                onBadge[b]?.();
+              }}
+            >
+              <Icon aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">{labels[b]}</span>
+            </button>
+          ) : (
+            <span key={b} title={labels[b]} data-badge={b} className={cn('inline-flex', BADGE_COLOR[b])}>
+              <Icon aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">{labels[b]}</span>
+            </span>
+          )
         );
       })}
     </span>
@@ -212,6 +218,8 @@ export interface ViewAction {
 
 /** The action bar at the foot of an open view item (board 03). */
 export function ViewActionBar({ label, actions }: { label: string; actions: readonly ViewAction[] }) {
+  const hints = useId();
+  const hintIds = new Map([...new Set(actions.flatMap((a) => (a.hint ? [a.hint] : [])))].map((h, i) => [h, `${hints}-${i}`]));
   return (
     <div role="group" aria-label={label} className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 py-2.5">
       {actions.map(({ id, label: name, icon: Icon, onSelect, disabled, expanded, controls, hint }) => (
@@ -223,13 +231,20 @@ export function ViewActionBar({ label, actions }: { label: string; actions: read
           aria-label={name}
           aria-expanded={expanded}
           aria-controls={controls}
-          disabled={disabled}
-          onClick={onSelect}
+          // Unavailable actions stay focusable and say why (aria-disabled, a described hint).
+          aria-disabled={disabled || undefined}
+          aria-describedby={hint ? hintIds.get(hint) : undefined}
+          onClick={disabled ? undefined : onSelect}
           // MapX view controls (mx_base.css): faded until pointed at.
-          className="inline-flex size-[25px] items-center justify-center rounded-sm text-foreground opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 disabled:opacity-25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex size-[25px] items-center justify-center rounded-sm text-foreground opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 aria-disabled:opacity-25 aria-disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Icon aria-hidden="true" className="size-4" />
         </button>
+      ))}
+      {[...hintIds].map(([hint, id]) => (
+        <span key={id} id={id} hidden>
+          {hint}
+        </span>
       ))}
     </div>
   );

@@ -211,7 +211,9 @@ export function ViewsPanel() {
 
   const onLegendClass = (id: string, index: number) => {
     const chosen = filters.get(id).legend;
-    filters.set(id, { legend: chosen.includes(index) ? chosen.filter((i) => i !== index) : [...chosen, index].sort((a, b) => a - b) });
+    const next = chosen.includes(index) ? chosen.filter((i) => i !== index) : [...chosen, index].sort((a, b) => a - b);
+    // Every class chosen is no filter: back to none chosen.
+    filters.set(id, { legend: next.length === (legends.get(id)?.length ?? 0) ? [] : next });
   };
 
   const groupLabel = (id: string) => (id === OTHER ? t('app_views_other') : id);
@@ -222,19 +224,20 @@ export function ViewsPanel() {
     onFocus: () => setFocusKey(row.key),
   });
 
-  const itemProps = (item: VirtualItem) =>
+  // Positions among siblings: groups among groups, views within their group.
+  const itemProps = (row: Row, item: VirtualItem) =>
     ({
       role: 'listitem',
       'data-index': item.index,
-      'aria-setsize': rows.length,
-      'aria-posinset': item.index + 1,
+      'aria-setsize': row.setsize,
+      'aria-posinset': row.posinset,
       ref: virtualizer.measureElement,
       className: 'absolute inset-x-0 top-0',
       style: { transform: `translateY(${item.start}px)` },
     }) as const;
 
   const renderGroup = (row: GroupRow, item: VirtualItem) => (
-    <div key={row.key} {...itemProps(item)} data-group={row.id} data-slot="views-group">
+    <div key={row.key} {...itemProps(row, item)} data-group={row.id} data-slot="views-group">
       <h3 className="m-0">
         <button
           type="button"
@@ -260,7 +263,7 @@ export function ViewsPanel() {
     const rasterLegend =
       raster?.legend && !brokenLegends.has(raster.legend) ? { src: raster.legend, title: resolveText(raster.legendTitle, language).text } : null;
     return (
-      <div key={row.key} {...itemProps(item)} data-group={row.group} data-slot="views-item" data-state={checked ? 'checked' : 'unchecked'} className="absolute inset-x-0 top-0 py-[5px]">
+      <div key={row.key} {...itemProps(row, item)} data-group={row.group} data-slot="views-item" data-state={checked ? 'checked' : 'unchecked'} className="absolute inset-x-0 top-0 py-[5px]">
         <ViewCard
           view={view}
           title={row.entry.title}

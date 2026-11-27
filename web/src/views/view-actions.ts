@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The action bar of a view card (docs/views.md, "View card"), as legacy
+// `view_controls.js` builds it for each view type and right.
+import { viewActionIcons as I } from '@/components/icons';
+import type { ViewAction } from '@/components/view-item';
+import type { useI18n } from '@/i18n/context';
+
+import type { ToolsState } from './useViewTools';
+import type { ViewItem } from './types';
+
+export interface ActionsInput {
+  view: ViewItem;
+  /** The project open in the panel (shared views come from another). */
+  project: string | null;
+  settingsOpen: boolean;
+  onSettings: () => void;
+  onReset: () => void;
+  tools: ToolsState;
+}
+
+type T = ReturnType<typeof useI18n>['t'];
+
+/**
+ * The action bar, as legacy `view_controls.js` builds it for each type and
+ * right. Actions of later milestones show disabled, saying so.
+ */
+export function actionsOf(p: ActionsInput, settingsId: string, t: T, signedIn: boolean): ViewAction[] {
+  const { view } = p;
+  const later = t('app_coming_soon');
+  const vt = view.type === 'vt';
+  const rt = view.type === 'rt';
+  const cc = view.type === 'cc';
+  const sm = view.type === 'sm';
+  const vtAttr = vt && Boolean(view.vector?.attribute);
+  const vtGeom = vtAttr && Boolean(view.vector?.geometryKnown);
+  const rtWms = rt && isWmsUrl(view.raster?.tiles[0]);
+  const shared = view.projectId !== null && p.project !== null && view.projectId !== p.project;
+  const edit = view.editable && !shared;
+  const soon = (id: string, icon: ViewAction['icon'], label: string): ViewAction => ({ id, icon, label, disabled: true, hint: later });
+  const out: ViewAction[] = [];
+  if (sm) out.push(soon('story', I.readStory, t('btn_opt_start_story')));
+  if (sm && edit) out.push(soon('edit-story', I.editStory, t('btn_opt_edit_story')));
+  if (vtGeom || rtWms) out.push({ id: 'zoom', icon: I.zoomAll, label: t('btn_opt_zoom_all'), onSelect: () => void p.tools.zoom(view) });
+  if (vtGeom) out.push(soon('zoom-visible', I.zoomFeatures, t('btn_opt_zoom_visible')));
+  if (!sm) out.push({ id: 'reset', icon: I.reset, label: t('btn_opt_reset'), onSelect: p.onReset });
+  if (vt || rt) {
+    out.push({ id: 'settings', icon: I.settings, label: t('btn_opt_settings'), onSelect: p.onSettings, expanded: p.settingsOpen, controls: p.settingsOpen ? settingsId : undefined });
+  }
+  if (rt || cc || vtAttr) out.push(soon('download', I.download, t('btn_opt_download')));
+  if (vtAttr) out.push(soon('code', I.code, t('btn_opt_code_integration')));
+  if (vtAttr) out.push(soon('table', I.table, t('btn_opt_attribute_table')));
+  if (edit && (vt || rt || cc || sm)) out.push(soon('edit', I.edit, t('btn_opt_edit_config')));
+  if (edit && (vt || rt || cc)) out.push(soon('dashboard', I.dashboard, t('btn_opt_edit_dashboard')));
+  if (edit && cc) out.push(soon('edit-code', I.editCode, t('btn_opt_edit_custom_code')));
+  if (edit && vtGeom) out.push(soon('style', I.style, t('btn_opt_edit_style')));
+  if (edit) out.push(soon('delete', I.remove, t('btn_opt_delete')));
+  if (signedIn) out.push(soon('share', I.share, t('btn_opt_share_to_project')));
+  if (shared) out.push(soon('home', I.home, t('btn_opt_home_project')));
+  return out;
+}
+
+/** Legacy `isUrlValidWms`: a URL whose `service` parameter names WMS. */
+function isWmsUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    return /wms/i.test(new URL(url.replace(/\{[^}]*\}/g, '0')).searchParams.get('service') ?? '');
+  } catch {
+    return false;
+  }
+}
