@@ -88,10 +88,30 @@ describe('ProjectSettingsDialog', () => {
   it('checks the map position before asking the API', async () => {
     const { api } = fakeApi();
     const { dialog } = await open(api);
-    fireEvent.change(within(dialog).getByLabelText('Camera pitch'), { target: { value: '10' } });
+    fireEvent.change(within(dialog).getByLabelText('Camera pitch'), { target: { value: 'steep' } });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Use extent to center the map' }));
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })));
     expect(api.save).not.toHaveBeenCalled();
-    expect(within(dialog).getByLabelText('Zoom')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByLabelText('Camera pitch')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByLabelText('Max north latitude')).toHaveAccessibleDescription('Required');
+  });
+
+  it('keeps a folded language in place while it is typed, and freezes the form while saving', async () => {
+    let answer: (r: SaveResult) => void = () => {};
+    const { api } = fakeApi();
+    vi.mocked(api.save).mockImplementation(() => new Promise((r) => (answer = r)));
+    const { dialog } = await open(api);
+    fireEvent.click(within(dialog).getByText('Title: Other languages'));
+    const de = within(dialog).getByLabelText('Title (Deutsch)');
+    de.focus();
+    fireEvent.change(de, { target: { value: 'A' } });
+    expect(within(dialog).getByLabelText('Title (Deutsch)')).toBe(de);
+    expect(de).toHaveFocus();
+    act(() => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })));
+    expect(api.save).toHaveBeenCalledWith('P', expect.anything(), 'en');
+    expect(within(dialog).getByLabelText('Title (English)')).toBeDisabled();
+    await act(async () => answer({ ok: false, error: 'failed' }));
+    expect(within(dialog).getByLabelText('Title (English)')).toBeEnabled();
   });
 
   it('says when another admin saved meanwhile, and keeps the edits', async () => {

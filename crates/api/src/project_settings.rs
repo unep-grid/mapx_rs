@@ -73,9 +73,12 @@ const EMAIL_MAX: usize = 254;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MapPosition {
-    pub z: f64,
-    pub lat: f64,
-    pub lng: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lat: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lng: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pitch: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -128,6 +131,9 @@ pub struct SettingsInput {
     pub allow_join: bool,
     /// The version the edit started from (null: never saved).
     pub modified_at: Option<String>,
+    /// The editor's interface language: its title and description are
+    /// required too, as in legacy (English always).
+    pub language: Option<String>,
 }
 
 /// Settings as read: the saved fields plus the id.
@@ -168,6 +174,7 @@ fn i18n(
     field: &str,
     texts: &BTreeMap<String, String>,
     max: usize,
+    required: &[&str],
     errors: &mut FieldErrors,
 ) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
@@ -183,8 +190,10 @@ fn i18n(
         }
         out.insert(lang.clone(), value.to_owned());
     }
-    if !out.contains_key("en") {
-        errors.insert(format!("{field}.en"), "required");
+    for lang in required {
+        if !out.contains_key(*lang) {
+            errors.insert(format!("{field}.{lang}"), "required");
+        }
     }
     out
 }
@@ -195,9 +204,9 @@ fn within(v: Option<f64>, min: f64, max: f64) -> bool {
 
 fn position_errors(p: &MapPosition, errors: &mut FieldErrors) {
     let checks = [
-        ("z", Some(p.z), 0.0, 22.0),
-        ("lat", Some(p.lat), -90.0, 90.0),
-        ("lng", Some(p.lng), -180.0, 180.0),
+        ("z", p.z, 0.0, 22.0),
+        ("lat", p.lat, -90.0, 90.0),
+        ("lng", p.lng, -180.0, 180.0),
         ("pitch", p.pitch, 0.0, 85.0),
         ("bearing", p.bearing, -360.0, 360.0),
         ("n", p.n, -90.0, 90.0),
@@ -208,6 +217,14 @@ fn position_errors(p: &MapPosition, errors: &mut FieldErrors) {
     for (key, value, min, max) in checks {
         if !within(value, min, max) {
             errors.insert(format!("mapPosition.{key}"), "invalid");
+        }
+    }
+    // Fitting or limiting the map needs the whole extent.
+    if p.fit_to_bounds || p.use_max_bounds {
+        for (key, value) in [("n", p.n), ("s", p.s), ("e", p.e), ("w", p.w)] {
+            if value.is_none() {
+                errors.insert(format!("mapPosition.{key}"), "required");
+            }
         }
     }
 }
@@ -238,11 +255,19 @@ pub struct Clean {
 /// The field errors, when any.
 pub fn check(input: &SettingsInput, is_default: bool) -> Result<Clean, FieldErrors> {
     let mut errors = FieldErrors::new();
-    let title = i18n("title", &input.title, TITLE_MAX, &mut errors);
+    let mut required = vec!["en"];
+    if let Some(lang) = input.language.as_deref()
+        && lang != "en"
+        && LANGUAGES.contains(&lang)
+    {
+        required.push(lang);
+    }
+    let title = i18n("title", &input.title, TITLE_MAX, &required, &mut errors);
     let description = i18n(
         "description",
         &input.description,
         DESCRIPTION_MAX,
+        &required,
         &mut errors,
     );
     let topics: BTreeSet<&str> = input.topics.iter().map(String::as_str).collect();
@@ -336,7 +361,11 @@ pub fn check(input: &SettingsInput, is_default: bool) -> Result<Clean, FieldErro
 /// Countries are only checked for their shape: the legacy list (ISO 3166
 /// alpha-3 names of the dictionary) and the boundaries table differ by a few
 /// codes, and an unknown code highlights nothing.
-async fn check_db(db: &PgPool, id: &str, clean: &Clean) -> sqlx::Result<FieldErrors> {
+async fn check_db(
+    db: &mut sqlx::PgConnection,
+    id: &str,
+    clean: &Clean,
+) -> sqlx::Result<FieldErrors> {
     let mut errors = FieldErrors::new();
     let langs: Vec<String> = clean.title.keys().cloned().collect();
     let lowered: Vec<String> = clean.title.values().map(|t| t.to_lowercase()).collect();
@@ -350,7 +379,7 @@ async fn check_db(db: &PgPool, id: &str, clean: &Clean) -> sqlx::Result<FieldErr
         &langs,
         &lowered,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     for lang in taken {
         errors.insert(format!("title.{lang}"), "taken");
@@ -361,7 +390,7 @@ async fn check_db(db: &PgPool, id: &str, clean: &Clean) -> sqlx::Result<FieldErr
             id,
             alias
         )
-        .fetch_one(db)
+        .fetch_one(&mut *db)
         .await?;
         if used {
             errors.insert("alias".into(), "taken");
@@ -374,7 +403,7 @@ async fn check_db(db: &PgPool, id: &str, clean: &Clean) -> sqlx::Result<FieldErr
             r#"select exists (select 1 from themes where id = $1) as "known!""#,
             theme
         )
-        .fetch_one(db)
+        .fetch_one(&mut *db)
         .await?;
         if !known {
             errors.insert("theme".into(), "invalid");
@@ -383,7 +412,7 @@ async fn check_db(db: &PgPool, id: &str, clean: &Clean) -> sqlx::Result<FieldErr
     Ok(errors)
 }
 
-async fn read(db: &PgPool, id: &str) -> sqlx::Result<Option<Settings>> {
+async fn read(db: &mut sqlx::PgConnection, id: &str) -> sqlx::Result<Option<Settings>> {
     let row = sqlx::query!(
         r#"select id, title, description, topics, alias, org_name, org_contact_name,
                   org_contact_email, terms_of_use, theme_ref, countries, map_position,
@@ -392,7 +421,7 @@ async fn read(db: &PgPool, id: &str) -> sqlx::Result<Option<Settings>> {
            from projects where id = $1"#,
         id
     )
-    .fetch_optional(db)
+    .fetch_optional(&mut *db)
     .await?;
     Ok(row.map(|r| Settings {
         id: r.id,
@@ -416,7 +445,12 @@ async fn read(db: &PgPool, id: &str) -> sqlx::Result<Option<Settings>> {
 }
 
 /// Stores `clean` when the project is still at `version`; false otherwise.
-async fn write(db: &PgPool, id: &str, version: Option<&str>, clean: &Clean) -> sqlx::Result<bool> {
+async fn write(
+    db: &mut sqlx::PgConnection,
+    id: &str,
+    version: Option<&str>,
+    clean: &Clean,
+) -> sqlx::Result<bool> {
     let done = sqlx::query!(
         r#"update projects set
                title = $3, description = $4, topics = $5, alias = $6, org_name = $7,
@@ -443,7 +477,7 @@ async fn write(db: &PgPool, id: &str, version: Option<&str>, clean: &Clean) -> s
         clean.is_public,
         clean.allow_join,
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?;
     Ok(done.rows_affected() == 1)
 }
@@ -474,7 +508,11 @@ pub(crate) async fn get(
     if let Err(res) = admin(auth, &headers, &id).await {
         return res;
     }
-    match read(auth.db(), &id).await {
+    let mut conn = match auth.db().acquire().await {
+        Ok(c) => c,
+        Err(e) => return internal(&e),
+    };
+    match read(&mut conn, &id).await {
         Ok(Some(s)) => personal(Json(s).into_response()),
         Ok(None) => personal(authz::Refusal::NotFound.into_response()),
         Err(e) => internal(&e),
@@ -518,25 +556,42 @@ pub(crate) async fn put(
         Ok(c) => c,
         Err(fields) => return invalid(&fields),
     };
-    match check_db(auth.db(), &id, &clean).await {
-        Ok(fields) if !fields.is_empty() => return invalid(&fields),
-        Ok(_) => {}
-        Err(e) => return internal(&e),
-    }
-    match write(auth.db(), &id, input.modified_at.as_deref(), &clean).await {
-        Ok(true) => {}
-        Ok(false) => {
-            return personal(
-                (StatusCode::CONFLICT, Json(json!({ "error": "conflict" }))).into_response(),
-            );
+    match save(auth.db(), &id, input.modified_at.as_deref(), &clean).await {
+        Ok(Saved::Done(settings)) => personal(Json(settings).into_response()),
+        Ok(Saved::Invalid(fields)) => invalid(&fields),
+        Ok(Saved::Conflict) => {
+            personal((StatusCode::CONFLICT, Json(json!({ "error": "conflict" }))).into_response())
         }
-        Err(e) => return internal(&e),
-    }
-    match read(auth.db(), &id).await {
-        Ok(Some(s)) => personal(Json(s).into_response()),
-        Ok(None) => personal(authz::Refusal::NotFound.into_response()),
+        Ok(Saved::Missing) => personal(authz::Refusal::NotFound.into_response()),
         Err(e) => internal(&e),
     }
+}
+
+enum Saved {
+    Done(Settings),
+    Invalid(FieldErrors),
+    Conflict,
+    Missing,
+}
+
+/// Checks against the other projects, writes and reads back in one
+/// transaction. Saves take a common lock first, so two projects never take
+/// the same title or alias at once, and the answer is the version written.
+async fn save(db: &PgPool, id: &str, version: Option<&str>, clean: &Clean) -> sqlx::Result<Saved> {
+    let mut tx = db.begin().await?;
+    sqlx::query!("select pg_advisory_xact_lock(hashtext('mapx.project_settings'))")
+        .execute(&mut *tx)
+        .await?;
+    let fields = check_db(&mut tx, id, clean).await?;
+    if !fields.is_empty() {
+        return Ok(Saved::Invalid(fields));
+    }
+    if !write(&mut tx, id, version, clean).await? {
+        return Ok(Saved::Conflict);
+    }
+    let saved = read(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(saved.map_or(Saved::Missing, Saved::Done))
 }
 
 #[cfg(test)]

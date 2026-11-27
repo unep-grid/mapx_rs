@@ -7,6 +7,7 @@
   "app_countries_selected": "{{count}} selected",
   "app_feature_info": "Feature information",
   "app_field_invalid": "Invalid value",
+  "app_field_required": "Required",
   "app_field_unknown_language": "Unknown language",
   "app_filter_active": "Filters on",
   "app_filter_restricted": "Restricted",

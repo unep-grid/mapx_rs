@@ -289,3 +289,57 @@ async fn the_default_project_stays_public(db: PgPool) {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(answer["fields"]["isPublic"], "default_must_be_public");
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_editor_language_and_a_used_extent_are_required(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db);
+    let (_, current) = get(&app, "/projects/P/settings", Some(&w.admin)).await;
+    let mut body = valid(&current["modifiedAt"]);
+    body["language"] = json!("de");
+    body["mapPosition"] = json!({ "lat": 1, "lng": 2, "fitToBounds": true, "n": 10 });
+    let (status, answer) = send(&app, "PUT", "/projects/P/settings", Some(&w.admin), &body).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        answer["fields"],
+        json!({
+            "title.de": "required",
+            "description.de": "required",
+            "mapPosition.s": "required",
+            "mapPosition.e": "required",
+            "mapPosition.w": "required",
+        })
+    );
+    // French is given: an editor in French saves; a position without zoom is kept.
+    body["language"] = json!("fr");
+    body["mapPosition"] = json!({ "lat": 1, "lng": 2 });
+    let (status, saved) = send(&app, "PUT", "/projects/P/settings", Some(&w.admin), &body).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(
+        saved["mapPosition"],
+        json!({ "lat": 1.0, "lng": 2.0, "fitToBounds": false, "useMaxBounds": false })
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn two_projects_never_take_the_same_alias_at_once(db: PgPool) {
+    let w = world(&db).await;
+    project(&db, "Q", true).await;
+    let app = app(db);
+    let (_, p) = get(&app, "/projects/P/settings", Some(&w.root)).await;
+    let (_, q) = get(&app, "/projects/Q/settings", Some(&w.root)).await;
+    let mut body_p = valid(&p["modifiedAt"]);
+    let mut body_q = valid(&q["modifiedAt"]);
+    body_p["alias"] = json!("same");
+    body_q["alias"] = json!("same");
+    body_q["title"] = json!({ "en": "Other title" });
+    let (a, b) = tokio::join!(
+        send(&app, "PUT", "/projects/P/settings", Some(&w.root), &body_p),
+        send(&app, "PUT", "/projects/Q/settings", Some(&w.root), &body_q),
+    );
+    let mut statuses = [a.0, b.0];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::OK, StatusCode::UNPROCESSABLE_ENTITY]);
+    let refused = if a.0 == StatusCode::OK { b.1 } else { a.1 };
+    assert_eq!(refused["fields"]["alias"], "taken");
+}

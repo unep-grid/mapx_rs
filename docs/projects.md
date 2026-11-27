@@ -91,6 +91,10 @@ project configuration (`tools_project_config.R`), in four sections.
 `mapBoundaryType`, `isPublic`, `allowJoin`) with `id` and `modifiedAt`.
 `PUT` takes the same fields and the `modifiedAt` the edit started from, and
 answers the saved settings. Texts are trimmed; blank ones are dropped.
+Saves run one at a time (a transaction-scoped advisory lock): the checks
+against other projects, the write and the answer see the same state, so two
+projects never take the same title or alias. While a save is on its way the
+form is frozen.
 
 | Answer | When |
 |---|---|
@@ -101,8 +105,9 @@ answers the saved settings. Texts are trimmed; blank ones are dropped.
 
 Rules, from the legacy validation (`validation.json`, `db_projects.R`):
 
-- title and description: English required; 150 and 5000 characters at most;
-  only interface languages;
+- title and description: English and the editor's interface language
+  (`language` in the body) required; 150 and 5000 characters at most; only
+  interface languages;
 - a title may not equal, ignoring case, a title of another project in any
   language;
 - alias: 1 to 30 of `[a-z0-9_-]`, unique; empty clears it;
@@ -111,7 +116,9 @@ Rules, from the legacy validation (`validation.json`, `db_projects.R`):
 - topics from the 19 ISO 19115 categories; countries three upper case
   letters (the legacy list and the boundaries table differ by a few codes:
   an unknown code highlights nothing);
-- position: zoom 0–22, latitude ±90, longitude ±180, pitch 0–85, bearing
+- position: every number optional (one legacy project stores `zoom`, read
+  as the zoom); the whole extent (n, s, e, w) when the map fits or keeps to
+  it; zoom 0–22, latitude ±90, longitude ±180, pitch 0–85, bearing
   ±360; projection `mercator` or `globe`; boundary `un`, `wmo`, `osm`,
   `none`;
 - the default project (`MAPX_PROJECT_DEFAULT`) stays public.

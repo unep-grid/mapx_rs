@@ -13,7 +13,7 @@ const ANSWER = {
   termsOfUse: null,
   theme: 'color_dark',
   countries: ['CHE'],
-  mapPosition: { z: 5.5, lat: 46.2, lng: 6.1, bearing: -20, fitToBounds: true },
+  mapPosition: { z: 5.5, lat: 46.2, lng: 6.1, bearing: -20, n: 48, s: 44, e: 11, w: 2, fitToBounds: true },
   mapProjection: { name: 'globe', disableGlobe: true },
   mapBoundaryType: 'wmo',
   isPublic: true,
@@ -42,13 +42,15 @@ describe('decodeSettings and toBody', () => {
       termsOfUse: '',
       theme: 'color_dark',
       countries: ['CHE'],
-      mapPosition: { z: 5.5, lat: 46.2, lng: 6.1, bearing: -20, fitToBounds: true, useMaxBounds: false },
+      mapPosition: { z: 5.5, lat: 46.2, lng: 6.1, bearing: -20, n: 48, s: 44, e: 11, w: 2, fitToBounds: true, useMaxBounds: false },
       mapProjection: { name: 'globe', disableGlobe: true },
       mapBoundaryType: 'wmo',
       isPublic: true,
       allowJoin: false,
       modifiedAt: '2024-05-06T07:08:09+00:00',
+      language: 'en',
     });
+    expect(toBody(d, 'fr').language).toBe('fr');
   });
 
   it('falls back on unknown shapes and refuses a non-object', () => {
@@ -60,13 +62,26 @@ describe('decodeSettings and toBody', () => {
     expect(decodeSettings({ title: {} })).toBeNull();
   });
 
-  it('flags numbers that do not parse and a position without its centre', () => {
+  it('flags numbers that do not parse and an extent missing where it is used', () => {
     const d = decodeSettings({ ...ANSWER, mapPosition: null });
     if (!d) throw new Error('decoded');
     d.position.pitch = '10';
-    expect(localErrors(d)).toEqual({ 'mapPosition.z': 'invalid', 'mapPosition.lat': 'invalid', 'mapPosition.lng': 'invalid' });
-    d.position = { ...d.position, z: '3', lat: 'north', lng: '0' };
-    expect(localErrors(d)).toEqual({ 'mapPosition.lat': 'invalid' });
+    expect(localErrors(d)).toEqual({});
+    d.position = { ...d.position, lat: 'north' };
+    d.useMaxBounds = true;
+    d.position.n = '10';
+    expect(localErrors(d)).toEqual({
+      'mapPosition.lat': 'invalid',
+      'mapPosition.s': 'required',
+      'mapPosition.e': 'required',
+      'mapPosition.w': 'required',
+    });
+  });
+
+  it('reads the legacy `zoom` of a position as its zoom', () => {
+    const d = decodeSettings({ ...ANSWER, mapPosition: { lat: 0, lng: 0, zoom: 1 } });
+    expect(d?.position.z).toBe('1');
+    expect(d && toBody(d).mapPosition).toEqual({ z: 1, lat: 0, lng: 0, fitToBounds: false, useMaxBounds: false });
   });
 });
 
@@ -79,6 +94,7 @@ describe('errorKey', () => {
     expect(errorKey('isPublic', 'default_must_be_public')).toBe('error_project_default_not_public');
     expect(errorKey('title.xx', 'unknown_language')).toBe('app_field_unknown_language');
     expect(errorKey('mapPosition.z', 'invalid')).toBe('app_field_invalid');
+    expect(errorKey('mapPosition.n', 'required')).toBe('app_field_required');
   });
 });
 
@@ -100,7 +116,7 @@ describe('createSettingsApi', () => {
     if (!d) throw new Error('read');
     const saved = await api.save('P', d);
     expect(saved).toMatchObject({ ok: true });
-    expect(fetchFn).toHaveBeenLastCalledWith('/api/projects/P/settings', expect.objectContaining({ method: 'PUT', body: JSON.stringify(toBody(d)) }));
+    expect(fetchFn).toHaveBeenLastCalledWith('/api/projects/P/settings', expect.objectContaining({ method: 'PUT', body: JSON.stringify(toBody(d, 'en')) }));
   });
 
   it('answers field errors, conflicts and failures', async () => {

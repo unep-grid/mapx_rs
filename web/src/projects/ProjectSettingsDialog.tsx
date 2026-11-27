@@ -50,7 +50,7 @@ export function ProjectSettingsDialog({ projectId, open, onOpenChange, onSaved, 
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{t('project_settings')}</DialogTitle>
         </DialogHeader>
-        {open && <SettingsForm projectId={projectId} onDone={() => onOpenChange(false)} onSaved={onSaved} api={api} />}
+        {open && <SettingsForm key={projectId} projectId={projectId} onDone={() => onOpenChange(false)} onSaved={onSaved} api={api} />}
       </DialogContent>
     </Dialog>
   );
@@ -127,7 +127,7 @@ function SettingsForm({ projectId, onDone, onSaved, api: given }: { projectId: s
     }
     setStatus('saving');
     setBanner(null);
-    const result = await api.save(projectId, draft);
+    const result = await api.save(projectId, draft, language);
     if (result.ok) {
       setErrors({});
       setDraft(result.settings);
@@ -168,7 +168,9 @@ function SettingsForm({ projectId, onDone, onSaved, api: given }: { projectId: s
   return (
     <>
       <DialogBody className="gap-6 bg-surface-faded">
-        <form id={formId} ref={formRef} noValidate onSubmit={(e) => void save(e)} className="flex flex-col gap-6">
+        <form id={formId} ref={formRef} noValidate onSubmit={(e) => void save(e)}>
+          {/* Nothing changes while the save is on its way: the answer replaces the draft. */}
+          <fieldset disabled={saving} className="flex min-w-0 flex-col gap-6">
           <Section title={t('project_basic_info')}>
             <I18nField label={t('project_title')} field="title" values={draft.title} onChange={(v) => set('title', v)} error={error} />
             <I18nField
@@ -287,6 +289,7 @@ function SettingsForm({ projectId, onDone, onSaved, api: given }: { projectId: s
             <CheckRow label={t('project_enable_public')} checked={draft.isPublic} onChange={(v) => set('isPublic', v)} error={error('isPublic')} />
             <CheckRow label={t('project_enable_join')} checked={draft.allowJoin} onChange={(v) => set('allowJoin', v)} />
           </Section>
+          </fieldset>
         </form>
       </DialogBody>
       <DialogFooter className="items-center justify-between gap-3">
@@ -442,9 +445,11 @@ function I18nField({
 }) {
   const { t, language } = useI18n();
   const languages = formLanguages(language);
-  // Shown: English, the interface language and every language with a text;
-  // the empty others are folded (unfolded on an error).
-  const main = [...languages.main, ...languages.other.filter((l) => values[l]?.trim())];
+  // Shown: English, the interface language and every language with a text
+  // when the form opened; the empty others are folded (unfolded on an
+  // error). Fixed while the form is open, so typing never moves a field.
+  const [withText] = useState(() => languages.other.filter((l) => values[l]?.trim()));
+  const main = [...languages.main, ...languages.other.filter((l) => withText.includes(l))];
   const other = languages.other.filter((l) => !main.includes(l));
   const otherOpen = other.some((l) => error(`${field}.${l}`));
   const name = (l: string) => (isLanguage(l) ? LANGUAGE_NAMES[l] : l);

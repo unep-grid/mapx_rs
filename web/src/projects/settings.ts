@@ -36,8 +36,8 @@ export type ProjectionName = (typeof PROJECTIONS)[number];
 /** Numeric fields of the initial map position, in form order. */
 export const POSITION_KEYS = ['z', 'lat', 'lng', 'pitch', 'bearing', 'n', 's', 'e', 'w'] as const;
 export type PositionKey = (typeof POSITION_KEYS)[number];
-/** Required when a position is set. */
-const POSITION_REQUIRED: readonly PositionKey[] = ['z', 'lat', 'lng'];
+/** Required when the map fits or keeps to the extent. */
+const EXTENT_KEYS: readonly PositionKey[] = ['n', 's', 'e', 'w'];
 
 /** What the form edits: texts by language, numbers as typed. */
 export interface Draft {
@@ -88,7 +88,8 @@ export function decodeSettings(raw: unknown): Draft | null {
     termsOfUse: text(raw.termsOfUse),
     theme: text(raw.theme),
     countries: strings(raw.countries),
-    position: Object.fromEntries(POSITION_KEYS.map((k) => [k, num(pos[k])])) as Record<PositionKey, string>,
+    // One legacy project stores `zoom` instead of `z`.
+    position: Object.fromEntries(POSITION_KEYS.map((k) => [k, num(k === 'z' ? (pos.z ?? pos.zoom) : pos[k])])) as Record<PositionKey, string>,
     fitToBounds: pos.fitToBounds === true,
     useMaxBounds: pos.useMaxBounds === true,
     projection: oneOf(PROJECTIONS, proj.name, 'mercator'),
@@ -100,20 +101,22 @@ export function decodeSettings(raw: unknown): Draft | null {
   };
 }
 
-/** Field errors found before asking the API: numbers that do not parse, a partial position. */
+/** Field errors found before asking the API: numbers that do not parse, an extent missing where it is used. */
 export function localErrors(d: Draft): Record<string, string> {
   const errors: Record<string, string> = {};
-  const any = POSITION_KEYS.some((k) => d.position[k].trim() !== '');
+  const extentUsed = d.fitToBounds || d.useMaxBounds;
   for (const k of POSITION_KEYS) {
     const raw = d.position[k].trim();
-    if (raw === '' ? any && POSITION_REQUIRED.includes(k) : !Number.isFinite(Number(raw))) errors[`mapPosition.${k}`] = 'invalid';
+    if (raw === '') {
+      if (extentUsed && EXTENT_KEYS.includes(k)) errors[`mapPosition.${k}`] = 'required';
+    } else if (!Number.isFinite(Number(raw))) errors[`mapPosition.${k}`] = 'invalid';
   }
   return errors;
 }
 
-/** The API body of a draft (call after `localErrors` is empty). */
-export function toBody(d: Draft): Record<string, unknown> {
-  const any = POSITION_KEYS.some((k) => d.position[k].trim() !== '');
+/** The API body of a draft (call after `localErrors` is empty); `language`: the editor's, whose texts are required too. */
+export function toBody(d: Draft, language = 'en'): Record<string, unknown> {
+  const any = d.fitToBounds || d.useMaxBounds || POSITION_KEYS.some((k) => d.position[k].trim() !== '');
   const position: Record<string, unknown> = { fitToBounds: d.fitToBounds, useMaxBounds: d.useMaxBounds };
   for (const k of POSITION_KEYS) {
     const raw = d.position[k].trim();
@@ -136,6 +139,7 @@ export function toBody(d: Draft): Record<string, unknown> {
     isPublic: d.isPublic,
     allowJoin: d.allowJoin,
     modifiedAt: d.modifiedAt,
+    language,
   };
 }
 
@@ -147,6 +151,7 @@ export function errorKey(field: string, code: string): string {
   if (head === 'description') return code === 'required' ? 'error_description_short' : code === 'too_long' ? 'error_description_long' : 'app_field_invalid';
   if (head === 'alias') return 'error_project_alias_not_valid';
   if (code === 'default_must_be_public') return 'error_project_default_not_public';
+  if (code === 'required') return 'app_field_required';
   return 'app_field_invalid';
 }
 
@@ -158,7 +163,7 @@ export type SaveResult =
 export interface SettingsApi {
   /** Null when the caller may not read them or they failed to load. */
   get(id: string): Promise<Draft | null>;
-  save(id: string, draft: Draft): Promise<SaveResult>;
+  save(id: string, draft: Draft, language?: string): Promise<SaveResult>;
 }
 
 export function createSettingsApi(fetchFn: typeof fetch = (...a) => fetch(...a)): SettingsApi {
@@ -172,13 +177,13 @@ export function createSettingsApi(fetchFn: typeof fetch = (...a) => fetch(...a))
         return null;
       }
     },
-    async save(id, draft) {
+    async save(id, draft, language) {
       try {
         const res = await fetchFn(url(id), {
           method: 'PUT',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(toBody(draft)),
+          body: JSON.stringify(toBody(draft, language)),
         });
         const body: unknown = await res.json().catch(() => null);
         if (res.ok) {
