@@ -52,6 +52,7 @@ function fakeMap() {
     getLayer: (id: string) => (layers.has(id) ? {} : undefined),
     removeLayer: (id: string) => layers.delete(id),
     setPaintProperty: () => {},
+    fitBounds: vi.fn(),
     once: () => {},
     off: () => {},
   };
@@ -154,6 +155,20 @@ describe('ViewsPanel', () => {
     expect(screen.queryByRole('tree')).toBeNull();
     expect(screen.getByText('No views found')).toBeInTheDocument();
     expect(screen.getByText(`Views shown: 0 of ${HAND_WRITTEN.length}`)).toBeInTheDocument();
+  });
+
+  it('offers the view tools in a context menu, and zooms to the view', async () => {
+    const map = fakeMap();
+    await renderPanel(HAND_WRITTEN, map);
+    const first = items().find((el) => el.getAttribute('aria-level') === '2') as HTMLElement;
+    expect(first).toHaveAccessibleDescription(/Shift\+F10/);
+    fireEvent.contextMenu(first);
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Display metadata' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Zoom to all features' }));
+    await waitFor(() => expect(map.fitBounds).toHaveBeenCalledTimes(1));
+    // The menu does not toggle the view.
+    expect(first).toHaveAttribute('aria-checked', 'false');
   });
 
   it('toggles a view by click and by keyboard, and adds its placeholder layer to the map', async () => {

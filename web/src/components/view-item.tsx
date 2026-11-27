@@ -90,9 +90,11 @@ export interface ViewItemProps extends Omit<React.ComponentProps<'div'>, 'title'
   children?: React.ReactNode;
   /** Extra classes for the title (a list may clamp it). */
   titleClassName?: string;
+  /** Shortcuts at the end of the header (an active view in a list). */
+  actions?: React.ReactNode;
 }
 
-export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang, titleClassName, children, className, ...props }: ViewItemProps) {
+export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang, titleClassName, actions, children, className, ...props }: ViewItemProps) {
   return (
     <div
       data-slot="view-item"
@@ -106,6 +108,7 @@ export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang,
           {title}
         </span>
         <ViewBadges badges={badges} labels={badgeLabels} />
+        {actions}
       </div>
       {children && <div className="flex flex-col gap-5 px-2.5 pt-2.5">{children}</div>}
     </div>

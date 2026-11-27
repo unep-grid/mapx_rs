@@ -150,3 +150,25 @@ test('a raster view draws its tiles and shows its legend image', async ({ page }
   await expect.poll(() => tiles).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test('the tools of a view: Shift+F10 opens them, zoom moves the map to the view', async ({ page }) => {
+  test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
+  const errors = appErrors(page);
+  await page.goto(`/?project=${PUBLIC.id}#map=2/0/-100`);
+  await waitForMap(page);
+  const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev public view/ });
+  await item.focus();
+  await page.keyboard.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: /Tools of Dev public view/ });
+  await expect(menu).toBeVisible();
+  expect((await axeBuilder(page).include('[role="menu"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  await menu.getByRole('menuitem', { name: 'Zoom to all features' }).click();
+  // The seeded extent: Switzerland.
+  await expect
+    .poll(() => page.evaluate(() => {
+      const c = window.__mapx_map?.getCenter();
+      return c ? [Math.round(c.lng), Math.round(c.lat)] : null;
+    }), { timeout: 10_000 })
+    .toEqual([8, 47]);
+  expect(errors).toEqual([]);
+});

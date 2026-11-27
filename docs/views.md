@@ -160,6 +160,25 @@ turning one on says that they open in a later version (M6) and draws
 nothing. In a project no view draws a placeholder any more; the dev fixture
 (no project) still does.
 
+## View tools
+
+A row of the list is a tree item: it holds no control (ARIA). The read
+tools of a view are its context menu (`web/src/views/ViewTools.tsx`): a
+right click, the context menu key or Shift+F10 on the row (the row
+announces it in its description; the list turns both keys into the menu,
+as not every browser does). An active view also shows a few icons in its
+card header for the pointer, hidden from assistive technology (the menu
+has them), and a click on them does not toggle the view.
+
+| Tool | Does |
+|---|---|
+| Zoom to all features | fits the map to the view: its stored extent (`data.geometry.extent`), else the bounds of its raster source, else `GET /projects/{p}/views/{v}/extent` (vector views: the extent of the source table, `mapx_source_extent`); padding 40 px, zoom 16 at most; no extent: said |
+| Legend, full size | raster views with a legend image: the image in a dialog |
+| Display metadata, Attribute table, Share | shown, disabled: their items |
+
+`GET /projects/{project}/views/{view}/extent` answers `{extent: [west,
+south, east, north]}` for a view the caller reads, or 404 `no_extent`.
+
 ## Types and the schema
 
 `View` mirrors one row of `views_current` as JSON: column names in camelCase
@@ -339,6 +358,10 @@ follow the store.
 - `types.test.ts`: the type against docs/schema.md.
 - `map-layers.test.ts`: fake map; add, remove, order under labels, recolour,
   waiting for the style, dispose, no extent, ids that extend one another.
+- `web/src/views/tools.test.ts`, `ViewsPanel.test.tsx`, `crates/api/tests/tiles.rs`:
+  extents (stored, raster bounds, source table), the context menu, zoom.
+- `web/e2e/projects.spec.ts`: Shift+F10 on the seeded view opens its tools
+  (axe), zoom moves the map to Switzerland.
 - `web/src/map/raster.test.ts`: decoding of raster sources.
 - `web/e2e/projects.spec.ts`: the seeded raster view `MX-DEV-V-RASTER`
   requests its tiles and shows its legend image (both answered by the spec).

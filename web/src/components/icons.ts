@@ -167,6 +167,8 @@ export const panelIcons = {
 /** View action bar (board 03, from the docs). */
 export const viewActionIcons = {
   zoomAll: Scan,
+  meta: Info,
+  legendFull: Expand,
   zoomFeatures: Binoculars,
   reset: RotateCcw,
   settings: SlidersHorizontal,

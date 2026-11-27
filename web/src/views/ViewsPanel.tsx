@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
 import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, resolveText, type Row, searchViews, type ViewRow } from './model';
 import { vectorLegend } from '../map/vector-style';
+import { useViewTools } from './useViewTools';
+import { ViewMenu, ViewToolIcons } from './ViewTools';
 import { useViews } from './store';
 import { ViewsFilterBar } from './ViewsFilterBar';
 
@@ -101,6 +103,9 @@ export function ViewsPanel() {
   /** The row holding the single tab stop (roving tabindex). */
   const focusIndex = found >= 0 ? found : 0;
   const dir = isRtl(language) ? 'rtl' : 'ltr';
+
+  const [tools, toolsDialog] = useViewTools();
+  const hintId = `${useId()}-tools-hint`;
 
   // Legend images that did not load (a source down, a URL gone): not shown.
   const [brokenLegends, setBrokenLegends] = useState<ReadonlySet<string>>(new Set());
@@ -214,6 +219,14 @@ export function ViewsPanel() {
   const onTreeKeyDown = (e: React.KeyboardEvent) => {
     const at = (e.target as HTMLElement).closest<HTMLElement>('[data-index]');
     const index = at ? Number(at.dataset.index) : focusIndex;
+    // The tools of a view (its context menu): the context menu key or
+    // Shift+F10, which not every browser turns into a contextmenu event.
+    if (at?.dataset.viewId && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+      e.preventDefault();
+      const r = at.getBoundingClientRect();
+      at.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + r.height / 2 }));
+      return;
+    }
     const action = navigate(rows, index, e.key, dir);
     if (!action) return;
     e.preventDefault();
@@ -297,11 +310,12 @@ export function ViewsPanel() {
     );
     return (
       <Tooltip key={row.key} open={tip === row.key} onOpenChange={(open) => setTip(open && clipped(item.index) ? row.key : null)}>
+        <ViewMenu view={row.entry.view} title={row.entry.title} tools={tools}>
         <TooltipTrigger asChild>
           <div
             {...rowProps(row, item)}
             aria-checked={checked}
-            aria-describedby={legend || rasterLegend?.legend ? legendId : undefined}
+            aria-describedby={legend || rasterLegend?.legend ? `${legendId} ${hintId}` : hintId}
             data-view-id={row.entry.view.id}
             data-group={row.group}
             data-slot="views-item"
@@ -317,6 +331,7 @@ export function ViewsPanel() {
               titleClassName="line-clamp-2"
               badgeLabels={NO_BADGE_LABELS}
               className={cn('h-full', legend || rasterLegend?.legend ? 'justify-start' : 'justify-center')}
+              actions={checked ? <ViewToolIcons view={row.entry.view} tools={tools} /> : undefined}
             >
               {/* Outside the row name: the row describes itself with it (aria-describedby). */}
               {legend && (
@@ -346,6 +361,7 @@ export function ViewsPanel() {
             <span className="sr-only">{t(row.entry.view.type)}</span>
           </div>
         </TooltipTrigger>
+        </ViewMenu>
         <TooltipContent side="bottom" align="start">
           {title}
         </TooltipContent>
@@ -413,6 +429,10 @@ export function ViewsPanel() {
 
   return (
     <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col">
+      <span id={hintId} hidden>
+        {t('app_view_tools_hint')}
+      </span>
+      {toolsDialog}
       <div className="p-2.5">
         <ViewsFilterBar
           query={query}
