@@ -285,8 +285,10 @@ test('the action bar of a view: zoom moves the map to the view; the keys of the 
   const card = viewCard(page, /Dev public view/);
   const bar = card.getByRole('group', { name: /Tools of Dev public view/ });
   await expect(bar).toBeVisible();
-  // Tab goes from the toggle into the card.
+  // Tab goes from the toggle to its metadata badge, then into the card.
   await item.focus();
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('button', { name: 'Display metadata' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(card.getByRole('button', { name: 'City' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
