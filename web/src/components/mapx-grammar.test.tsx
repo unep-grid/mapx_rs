@@ -10,7 +10,7 @@ import { controlIcons, panelIcons, viewActionIcons } from './icons';
 import { ListButton, ListGroup } from './list-button';
 import { ControlGroup, MapControlButton } from './map-control';
 import { PanelHandle } from './panel-handle';
-import { RingToggle, ViewActionBar, ViewItem, ViewSection } from './view-item';
+import { RingToggle, ViewActionBar, ViewDescription, ViewItem, ViewLegend, ViewSection } from './view-item';
 
 const BADGE_LABELS = {
   public: 'Public',
@@ -104,6 +104,47 @@ describe('view item', () => {
     expect(screen.getByRole('group', { name: 'View actions' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Attribute table' })).toBeDisabled();
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('open view item parts (mx_view_toggle.css)', () => {
+  it('lists legend rules as swatch and label, scrolling past six rows', async () => {
+    const { container } = render(
+      <ViewSection label="Legend">
+        <ViewLegend
+          label="Legend of Geology"
+          rules={[
+            { label: 'c2-1', swatch: 'var(--mx_ui_view_vt)' },
+            { label: 'qh-qp3', swatch: 'var(--mx_ui_view_rt)' },
+          ]}
+        />
+      </ViewSection>,
+    );
+    const list = screen.getByRole('list', { name: 'Legend of Geology' });
+    expect(list.className).toContain('max-h-[156px]');
+    expect(list.className).toContain('overflow-y-auto');
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((i) => i.textContent)).toEqual(['c2-1', 'qh-qp3']);
+    expect(items[0]?.className).toContain('hover:bg-surface-contrast');
+    const swatch = items[0]?.querySelector<HTMLElement>('[data-slot="legend-swatch"]');
+    expect(swatch?.style.backgroundColor).toBe('var(--mx_ui_view_vt)');
+    expect(swatch).toHaveAttribute('aria-hidden', 'true');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('frames the description between rules, scrolling when long', () => {
+    render(<ViewDescription>Digital map of geological units.</ViewDescription>);
+    const d = screen.getByText('Digital map of geological units.');
+    expect(d.className).toContain('border-y');
+    expect(d.className).toContain('max-h-[220px]');
+  });
+
+  it('shows the action bar faded until hovered or focused', () => {
+    render(<ViewActionBar label="View actions" actions={[{ id: 'zoom', label: 'Zoom to all features', icon: viewActionIcons.zoomAll }]} />);
+    const b = screen.getByRole('button', { name: 'Zoom to all features' });
+    expect(b.className).toContain('opacity-50');
+    expect(b.className).toContain('hover:opacity-100');
+    expect(b.className).toContain('focus-visible:opacity-100');
   });
 });
 

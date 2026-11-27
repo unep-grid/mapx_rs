@@ -6,7 +6,7 @@ import { controlIcons, panelIcons, viewActionIcons } from '@/components/icons';
 import { ListButton, ListGroup } from '@/components/list-button';
 import { ControlGroup, MapControlButton } from '@/components/map-control';
 import { PanelHandle } from '@/components/panel-handle';
-import { type ViewBadge, type ViewKind, ViewActionBar, ViewItem, ViewSection } from '@/components/view-item';
+import { type ViewBadge, type ViewKind, ViewActionBar, ViewDescription, ViewItem, ViewLegend, ViewSection } from '@/components/view-item';
 
 import { forced } from './force-state';
 import { Row, Section, Specimen } from './parts';
@@ -135,18 +135,32 @@ function ViewItemSection() {
         </div>
       </Row>
       <Row label="Open: legend, description, action bar" className="flex-col items-stretch">
-        <ViewItem kind="vt" on title="two squares" badges={['public', 'issue', 'metadata']} badgeLabels={BADGE_LABELS} {...sid('view-item/open')}>
+        <ViewItem
+          kind="vt"
+          on
+          title="Geology (USGS)"
+          badges={['public', 'issue', 'restricted', 'metadata', 'stats']}
+          badgeLabels={BADGE_LABELS}
+          {...sid('view-item/open')}
+        >
           <ViewSection label="Legend">
-            <ul className="flex flex-col gap-1 text-small">
-              <li className="flex items-center gap-2">
-                <span aria-hidden="true" className="size-4 rounded-sm border border-input bg-surface-faded" />1 - 1
-              </li>
-              <li className="flex items-center gap-2">
-                <span aria-hidden="true" className="size-4 rounded-sm bg-view-rt" />1 - 2
-              </li>
-            </ul>
+            <ViewLegend
+              label="Legend of Geology (USGS)"
+              rules={[
+                { label: 'c2-1', swatch: 'var(--mx_ui_view_rt)' },
+                { label: 'qh-qp3', swatch: 'var(--mx_ui_view_vt)' },
+                { label: 'qp-ng', swatch: 'var(--mx_ui_view_sm)' },
+                { label: 'qp2-1', swatch: 'var(--mx_ui_view_gj)' },
+                { label: 'qh', swatch: 'var(--mx_ui_view_cc)' },
+                { label: 'pg', swatch: 'var(--mx_ui_background_contrast)' },
+                { label: 'n1', swatch: 'var(--mx_ui_link)' },
+              ]}
+            />
           </ViewSection>
-          <p className="text-small">two_squares.geojson</p>
+          <ViewDescription>
+            Summary: Digital map showing geological units for Afghanistan. Description: Digital map showing geological units for
+            Afghanistan and downloaded from the USGS website.
+          </ViewDescription>
           <ViewActionBar
             label="View actions"
             actions={[
@@ -155,8 +169,8 @@ function ViewItemSection() {
               { id: 'reset', label: 'Reset', icon: viewActionIcons.reset },
               { id: 'settings', label: 'Settings', icon: viewActionIcons.settings },
               { id: 'download', label: 'Download', icon: viewActionIcons.download },
+              { id: 'code', label: 'Embed code', icon: viewActionIcons.code },
               { id: 'table', label: 'Attribute table', icon: viewActionIcons.table },
-              { id: 'home', label: 'Open original project', icon: viewActionIcons.home },
             ]}
           />
         </ViewItem>

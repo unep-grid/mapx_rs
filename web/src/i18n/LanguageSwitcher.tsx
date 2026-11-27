@@ -16,14 +16,15 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   const { requestedLanguage, setLanguage, t } = useI18n();
   const id = useId();
   return (
-    <div className={cn('inline-flex items-center gap-1.5 text-control', className)}>
+    <div className={cn('relative inline-flex items-center gap-1.5 text-control', className)}>
       <Languages aria-hidden="true" className="size-4 shrink-0" />
       <label htmlFor={id} className="sr-only">
         {t('btn_language')}
       </label>
       <select
         id={id}
-        className="min-h-7 cursor-pointer rounded-sm border border-transparent bg-transparent px-1 text-control text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        // No chevron, like the MapX language button.
+        className="cursor-pointer appearance-none rounded-sm border-0 bg-transparent text-[length:inherit] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         value={requestedLanguage}
         onChange={(e) => {
           if (isLanguage(e.target.value)) void setLanguage(e.target.value);

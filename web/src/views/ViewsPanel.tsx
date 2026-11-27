@@ -15,24 +15,36 @@ import { type ViewBadge, ViewItem } from '@/components/view-item';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, type Row, type ViewRow } from './model';
 import { useViews } from './store';
 
-/** Row heights in CSS pixels: a view card (50 px and a 10 px gap), a group header. */
-const VIEW_ROW = 60;
+/** Row heights in CSS pixels: a view card (60 px, as MapX, and a 10 px gap), a group header. */
+const VIEW_ROW = 70;
 const GROUP_ROW = 36;
 
-const NO_BADGE_LABELS: Record<ViewBadge, string> = { public: '', shared: '', metadata: '', issue: '', restricted: '', stats: '' };
+const NO_BADGE_LABELS: Record<ViewBadge, string> = {
+  public: '',
+  shared: '',
+  metadata: '',
+  issue: '',
+  restricted: '',
+  stats: '',
+};
 
-const filterButton =
-  'rounded-sm px-2 py-1 text-small text-foreground transition-colors hover:bg-accent aria-pressed:underline aria-pressed:underline-offset-4 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+/** MapX filter bar button (mx_base.css): grows, radius 10, contrast on hover and when on, with a tick below. */
+const filterButton = cn(
+  'relative flex grow items-center justify-center gap-1 rounded-lg p-[5px] text-body text-foreground hover:bg-surface-contrast disabled:opacity-50',
+  'aria-pressed:bg-surface-contrast aria-pressed:after:absolute aria-pressed:after:top-full aria-pressed:after:left-[calc(50%-5px)] aria-pressed:after:border-x-[5px] aria-pressed:after:border-t-[5px] aria-pressed:after:border-x-transparent aria-pressed:after:border-t-surface-contrast',
+  'forced-colors:aria-pressed:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+);
 
 const rowClass = cn(
   'absolute inset-x-0 top-0 flex cursor-pointer items-center gap-2 rounded-lg px-1 text-body select-none',
   // Inset outline: the scroll container would clip an offset one.
-  'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+  'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
 );
 
 type Collapsed = ReadonlySet<string>;
@@ -192,7 +204,7 @@ export function ViewsPanel() {
       style: { height: item.size, transform: `translateY(${item.start}px)` },
       onFocus: () => setFocusKey(row.key),
       onClick: () => onRowClick(row),
-    }) as const;
+    } as const);
 
   // A header owns its views (aria-owns), whose names would then join its own
   // name from content: it is named by its label instead, the same visible text.
@@ -214,8 +226,7 @@ export function ViewsPanel() {
           className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !row.expanded && '-rotate-90 rtl:rotate-90')}
         />
         <span id={labelId} className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate">{groupLabel(row.id)}</span>{' '}
-          <Badge variant="secondary">{row.count}</Badge>
+          <span className="min-w-0 flex-1 truncate">{groupLabel(row.id)}</span> <Badge variant="secondary">{row.count}</Badge>
         </span>
       </div>
     );
@@ -289,7 +300,7 @@ export function ViewsPanel() {
         out.push(
           <div key={`${row.key}/views`} id={groupId} role="group" data-slot="views-group-items">
             {leaves.map(([leaf, at]) => renderView(leaf, at))}
-          </div>,
+          </div>
         );
       }
     }
@@ -303,7 +314,7 @@ export function ViewsPanel() {
     list = <p className="text-small text-muted-foreground">{t('search_results_empty')}</p>;
   } else {
     list = (
-      <div ref={scrollRef} data-slot="views-scroll" className="min-h-0 flex-1 overflow-auto bg-surface-faded px-2 py-1">
+      <div ref={scrollRef} data-slot="views-scroll" className="min-h-0 flex-1 overflow-auto border-t border-border bg-surface-faded px-2.5 py-1">
         <div
           ref={treeRef}
           id={treeId}
@@ -322,29 +333,39 @@ export function ViewsPanel() {
   }
 
   return (
-    <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col gap-1.5 pt-2">
-      <Input
-        className="mx-2 w-auto"
-        type="search"
-        aria-label={t('view_filter_input')}
-        aria-controls={rows.length > 0 ? treeId : undefined}
-        placeholder={t('view_filter_input')}
-        value={query}
-        onChange={(e) => onSearch(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' && rows.length > 0) {
-            e.preventDefault();
-            run({ type: 'focus', index: focusIndex });
-          }
-        }}
-      />
-      <div className="grid grid-cols-2 items-center justify-items-center px-2">
-        <button ref={filterRef} type="button" aria-pressed={activeOnly} className={filterButton} onClick={() => setActiveOnly((a) => !a)}>
-          {t('btn_filter_checked')}
-        </button>
-        <button type="button" disabled className={filterButton} title={t('app_coming_soon')}>
-          {t('btn_filter_show_panel')} ({shown} / {views?.length ?? 0})
-        </button>
+    <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-col p-2.5">
+        <Input
+          type="search"
+          aria-label={t('view_filter_input')}
+          aria-controls={rows.length > 0 ? treeId : undefined}
+          placeholder={t('view_filter_input')}
+          value={query}
+          onChange={(e) => onSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' && rows.length > 0) {
+              e.preventDefault();
+              run({ type: 'focus', index: focusIndex });
+            }
+          }}
+        />
+        <div className="mt-2.5 mb-[5px] flex flex-wrap justify-evenly gap-2.5">
+          <button
+            ref={filterRef}
+            type="button"
+            aria-pressed={activeOnly}
+            className={cn(filterButton, 'bg-surface-accent')}
+            onClick={() => setActiveOnly((a) => !a)}
+          >
+            {t('btn_filter_checked')}
+          </button>
+          <button type="button" className={filterButton} onClick={() => toast({ title: t('app_coming_soon') })}>
+            {t('btn_filter_show_panel')}
+            <span className="text-muted-foreground">
+              ( {shown} / {views?.length ?? 0} )
+            </span>
+          </button>
+        </div>
       </div>
       {views !== null && (
         <p aria-live="polite" className="sr-only">

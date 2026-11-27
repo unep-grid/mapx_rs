@@ -45,7 +45,7 @@ export function RingToggle({ kind, on, className }: { kind: ViewKind; on: boolea
       className={cn(
         'block size-[30px] shrink-0 rounded-full transition-[border-width] duration-100',
         on ? cn('border-[5px]', RING[kind].on) : cn('border-[3px] group-hover/view:border-[5px]', RING[kind].off),
-        className,
+        className
       )}
     />
   );
@@ -99,25 +99,64 @@ export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang,
       className={cn('group/view flex w-full flex-col', cardClass, cardPadding, className)}
       {...props}
     >
-      <div className="flex min-h-[50px] items-center gap-3 px-2.5">
+      <div className="flex min-h-[60px] items-center gap-3 px-2.5">
         <RingToggle kind={kind} on={on} />
         <span data-slot="view-title" lang={titleLang} dir="auto" className={cn('min-w-0 flex-1 text-body break-words', titleClassName)}>
           {title}
         </span>
         <ViewBadges badges={badges} labels={badgeLabels} />
       </div>
-      {children && <div className="flex flex-col gap-2 px-3 pt-1 pb-2">{children}</div>}
+      {children && <div className="flex flex-col gap-5 px-2.5 pt-2.5">{children}</div>}
     </div>
   );
 }
 
-/** Small labelled section inside an open view item (Legend, …). */
+/** Labelled section inside an open view item (Legend, …): faded label over a rule. */
 export function ViewSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-meta text-muted-foreground">{label}</span>
+    <div className="flex flex-col">
+      <span className="border-b border-border pb-0.5 text-small text-muted-foreground">{label}</span>
       {children}
     </div>
+  );
+}
+
+export interface LegendRule {
+  label: string;
+  /** Fill of the rule's swatch: a colour from the view style (data, not UI). */
+  swatch: string;
+}
+
+/**
+ * Vector legend: one row per rule, swatch then label; about six rows show, the
+ * rest scroll (legacy mx_legends.css). Patterns and complex legends: M4.
+ */
+export function ViewLegend({ label, rules }: { label: string; rules: readonly LegendRule[] }) {
+  return (
+    <ul aria-label={label} className="flex max-h-[156px] flex-col overflow-y-auto border-b border-border">
+      {rules.map((rule) => (
+        <li key={rule.label} className="flex min-h-[27px] items-center gap-3 rounded-sm px-1 text-body hover:bg-surface-contrast">
+          <span
+            aria-hidden="true"
+            data-slot="legend-swatch"
+            className="size-[23px] shrink-0 border border-border"
+            style={{ backgroundColor: rule.swatch }}
+          />
+          <span dir="auto" className="min-w-0 break-words">
+            {rule.label}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The view's description, between two rules; long text scrolls. */
+export function ViewDescription({ children, lang }: { children: React.ReactNode; lang?: string }) {
+  return (
+    <p lang={lang} dir="auto" className="max-h-[220px] overflow-y-auto border-y border-border p-2.5 text-body break-words">
+      {children}
+    </p>
   );
 }
 
@@ -132,7 +171,7 @@ export interface ViewAction {
 /** The action bar at the foot of an open view item (board 03). */
 export function ViewActionBar({ label, actions }: { label: string; actions: readonly ViewAction[] }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center justify-center gap-1 border-t border-input pt-2">
+    <div role="group" aria-label={label} className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 pt-5 pb-2.5">
       {actions.map(({ id, label: name, icon: Icon, onSelect, disabled }) => (
         <button
           key={id}
@@ -141,9 +180,10 @@ export function ViewActionBar({ label, actions }: { label: string; actions: read
           aria-label={name}
           disabled={disabled}
           onClick={onSelect}
-          className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          // MapX view controls (mx_base.css): faded until pointed at.
+          className="inline-flex size-[25px] items-center justify-center rounded-sm text-foreground opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 disabled:opacity-25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <Icon aria-hidden="true" className="size-3.5" />
+          <Icon aria-hidden="true" className="size-4" />
         </button>
       ))}
     </div>

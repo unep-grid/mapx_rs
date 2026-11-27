@@ -15,7 +15,8 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'grid w-full auto-cols-fr grid-flow-col items-stretch gap-1 p-1 text-foreground',
+        // MapX tabs (mx_panel.less): a faded strip; joins and separators in index.css.
+        'relative grid w-full auto-cols-fr grid-flow-col items-stretch bg-surface-faded text-foreground',
         className,
       )}
       {...props}
@@ -23,12 +24,16 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
   );
 }
 
+/**
+ * MapX tab (mx_panel.less): rounded top, contrast on hover; the selected one
+ * raised on the panel background with the panel shadow and curved joins
+ * (index.css). Forced colours drop fills and shadows: a bottom border marks it.
+ */
 export const tabsTriggerClass = cn(
-  "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border-b-2 border-transparent px-2 py-1.5 text-body whitespace-nowrap text-foreground transition-[background-color,box-shadow]",
-  'hover:bg-surface-faded disabled:pointer-events-none disabled:opacity-50',
-  // Fill plus a bottom border: the border stays visible in forced-colors mode.
-  // Active tab raised on the panel (board 04); the bottom border stays in forced colors.
-  'data-[state=active]:border-ring data-[state=active]:bg-background data-[state=active]:shadow-sm',
+  'relative inline-flex min-h-9 items-center justify-center gap-2.5 rounded-t-lg border-b-2 border-transparent p-[7px] text-body whitespace-nowrap text-foreground',
+  'first:rounded-ss-none last:rounded-se-none hover:z-1 hover:bg-surface-contrast disabled:pointer-events-none disabled:opacity-50',
+  'data-[state=active]:z-1 data-[state=active]:bg-background data-[state=active]:shadow-sm data-[state=active]:hover:bg-background',
+  'forced-colors:data-[state=active]:border-[CanvasText]',
   "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   focusRing,
 );

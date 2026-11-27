@@ -24,7 +24,8 @@ export interface PanelHandleProps extends Omit<React.ComponentProps<'button'>, '
 
 const panelHandleClass = cn(
   'relative inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-background text-foreground shadow-sm transition-colors',
-  'hover:bg-accent',
+  // Inverted on hover, as the MapX panel buttons (mx_modifiers.css).
+  'hover:bg-foreground hover:text-background',
   focusRing,
 );
 

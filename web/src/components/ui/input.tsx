@@ -6,7 +6,8 @@ import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
 
 export const inputClass = cn(
-  'flex h-8 w-full min-w-0 rounded-sm border border-input bg-background px-2 py-1 text-small transition-colors focus-visible:border-ring',
+  // MapX field (mx_base.css): 1 px border, radius 5, text inset 15.
+  'flex h-9 w-full min-w-0 rounded-[5px] border border-input bg-background py-1 ps-[15px] pe-1 text-body transition-colors focus-visible:border-ring',
   'selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground',
   'file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-small file:text-foreground',
   'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',

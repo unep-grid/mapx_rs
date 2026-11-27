@@ -35,9 +35,10 @@ export interface MainPanelProps {
 /** Tabs: icon and label side by side; on a narrow panel (container < 24 rem) stacked, smaller, long words broken. */
 const tabClass = 'text-center whitespace-normal [overflow-wrap:anywhere] @max-sm:flex-col @max-sm:gap-0.5 @max-sm:text-small';
 
+/** Header button (mx_panel.less): rounded 10, contrast on hover. */
 const rowButton = cn(
-  'inline-flex min-h-7 items-center gap-1.5 rounded-sm px-1.5 text-control text-foreground transition-colors hover:bg-accent',
-  focusRing,
+  'inline-flex min-h-9 items-center justify-center gap-2.5 rounded-lg p-[7.5px] text-body text-foreground hover:bg-surface-contrast',
+  focusRing
 );
 
 export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, onResetLayout }: MainPanelProps) {
@@ -58,23 +59,29 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
       className={cn(cardClass, '@container pointer-events-auto relative flex min-h-0 flex-col overflow-hidden', sheet ? 'h-full w-full' : 'h-full')}
       style={sheet ? undefined : { width }}
     >
-      <header className="grid grid-cols-[40px_1fr_40px] items-center gap-1 px-1 pt-1">
-        {/* The panel handle sits over this corner (Shell). */}
-        <span aria-hidden="true" />
-        <h1 id={titleId} className="flex items-center justify-center gap-2 text-title uppercase">
-          <HomeIcon aria-hidden="true" className="size-5 text-link" />
-          {project}
-        </h1>
-        <button type="button" aria-label={t('ui_project')} title={t('ui_project')} onClick={later} className={cn(rowButton, 'justify-center')}>
-          <ProjectsIcon aria-hidden="true" className="size-4" />
-        </button>
-      </header>
-      <div className="grid grid-cols-2 items-center justify-items-center gap-2 px-2 py-1.5">
-        <LoginButton className={rowButton} />
-        <LanguageSwitcher />
+      <div className="bg-surface-faded">
+        <header className="grid grid-cols-[40px_1fr_40px] items-center gap-1 px-1 pt-1">
+          {/* The panel handle sits over this corner (Shell). */}
+          <span aria-hidden="true" />
+          {/* Title underlined from 20 % to 80 % of the panel (mx_panel.less). */}
+          <h1
+            id={titleId}
+            className="relative flex min-w-0 items-center justify-center gap-2.5 py-[7.5px] text-title uppercase after:absolute after:inset-x-[20%] after:bottom-0 after:border-b after:border-border"
+          >
+            <HomeIcon aria-hidden="true" className="size-5 text-link" />
+            <span className="truncate">{project}</span>
+          </h1>
+          <button type="button" aria-label={t('ui_project')} title={t('ui_project')} onClick={later} className={cn(rowButton, 'justify-center')}>
+            <ProjectsIcon aria-hidden="true" className="size-4" />
+          </button>
+        </header>
+        <div className="grid grid-cols-2 items-center gap-2.5 p-[5px]">
+          <LoginButton className={rowButton} />
+          <LanguageSwitcher className={rowButton} />
+        </div>
       </div>
       <Tabs defaultValue="views" className="flex min-h-0 flex-1 flex-col gap-0">
-        <TabsList aria-label={t('btn_panel_main')} className="border-b border-input">
+        <TabsList aria-label={t('btn_panel_main')}>
           <TabsTrigger value="views" className={tabClass}>
             <ViewsIcon aria-hidden="true" />
             {t('btn_tab_views')}
@@ -94,7 +101,17 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
         <TabsContent value="tools" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
           <ToolboxTab
             onResetLayout={onResetLayout}
-            resize={sheet ? undefined : { controls: id, value: width, min: PANEL_MIN, max: maxWidth, onValueChange: onWidthChange }}
+            resize={
+              sheet
+                ? undefined
+                : {
+                    controls: id,
+                    value: width,
+                    min: PANEL_MIN,
+                    max: maxWidth,
+                    onValueChange: onWidthChange,
+                  }
+            }
           />
         </TabsContent>
         <TabsContent value="catalog" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">

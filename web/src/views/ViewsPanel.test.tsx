@@ -97,7 +97,7 @@ describe('ViewsPanel', () => {
   it('lists the views grouped by category, with counts', async () => {
     await renderPanel();
     const groups = items().filter((el) => el.getAttribute('aria-level') === '1');
-    // 60 px view cards: at least three groups fit the test viewport.
+    // 70 px view rows: at least three groups fit the test viewport.
     expect(groups.length).toBeGreaterThanOrEqual(3);
     for (const g of groups) expect(g).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('tree')).toHaveAttribute('aria-multiselectable', 'true');
