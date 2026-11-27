@@ -95,7 +95,7 @@ export function Shell() {
               <PanelHandle
                 ref={panelHandle}
                 label={t('btn_panel_main')}
-                icon={panelIcons.handle}
+                icon={panelIcons.mainHandle}
                 expanded={panelOpen}
                 controls={IDS.panel}
                 onClick={togglePanel}
@@ -115,16 +115,18 @@ export function Shell() {
             </div>
 
             {/* 2 · map controls and their handle */}
-            <div className="pointer-events-none absolute end-[15px] top-[15px] flex flex-col items-end gap-2" inert={covered}>
+            {/* Open, the handle and the controls are one surface (attached handle). */}
+            <div className="pointer-events-none absolute end-[15px] top-[15px] flex flex-col items-end" inert={covered}>
               <PanelHandle
                 label={t('btn_panel_controls')}
-                icon={panelIcons.handle}
+                icon={panelIcons.controlsHandle}
+                attached
                 expanded={controlsOpen}
                 controls={IDS.controls}
                 onClick={toggleControls}
                 className="pointer-events-auto"
               />
-              {controlsOpen && <MapControls id={IDS.controls} />}
+              {controlsOpen && <MapControls id={IDS.controls} className="rounded-se-none" />}
             </div>
 
             {/* 4 · notifications */}

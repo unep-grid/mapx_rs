@@ -46,7 +46,7 @@ describe('panel handle', () => {
   it('names and controls its panel, and shows a counter', async () => {
     const { container } = render(
       <>
-        <PanelHandle label="Main panel" icon={panelIcons.handle} expanded controls="main" />
+        <PanelHandle label="Main panel" icon={panelIcons.mainHandle} expanded controls="main" />
         <PanelHandle label="Notifications" icon={panelIcons.notifications} expanded={false} controls="nc" count={3} />
         <div id="main" />
         <div id="nc" />
@@ -56,6 +56,24 @@ describe('panel handle', () => {
     expect(screen.getByRole('button', { name: 'Notifications, 3' })).toHaveAttribute('aria-controls', 'nc');
     expect(screen.getByText('3')).toHaveAttribute('aria-hidden', 'true');
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('merges with its open panel when attached: one surface, no gap, a curved join', () => {
+    const { rerender } = render(<PanelHandle label="Controls panel" icon={panelIcons.controlsHandle} expanded attached controls="c" />);
+    const handle = screen.getByRole('button', { name: 'Controls panel' });
+    expect(handle).toHaveAttribute('data-attached', 'true');
+    expect(handle.className).toContain('rounded-b-none');
+    expect(handle.className).toContain('bg-surface-transparent');
+    expect(handle.className).toContain('shadow-none');
+    // Closed, it is a plain handle again.
+    rerender(<PanelHandle label="Controls panel" icon={panelIcons.controlsHandle} expanded={false} attached controls="c" />);
+    expect(screen.getByRole('button', { name: 'Controls panel' })).not.toHaveAttribute('data-attached');
+  });
+
+  it('uses distinct icons: layers for the views panel, a menu for the map controls', () => {
+    expect(panelIcons.mainHandle).not.toBe(panelIcons.controlsHandle);
+    expect(panelIcons.mainHandle.displayName).toMatch(/Layers/);
+    expect(panelIcons.controlsHandle.displayName).toMatch(/Menu/);
   });
 });
 

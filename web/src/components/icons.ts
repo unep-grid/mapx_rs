@@ -6,6 +6,8 @@
  */
 import {
   BookOpen,
+  Layers,
+  Menu,
   ChevronDown,
   Eye,
   Binoculars,
@@ -30,7 +32,6 @@ import {
   KeyRound,
   Languages,
   Lightbulb,
-  List,
   Lock,
   type LucideIcon,
   Map as MapIcon,
@@ -125,7 +126,10 @@ export const panelIcons = {
   apiKey: KeyRound,
   themeManager: Paintbrush,
   delete: Trash2,
-  handle: List,
+  /** Views panel handle: GIS layers (people read views as map layers). */
+  mainHandle: Layers,
+  /** Map controls handle: a menu. */
+  controlsHandle: Menu,
   notifications: Bell,
 } satisfies Record<string, LucideIcon>;
 

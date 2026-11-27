@@ -98,12 +98,12 @@ function PanelHandleSection() {
     <Section name="Panel handle">
       <Row label="40 × 40, radius 10: shows or hides one floating panel (board 05); static previews, the live handles are in the shell">
         <Specimen>
-        <PanelHandle label="Main panel (closed)" icon={panelIcons.handle} expanded={false} controls="gallery-top" {...sid('panel-handle/closed')} />
-        <PanelHandle label="Main panel (open)" icon={panelIcons.handle} expanded controls="gallery-top" {...sid('panel-handle/open')} />
-        <PanelHandle label="Controls panel" icon={panelIcons.handle} expanded controls="gallery-top" {...forced('hover')} {...sid('panel-handle/hover')} />
+        <PanelHandle label="Main panel (closed)" icon={panelIcons.mainHandle} expanded={false} controls="gallery-top" {...sid('panel-handle/closed')} />
+        <PanelHandle label="Main panel (open)" icon={panelIcons.mainHandle} expanded controls="gallery-top" {...sid('panel-handle/open')} />
+        <PanelHandle label="Controls panel" icon={panelIcons.controlsHandle} expanded controls="gallery-top" {...forced('hover')} {...sid('panel-handle/hover')} />
         <PanelHandle
           label="Controls panel (focus)"
-          icon={panelIcons.handle}
+          icon={panelIcons.controlsHandle}
           expanded
           controls="gallery-top"
           {...forced('focus-visible')}
@@ -111,6 +111,15 @@ function PanelHandleSection() {
         />
         <PanelHandle label="Notifications" icon={panelIcons.notifications} expanded={false} controls="gallery-top" count={4} {...sid('panel-handle/count')} />
         </Specimen>
+      </Row>
+      <Row label="Attached: open, the controls handle and its panel are one surface, joined by a curve">
+        <div className="flex flex-col items-end" {...sid('panel-handle/attached')}>
+          <PanelHandle label="Controls panel (attached)" icon={panelIcons.controlsHandle} expanded attached controls="gallery-top" />
+          <ControlGroup label="Map controls (sample)" className="rounded-se-none">
+            <MapControlButton label="Zoom in" icon={controlIcons.zoomIn} />
+            <MapControlButton label="Zoom out" icon={controlIcons.zoomOut} />
+          </ControlGroup>
+        </div>
       </Row>
     </Section>
   );

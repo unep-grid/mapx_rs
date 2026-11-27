@@ -45,7 +45,7 @@ const list = (prefix: string, items: readonly string[]): string[] => items.map((
 export const GALLERY_STATES: Readonly<Record<SectionName, readonly string[]>> = {
   Typography: list('type', ['title', 'body', 'control', 'small', 'attribution', 'meta', 'faded', 'link', 'scripts']),
   'Map control': list('map-control', ['rest', 'hover', 'focus', 'pressed', 'disabled', 'group']),
-  'Panel handle': list('panel-handle', ['closed', 'open', 'hover', 'focus', 'count']),
+  'Panel handle': list('panel-handle', ['closed', 'open', 'hover', 'focus', 'count', 'attached']),
   'View item': list('view-item', ['vt/off', 'vt/on', 'rt/off', 'gj/off', 'sm/off', 'cc/off', 'hover', 'open']),
   'List button': list('list-button', ['rest', 'hover', 'focus', 'disabled', 'group']),
   'Feature popup': list('feature-popup', ['values']),

@@ -20,6 +20,11 @@ export interface PanelHandleProps extends Omit<React.ComponentProps<'button'>, '
   controls: string;
   /** Optional counter (notifications). */
   count?: number;
+  /**
+   * Open, the handle merges with its panel: same surface, no gap, square
+   * bottom, and a curved join on its inner side (index.css).
+   */
+  attached?: boolean;
 }
 
 const panelHandleClass = cn(
@@ -29,7 +34,8 @@ const panelHandleClass = cn(
   focusRing,
 );
 
-export function PanelHandle({ label, icon: Icon, expanded, controls, count, className, type = 'button', ...props }: PanelHandleProps) {
+export function PanelHandle({ label, icon: Icon, expanded, controls, count, attached, className, type = 'button', ...props }: PanelHandleProps) {
+  const merged = attached && expanded;
   return (
     <button
       type={type}
@@ -39,7 +45,13 @@ export function PanelHandle({ label, icon: Icon, expanded, controls, count, clas
       title={label}
       aria-expanded={expanded}
       aria-controls={controls}
-      className={cn(panelHandleClass, className)}
+      data-attached={merged || undefined}
+      className={cn(
+        panelHandleClass,
+        // Merged: the panel surface; hover fades the icon instead of inverting the shape.
+        merged && 'rounded-b-none bg-surface-transparent shadow-none hover:bg-surface-transparent hover:text-foreground hover:[&_svg]:opacity-70',
+        className,
+      )}
       {...props}
     >
       <Icon aria-hidden="true" className="size-5" />

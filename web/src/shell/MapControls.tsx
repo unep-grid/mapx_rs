@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { controlIcons } from '@/components/icons';
+import { cn } from '@/lib/utils';
 import { ControlGroup, MapControlButton } from '@/components/map-control';
 import { useI18n } from '@/i18n/context';
 import { useMap, useMapStyle } from '@/map/context';
@@ -28,7 +29,7 @@ function useStyleState(style: MapxStyle | null) {
   );
 }
 
-export function MapControls({ id }: { id: string }) {
+export function MapControls({ id, className }: { id: string; className?: string }) {
   const { t } = useI18n();
   const map = useMap();
   const style = useMapStyle();
@@ -43,7 +44,7 @@ export function MapControls({ id }: { id: string }) {
 
   return (
     // Bounded by the viewport (short landscape screens): the grid scrolls.
-    <ControlGroup id={id} label={t('app_map_controls')} className="pointer-events-auto max-h-[calc(100svh-80px)] overflow-y-auto">
+    <ControlGroup id={id} label={t('app_map_controls')} className={cn('pointer-events-auto max-h-[calc(100svh-80px)] overflow-y-auto', className)}>
       <MapControlButton label={t('btn_zoom_in')} icon={controlIcons.zoomIn} disabled={!ready} onClick={() => map?.zoomIn()} />
       <MapControlButton label={t('btn_zoom_out')} icon={controlIcons.zoomOut} disabled={!ready} onClick={() => map?.zoomOut()} />
       <MapControlButton
