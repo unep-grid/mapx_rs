@@ -91,9 +91,7 @@ From the feature inventory (docs/feature-inventory.md); legacy is the
 reference for behaviour, never for code.
 
 - [x] **Vector tiles** — `GET /projects/{p}/views/{v}/tiles/{z}/{x}/{y}`: PostGIS MVT with the view attributes only, read rules of the view list, masks, any SRID, edge buffer, simplification, caps (features, time, concurrency), no-store; gzip at the app server (852cc63).
-- [ ] **Vector view layers and legends** — the legacy style (rules, nulls,
-  sprites, custom style) drawn by MapLibre from the tiles; legend in the view
-  item; order of layers; replaces the placeholders.
+- [x] **Vector view layers and legends** — legacy styles (classes, categories, nulls, sprites and patterns, borders, zoom sizes, custom layers) drawn from the tiles; legend under active views, read as the row description; placeholders for the other types (c4150f3). Not yet: symbol labels, bounds from source statistics.
 - [ ] **Raster and other views** — raster views (tile URL, legend image),
   story map and custom code views listed with their badge (reading story maps
   is M6; custom code: question).
