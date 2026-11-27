@@ -13,7 +13,6 @@ use axum::routing::{get, put};
 use axum::{Json, Router};
 use serde::Serialize;
 use serde_json::{Value, json};
-use sqlx::PgPool;
 
 use crate::auth::Auth;
 use crate::auth::store::User;
@@ -129,7 +128,7 @@ pub struct ProjectItem {
 
 /// The projects `user` may see (one when `only` is set), by id.
 pub(crate) async fn visible(
-    db: &PgPool,
+    db: impl sqlx::PgExecutor<'_>,
     user: Option<&User>,
     only: Option<&str>,
 ) -> sqlx::Result<Vec<ProjectItem>> {

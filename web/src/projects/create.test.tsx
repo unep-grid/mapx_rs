@@ -83,4 +83,28 @@ describe('Add a new project', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(store.getSnapshot().current?.id).toBe('MX-NEW');
   });
+
+  it('counts characters as the API does and stays open while creating', async () => {
+    const store = await projectStore([project('HOME')]);
+    let answer: (r: unknown) => void = () => {};
+    const create = vi.fn(() => new Promise((r) => (answer = r)));
+    const onOpenChange = vi.fn();
+    render(
+      <ThemeProvider>
+        <ProjectsContext value={store}>
+          <CreateProjectDialog open onOpenChange={onOpenChange} create={create as never} />
+        </ProjectsContext>
+      </ThemeProvider>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Create new project' });
+    const field = within(dialog).getByLabelText('Project name (english)');
+    // 49 letters and an emoji: 50 characters, 51 UTF-16 units.
+    fireEvent.change(field, { target: { value: `${'a'.repeat(49)}🌊` } });
+    act(() => fireEvent.click(within(dialog).getByRole('button', { name: 'Create' })));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await act(async () => answer({ ok: false, error: 'name_taken' }));
+  });
 });

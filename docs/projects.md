@@ -86,11 +86,15 @@ project" to every signed-in user, disabled for the others, as legacy.
 
 `POST /projects` `{name}`: an English name of 3 to 50 characters, not the
 title of another project in any language (ignoring case; the same lock as
-settings saves). 201 with the project as listed; 401, 403 `forbidden`,
+settings saves). Legacy checked the English titles only; any language here,
+as the settings do, so a new project never starts with a title its
+settings would refuse. 201 with the project as listed; 401, 403 `forbidden`,
 422 `name_length`, 409 `name_taken`. The id is `MX-` and five groups of
 three capitals or digits; the creator is admin and contact; the project is
 private, active, on the whole world (`{lat: 0, lng: 0, z: 1}`), Web
-Mercator, UN boundaries. The app opens it at once; its settings are then
+Mercator, UN boundaries. The project and its answer are written and read
+in one transaction. The app opens it at once (a dialog never closes on a
+creation on its way); its settings are then
 edited in "Project configuration".
 
 ## Settings

@@ -53,14 +53,18 @@ fn new_id() -> Result<String, getrandom::Error> {
 }
 
 enum Created {
-    Done(String),
+    Done(Box<crate::projects::ProjectItem>),
     Taken,
 }
 
 /// Under the lock of title changes (settings saves take it too): the name
 /// free in every language, then the project and its creator as admin and
 /// contact.
-async fn insert(db: &sqlx::PgPool, name: &str, creator: i64) -> sqlx::Result<Created> {
+async fn insert(
+    db: &sqlx::PgPool,
+    name: &str,
+    creator: &crate::auth::store::User,
+) -> sqlx::Result<Created> {
     let mut tx = db.begin().await?;
     sqlx::query!("select pg_advisory_xact_lock(hashtext('mapx.project_settings'))")
         .execute(&mut *tx)
@@ -96,26 +100,31 @@ async fn insert(db: &sqlx::PgPool, name: &str, creator: i64) -> sqlx::Result<Cre
                    'un')"#,
         id,
         name,
-        creator
+        creator.id
     )
     .execute(&mut *tx)
     .await?;
     sqlx::query!(
         "insert into project_members (project_id, user_id, role) values ($1, $2, 'admin')",
         id,
-        creator
+        creator.id
     )
     .execute(&mut *tx)
     .await?;
     sqlx::query!(
         "insert into project_contacts (project_id, user_id) values ($1, $2)",
         id,
-        creator
+        creator.id
     )
     .execute(&mut *tx)
     .await?;
+    // The answer is read before the commit: a project exists only with it.
+    let item = visible(&mut *tx, Some(creator), Some(&id))
+        .await?
+        .pop()
+        .ok_or_else(|| sqlx::Error::Protocol("created project not visible".into()))?;
     tx.commit().await?;
-    Ok(Created::Done(id))
+    Ok(Created::Done(Box::new(item)))
 }
 
 /// `POST /projects` `{name}`: 201 with the project as listed.
@@ -144,16 +153,9 @@ pub(crate) async fn create(
     if !(NAME_MIN..=NAME_MAX).contains(&name.chars().count()) {
         return error(StatusCode::UNPROCESSABLE_ENTITY, "name_length");
     }
-    let id = match insert(auth.db(), name, user.id).await {
-        Ok(Created::Done(id)) => id,
-        Ok(Created::Taken) => return error(StatusCode::CONFLICT, "name_taken"),
-        Err(e) => return internal(&e),
-    };
-    match visible(auth.db(), Some(&user), Some(&id)).await {
-        Ok(mut found) => match found.pop() {
-            Some(p) => personal((StatusCode::CREATED, Json(p)).into_response()),
-            None => internal(&"created project not visible"),
-        },
+    match insert(auth.db(), name, &user).await {
+        Ok(Created::Done(item)) => personal((StatusCode::CREATED, Json(item)).into_response()),
+        Ok(Created::Taken) => error(StatusCode::CONFLICT, "name_taken"),
         Err(e) => internal(&e),
     }
 }

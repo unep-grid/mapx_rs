@@ -59,6 +59,7 @@
   "app_panel_wider": "Make {{panel}} wider",
   "app_project_create_failed": "The project could not be created. Try again.",
   "app_project_created": "Project {{name}} created",
+  "app_project_created_not_opened": "Project {{name}} created; it could not be opened. Find it in the list of projects.",
   "app_projects_shown": "Projects shown: {{count}} of {{total}}",
   "app_role_guest": "Guest",
   "app_settings_conflict": "Another admin saved these settings meanwhile. Close and open them again to edit the latest version.",

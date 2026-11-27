@@ -33,6 +33,11 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
     e.preventDefault();
     const value = name.trim();
     if (!value || busy) return;
+    // Characters as the API counts them (not UTF-16 units).
+    if (Array.from(value).length > 50 || Array.from(value).length < 3) {
+      setError(t('project_manage_name_not_in_range'));
+      return;
+    }
     setBusy(true);
     setError(null);
     const r = await create(value);
@@ -43,7 +48,11 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
     }
     setName('');
     onOpenChange(false);
-    await store.switchTo(r.project.id);
+    const opened = await store.switchTo(r.project.id);
+    if (!opened) {
+      toast({ title: t('app_project_created_not_opened', { name: value }) });
+      return;
+    }
     if (store.getSnapshot().listStatus !== 'idle') void store.loadList();
     toast({ title: t('app_project_created', { name: value }) });
   };
@@ -52,6 +61,8 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
     <Dialog
       open={open}
       onOpenChange={(o) => {
+        // A creation on its way finishes before the dialog closes.
+        if (busy) return;
         if (!o) setError(null);
         onOpenChange(o);
       }}
@@ -68,7 +79,6 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
             <Input
               id={ids.name}
               value={name}
-              maxLength={50}
               disabled={busy}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? ids.error : undefined}
@@ -82,7 +92,9 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
           </form>
         </DialogBody>
         <DialogFooter className="justify-end gap-2">
-          <DialogClose className={roundButtonClass}>{t('btn_cancel')}</DialogClose>
+          <DialogClose className={roundButtonClass} disabled={busy}>
+            {t('btn_cancel')}
+          </DialogClose>
           <button type="submit" form={ids.form} className={cn(roundButtonClass, 'border-ring')} disabled={busy || name.trim().length === 0}>
             {t('project_manage_btn_create')}
           </button>
