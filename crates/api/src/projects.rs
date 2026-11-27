@@ -75,6 +75,10 @@ pub fn routes(
             get(crate::tiles::summary),
         )
         .route(
+            "/projects/{id}/views/{view}/metadata",
+            get(crate::view_meta::metadata),
+        )
+        .route(
             "/projects/{id}/views/{view}/table",
             get(crate::view_table::table),
         )

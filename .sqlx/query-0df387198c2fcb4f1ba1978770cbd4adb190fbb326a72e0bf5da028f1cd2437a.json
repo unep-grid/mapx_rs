@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id, readers, data, modified_at) values ($1, 'vt', $2, $3::text[], $4, now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "TextArray",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0df387198c2fcb4f1ba1978770cbd4adb190fbb326a72e0bf5da028f1cd2437a"
+}

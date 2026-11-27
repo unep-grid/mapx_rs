@@ -16,6 +16,7 @@ pub mod project_settings;
 pub mod projects;
 pub mod s3;
 mod tiles;
+mod view_meta;
 mod view_table;
 mod views;
 
