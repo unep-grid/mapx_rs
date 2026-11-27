@@ -92,9 +92,7 @@ reference for behaviour, never for code.
 
 - [x] **Vector tiles** — `GET /projects/{p}/views/{v}/tiles/{z}/{x}/{y}`: PostGIS MVT with the view attributes only, read rules of the view list, masks, any SRID, edge buffer, simplification, caps (features, time, concurrency), no-store; gzip at the app server (852cc63).
 - [x] **Vector view layers and legends** — legacy styles (classes, categories, nulls, sprites and patterns, borders, zoom sizes, custom layers) drawn from the tiles; legend under active views, read as the row description; placeholders for the other types (c4150f3). Not yet: symbol labels, bounds from source statistics.
-- [ ] **Raster and other views** — raster views (tile URL, legend image),
-  story map and custom code views listed with their badge (reading story maps
-  is M6; custom code: question).
+- [x] **Raster and other views** — raster views from their tiles with the legacy source options and their legend image; mirrored views not drawn (said); story map and code views listed, said for later; no placeholders in a project (9d8dbd4).
 - [ ] **View extent and tools** — bbox of a view, "zoom to view" and the read
   tools of the view action bar (metadata, zoom, full-size raster legend).
 - [ ] **View badges** — public, shared, edited, validated metadata,
