@@ -10,6 +10,8 @@ export interface User {
   language: string | null;
   /** Administers every project (docs/auth.md, "Roles"). */
   isRoot?: boolean;
+  /** May create projects (root, or a configured creator). */
+  isProjectCreator?: boolean;
 }
 
 export type SessionState = { status: 'unknown' } | { status: 'signed_out' } | { status: 'signed_in'; user: User };

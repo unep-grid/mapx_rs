@@ -12,6 +12,7 @@ answers 404 `not_found`, as a missing one.
 | Route | Answer |
 |---|---|
 | `GET /projects` | `{projects: [...]}`: every project the caller may see |
+| `POST /projects` `{name}` | a new project; root and creators only ("Creation") |
 | `GET /projects/default` | `{id}`: `MAPX_PROJECT_DEFAULT` when the caller may see it, else `null` |
 | `GET /projects/{id}` | one project, as in the list |
 | `GET /projects/{id}/role` | `{project, role, root}` |
@@ -73,6 +74,24 @@ The folder button of the side panel opens "List of projects" (legacy
 
 Not yet: logos (`hasLogo` is given; the logo route comes with project
 configuration), featured curation by root, joining a project (`allowJoin`).
+
+## Creation
+
+Root and the project creators create projects, as in legacy MapX
+(`api/modules/project/create.js`). Creators are user ids in
+`MAPX_PROJECT_CREATOR_IDS` (the legacy Helm `projectCreators`, same forms as
+`MAPX_ROOT_IDS`; stack: publisher@ and e2e-admin@); the session answer
+says `isProjectCreator`. The Toolbox "Projects" tools show "Add a new
+project" to every signed-in user, disabled for the others, as legacy.
+
+`POST /projects` `{name}`: an English name of 3 to 50 characters, not the
+title of another project in any language (ignoring case; the same lock as
+settings saves). 201 with the project as listed; 401, 403 `forbidden`,
+422 `name_length`, 409 `name_taken`. The id is `MX-` and five groups of
+three capitals or digits; the creator is admin and contact; the project is
+private, active, on the whole world (`{lat: 0, lng: 0, z: 1}`), Web
+Mercator, UN boundaries. The app opens it at once; its settings are then
+edited in "Project configuration".
 
 ## Settings
 
@@ -264,9 +283,11 @@ for the theme manager (the user's theme choice stays).
   accept only as the invited address, once, before expiry; escaped message.
 - `web/src/projects/invitations.test.tsx`: helpers, the gate by session
   state, the invite dialog.
+- `crates/api/tests/project_creation.rs`, `web/src/projects/create.test.tsx`:
+  who creates, name rules, defaults, the dialog and the toolbox button.
 - `web/e2e/settings.spec.ts`: the seeded admin `e2e-admin@mapx.test` edits
   `MX-DEV-SETTINGS` (a taken title refused, a description saved and read
   back), adds visitor@ as a member, makes them publisher (the mail checked
   in Mailpit), and takes them out again; invites a new address, which
   opens the mailed link in its own browser, signs in from the gate and
-  joins.
+  joins; creates a project (a taken name refused) and lands in it.

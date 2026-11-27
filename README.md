@@ -50,10 +50,10 @@ Use the reserved `.test` domain:
 | Address | Use |
 |---|---|
 | `admin@mapx.test` | root (administrator of every project) |
-| `publisher@mapx.test` | publisher in the dev projects |
+| `publisher@mapx.test` | publisher in the dev projects; may create projects |
 | `member@mapx.test` | member in the dev projects |
 | `visitor@mapx.test` | signed in, no role |
-| `e2e-admin@mapx.test` | e2e specs: admin of `MX-DEV-SETTINGS` |
+| `e2e-admin@mapx.test` | e2e specs: admin of `MX-DEV-SETTINGS`; may create projects |
 | `e2e-<uuid>@mapx.test` | e2e specs, one fresh address per test |
 
 `npm run stack:seed` creates the accounts above and three projects.

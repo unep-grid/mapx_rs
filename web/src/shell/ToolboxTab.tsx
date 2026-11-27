@@ -9,6 +9,7 @@ import { ListButton, ListGroup } from '@/components/list-button';
 import { SplitterButtons } from '@/components/splitter';
 import { useI18n } from '@/i18n/context';
 import { getTheme, THEME_IDS } from '@/mapx-style/themes';
+import { CreateProjectDialog } from '@/projects/CreateProjectDialog';
 import { InviteDialog } from '@/projects/InviteDialog';
 import { MembersDialog } from '@/projects/MembersDialog';
 import { ProjectSettingsDialog } from '@/projects/ProjectSettingsDialog';
@@ -117,7 +118,10 @@ export function ToolboxTab({ onResetLayout, resize }: ToolboxTabProps) {
 function ProjectTools() {
   const { t } = useI18n();
   const session = useContext(SessionContext);
-  const signedIn = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot().status === 'signed_in');
+  const sessionState = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot() ?? null);
+  const signedIn = sessionState?.status === 'signed_in';
+  const creator = sessionState?.status === 'signed_in' && sessionState.user.isProjectCreator === true;
+  const [createOpen, setCreateOpen] = useState(false);
   const { current } = useOptionalProjects();
   const store = useOptionalProjectStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -130,9 +134,11 @@ function ProjectTools() {
   const soon = { disabled: true, title: t('app_coming_soon') };
   return (
     <ListGroup title={t('title_tools_admin_project')}>
-      <ListButton icon={panelIcons.addProject} {...soon}>
-        {t('btn_show_add_project')}
+      {/* Legacy: shown to every signed-in user, disabled for those who may not create. */}
+      <ListButton icon={panelIcons.addProject} disabled={!creator} onClick={() => setCreateOpen(true)}>
+        {t(creator ? 'btn_show_add_project' : 'btn_show_add_project_disabled')}
       </ListButton>
+      {creator && <CreateProjectDialog open={createOpen} onOpenChange={setCreateOpen} />}
       {publisher && (
         <ListButton icon={panelIcons.externalViews} {...soon}>
           {t('btn_show_project_external_views')}

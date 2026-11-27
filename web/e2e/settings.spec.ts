@@ -130,3 +130,24 @@ test('an invited address signs in from the mailed link and joins', async ({ page
   await other.close();
   expect(errors).toEqual([]);
 });
+
+test('a project creator adds a project and lands in it as its admin', async ({ page }) => {
+  const errors = appErrors(page);
+  const name = `e2e ${randomUUID().slice(0, 8)}`;
+  await page.goto('/');
+  await signIn(page, ADMIN);
+  await page.getByRole('tab', { name: 'Toolbox' }).click();
+  await page.getByRole('region', { name: 'Projects' }).getByRole('button', { name: 'Add a new project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create new project' });
+  await dialog.getByLabel('Project name (english)').fill('Dev public project');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Name not available');
+  await dialog.getByLabel('Project name (english)').fill(name);
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name, { ignoreCase: true });
+  await expect(page).toHaveURL(/[?&]project=MX-[A-Z0-9]{3}(-[A-Z0-9]{3}){4}/);
+  await expect(page.getByRole('button', { name: new RegExp(`User status: ${ADMIN}`) })).toContainText('Administrator');
+  // The 409 of the taken name is an expected answer, not an app error.
+  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
+});

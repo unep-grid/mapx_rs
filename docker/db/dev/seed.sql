@@ -91,6 +91,9 @@ from (values
 join users u on u.email = r.email
 cross join (values ('MX-DEV-PRIVATE'), ('MX-DEV-PUBLIC')) as p (id);
 
+-- Projects the e2e specs created (named "e2e …"): gone at every seed.
+delete from projects where title ->> 'en' like 'e2e %' and creator_id = 910005;
+
 -- MX-DEV-SETTINGS: e2e-admin@ alone (the e2e specs add and remove others).
 delete from project_contacts where project_id = 'MX-DEV-SETTINGS';
 delete from project_members where project_id = 'MX-DEV-SETTINGS' and user_id <> 910005;
