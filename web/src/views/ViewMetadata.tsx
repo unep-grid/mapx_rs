@@ -15,33 +15,38 @@ import { htmlToText } from '@/lib/html-text';
 
 import { type SourceDoc, type ViewMetadata as Meta, viewMetadata } from './metadata';
 import { resolveText } from './model';
-import { useViews } from './store';
+import { parseMetaKey, useViews } from './store';
 import { viewSummary, type ViewSummary } from './summary';
-import type { I18nText, ViewItem } from './types';
+import type { I18nText } from './types';
 
 /** The open metadata window, or nothing. */
 export function ViewMetadataWindow() {
   const { views, metadata } = useViews();
-  const id = useSyncExternalStore(metadata.subscribe, metadata.getSnapshot);
-  const view = id ? (views?.find((v) => v.id === id) ?? null) : null;
-  return view ? <MetaWindow key={view.id} view={view} onClose={() => metadata.close()} /> : null;
+  const key = useSyncExternalStore(metadata.subscribe, metadata.getSnapshot);
+  const at = key ? parseMetaKey(key) : null;
+  if (!at || !key) return null;
+  const known = views?.find((v) => v.id === at.view)?.title ?? null;
+  return <MetaWindow key={key} project={at.project} view={at.view} knownTitle={known} onClose={() => metadata.close()} />;
 }
 
-function MetaWindow({ view, onClose }: { view: ViewItem; onClose: () => void }) {
+function MetaWindow({ project, view, knownTitle, onClose }: { project: string; view: string; knownTitle: I18nText | null; onClose: () => void }) {
   const { t, language } = useI18n();
-  const { project } = useViews();
-  const [meta, setMeta] = useState<Meta | null | 'loading'>(project ? 'loading' : null);
+  const [meta, setMeta] = useState<Meta | null | 'loading'>('loading');
   const [summary, setSummary] = useState<ViewSummary | null>(null);
 
   useEffect(() => {
-    if (!project) return;
     const abort = new AbortController();
-    void viewMetadata(project, view.id, abort.signal).then((m) => !abort.signal.aborted && setMeta(m));
-    if (view.vector?.attribute) void viewSummary(project, view.id, abort.signal).then((s) => !abort.signal.aborted && setSummary(s));
+    void viewMetadata(project, view, abort.signal).then((m) => {
+      if (abort.signal.aborted) return;
+      setMeta(m);
+      // A vector view: the values of its styled attribute.
+      if (m?.view.type === 'vt') void viewSummary(project, view, abort.signal).then((s) => !abort.signal.aborted && setSummary(s));
+    });
     return () => abort.abort();
-  }, [project, view.id, view.vector?.attribute]);
+  }, [project, view]);
 
-  const title = resolveText(view.title, language).text || view.id;
+  const loaded = meta === 'loading' ? null : meta;
+  const title = resolveText(loaded?.view.title ?? knownTitle ?? {}, language).text || view;
   const vw = typeof window === 'undefined' ? 1600 : window.innerWidth;
   const vh = typeof window === 'undefined' ? 1000 : window.innerHeight;
   return (

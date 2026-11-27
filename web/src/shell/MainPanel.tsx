@@ -7,7 +7,6 @@ import { useId } from 'react';
 import { LoginButton } from '@/auth/LoginButton';
 import { panelIcons } from '@/components/icons';
 import { Splitter } from '@/components/splitter';
-import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useI18n } from '@/i18n/context';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
@@ -18,6 +17,7 @@ import { ProjectBrowser } from '@/projects/ProjectBrowser';
 import { ViewsPanel } from '@/views/ViewsPanel';
 
 import { PANEL_MIN } from './layout';
+import { CatalogTab } from '@/search/CatalogTab';
 import { ToolboxTab } from './ToolboxTab';
 
 export interface MainPanelProps {
@@ -119,10 +119,7 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
           />
         </TabsContent>
         <TabsContent value="catalog" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
-          <div className="flex flex-col gap-3 px-2.5 py-3">
-            <Input type="search" aria-label={t('btn_tab_search')} placeholder={t('app_catalog_placeholder')} disabled />
-            <p className="text-small text-muted-foreground">{t('app_catalog_later')}</p>
-          </div>
+          <CatalogTab />
         </TabsContent>
       </Tabs>
     </section>

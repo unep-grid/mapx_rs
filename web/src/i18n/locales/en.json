@@ -1,7 +1,10 @@
 {
   "admin": "Administrator",
   "admins": "Administrators",
-  "app_catalog_later": "The catalog lists public views once the API is connected.",
+  "app_catalog_count": "{{count}} views",
+  "app_catalog_error": "The catalog could not be searched. Try again later.",
+  "app_catalog_more": "Show more results",
+  "app_catalog_open_project": "Open its project",
   "app_catalog_placeholder": "Search views in every public project",
   "app_coming_soon": "Not available yet",
   "app_countries_search": "Search countries",

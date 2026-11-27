@@ -25,7 +25,7 @@ import { vectorLegend } from '../map/vector-style';
 import { viewBadges } from './badges';
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
 import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, resolveText, type Row, searchViews, type ViewRow } from './model';
-import { useViews } from './store';
+import { metaKey, useViews } from './store';
 import { useViewTools } from './useViewTools';
 import { ViewCard } from './ViewCard';
 import { ViewsFilterBar } from './ViewsFilterBar';
@@ -284,7 +284,7 @@ export function ViewsPanel() {
           }}
           onReset={() => filters.reset(view.id)}
           onTable={() => table.open(view.id)}
-          onMetadata={() => metadata.open(view.id)}
+          onMetadata={() => metadata.open(metaKey(project ?? view.projectId ?? '', view.id))}
           tools={tools}
           toggleProps={navProps(row, item)}
         />

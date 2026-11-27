@@ -126,6 +126,7 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 - Emails change often (students, new jobs): every relation is keyed by `users.id`; the email is only the login attribute (unique, editable in one update). Audit of 2026-11-27: memberships, contacts, grants, authorship, sessions and root use ids; `auth_codes` and the rate limits key pending logins by address only. To build: "change my email" (a code mailed to the new address, then one update of `users.email`), and account merge for duplicates.
 - Invitations: list and cancel pending ones.
 - View summaries: cache them (legacy Redis), keyed by source and mask revision.
+- Catalog: "activate this view" in the current project (a temporary external view; tiles need the API to allow it), direct link, keyword and year facets.
 - View statistics (legacy activations by country and month, ECharts): need activation logs first.
 - Metadata: GEMET keyword labels (legacy asked the GEMET API), M49 names from the dictionary.
 - Attribute table on large sources: keyset paging (sort value, gid) instead of offsets, and a cached total.

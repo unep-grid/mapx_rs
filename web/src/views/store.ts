@@ -68,6 +68,14 @@ export function createOpenTable(): OpenTable {
   };
 }
 
+/** The key of a metadata window: a view read in a project. */
+export const metaKey = (project: string, view: string): string => `${project}\n${view}`;
+
+export function parseMetaKey(key: string): { project: string; view: string } | null {
+  const at = key.indexOf('\n');
+  return at > 0 ? { project: key.slice(0, at), view: key.slice(at + 1) } : null;
+}
+
 export interface ViewsState {
   /** Null while the list loads. */
   views: readonly ViewItem[] | null;
@@ -78,7 +86,7 @@ export interface ViewsState {
   filters: ViewFilters;
   /** The open attribute table. */
   table: OpenTable;
-  /** The open metadata window. */
+  /** The open metadata window: `metaKey(project, view)` (a catalog view may be of another project). */
   metadata: OpenTable;
   /** The project the list belongs to; null for a fixed list. */
   project: string | null;
