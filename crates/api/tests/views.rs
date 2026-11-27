@@ -529,3 +529,57 @@ async fn a_public_view_carries_the_check_of_its_source_metadata(db: PgPool) {
     // Not public: not checked.
     assert_eq!(field(&body, "V_MEMBERS", "metadataCheck"), Value::Null);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_join_view_checks_its_base_and_joined_sources(db: PgPool) {
+    let w = world(&db).await;
+    let complete = json!({
+        "text": {"title": {"en": "T"}, "abstract": {"en": "A"}, "keywords": {"keys": ["k"], "keys_m49": ["m"]}},
+        "contact": {"contacts": [{"email": "a@b.org"}]},
+        "temporal": {"issuance": {"periodicity": "annually", "released_at": "2020-01-31", "modified_at": "2021-01-31"}},
+        "origin": {"source": {"urls": [{"url": "https://b.org"}]}},
+        "license": {"licenses": [{"name": "CC-BY", "text": "Attribution"}]}
+    });
+    let mut no_licence = complete.clone();
+    no_licence["license"]["licenses"] = json!([]);
+    let sources = [
+        ("mx_base", "vector", json!({ "meta": complete })),
+        ("mx_joined", "tabular", json!({ "meta": no_licence })),
+        (
+            "mx_join",
+            "join",
+            json!({ "meta": complete, "join": { "base": { "id_source": "mx_base" }, "joins": [{ "id_source": "mx_joined" }] } }),
+        ),
+    ];
+    for (id, kind, data) in sources {
+        sqlx::query!("insert into sources (id, type) values ($1, $2)", id, kind)
+            .execute(&db)
+            .await
+            .expect("source");
+        sqlx::query!(
+            "insert into source_versions (source_id, type, data) values ($1, $2, $3)",
+            id,
+            kind,
+            data
+        )
+        .execute(&db)
+        .await
+        .expect("source version");
+    }
+    version(
+        &db,
+        Version {
+            view: "V_JOIN",
+            readers: &["public"],
+            data: json!({ "source": { "layerInfo": { "name": "mx_join" } } }),
+            ..Version::default()
+        },
+    )
+    .await;
+    let app = app(db);
+    let (_, body) = get(&app, "/projects/P/views", Some(&w.outsider)).await;
+    assert_eq!(
+        field(&body, "V_JOIN", "metadataCheck"),
+        json!({ "valid": false, "issues": [{ "test": "validate_meta_license", "reasons": ["validate_meta_no_license"] }] })
+    );
+}

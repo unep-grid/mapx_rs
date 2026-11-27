@@ -176,7 +176,7 @@ describe('ViewsPanel', () => {
     await renderPanel([
       { id: 'V1', type: 'vt', versionId: '1', readers: ['public'], editable: true, metadataCheck: check, data: { title: { en: 'Lakes' } } },
     ]);
-    const row = screen.getByRole('treeitem', { name: 'Lakes' });
+    const row = screen.getByRole('treeitem', { name: /^Lakes / });
     expect(row).toHaveAccessibleDescription(/publicly available.*incomplete metadata.*editor rights.*Display metadata/);
     fireEvent.click(row.querySelector('[data-badge="issue"]') as HTMLElement);
     const dialog = await screen.findByRole('dialog', { name: 'Metadata validation' });

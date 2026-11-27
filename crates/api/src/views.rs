@@ -71,12 +71,9 @@ pub(crate) async fn readable(
                                                      where e.version_id = v.id and e.user_id = $2))
                    or ($4 and (v.editor_id = $2 or 'publishers' = any (v.editor_groups)
                                or ($5 and 'admins' = any (v.editor_groups)))), false) as "editable!",
-                  'public' = any (v.readers) and v.type in ('vt', 'rt', 'cc') as "checked!",
-                  -- the metadata of its source: the layer of a vector view, else metadataId
-                  (select s.data -> 'meta' from sources_current s
-                    where 'public' = any (v.readers)
-                      and s.source_id = case when v.type = 'vt' then v.data #>> '{source,layerInfo,name}'
-                                             else v.data #>> '{source,metadataId}' end) as meta
+                  -- the metadata of its source, for lists only (tiles and extent read one view)
+                  case when $7 and 'public' = any (v.readers) and v.type in ('vt', 'rt', 'cc')
+                       then mapx_view_source_metas(v.type, v.data) end as metas
            from views_current v
            where (v.project_id = $1
                   -- an array holding the id (as legacy; not an object key)
@@ -101,6 +98,7 @@ pub(crate) async fn readable(
         role >= Role::Publisher,
         role >= Role::Admin,
         only,
+        only.is_none(),
     )
     .fetch_all(db)
     .await?;
@@ -115,9 +113,9 @@ pub(crate) async fn readable(
             modified_at: r.modified_at,
             readers: r.readers,
             editor_groups: r.editor_groups,
-            metadata_check: r.checked.then(|| {
-                let attribute = r.data["attribute"]["name"].as_str();
-                metadata_check::check(r.meta.as_ref().unwrap_or(&Value::Null), attribute)
+            metadata_check: r.metas.map(|metas| {
+                let metas = metas.as_array().map_or(&[][..], Vec::as_slice);
+                metadata_check::check(metas, r.data["attribute"]["name"].as_str())
             }),
             editable: r.editable,
             data: r.data,

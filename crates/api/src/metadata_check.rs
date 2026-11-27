@@ -82,6 +82,10 @@ fn is_date(v: &Value) -> bool {
     if b.len() < 10 || !matches!(b[4], b'-' | b'/') || !matches!(b[7], b'-' | b'/') {
         return false;
     }
+    // The whole string parses, as legacy `new Date(...)` needs.
+    if !(b.len() == 10 || is_time_suffix(&b[10..])) {
+        return false;
+    }
     let num = |r: std::ops::Range<usize>| {
         s.get(r.clone())
             .filter(|d| d.bytes().all(|c| c.is_ascii_digit()))
@@ -94,6 +98,52 @@ fn is_date(v: &Value) -> bool {
         return false;
     };
     time::Month::try_from(month).is_ok_and(|m| time::Date::from_calendar_date(year, m, day).is_ok())
+}
+
+/// Two digits at `at`, at most `max`.
+fn two_digits(b: &[u8], at: usize, max: u8) -> bool {
+    match (b.get(at), b.get(at + 1)) {
+        (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+            (x - b'0') * 10 + (y - b'0') <= max
+        }
+        _ => false,
+    }
+}
+
+/// After a date: `[T ]HH:MM[:SS[.f+]][Z|±HH:MM]`.
+fn is_time_suffix(b: &[u8]) -> bool {
+    if !matches!(b.first(), Some(b'T' | b' '))
+        || !two_digits(b, 1, 23)
+        || b.get(3) != Some(&b':')
+        || !two_digits(b, 4, 59)
+    {
+        return false;
+    }
+    let mut i = 6;
+    if b.get(i) == Some(&b':') {
+        if !two_digits(b, i + 1, 59) {
+            return false;
+        }
+        i += 3;
+        if b.get(i) == Some(&b'.') {
+            let digits = b[i + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
+            if digits == 0 {
+                return false;
+            }
+            i += 1 + digits;
+        }
+    }
+    match b.get(i) {
+        None => true,
+        Some(b'Z') => i + 1 == b.len(),
+        Some(b'+' | b'-') => {
+            i + 6 == b.len()
+                && two_digits(b, i + 1, 23)
+                && b[i + 3] == b':'
+                && two_digits(b, i + 4, 59)
+        }
+        _ => false,
+    }
 }
 
 fn keywords(test: &'static str, keys: &Value) -> Outcome {
@@ -192,20 +242,30 @@ fn tests_of(meta: &Value) -> Vec<Outcome> {
     ]
 }
 
-/// The check of `meta` (the `meta` document of the view's source; `Null`
-/// when the source or its metadata is missing: every test then fails), with
-/// the attribute test when the view styles an attribute.
-pub(crate) fn check(meta: &Value, attribute: Option<&str>) -> Check {
+/// The check of `metas`, the metadata documents of the view's source (a
+/// join: then its base and joined sources), each tested in turn; none (no
+/// source) is checked as one missing document, where every test fails. The
+/// attribute test, on the first document, runs when the view styles an
+/// attribute (a non-empty name), as legacy.
+pub(crate) fn check(metas: &[Value], attribute: Option<&str>) -> Check {
+    let missing = [Value::Null];
+    let metas = if metas.is_empty() {
+        &missing[..]
+    } else {
+        metas
+    };
     let mut tests = Vec::new();
-    if let Some(attr) = attribute {
-        let desc = at(meta, &["text", "attributes", attr, "en"]);
+    if let Some(attr) = attribute.filter(|a| !a.is_empty()) {
+        let desc = at(&metas[0], &["text", "attributes", attr, "en"]);
         tests.push(single(
             "validate_meta_attribute",
-            !attr.is_empty() && in_range(desc, 1, 5000),
+            in_range(desc, 1, 5000),
             "validate_meta_invalid_attribute",
         ));
     }
-    tests.extend(tests_of(meta));
+    for meta in metas {
+        tests.extend(tests_of(meta));
+    }
     Check {
         valid: tests.iter().all(|t| t.valid),
         issues: tests
@@ -233,7 +293,7 @@ mod tests {
                 "attributes": { "iucn": { "en": "IUCN category" } }
             },
             "contact": { "contacts": [{ "email": "data@unep.org" }] },
-            "temporal": { "issuance": { "periodicity": "annually", "released_at": "2020-01-31", "modified_at": "2021/02/28T10:00" } },
+            "temporal": { "issuance": { "periodicity": "annually", "released_at": "2020-01-31", "modified_at": "2021-02-28T10:00:00+01:00" } },
             "origin": { "source": { "urls": [{ "url": "https://www.protectedplanet.net" }] } },
             "license": { "licenses": [{ "name": "CC-BY", "text": "Attribution" }] }
         })
@@ -242,7 +302,7 @@ mod tests {
     #[test]
     fn complete_metadata_is_valid() {
         assert_eq!(
-            check(&complete(), Some("iucn")),
+            check(&[complete()], Some("iucn")),
             Check {
                 valid: true,
                 issues: vec![]
@@ -252,7 +312,7 @@ mod tests {
 
     #[test]
     fn missing_metadata_fails_every_test() {
-        let c = check(&Value::Null, Some("x"));
+        let c = check(&[], Some("x"));
         assert!(!c.valid);
         assert_eq!(c.issues.len(), 9);
         assert_eq!(
@@ -272,7 +332,7 @@ mod tests {
         m["temporal"]["issuance"]["released_at"] = json!("2021-02-30");
         m["origin"]["source"]["urls"] = json!([{ "url": "no url" }]);
         m["license"]["licenses"] = json!([]);
-        let c = check(&m, None);
+        let c = check(&[m], None);
         assert!(!c.valid);
         let got: Vec<(&str, Vec<&str>)> = c
             .issues
@@ -301,7 +361,7 @@ mod tests {
     fn invalid_keywords_are_said_but_keep_the_metadata_valid() {
         let mut m = complete();
         m["text"]["keywords"]["keys"] = json!(["a keyword far longer than thirty characters"]);
-        let c = check(&m, None);
+        let c = check(&[m], None);
         assert!(c.valid);
         assert_eq!(
             c.issues,
@@ -313,6 +373,26 @@ mod tests {
     }
 
     #[test]
+    fn a_join_checks_its_base_and_joined_sources_too() {
+        let mut joined = complete();
+        joined["license"]["licenses"] = json!([]);
+        let c = check(&[complete(), complete(), joined], Some("iucn"));
+        assert!(!c.valid);
+        assert_eq!(
+            c.issues,
+            vec![Issue {
+                test: "validate_meta_license",
+                reasons: vec!["validate_meta_no_license"]
+            }]
+        );
+    }
+
+    #[test]
+    fn an_empty_attribute_name_is_no_attribute() {
+        assert_eq!(check(&[complete()], Some("")), check(&[complete()], None));
+    }
+
+    #[test]
     fn emails_and_dates_as_legacy() {
         assert!(is_email(&json!("a.b+c@x-y.org")));
         assert!(!is_email(&json!("a@-x.org")));
@@ -320,5 +400,9 @@ mod tests {
         assert!(is_date(&json!("2024-02-29")));
         assert!(!is_date(&json!("2023-02-29")));
         assert!(!is_date(&json!("24-02-29")));
+        assert!(is_date(&json!("2024-01-31T10:20:30.5Z")));
+        assert!(is_date(&json!("2024-01-31 10:20")));
+        assert!(!is_date(&json!("2024-01-31T99:99")));
+        assert!(!is_date(&json!("2024-01-31garbage")));
     }
 }

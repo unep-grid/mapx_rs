@@ -308,6 +308,7 @@ export function ViewsPanel() {
     const legendId = `${baseId}-legend-${item.index}`;
     const titleId = `${baseId}-title-${item.index}`;
     const badgesId = `${baseId}-badges-${item.index}`;
+    const typeId = `${baseId}-type-${item.index}`;
     const view = row.entry.view;
     const issues = view.metadataCheck && !view.metadataCheck.valid;
     const state = checked ? 'checked' : 'unchecked';
@@ -323,8 +324,8 @@ export function ViewsPanel() {
           <div
             {...rowProps(row, item)}
             aria-checked={checked}
-            // Named by its title; described by its badges, its legend and the tools hint.
-            aria-labelledby={titleId}
+            // Named by its title and type; described by its badges, its legend and the tools hint.
+            aria-labelledby={`${titleId} ${typeId}`}
             aria-describedby={[badgesId, legend || rasterLegend?.legend ? legendId : null, hintId].filter(Boolean).join(' ')}
             data-view-id={row.entry.view.id}
             data-group={row.group}
@@ -372,7 +373,7 @@ export function ViewsPanel() {
                 </div>
               )}
             </ViewItem>{' '}
-            <span className="sr-only">{t(row.entry.view.type)}</span>
+            <span id={typeId} className="sr-only">{t(row.entry.view.type)}</span>
           </div>
         </TooltipTrigger>
         </ViewMenu>

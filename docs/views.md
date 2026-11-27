@@ -52,16 +52,19 @@ Each row adds two fields computed for the caller:
   an admin;
 - `metadataCheck`: for a public vector, raster or custom code view, the
   check of its source metadata (the source of `layerInfo` for a vector view,
-  `source.metadataId` otherwise), `{valid, issues: [{test, reasons}]}`, the
+  `source.metadataId` otherwise; a join source adds its base and joined
+  sources, each checked, `mapx_view_source_metas`), `{valid, issues: [{test, reasons}]}`, the
   tests and limits of legacy `metadata/validation.js` and
   `settings/validation.json` (`crates/api/src/metadata_check.rs`): English
   title (1 to 300 characters), abstract and description of the styled
   attribute (1 to 5000), keywords and M49 keywords (at least one; one over
   30 characters is said but keeps the metadata valid, as legacy), contacts
   with valid emails, issuance (periodicity of 3 characters or more, release
-  and modification dates), source URLs, licences with name and text.
+  and modification dates: a date, or a date and a valid time), source URLs, licences with name and text.
   Lengths are counted in characters after trimming. A missing source fails
-  every test; other views carry `null`.
+  every test; other views carry `null`. Lists only: tiles and extent, which
+  read one view, skip it. The check needs no right on the source: legacy
+  shows the source metadata of a public view to anyone who reads the view.
 
 ### Following the project and the caller
 

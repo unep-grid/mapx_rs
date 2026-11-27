@@ -77,8 +77,8 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
             {shown.issues.length === 0 ? (
               <p>{t('validate_meta_no_issue')}</p>
             ) : (
-              shown.issues.map((issue) => (
-                <section key={issue.test} className="flex flex-col gap-1">
+              shown.issues.map((issue, i) => (
+                <section key={i} className="flex flex-col gap-1">
                   <h3 className="text-body">{isMessageKey(issue.test) ? t(issue.test) : issue.test}</h3>
                   <ul className="list-disc ps-5 text-small text-muted-foreground">
                     {issue.reasons.map((r) => (
