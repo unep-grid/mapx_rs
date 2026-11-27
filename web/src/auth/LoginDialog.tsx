@@ -3,7 +3,7 @@
 // body, footer actions. Signed out: the email step, then the code step for
 // the address the code was sent to. Signed in: the user status with Log out.
 // The trigger sits in the dialog root, so focus returns to it on close.
-import { type FormEvent, type ReactNode, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -71,6 +71,11 @@ function SignIn({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  /** Field to focus once the step it belongs to has rendered (a counter, so a resend refocuses). */
+  const [focusTo, setFocusTo] = useState<{ field: 'code' | 'email'; n: number } | null>(null);
+  useEffect(() => {
+    if (focusTo) (focusTo.field === 'code' ? codeRef : emailRef).current?.focus();
+  }, [focusTo]);
   const ids = { email: useId(), code: useId(), error: useId(), hint: useId() };
 
   const run = async (action: () => Promise<Result>, then: () => void) => {
@@ -88,7 +93,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
       () => {
         setSentTo(to);
         setCode('');
-        requestAnimationFrame(() => codeRef.current?.focus());
+        setFocusTo((f) => ({ field: 'code', n: (f?.n ?? 0) + 1 }));
       },
     );
 
@@ -102,7 +107,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
   const otherEmail = () => {
     setSentTo(null);
     setError(null);
-    requestAnimationFrame(() => emailRef.current?.focus());
+    setFocusTo((f) => ({ field: 'email', n: (f?.n ?? 0) + 1 }));
   };
 
   const describedBy = [ids.hint, error ? ids.error : ''].filter(Boolean).join(' ');
