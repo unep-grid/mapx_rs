@@ -96,7 +96,7 @@ reference for behaviour, never for code.
   story map and custom code views listed with their badge (reading story maps
   is M6; custom code: question).
 - [ ] **View extent and tools** — bbox of a view, "zoom to view" and the read
-  tools of the view action bar (metadata, zoom).
+  tools of the view action bar (metadata, zoom, full-size raster legend).
 - [ ] **View badges** — public, shared, edited, validated metadata,
   restricted, from the API fields.
 - [ ] **Filters** — legend filter, numeric and time sliders, text search

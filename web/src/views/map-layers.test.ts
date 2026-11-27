@@ -303,7 +303,12 @@ describe('ViewLayers raster views', () => {
     const layers = new ViewLayers(map, VIEW_PALETTE);
     layers.setTiles(tileUrl('P', 'http://app.test'));
     layers.sync([rt]);
-    expect(map.sources.get(viewSourceId('R'))).toEqual({ type: 'raster', tiles: ['https://t.example/{z}/{x}/{y}.png'], tileSize: 256 });
+    expect(map.sources.get(viewSourceId('R'))).toEqual({ type: 'raster', tiles: ['https://t.example/{z}/{x}/{y}.png'], tileSize: 256, scheme: 'xyz', minzoom: 0, maxzoom: 22 });
+    // A view needing the mirror proxy draws nothing.
+    const [mirrored] = decodeViews([{ id: 'M', type: 'rt', data: { source: { tiles: ['https://t.example/{z}/{x}/{y}.png'], useMirror: true } } }]);
+    if (!mirrored) throw new Error('view');
+    layers.sync([rt, mirrored]);
+    expect(map.sources.has(viewSourceId('M'))).toBe(false);
     expect(map.layers.map((l) => l.id)).toEqual(['background', 'mx-view:R:raster', 'mxlayers']);
     layers.sync([]);
     expect(map.sources.size).toBe(0);

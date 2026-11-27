@@ -140,16 +140,20 @@ Not yet: label symbols (`showSymbolLabel`), the legacy source summary
 
 ## Raster views
 
-A raster view (`rt`) draws its own tile URLs (`data.source.tiles`: XYZ, or
-WMS with `{bbox-epsg-3857}`) as a MapLibre raster source at
-`data.source.tileSize` (256 or 512), under the basemap labels
-(`web/src/map/raster.ts`). Only http(s) URLs are kept. When on, its row
-shows the legend image (`data.source.legend`, at most 120 px tall, under
-`legendTitles` in the interface language) as the row description; an image
-that does not load is dropped. The tiles come from the view's own servers:
+A raster view (`rt`) draws its own tile URLs (`data.source.tiles`: XYZ,
+TMS or WMS with `{bbox-epsg-3857}`) as a MapLibre raster source with the
+source options legacy passed on (`tileSize`, 512 when absent as in
+MapLibre; `scheme`; `bounds`; `minzoom` and `maxzoom`), under the basemap
+labels (`web/src/map/raster.ts`). On an https page only https URLs are
+kept (http ones would be blocked), http(s) otherwise. When on, its row
+shows the legend image (`data.source.legend`, in a 120 px box, under one
+line of `legendTitles` in the interface language) as the row description;
+an image that does not load is dropped; a click on a legend does not
+toggle the view. The full-size legend comes with the view tools. The tiles come from the view's own servers:
 they need CORS, as MapLibre fetches them. Legacy routed some sources
-through a mirror proxy (`useMirror`, 14 views of the dump): not served
-(PLAN, open question), so those may not draw.
+through a mirror proxy (`useMirror`, 14 views of the dump): not served yet
+(PLAN, open question), so those views draw nothing and say so; reaching the
+upstream host directly would expose the viewer to it.
 
 Story map (`sm`) and custom code (`cc`) views are listed with their type;
 turning one on says that they open in a later version (M6) and draws

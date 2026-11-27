@@ -180,7 +180,8 @@ export class ViewLayers {
       // A project: vector and raster views draw their data; the other types
       // (story maps, custom code) and views without data draw nothing.
       if (view.vector) this.addVector(view, this.tiles);
-      else if (view.raster) this.addRaster(view);
+      // A view needing the mirror proxy is not drawn (map/raster.ts).
+      else if (view.raster && !view.raster.mirror) this.addRaster(view);
       return;
     }
     const feature = placeholderFeature(view);

@@ -129,7 +129,7 @@ export function ViewsPanel() {
       const row = rows[i];
       if (row?.kind !== 'view') return GROUP_ROW;
       const v = row.entry.view;
-      if (on.has(v.id) && v.raster?.legend && !brokenLegends.has(v.raster.legend)) return VIEW_ROW + LEGEND_IMAGE_ROW;
+      if (on.has(v.id) && v.raster?.legend && !v.raster.mirror && !brokenLegends.has(v.raster.legend)) return VIEW_ROW + LEGEND_IMAGE_ROW;
       return VIEW_ROW + legendHeight(legends.get(v.id)?.length ?? 0);
     },
     getItemKey: (i) => rows[i]?.key ?? i,
@@ -191,8 +191,9 @@ export function ViewsPanel() {
   const toggleView = (id: string) => {
     const leaving = activeOnly && on.has(id);
     // Story maps and custom code views read in a later version (M6): said, not drawn.
-    const kind = allEntries.find((e) => e.view.id === id)?.view.type;
-    if (!on.has(id) && (kind === 'sm' || kind === 'cc')) toast({ title: t(kind === 'sm' ? 'app_view_story_later' : 'app_view_code_later') });
+    const view = allEntries.find((e) => e.view.id === id)?.view;
+    if (!on.has(id) && (view?.type === 'sm' || view?.type === 'cc')) toast({ title: t(view.type === 'sm' ? 'app_view_story_later' : 'app_view_code_later') });
+    if (!on.has(id) && view?.raster?.mirror) toast({ title: t('app_view_mirror_later') });
     active.toggle(id);
     if (!leaving) return;
     const index = rows.findIndex((r) => r.kind === 'view' && r.entry.view.id === id);
@@ -284,7 +285,7 @@ export function ViewsPanel() {
   const renderView = (row: ViewRow, item: VirtualItem) => {
     const checked = on.has(row.entry.view.id);
     const legend = legends.get(row.entry.view.id);
-    const raster = checked ? row.entry.view.raster : null;
+    const raster = checked && !row.entry.view.raster?.mirror ? row.entry.view.raster : null;
     const rasterLegend = raster?.legend && !brokenLegends.has(raster.legend) ? raster : null;
     const legendTitle = rasterLegend ? resolveText(rasterLegend.legendTitle, language).text : '';
     const legendId = `${baseId}-legend-${item.index}`;
@@ -319,14 +320,16 @@ export function ViewsPanel() {
             >
               {/* Outside the row name: the row describes itself with it (aria-describedby). */}
               {legend && (
-                <div aria-hidden="true">
+                // Reading the legend does not toggle the view.
+                <div aria-hidden="true" onClick={(e) => e.stopPropagation()}>
                   <ViewSection label={t('fold_view_legend')}>
                     <ViewLegendRows id={legendId} entries={legend} />
                   </ViewSection>
                 </div>
               )}
               {rasterLegend?.legend && (
-                <div aria-hidden="true">
+                // Reading the legend does not toggle the view.
+                <div aria-hidden="true" onClick={(e) => e.stopPropagation()}>
                   <ViewSection label={t('fold_view_legend')}>
                     <ViewLegendImage
                       id={legendId}

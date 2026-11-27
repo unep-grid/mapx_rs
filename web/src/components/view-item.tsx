@@ -259,14 +259,15 @@ export function ViewLegendImage({
 }) {
   return (
     <figure id={id} aria-hidden="true" data-slot="view-legend-image" className="flex flex-col gap-1">
-      {title && <figcaption className="text-small text-muted-foreground">{title}</figcaption>}
+      {/* One line and a fixed box: the list reserves the height of the row. */}
+      {title && <figcaption className="truncate text-small text-muted-foreground">{title}</figcaption>}
       <img
         src={src}
         alt={alt}
         loading="lazy"
         referrerPolicy="no-referrer"
         className="max-w-full object-contain object-left"
-        style={{ maxHeight: height }}
+        style={{ height }}
         onError={(e) => {
           e.currentTarget.hidden = true;
           onFail?.();

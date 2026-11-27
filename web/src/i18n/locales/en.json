@@ -86,6 +86,7 @@
   "app_theme_system": "System",
   "app_version": "Version",
   "app_view_code_later": "Custom code views run in a later version of MapX 2.0.",
+  "app_view_mirror_later": "This view reads its tiles through the MapX mirror, not available yet: it is not drawn.",
   "app_view_story_later": "Story maps open in a later version of MapX 2.0.",
   "app_views_count": "Views shown: {{count}} of {{total}}",
   "app_views_error": "Views could not be loaded. Reload the page to try again.",
