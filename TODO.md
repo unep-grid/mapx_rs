@@ -73,14 +73,7 @@ The app calls the API on its own origin under `/api` (nginx and Vite proxy),
 so the session is an HttpOnly cookie and no cross-site CORS is needed.
 
 - [x] **Login by email code** — MapX modal, single-use code XXX-XXX-XXX-XXX-XXX (75 bits, HMAC, 5 attempts, bound to the mailed address), atomic sign-in, HttpOnly session on the app origin, rate limits, mail from the dictionary in 10 languages, e2e through Mailpit (55c7027)
-- [ ] **MapX panel grammar** — the legacy look (_mapx app CSS: mx_panel.less,
-  mx_view_toggle.css, mx_modifiers.css; screenshots of UNEP Afghanistan):
-  header title underline and hover, tabs raised with curved joins and
-  separators, filter field and filter bar, views list background, view item
-  (ring, faded badges, open: legend, description between rules, action bar
-  at half opacity), map control hover and active colours, untinted blurred
-  backdrop. Gallery shows each component, light and dark. Opening items in
-  the live list waits for M4 (real legends; tree semantics).
+- [x] **MapX panel grammar** — legacy look from the MapX CSS: raised tabs with curved joins, underlined title, filter field and bar, 60 px cards, legend, description and faded view actions in the gallery, blurred backdrop; kept as legacy against review: no tab underline, advanced filter as a coming-soon toast, handle not inverted when open (69339b0)
 - [ ] **Roles and authorization** — project roles (member, publisher, admin)
   plus root; one extractor giving the caller and their role in a project;
   guards tested per role; the README dev accounts seeded with their roles in
