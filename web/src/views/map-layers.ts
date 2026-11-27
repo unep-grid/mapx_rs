@@ -15,6 +15,7 @@ import type { ViewItem } from './types';
 import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
 
 import { rasterLayer, rasterSource } from '../map/raster';
+import { OPACITY_PROPERTY as OPACITY } from '../map/opacity';
 import { vectorLayers } from '../map/vector-style';
 
 /**
@@ -47,17 +48,6 @@ export const tileUrl =
   (project: string, origin = window.location.origin): TileUrl =>
   (view) =>
     `${origin}/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view)}/tiles/{z}/{x}/{y}`;
-
-/** The opacity paint property of each layer type (legacy `viewSetOpacity`). */
-const OPACITY: Partial<Record<string, string>> = {
-  fill: 'fill-opacity',
-  line: 'line-opacity',
-  circle: 'circle-opacity',
-  symbol: 'icon-opacity',
-  raster: 'raster-opacity',
-  'fill-extrusion': 'fill-extrusion-opacity',
-  heatmap: 'heatmap-opacity',
-};
 
 /** Views go under the basemap labels, at the MapX style anchor layer (web/src/mapx-style/style.ts). */
 const VIEWS_ANCHOR_LAYER = 'mxlayers';
