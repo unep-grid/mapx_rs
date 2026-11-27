@@ -12,7 +12,7 @@ export interface ProjectPosition {
   lng: number | null;
   pitch: number | null;
   bearing: number | null;
-  /** Null unless the four sides are numbers with south below north. */
+  /** Null unless the four sides are numbers; ordered, clamped and at least half a degree wide (`normalizeExtent`). */
   extent: Extent | null;
   fitToBounds: boolean;
   useMaxBounds: boolean;
@@ -43,15 +43,29 @@ export const DEFAULT_PROJECT_MAP: ProjectMap = {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** Smallest side of an extent, degrees (legacy `validateBounds`). */
+const MIN_SPAN = 0.5;
+const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
+
+/** Sides in order, within the world, at least `MIN_SPAN` apart (legacy `validateBounds` rules). */
+export function normalizeExtent(w: number, s: number, e: number, n: number): Extent {
+  const [west, east] = [clamp(Math.min(w, e), -180, 180), clamp(Math.max(w, e), -180, 180)];
+  const [south, north] = [clamp(Math.min(s, n), -90, 90), clamp(Math.max(s, n), -90, 90)];
+  return [west, south, east - west < MIN_SPAN ? Math.min(180, west + MIN_SPAN) : east, north - south < MIN_SPAN ? Math.min(90, south + MIN_SPAN) : north];
+}
+
+const inRange = (v: number | null, max: number) => (v !== null && Math.abs(v) <= max ? v : null);
+
 function decodePosition(raw: unknown): ProjectPosition | null {
   if (!isObject(raw)) return null;
   const [w, s, e, n] = [num(raw.w), num(raw.s), num(raw.e), num(raw.n)];
-  const extent: Extent | null = w !== null && s !== null && e !== null && n !== null && s < n ? [w, s, e, n] : null;
+  const extent = w !== null && s !== null && e !== null && n !== null ? normalizeExtent(w, s, e, n) : null;
+  const zoom = num(raw.z) ?? num(raw.zoom);
   return {
-    // One legacy project stores `zoom`.
-    zoom: num(raw.z) ?? num(raw.zoom),
-    lat: num(raw.lat),
-    lng: num(raw.lng),
+    // One legacy project stores `zoom`. Out of range values are dropped: MapLibre throws on a latitude past 90.
+    zoom: zoom !== null ? clamp(zoom, 0, 22) : null,
+    lat: inRange(num(raw.lat), 90),
+    lng: inRange(num(raw.lng), 360),
     pitch: num(raw.pitch),
     bearing: num(raw.bearing),
     extent,
@@ -75,7 +89,7 @@ export function decodeProjectMap(raw: Record<string, unknown>): ProjectMap {
 
 export type Camera =
   | { kind: 'fit'; bounds: [[number, number], [number, number]] }
-  | { kind: 'jump'; center?: [number, number]; zoom?: number; pitch?: number; bearing?: number };
+  | { kind: 'jump'; center: [number, number]; zoom: number; pitch: number; bearing: number };
 
 /** Where the map goes when the project opens; null: it stays. */
 export function cameraOf(pos: ProjectPosition | null): Camera | null {
@@ -84,12 +98,14 @@ export function cameraOf(pos: ProjectPosition | null): Camera | null {
     const [w, s, e, n] = pos.extent;
     return { kind: 'fit', bounds: [[w, s], [e, n]] };
   }
-  const jump: Camera = { kind: 'jump' };
-  if (pos.lat !== null && pos.lng !== null) jump.center = [pos.lng, pos.lat];
-  if (pos.zoom !== null) jump.zoom = pos.zoom;
-  if (pos.pitch !== null) jump.pitch = pos.pitch;
-  if (pos.bearing !== null) jump.bearing = pos.bearing;
-  return Object.keys(jump).length > 1 ? jump : null;
+  // A whole camera, with the legacy defaults: nothing of the previous project stays (tilt, rotation).
+  return {
+    kind: 'jump',
+    center: [pos.lng ?? 0, pos.lat ?? 0],
+    zoom: pos.zoom ?? 1,
+    pitch: clamp(pos.pitch ?? 0, 0, 85),
+    bearing: pos.bearing ?? 0,
+  };
 }
 
 /** Panning limit of the project, or null (none). */

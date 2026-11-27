@@ -114,6 +114,8 @@ export class MapxStyle {
   private maskEnabled: boolean;
   /** Countries of the project to highlight (ISO 3166 alpha-3); empty: none. */
   private highlighted: readonly string[] = [];
+  /** The mask layer holds a highlight filter. */
+  private maskFiltered = false;
   private hillshade = true;
   private satellite = false;
   private terrain = false;
@@ -422,6 +424,11 @@ export class MapxStyle {
     if (active) {
       const codes = [...this.highlighted];
       map.setFilter(COUNTRY_MASK_LAYER, ['any', ['==', ['get', 'iso3code'], ''], ['!', ['in', ['get', 'iso3code'], ['literal', codes]]]]);
+      this.maskFiltered = true;
+    } else if (this.maskFiltered) {
+      // No filter of a previous project left behind (legacy resets it too).
+      map.setFilter(COUNTRY_MASK_LAYER, ['any']);
+      this.maskFiltered = false;
     }
     map.setLayoutProperty(COUNTRY_MASK_LAYER, 'visibility', active ? 'visible' : 'none');
   }

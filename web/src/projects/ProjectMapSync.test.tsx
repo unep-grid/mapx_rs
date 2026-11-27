@@ -16,7 +16,7 @@ function fakes() {
     (name: string) =>
     (...args: unknown[]) =>
       void calls.push([name, ...args]);
-  const map = { setMaxBounds: rec('maxBounds'), fitBounds: rec('fit'), jumpTo: rec('jump'), easeTo: rec('ease') };
+  const map = { stop: rec('stop'), setMaxBounds: rec('maxBounds'), fitBounds: rec('fit'), jumpTo: rec('jump'), easeTo: rec('ease') };
   const style = { setGlobe: rec('globe'), setBoundaryType: rec('boundary'), setCountryHighlight: rec('countries') };
   return { map, style, calls };
 }
@@ -33,12 +33,13 @@ describe('applyProjectMap', () => {
     const { map, style, calls } = fakes();
     applyProjectMap(map, style, ALPS, { move: true, animate: false });
     expect(calls).toEqual([
+      ['stop'],
       ['maxBounds', [[2, 44], [11, 48]]],
       // A panning limit leaves no globe (legacy).
       ['globe', false],
       ['boundary', 'wmo'],
       ['countries', ['CHE']],
-      ['jump', { center: [6, 46], zoom: 5 }],
+      ['jump', { center: [6, 46], zoom: 5, pitch: 0, bearing: 0 }],
     ]);
   });
 
@@ -46,12 +47,12 @@ describe('applyProjectMap', () => {
     const { map, style, calls } = fakes();
     const fit = { ...ALPS, position: ALPS.position && { ...ALPS.position, fitToBounds: true, useMaxBounds: false } };
     applyProjectMap(map, style, fit, { move: true, animate: true });
-    expect(calls.at(0)).toEqual(['maxBounds', null]);
-    expect(calls.at(1)).toEqual(['globe', true]);
+    expect(calls.at(1)).toEqual(['maxBounds', null]);
+    expect(calls.at(2)).toEqual(['globe', true]);
     expect(calls.at(-1)).toEqual(['fit', [[2, 44], [11, 48]], { animate: true }]);
     calls.length = 0;
     applyProjectMap(map, style, fit, { move: false, animate: true });
-    expect(calls.map((c) => c[0])).toEqual(['maxBounds', 'globe', 'boundary', 'countries']);
+    expect(calls.map((c) => c[0])).toEqual(['stop', 'maxBounds', 'globe', 'boundary', 'countries']);
   });
 });
 
@@ -79,7 +80,7 @@ describe('ProjectMapSync', () => {
     await act(() => store.switchTo('Q'));
     expect(calls).toContainEqual(['countries', []]);
     await act(() => store.switchTo('P'));
-    expect(calls.at(-1)).toEqual(['ease', { center: [6, 46], zoom: 5 }]);
+    expect(calls.at(-1)).toEqual(['ease', { center: [6, 46], zoom: 5, pitch: 0, bearing: 0 }]);
   });
 
   it('does not move again when the same project reloads (sign-in)', async () => {
@@ -87,5 +88,24 @@ describe('ProjectMapSync', () => {
     expect(calls.filter((c) => c[0] === 'jump')).toHaveLength(1);
     await act(() => store.refresh());
     expect(calls.filter((c) => c[0] === 'jump' || c[0] === 'ease')).toHaveLength(1);
+  });
+
+  it('moves only when the position changes: a saved highlight leaves the view', async () => {
+    const { store, calls } = await setup(false);
+    const moves = () => calls.filter((c) => c[0] === 'jump' || c[0] === 'ease').length;
+    expect(moves()).toBe(1);
+    vi.mocked(store.api.get).mockResolvedValue(project('P', { map: { ...ALPS, countries: ['FRA'] } }));
+    await act(() => store.reloadProject('P'));
+    expect(calls).toContainEqual(['countries', ['FRA']]);
+    expect(moves()).toBe(1);
+  });
+
+  it('clears the settings of the last project when none is left open', async () => {
+    const { store, calls } = await setup(false);
+    vi.mocked(store.api.get).mockResolvedValue(null);
+    vi.mocked(store.api.defaultId).mockResolvedValue(null);
+    await act(() => store.refresh());
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', current: null });
+    expect(calls.slice(-4)).toEqual([['maxBounds', null], ['globe', false], ['boundary', 'un'], ['countries', []]]);
   });
 });

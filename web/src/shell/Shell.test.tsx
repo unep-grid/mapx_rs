@@ -37,6 +37,7 @@ const fake = vi.hoisted(() => {
     resetNorthPitch: vi.fn(),
     easeTo: vi.fn(),
     jumpTo: vi.fn(),
+    stop: vi.fn(),
     fitBounds: vi.fn(),
     setMaxBounds: vi.fn(),
     getBearing: () => 10,

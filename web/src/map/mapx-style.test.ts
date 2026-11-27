@@ -243,6 +243,7 @@ describe('MapxStyle', () => {
     expect(f.layout.get('country-code/visibility')).toBe('visible');
     s.setCountryHighlight(['WLD']);
     expect(f.layout.get('country-code/visibility')).toBe('none');
+    expect(f.filters.get('country-code')).toEqual(['any']);
     s.setCountryHighlight([]);
     expect(f.layout.get('country-code/visibility')).toBe('none');
   });

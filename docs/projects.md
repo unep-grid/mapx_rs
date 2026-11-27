@@ -136,16 +136,24 @@ Project items carry their map settings (`mapPosition`, `mapProjection`,
 
 | Setting | On the map |
 |---|---|
-| position | jump to the centre, zoom, pitch and bearing given; with "fit to extent", fit the extent instead; animated on a switch |
+| position | jump to the centre, zoom, pitch and bearing, missing ones at the legacy defaults (0, 0, zoom 1, no tilt or rotation); with "fit to extent", fit the extent instead; animated on a switch, after stopping any move still running |
 | limit panning | the extent becomes the map's `maxBounds` (none otherwise); no globe then |
 | projection | globe or Web Mercator; "disable globe" (or a panning limit) disables the globe button |
 | boundary type | UN, WMO, OSM or none (`MapxStyle.setBoundaryType`) |
 | countries | every other country masked with the theme's mask colour (layer `country-code`, `MapxStyle.setCountryHighlight`); none, or `WLD`, masks nothing; kept through theme changes |
 
+Stored values are checked once: a latitude past 90 is dropped (MapLibre
+throws on it), the zoom clamped to 0–22, and an extent ordered, clamped to
+the world and at least half a degree wide (legacy `validateBounds`). With
+no project left open (a sign-out from a private project, no default), the
+map goes back to no limit, Web Mercator, UN boundaries and no highlight.
+
 A position in the URL (`#map=`, a shared link or a reload) wins over the
 first project's own; a malformed one is ignored. The same settings are not
 applied twice: a sign-in or sign-out reloads the project without moving the
-map, a saved settings dialog applies the new ones. The project theme waits
+map, and a saved settings dialog moves it only when the position changed.
+Known gap: a globe project that fits its extent at a cold start fits it in
+Web Mercator (the globe applies once the style has loaded). The project theme waits
 for the theme manager (the user's theme choice stays).
 
 ## Tests
