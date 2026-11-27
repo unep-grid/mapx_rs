@@ -10,20 +10,30 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore
 import type * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import { type ViewBadge, ViewItem } from '@/components/view-item';
+import { type LegendEntry, type ViewBadge, ViewItem, ViewLegendRows, ViewSection } from '@/components/view-item';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
 import { cn } from '@/lib/utils';
 
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
-import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, type Row, searchViews, type ViewRow } from './model';
+import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, resolveText, type Row, searchViews, type ViewRow } from './model';
+import { vectorLegend } from './vector-style';
 import { useViews } from './store';
 import { ViewsFilterBar } from './ViewsFilterBar';
 
 /** Row heights in CSS pixels: a view card (60 px, as MapX, and a 10 px gap), a group header. */
 const VIEW_ROW = 70;
 const GROUP_ROW = 36;
+/** Legend of an active vector view, inside its row: rows of 27 px, at most `LEGEND_MAX` then a "more" row, a label and spacing above. */
+const LEGEND_ROW = 27;
+const LEGEND_MAX = 8;
+const LEGEND_HEAD = 36;
+
+function legendHeight(n: number): number {
+  if (n === 0) return 0;
+  return LEGEND_HEAD + Math.min(n, LEGEND_MAX) * LEGEND_ROW + (n > LEGEND_MAX ? LEGEND_ROW : 0);
+}
 
 const NO_BADGE_LABELS: Record<ViewBadge, string> = {
   public: '',
@@ -89,11 +99,31 @@ export function ViewsPanel() {
   const focusIndex = found >= 0 ? found : 0;
   const dir = isRtl(language) ? 'rtl' : 'ltr';
 
+  // Legends of the active vector views, in the interface language.
+  const legends = useMemo(() => {
+    const out = new Map<string, LegendEntry[]>();
+    for (const v of views ?? []) {
+      if (!on.has(v.id) || !v.vector) continue;
+      const items = vectorLegend(v.vector).map((item) => ({
+        label: resolveText(item.label, language).text || item.value,
+        fill: item.fill,
+        border: item.border,
+        shape: item.geometry,
+      }));
+      if (items.length > 0) out.set(v.id, items);
+    }
+    return out;
+  }, [views, on, language]);
+
   // eslint-disable-next-line react-hooks/incompatible-library -- the virtualiser keeps its own state; nothing memoises its results.
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (i) => (rows[i]?.kind === 'view' ? VIEW_ROW : GROUP_ROW),
+    estimateSize: (i) => {
+      const row = rows[i];
+      if (row?.kind !== 'view') return GROUP_ROW;
+      return VIEW_ROW + legendHeight(legends.get(row.entry.view.id)?.length ?? 0);
+    },
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 6,
     // Also render the focused row, so focus survives scrolling it away, and
@@ -108,6 +138,11 @@ export function ViewsPanel() {
       return [...indexes].sort((a, b) => a - b);
     },
   });
+
+  // Rows grow and shrink with the legends of the views turned on and off.
+  useLayoutEffect(() => {
+    virtualizer.measure();
+  }, [legends, virtualizer]);
 
   const rowElement = (index: number) => treeRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`) ?? null;
 
@@ -237,6 +272,8 @@ export function ViewsPanel() {
   // tooltip on focus or hover.
   const renderView = (row: ViewRow, item: VirtualItem) => {
     const checked = on.has(row.entry.view.id);
+    const legend = legends.get(row.entry.view.id);
+    const legendId = `${baseId}-legend-${item.index}`;
     const state = checked ? 'checked' : 'unchecked';
     const title = (
       <span lang={row.entry.titleLang ?? undefined} dir="auto">
@@ -249,6 +286,7 @@ export function ViewsPanel() {
           <div
             {...rowProps(row, item)}
             aria-checked={checked}
+            aria-describedby={legend ? legendId : undefined}
             data-view-id={row.entry.view.id}
             data-group={row.group}
             data-slot="views-item"
@@ -263,8 +301,17 @@ export function ViewsPanel() {
               titleLang={row.entry.titleLang ?? undefined}
               titleClassName="line-clamp-2"
               badgeLabels={NO_BADGE_LABELS}
-              className="h-full justify-center"
-            />{' '}
+              className={cn('h-full', legend ? 'justify-start' : 'justify-center')}
+            >
+              {/* Outside the row name: the row describes itself with it (aria-describedby). */}
+              {legend && (
+                <div aria-hidden="true">
+                  <ViewSection label={t('fold_view_legend')}>
+                    <ViewLegendRows id={legendId} entries={legend} max={LEGEND_MAX} moreLabel={(n) => t('app_legend_more', { count: n })} />
+                  </ViewSection>
+                </div>
+              )}
+            </ViewItem>{' '}
             <span className="sr-only">{t(row.entry.view.type)}</span>
           </div>
         </TooltipTrigger>

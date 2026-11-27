@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Placeholder map layers of active views (docs/views.md): one GeoJSON source
-// and a fill plus outline layer per view, drawn from its extent in a MapX
-// view colour; a view without a valid extent draws nothing. Recoloured in place on a theme switch, like the basemap. Real view
-// layers (tiles, styles) replace this in M4.
+// Map layers of active views (docs/views.md): a vector view with a source
+// draws its tiles with its legacy style (vector-style.ts) when the project
+// gives a tile URL; the other views draw a placeholder, one GeoJSON source
+// and a fill plus outline layer from the view extent in a MapX view colour
+// (a view without a valid extent draws nothing), recoloured in place on a
+// theme switch, like the basemap.
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
 import { VIEW_COLORS } from '../theme/view-colors';
 
 import type { ViewItem } from './types';
+import { vectorLayers } from './vector-style';
 
 /**
  * The map methods used here, narrowed to what this module calls (a fake
@@ -25,7 +28,19 @@ export interface ViewLayerMap {
   setPaintProperty(layer: string, name: string, value: unknown): unknown;
   once(type: 'style.load', listener: () => void): unknown;
   off(type: 'style.load', listener: () => void): unknown;
+  /** Sprite images (icons, patterns): absent in tests that draw none. */
+  hasImage?(id: string): boolean;
+  getImage?(id: string): { data: { width: number } } | null | undefined;
 }
+
+/** Tile URL template of a vector view, or null (no project: placeholders). */
+export type TileUrl = (viewId: string) => string;
+
+/** Tile URL template of the views of `project` (docs/views.md, "Tiles"). */
+export const tileUrl =
+  (project: string, origin = window.location.origin): TileUrl =>
+  (view) =>
+    `${origin}/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view)}/tiles/{z}/{x}/{y}`;
 
 /** Views go under the basemap labels, at the MapX style anchor layer (web/src/mapx-style/style.ts). */
 const VIEWS_ANCHOR_LAYER = 'mxlayers';
@@ -73,7 +88,10 @@ export class ViewLayers {
   private readonly map: ViewLayerMap;
   private chart: Palette;
   private wanted: readonly ViewItem[] = [];
-  private shown = new Set<string>();
+  /** Layer ids by shown view (placeholder: fill and outline). */
+  private shown = new Map<string, string[]>();
+  private placeholders = new Set<string>();
+  private tiles: TileUrl | null = null;
   private waiting = false;
 
   constructor(map: ViewLayerMap, chart: Palette) {
@@ -101,10 +119,19 @@ export class ViewLayers {
     this.apply();
   }
 
+  /** The tile URL of the current project; views shown again with it. */
+  setTiles(tiles: TileUrl | null): void {
+    if (tiles === this.tiles) return;
+    this.tiles = tiles;
+    if (!this.ready()) return;
+    for (const id of [...this.shown.keys()]) this.remove(id);
+    this.apply();
+  }
+
   recolour(chart: Palette): void {
     this.chart = chart;
     if (!this.ready()) return;
-    for (const id of this.shown) {
+    for (const id of this.placeholders) {
       const color = viewColor(id, chart);
       const [fill, outline] = viewLayerIds(id);
       this.map.setPaintProperty(fill, 'fill-color', color);
@@ -123,12 +150,13 @@ export class ViewLayers {
       // The map was removed first: its layers went with it.
     }
     this.shown.clear();
+    this.placeholders.clear();
   }
 
   private apply(): void {
     if (!this.ready()) return;
     const keep = new Set(this.wanted.map((v) => v.id));
-    for (const id of [...this.shown]) {
+    for (const id of [...this.shown.keys()]) {
       if (!keep.has(id)) this.remove(id);
     }
     for (const view of this.wanted) {
@@ -137,6 +165,10 @@ export class ViewLayers {
   }
 
   private add(view: ViewItem): void {
+    if (view.vector && this.tiles) {
+      this.addVector(view, this.tiles);
+      return;
+    }
     const feature = placeholderFeature(view);
     if (!feature) return;
     const source = viewSourceId(view.id);
@@ -150,15 +182,45 @@ export class ViewLayers {
     if (!this.map.getLayer(outline)) {
       this.map.addLayer({ id: outline, type: 'line', source, paint: { 'line-color': color, 'line-width': 2 } }, before);
     }
-    this.shown.add(view.id);
+    this.shown.set(view.id, viewLayerIds(view.id));
+    this.placeholders.add(view.id);
+  }
+
+  /** A sprite image of the map: the default sprite, then the patterns sprite (MapX style). */
+  private sprite = (name: string): { image: string; width: number } | null => {
+    for (const image of [name, `patterns:${name}`]) {
+      if (this.map.hasImage?.(image)) return { image, width: this.map.getImage?.(image)?.data.width ?? 64 };
+    }
+    return null;
+  };
+
+  private addVector(view: ViewItem, tiles: TileUrl): void {
+    if (!view.vector) return;
+    const source = viewSourceId(view.id);
+    const { layers } = vectorLayers(view.vector, {
+      source,
+      sourceLayer: view.id,
+      prefix: `mx-view:${view.id}:`,
+      sprite: this.sprite,
+      fallbackColor: viewColor(view.id, this.chart),
+    });
+    const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
+    if (!this.map.getSource(source)) {
+      this.map.addSource(source, { type: 'vector', tiles: [tiles(view.id)], minzoom: 0, maxzoom: 22, promoteId: 'gid' });
+    }
+    for (const layer of layers) {
+      if (!this.map.getLayer(layer.id)) this.map.addLayer(layer, before);
+    }
+    this.shown.set(view.id, layers.map((l) => l.id));
   }
 
   private remove(id: string): void {
-    for (const layer of viewLayerIds(id)) {
+    for (const layer of this.shown.get(id) ?? viewLayerIds(id)) {
       if (this.map.getLayer(layer)) this.map.removeLayer(layer);
     }
     const source = viewSourceId(id);
     if (this.map.getSource(source)) this.map.removeSource(source);
     this.shown.delete(id);
+    this.placeholders.delete(id);
   }
 }

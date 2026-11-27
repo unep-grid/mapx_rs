@@ -141,6 +141,33 @@ from (values
         '{"lng1": -9.5, "lat1": 36.0, "lng2": 3.3, "lat2": 43.8}'::jsonb)
 ) as v (id, project, readers, title, abstract, extent);
 
+-- A vector source drawn by MX-DEV-V-PUBLIC (docs/views.md, "Tiles"): three
+-- places in Switzerland, two kinds, styled by category. Rewritten on every run.
+create table if not exists layers.mx_dev_places (
+    gid serial primary key, name text, kind text, geom geometry(Point, 4326)
+);
+truncate layers.mx_dev_places restart identity;
+insert into layers.mx_dev_places (name, kind, geom) values
+    ('Geneva', 'city', ST_SetSRID(ST_MakePoint(6.14, 46.20), 4326)),
+    ('Bern', 'city', ST_SetSRID(ST_MakePoint(7.45, 46.95), 4326)),
+    ('Aletsch', 'glacier', ST_SetSRID(ST_MakePoint(8.02, 46.50), 4326));
+insert into sources (id, type) values ('mx_dev_places', 'vector') on conflict (id) do nothing;
+delete from source_versions where source_id = 'mx_dev_places';
+insert into source_versions (source_id, type, project_id, readers, data)
+values ('mx_dev_places', 'vector', 'MX-DEV-PUBLIC', '{public}',
+    '{"meta": {"text": {"title": {"en": "Dev places"}}}}');
+update view_versions set data = data || '{
+    "source": {"layerInfo": {"name": "mx_dev_places"}},
+    "attribute": {"name": "kind", "type": "string", "names": ["kind", "name"]},
+    "geometry": {"type": "point", "extent": {"lng1": 5.9, "lat1": 45.8, "lng2": 10.5, "lat2": 47.8}},
+    "style": {"rules": [
+        {"value": "city", "color": "#e31a1c", "opacity": 0.9, "size": 14, "sprite": "none", "label_en": "City"},
+        {"value": "glacier", "color": "#1f78b4", "opacity": 0.9, "size": 14, "sprite": "none", "label_en": "Glacier"}
+    ]}
+}'::jsonb
+where view_id = 'MX-DEV-V-PUBLIC';
+
+
 select u.email, coalesce(string_agg(m.project_id || ':' || m.role, ', ' order by m.project_id), '-') as roles
 from users u
 left join project_members m on m.user_id = u.id

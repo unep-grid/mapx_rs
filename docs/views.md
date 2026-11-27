@@ -3,8 +3,8 @@
 The left panel of the map shell ("Project's views") lists the views of the
 project, grouped by category, with a search by title and a toggle that puts
 a view on the map. The list comes from the API, for the current project and
-the caller (see "API" below); the map still shows a placeholder per view
-until the real view layers (M4). Code: `web/src/views/` and
+the caller (see "API" below); vector views draw their tiles with their
+style ("Vector layers"), the other types a placeholder until their item. Code: `web/src/views/` and
 `crates/api/src/views.rs`.
 
 | File               | Role                                                                 |
@@ -94,6 +94,43 @@ Identifiers reach SQL only as bound parameters; the function quotes them
 (`%I`) and refuses anything but a source id; dynamic SQL inside a database
 function is the one way to read a table named by data, the API itself
 builds no SQL. Unlike legacy, there is no tile cache (Redis).
+
+## Vector layers
+
+An active vector view of a project draws its tiles ("Tiles") with its
+legacy style (`web/src/views/vector-style.ts`, rebuilt from the behaviour of
+legacy `style_vt/`): `decodeVector` reads `data.source`, `data.attribute`
+(`type: number` gives numeric classes, else categories),
+`data.geometry.type` and `data.style`; `vectorLayers` gives the MapLibre
+layers, bottom to top, under the basemap labels (`mxlayers` anchor), and
+`vectorLegend` the legend.
+
+| Style | Layers |
+|---|---|
+| custom (`style.custom.json`, enabled) | the given layer, on the view tiles; no legend |
+| no attribute or no rule | one layer for every feature, in the view colour |
+| a rule `all` | one layer for the features with a value |
+| rules | one layer per rule; numeric classes from each value up to `value_to` or the next value (`includeUpperBoundInInterval` moves the bound, the first class includes its lower bound, the last its upper one, an open last class has no upper bound); categories by text; the first rule on top unless `reverseLayer` |
+| nulls | the features without the attribute or with the null value, at the bottom, unless `hideNulls` |
+
+Per geometry: points are circles (radius half the size, default 10), or
+icons with a sprite (`icon-size` = size / icon width); lines are lines
+(width = size, default 2); polygons are fills with an outline
+(`polygonBorderConfig`: none, its colour, or an automatic darker or
+lighter shade) and a pattern layer above with a sprite. Sprite names are
+looked up in the MapX sprites (default, then `patterns:`); a name the map
+does not have is drawn without it. `zoomConfig` limits the zooms and, with
+size factors, scales sizes with the zoom. Colours carry the rule opacity.
+
+The legend shows under an active vector view in the list: one row per
+class (swatch by geometry, label in the interface language, else the
+value), the null class when it has a label, at most eight rows then "n
+more". It is not focusable: the row names it as its description
+(`aria-describedby`). Views without a project (fixture) and the other
+types still draw placeholders.
+
+Not yet: label symbols (`showSymbolLabel`), the legacy source summary
+(numeric bounds from the data), legend filters (item "Filters").
 
 ## Types and the schema
 
@@ -274,6 +311,12 @@ follow the store.
 - `types.test.ts`: the type against docs/schema.md.
 - `map-layers.test.ts`: fake map; add, remove, order under labels, recolour,
   waiting for the style, dispose, no extent, ids that extend one another.
+- `web/src/views/vector-style.test.ts`: decoding, classes and bounds,
+  categories, nulls, order, icons and patterns, zoom sizes, custom style,
+  outlines; every layer checked against the MapLibre style spec.
+- `web/e2e/projects.spec.ts`: the seeded `MX-DEV-V-PUBLIC` (source
+  `mx_dev_places`) draws its three places from the tiles; its legend is the
+  description of its row.
 - `crates/api/tests/tiles.rs`: attributes of the view only, features by
   tile, empty tiles, bounds, read rules.
 - `crates/api/tests/views.rs`: the views each caller reads (guest, granted

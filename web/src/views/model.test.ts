@@ -8,6 +8,7 @@ const view = (id: string, title: ViewItem['title'], collections: string[] = ['Wa
   id,
   versionId: '1',
   type,
+  vector: null,
   title,
   collections,
   extent: null,

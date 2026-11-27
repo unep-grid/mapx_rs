@@ -39,6 +39,7 @@
   "app_invite_used": "This invitation has already been used.",
   "app_invite_wrong": "This invitation is for {{email}}, and you are logged in as {{me}}.",
   "app_languages_other": "Other languages",
+  "app_legend_more": "{{count}} more",
   "app_login_code_invalid": "This code is not valid, or it has expired. Check the last mail, or send a new code.",
   "app_login_email_invalid": "Enter a valid email address.",
   "app_login_other_email": "Use another email",

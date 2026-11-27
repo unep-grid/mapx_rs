@@ -94,3 +94,34 @@ test('a project opens with its map settings', async ({ page }) => {
   await expect.poll(read, { timeout: 10_000 }).toMatchObject({ zoom: 5, lat: 40.2, lng: -3.7, boundary: 'wmo', mask: 'visible' });
   expect(errors).toEqual([]);
 });
+
+test('a vector view draws its tiles with its style, and shows its legend', async ({ page }) => {
+  test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
+  const errors = appErrors(page);
+  await page.goto(`/?project=${PUBLIC.id}#map=7/46.5/7.2`);
+  await waitForMap(page);
+  const tree = page.getByRole('tree', { name: "Project's views" });
+  const item = tree.getByRole('treeitem', { name: /Dev public view/ });
+  await item.click();
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await expect(item).toHaveAccessibleDescription(/City.*Glacier/);
+  const drawn = () =>
+    page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const map = window.__mapx_map;
+          if (!map) throw new Error('no map');
+          map.once('idle', () => {
+            const ids = ['mx-view:MX-DEV-V-PUBLIC:r0:circle', 'mx-view:MX-DEV-V-PUBLIC:r1:circle'].filter((id) => map.getLayer(id));
+            resolve(map.queryRenderedFeatures({ layers: ids }).map((f) => String(f.properties.name)).sort());
+          });
+          map.triggerRepaint();
+        }),
+    );
+  await expect.poll(drawn, { timeout: 15_000 }).toEqual(['Aletsch', 'Bern', 'Geneva']);
+  await item.click();
+  await expect
+    .poll(() => page.evaluate(() => window.__mapx_map?.getLayer('mx-view:MX-DEV-V-PUBLIC:r0:circle') !== undefined))
+    .toBe(false);
+  expect(errors).toEqual([]);
+});

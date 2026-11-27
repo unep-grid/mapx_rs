@@ -7,7 +7,7 @@ import { useMap } from '@/map/context';
 import { useOptionalProjects } from '@/projects/store';
 
 import { decodeViews } from './decode';
-import { VIEW_PALETTE, ViewLayers } from './map-layers';
+import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
 import { fetchProjectViews, loadFixture, viewsFixture } from './source';
 import { type ActiveViews, createActiveViews, ViewsContext, type ViewsState } from './store';
 import type { ViewItem } from './types';
@@ -96,7 +96,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const value = useMemo<ViewsState>(() => ({ views: shown.views, error: shown.error, active }), [shown.views, shown.error, active]);
   return (
     <ViewsContext value={value}>
-      <ViewLayersSync views={shown.views} active={active} />
+      <ViewLayersSync views={shown.views} active={active} project={load ? null : project || null} />
       {children}
     </ViewsContext>
   );
@@ -117,8 +117,8 @@ function useCallerKey(): string {
 
 const noSubscribe = () => () => {};
 
-/** Placeholder layers of the active views on the shared map (map-layers.ts). */
-function ViewLayersSync({ views, active }: { views: readonly ViewItem[] | null; active: ActiveViews }) {
+/** Layers of the active views on the shared map (map-layers.ts): tiles of the project, or placeholders. */
+function ViewLayersSync({ views, active, project }: { views: readonly ViewItem[] | null; active: ActiveViews; project: string | null }) {
   const map = useMap();
   const ids = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const layers = useRef<ViewLayers | null>(null);
@@ -132,6 +132,10 @@ function ViewLayersSync({ views, active }: { views: readonly ViewItem[] | null; 
       if (layers.current === l) layers.current = null;
     };
   }, [map]);
+
+  useEffect(() => {
+    layers.current?.setTiles(project ? tileUrl(project) : null);
+  }, [map, project]);
 
   useEffect(() => {
     // No list (loading, another caller): nothing of the previous one stays on the map.

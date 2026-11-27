@@ -8,6 +8,8 @@
 // turns a row into a `ViewItem`, the only shape the panel and the map read.
 // types.test.ts ties these names to the documented tables.
 
+import type { VectorSpec } from './vector-style';
+
 export const VIEW_TYPES = ['vt', 'rt', 'sm', 'cc'] as const;
 /** Vector tiles, raster, story map, custom code (`views.type` check). */
 export type ViewType = (typeof VIEW_TYPES)[number];
@@ -69,4 +71,6 @@ export interface ViewItem {
   extent: ViewExtent | null;
   /** Readable by the public group (`readers` holds `public`). */
   isPublic: boolean;
+  /** Vector views: source and style (vector-style.ts); null for the others or without a source. */
+  vector: VectorSpec | null;
 }

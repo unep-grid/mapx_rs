@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { HAND_WRITTEN } from './fixture';
-import { placeholderFeature, VIEW_PALETTE, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
+import { placeholderFeature, tileUrl, VIEW_PALETTE, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
 import { decodeViews } from './decode';
 import type { ViewItem } from './types';
 
@@ -203,5 +203,48 @@ describe('ViewLayers', () => {
       expect(map.ids()).toEqual(['background', 'mxlayers']);
       expect(map.sources.size).toBe(0);
     }
+  });
+});
+
+describe('ViewLayers with tiles', () => {
+  const vector = decodeViews([
+    {
+      id: 'V1',
+      type: 'vt',
+      data: {
+        source: { layerInfo: { name: 'mx_src' } },
+        attribute: { name: 'kind', type: 'string' },
+        geometry: { type: 'point' },
+        style: { rules: [{ value: 'a', color: '#ff0000', opacity: 1, size: 20, sprite: 'maki-marker-15', label_en: 'A' }] },
+        geometry_extent: null,
+      },
+    },
+    { id: 'R1', type: 'rt', data: { geometry: { extent: { lng1: 0, lat1: 0, lng2: 1, lat2: 1 } } } },
+  ]);
+
+  it('draws a vector view from the tiles of the project, and the others as placeholders', () => {
+    const map = new FakeMap();
+    Object.assign(map, { hasImage: (id: string) => id === 'maki-marker-15', getImage: () => ({ data: { width: 20 } }) });
+    const layers = new ViewLayers(map, VIEW_PALETTE);
+    layers.setTiles(tileUrl('MX-P', 'http://app.test'));
+    layers.sync(vector);
+    expect(map.sources.get(viewSourceId('V1'))).toEqual({
+      type: 'vector',
+      tiles: ['http://app.test/api/projects/MX-P/views/V1/tiles/{z}/{x}/{y}'],
+      minzoom: 0,
+      maxzoom: 22,
+      promoteId: 'gid',
+    });
+    const ids = map.layers.map((l) => l.id);
+    expect(ids).toContain('mx-view:V1:r0:icon');
+    expect(ids).toContain(viewLayerIds('R1')[0]);
+    // Under the basemap labels.
+    expect(ids.indexOf('mx-view:V1:r0:icon')).toBeLessThan(ids.indexOf('mxlayers'));
+    // Without a project (fixture), placeholders; the vector layers go.
+    layers.setTiles(null);
+    expect(map.layers.map((l) => l.id)).not.toContain('mx-view:V1:r0:icon');
+    layers.sync([]);
+    expect(map.layers.map((l) => l.id)).toEqual(['background', 'mxlayers']);
+    expect(map.sources.size).toBe(0);
   });
 });

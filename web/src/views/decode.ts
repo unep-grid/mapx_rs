@@ -4,6 +4,7 @@
 // not check `title`, `geometry` or `source`, so nothing here trusts the input:
 // unusable values become a safe default, never an exception.
 import { type I18nText, VIEW_TYPES, type ViewExtent, type ViewItem, type ViewType } from './types';
+import { decodeVector } from './vector-style';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -59,6 +60,7 @@ export function decodeView(raw: unknown): ViewItem | null {
     collections: decodeStrings(data.collections),
     extent: decodeExtent(data.geometry),
     isPublic: Array.isArray(raw.readers) && raw.readers.includes('public'),
+    vector: type === 'vt' ? decodeVector(data) : null,
   };
 }
 

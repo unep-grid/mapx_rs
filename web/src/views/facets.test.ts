@@ -6,6 +6,7 @@ const v = (id: string, type: ViewItem['type'], isPublic: boolean): ViewItem => (
   id,
   versionId: '1',
   type,
+  vector: null,
   title: { en: id },
   collections: [],
   extent: null,
