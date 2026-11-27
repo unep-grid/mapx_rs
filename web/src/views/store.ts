@@ -77,6 +77,34 @@ export function parseMetaKey(key: string): { project: string; view: string } | n
   return at > 0 ? { project: key.slice(0, at), view: key.slice(at + 1) } : null;
 }
 
+/** Views added from the catalog for the session (legacy temporary views), newest first. */
+export interface TemporaryViews {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): readonly ViewItem[];
+  add(view: ViewItem): void;
+  remove(id: string): void;
+  clear(): void;
+}
+
+export function createTemporaryViews(): TemporaryViews {
+  let views: readonly ViewItem[] = [];
+  const listeners = new Set<() => void>();
+  const set = (next: readonly ViewItem[]) => {
+    views = next;
+    for (const l of listeners) l();
+  };
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => views,
+    add: (view) => !views.some((v) => v.id === view.id) && set([{ ...view, temporary: true }, ...views]),
+    remove: (id) => views.some((v) => v.id === id) && set(views.filter((v) => v.id !== id)),
+    clear: () => views.length > 0 && set([]),
+  };
+}
+
 export interface ViewsState {
   /** Null while the list loads. */
   views: readonly ViewItem[] | null;
@@ -89,6 +117,8 @@ export interface ViewsState {
   table: OpenTable;
   /** The order of the list (list-store.ts). */
   list: ListStore;
+  /** Views added from the catalog for the session. */
+  temporary: TemporaryViews;
   /** The open metadata window: `metaKey(project, view)` (a catalog view may be of another project). */
   metadata: OpenTable;
   /** The project the list belongs to; null for a fixed list. */

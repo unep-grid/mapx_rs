@@ -31,6 +31,7 @@ const RING: Record<ViewKind, { off: string; on: string }> = {
 const BADGE_COLOR: Record<ViewBadge, string> = {
   public: 'text-success',
   shared: 'text-view-rt',
+  temporary: 'text-warning',
   metadata: 'text-link',
   issue: 'text-destructive',
   editable: 'text-success',

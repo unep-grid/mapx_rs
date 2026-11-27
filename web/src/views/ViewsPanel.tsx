@@ -52,12 +52,13 @@ export function ViewsPanel() {
     public: t('view_badge_public_valid'),
     issue: t('view_badge_public_not_valid'),
     shared: t('view_badge_shared'),
+    temporary: t('view_badge_temp_shared'),
     editable: t('view_badge_editable'),
     restricted: t('view_badge_locked'),
     metadata: t('btn_opt_meta'),
     stats: t('btn_opt_stats'),
   };
-  const { views, active, error, project, filters, table, metadata, list: listStore } = useViews();
+  const { views, active, error, project, filters, table, metadata, list: listStore, temporary } = useViews();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
@@ -93,8 +94,13 @@ export function ViewsPanel() {
   const listState = useSyncExternalStore(listStore.subscribe, listStore.getSnapshot);
   const tree = useMemo(
     // Groupless mode: the views flat, in their order (legacy).
-    () => toTree(listState.groupless ? listState.state.filter((e) => e.type === 'item').map((e) => ({ ...e, group: ROOT })) : listState.state),
-    [listState.state, listState.groupless],
+    () => {
+      // Temporary views (from the catalog) first, never in the list state.
+      const temp: StateEntry[] = (views ?? []).filter((v) => v.temporary).map((v) => ({ id: v.id, type: 'item', group: ROOT }));
+      const state = listState.groupless ? listState.state.filter((e) => e.type === 'item').map((e) => ({ ...e, group: ROOT })) : listState.state;
+      return toTree([...temp, ...state]);
+    },
+    [listState.state, listState.groupless, views],
   );
   const byId = useMemo(() => new Map(allEntries.map((e) => [e.view.id, e])), [allEntries]);
   const filtering = searching || activeOnly || facets !== NO_FACETS;
@@ -178,7 +184,10 @@ export function ViewsPanel() {
   const dropUnder = (clientY: number): Drop | null => {
     const list = listRef.current;
     if (!list) return null;
-    return dropAt(rows, virtualizer.getVirtualItems(), clientY - list.getBoundingClientRect().top);
+    const drop = dropAt(rows, virtualizer.getVirtualItems(), clientY - list.getBoundingClientRect().top);
+    // Temporary views are not in the list state: nothing lands next to them.
+    const at = drop ? rows[drop.index] : undefined;
+    return at && isTemporary(at) ? null : drop;
   };
 
   // While dragging near an edge of the list, it scrolls (and the drop follows).
@@ -213,7 +222,7 @@ export function ViewsPanel() {
     if (!canReorder || e.button !== 0 || !e.isPrimary || !(e.target instanceof Element)) return;
     const at = e.target.closest<HTMLElement>('[data-nav]')?.closest<HTMLElement>('[data-index]');
     const row = at ? rows[Number(at.dataset.index)] : undefined;
-    if (!row) return;
+    if (!row || isTemporary(row)) return;
     press.current = { id: rowId(row), key: row.key, pointer: e.pointerId, y0: e.clientY, y: e.clientY, moved: false };
   };
 
@@ -281,13 +290,13 @@ export function ViewsPanel() {
     }
   };
 
-  const menu = (target: MenuTarget, child: React.ReactElement, key?: string) => (
+  const menu = (target: MenuTarget, child: React.ReactElement, key?: string, fixed = false) => (
     <ListMenu
       key={key}
       target={target}
       store={listStore}
       snapshot={listState}
-      canReorder={canReorder}
+      canReorder={canReorder && !fixed}
       text={sortText}
       date={sortDate}
       announce={setNotice}
@@ -376,7 +385,7 @@ export function ViewsPanel() {
     const row = rows[index];
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && row) {
       e.preventDefault();
-      if (canReorder) moveRow(row, e.key === 'ArrowUp' ? 'up' : 'down');
+      if (canReorder && !isTemporary(row)) moveRow(row, e.key === 'ArrowUp' ? 'up' : 'down');
       return;
     }
     const action = navigate(rows, index, e.key, dir);
@@ -479,11 +488,21 @@ export function ViewsPanel() {
           onReset={() => filters.reset(view.id)}
           onTable={() => table.open(view.id)}
           onMetadata={() => metadata.open(metaKey(project ?? view.projectId ?? '', view.id))}
+          onRemoveTemporary={
+            view.temporary
+              ? () => {
+                  if (on.has(view.id)) toggleView(view.id);
+                  temporary.remove(view.id);
+                  setNotice(t('app_view_temporary_removed', { title: row.entry.title }));
+                }
+              : undefined
+          }
           tools={tools}
           toggleProps={navProps(row, item)}
         />
       </div>,
       row.key,
+      view.temporary === true,
     );
   };
 
@@ -607,6 +626,9 @@ function stopForeign(e: React.SyntheticEvent) {
   const target = e.target;
   if (!(target instanceof Element) || !e.currentTarget.contains(target) || target.closest('input, textarea, select, a[href], [contenteditable="true"]')) e.stopPropagation();
 }
+
+/** A view added from the catalog for the session: not in the list state, not moved. */
+const isTemporary = (row: Row): boolean => row.kind === 'view' && row.entry.view.temporary === true;
 
 function withOut(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   if (!set.has(id)) return set;

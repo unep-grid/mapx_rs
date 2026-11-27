@@ -38,6 +38,16 @@ function ActiveIds() {
   return <output data-testid="active">{ids.join(',')}</output>;
 }
 
+/** Adds a view of the catalog for the session, as the Catalog tab does. */
+function AddTemporary({ view }: { view: Parameters<ReturnType<typeof useViews>['temporary']['add']>[0] }) {
+  const { temporary } = useViews();
+  return (
+    <button type="button" onClick={() => temporary.add(view)}>
+      add temporary
+    </button>
+  );
+}
+
 function fakeMap() {
   const layers = new Set<string>();
   const sources = new Set<string>();
@@ -61,6 +71,8 @@ function fakeMap() {
 /** Views with the list state of the fixture (a group per category); a list alone has no groups. */
 const grouped = (views: Parameters<typeof categoryState>[0]) => ({ views, state: categoryState(views) });
 
+const TEMP = { ...(decodeViews([{ id: 'MX-TEMP', type: 'rt', versionId: '1', projectId: 'X', readers: ['public'], data: { title: { en: 'Borrowed lakes' } } }])[0] as NonNullable<ReturnType<typeof decodeViews>[0]>) };
+
 async function renderPanel(views: unknown = grouped(HAND_WRITTEN), map: ReturnType<typeof fakeMap> | null = null) {
   const result = render(
     <ThemeProvider>
@@ -69,6 +81,7 @@ async function renderPanel(views: unknown = grouped(HAND_WRITTEN), map: ReturnTy
         <ViewsProvider load={() => Promise.resolve(views)}>
           <ViewsPanel />
           <ActiveIds />
+          <AddTemporary view={TEMP} />
         </ViewsProvider>
       </MapContext>
       </TooltipProvider>
@@ -660,5 +673,29 @@ describe('ViewsPanel with "Filter activated views"', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(header('Climate')).toHaveAttribute('aria-expanded', 'false'));
     await waitFor(() => expect(header('Climate')).toHaveFocus());
+  });
+
+  it('lists a temporary view first, badged, never moved, and unlinks it from its card', async () => {
+    await renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'add temporary' }));
+    const toggle = await waitFor(() => viewToggle(/^Borrowed lakes/));
+    // First in the list, ahead of the groups.
+    expect(navs()[0]).toBe(toggle);
+    expect(toggle).toHaveAccessibleDescription(/This view is temporarily linked to this project/);
+    // Not in the list state: no moves from its menu or the keyboard.
+    fireEvent.contextMenu(toggle);
+    expect(await screen.findByRole('menuitem', { name: 'Move down' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.keyDown(await screen.findByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    act(() => toggle.focus());
+    fireEvent.keyDown(toggle, { key: 'ArrowDown', altKey: true });
+    expect(navs()[0]).toBe(toggle);
+    // On: its card offers to unlink it.
+    fireEvent.click(toggle);
+    const remove = within(card(toggle)).getByRole('button', { name: 'Remove / Unlink this temporary view' });
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Borrowed lakes/ })).toBeNull());
+    expect(screen.getByTestId('active')).toHaveTextContent('');
+    expect(screen.getByText('Borrowed lakes removed from the list')).toBeInTheDocument();
   });
 });

@@ -41,6 +41,7 @@ import {
   Languages,
   Layers,
   Leaf,
+  Link2,
   Lightbulb,
   ListTree,
   Lock,
@@ -117,6 +118,7 @@ export const controlIcons = {
 export const badgeIcons = {
   public: CircleCheck,
   shared: Share2,
+  temporary: Link2,
   metadata: Info,
   issue: TriangleAlert,
   editable: LockOpen,

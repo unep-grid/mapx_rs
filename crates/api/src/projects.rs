@@ -66,6 +66,7 @@ pub fn routes(
         )
         .route("/projects/{id}/role", get(role))
         .route("/projects/{id}/views", get(crate::views::list))
+        .route("/projects/{id}/views/{view}", get(crate::views::one))
         .route("/projects/{id}/views-state", put(crate::views_state::save))
         .route(
             "/projects/{id}/views/{view}/extent",

@@ -16,11 +16,16 @@ const view = (row: Record<string, unknown>): ViewItem => {
   return v;
 };
 const ids = (v: ViewItem, signedIn = false, project = 'P') =>
-  actionsOf({ view: v, project, settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, tools }, 'S', t, signedIn).map((a) => a.id);
+  actionsOf({ view: v, project, settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, onRemoveTemporary: () => {}, tools }, 'S', t, signedIn).map((a) => a.id);
 
 const vt = { source: { layerInfo: { name: 'mx_src' } }, attribute: { name: 'kind' }, geometry: { type: 'polygon' } };
 
 describe('actionsOf, as legacy view_controls.js', () => {
+  it('a temporary view: unlink it, import it later (publishers), never its home project', () => {
+    const v = { ...view({ type: 'vt', projectId: 'Q', data: vt }), temporary: true };
+    expect(ids(v, true)).toEqual(['zoom', 'zoom-visible', 'reset', 'settings', 'download', 'code', 'table', 'share', 'import', 'remove-temporary']);
+  });
+
   it('a vector view with an attribute and a geometry, read only, for a guest', () => {
     expect(ids(view({ type: 'vt', data: vt }))).toEqual(['zoom', 'zoom-visible', 'reset', 'settings', 'download', 'code', 'table']);
   });

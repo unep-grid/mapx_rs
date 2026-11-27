@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fetchProjectViews, saveViewsState, viewsFixture, viewsOpenParam } from './source';
-import { createActiveViews } from './store';
+import { createActiveViews, createTemporaryViews } from './store';
+import type { ViewItem } from './types';
 
 describe('createActiveViews', () => {
   it('keeps active ids in activation order and notifies on change only', () => {
@@ -83,5 +84,23 @@ describe('fetchProjectViews', () => {
   it('rejects on an error answer', async () => {
     const fetchFn = vi.fn(async () => new Response('{}', { status: 500 }));
     await expect(fetchProjectViews('P', new AbortController().signal, fetchFn)).rejects.toThrow('HTTP 500');
+  });
+});
+
+describe('createTemporaryViews', () => {
+  const v = (id: string) => ({ id }) as ViewItem;
+  it('adds views once, removes and clears them', () => {
+    const tmp = createTemporaryViews();
+    let calls = 0;
+    tmp.subscribe(() => calls++);
+    tmp.add(v('A'));
+    tmp.add(v('A'));
+    tmp.add(v('B'));
+    expect(tmp.getSnapshot().map((x) => x.id)).toEqual(['B', 'A']);
+    tmp.remove('A');
+    expect(tmp.getSnapshot().map((x) => x.id)).toEqual(['B']);
+    tmp.clear();
+    expect(tmp.getSnapshot()).toEqual([]);
+    expect(calls).toBe(4);
   });
 });

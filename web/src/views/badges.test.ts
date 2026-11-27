@@ -35,6 +35,10 @@ describe('viewBadges', () => {
     expect(viewBadges(view({ isPublic: true, metadataCheck: { valid: true, issues: [] } }), 'P')).toEqual(['public', 'restricted', 'metadata', 'stats']);
   });
 
+  it('a temporary view (from the catalog): temporary, not shared', () => {
+    expect(viewBadges(view({ projectId: 'Q', isPublic: true, temporary: true }), 'P')).toEqual(['public', 'temporary', 'metadata', 'stats']);
+  });
+
   it('from another project: shared, never a lock', () => {
     expect(viewBadges(view({ projectId: 'Q', editable: true }), 'P')).toEqual(['shared', 'metadata', 'stats']);
   });

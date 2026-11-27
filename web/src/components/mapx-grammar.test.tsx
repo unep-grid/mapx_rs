@@ -15,6 +15,7 @@ import { RingToggle, ViewActionBar, ViewDescription, ViewItem, ViewLegend, ViewS
 const BADGE_LABELS = {
   public: 'Public',
   shared: 'Shared',
+  temporary: 'Temporary',
   metadata: 'Metadata',
   issue: 'Metadata issue',
   editable: 'Editable',

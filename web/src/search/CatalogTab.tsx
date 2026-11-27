@@ -6,7 +6,7 @@
 // is a card: title and description with the matches underlined, its actions
 // (direct link, metadata, its project), its keywords, places and type (a
 // click filters by one, again removes it) and its first and last year.
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
 import { FacetGroup, FacetOption } from '@/components/facets';
@@ -20,6 +20,9 @@ import { cardClass, cardPadding } from '@/lib/surface';
 import { cn } from '@/lib/utils';
 import { PROJECT_PARAM } from '@/projects/store';
 import { useOptionalProjectStore } from '@/projects/store';
+import { toast } from '@/lib/toast';
+import { decodeView } from '@/views/decode';
+import { fetchProjectView } from '@/views/source';
 import { metaKey, useViews } from '@/views/store';
 
 import {
@@ -71,7 +74,41 @@ export function directLink(project: string, view: string): string {
 
 export function CatalogTab() {
   const { t, language } = useI18n();
-  const { metadata } = useViews();
+  const { metadata, active, temporary, views, project } = useViews();
+  const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
+  /** Views being fetched to be activated. */
+  const [adding, setAdding] = useState<ReadonlySet<string>>(() => new Set());
+
+  /**
+   * Legacy "Activate this view": on the map, in the list of the open
+   * project, as a temporary view when it is not one of the project's (read
+   * in the project: the API allows a view of the catalog there); off again.
+   */
+  const activate = async (hit: CatalogHit) => {
+    if (!project) return;
+    if (activeIds.includes(hit.id)) {
+      active.set(hit.id, false);
+      return;
+    }
+    if (views?.some((v) => v.id === hit.id)) {
+      active.set(hit.id, true);
+      return;
+    }
+    setAdding((s) => new Set(s).add(hit.id));
+    const view = decodeView(await fetchProjectView(project, hit.id).catch(() => null));
+    setAdding((s) => {
+      const next = new Set(s);
+      next.delete(hit.id);
+      return next;
+    });
+    if (!view) {
+      toast({ title: t('app_catalog_activate_failed'), variant: 'destructive' });
+      return;
+    }
+    temporary.add(view);
+    active.set(view.id, true);
+    toast({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }) });
+  };
   const projects = useOptionalProjectStore();
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<CatalogFilters>(NO_FILTERS);
@@ -207,6 +244,7 @@ export function CatalogTab() {
               onToggle={toggle}
               onYears={(from, to) => change({ ...filters, ...yearBounds(from, to, filters) })}
               onMeta={() => metadata.open(metaKey(h.project.id, h.id))}
+              activation={project ? { on: activeIds.includes(h.id), busy: adding.has(h.id), toggle: () => void activate(h) } : null}
               onProject={projects && h.project.id ? () => void projects.switchTo(h.project.id) : null}
             />
           </li>
@@ -364,6 +402,7 @@ function ResultCard({
   onYears,
   onMeta,
   onProject,
+  activation,
 }: {
   hit: CatalogHit;
   filters: CatalogFilters;
@@ -372,12 +411,15 @@ function ResultCard({
   onYears: (from: number | null, to: number | null) => void;
   onMeta: () => void;
   onProject: (() => void) | null;
+  /** "Activate this view" in the open project; null without one. */
+  activation: { on: boolean; busy: boolean; toggle: () => void } | null;
 }) {
   const { t } = useI18n();
   const [allKeywords, setAllKeywords] = useState(false);
   const keywords = useMemo(() => [...hit.keywords.map((k) => ['keywords', k] as const), ...hit.gemet.map((g) => ['gemet', g] as const)], [hit.keywords, hit.gemet]);
   const shown = allKeywords ? keywords : keywords.slice(0, CARD_KEYWORDS);
-  const { link: Link, meta: Meta, project: Project, keyword, gemet, place, type, years } = catalogIcons;
+  const { link: Link, meta: Meta, project: Project, activate: Off, active: On, keyword, gemet, place, type, years } = catalogIcons;
+  const Toggle = activation?.on ? On : Off;
   const action = 'inline-flex min-h-6 items-center gap-1 rounded-sm text-small hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   return (
     <article aria-label={unmarked(hit.title)} data-slot="catalog-card" className={cn(cardClass, cardPadding, 'flex flex-col gap-2 px-3 py-2.5')}>
@@ -401,6 +443,12 @@ function ResultCard({
           <Meta aria-hidden="true" className="size-3.5" />
           {t('search_show_view_meta')}
         </button>
+        {activation && (
+          <button type="button" aria-pressed={activation.on} disabled={activation.busy} onClick={activation.toggle} className={cn(action, 'aria-pressed:text-link disabled:opacity-50')}>
+            <Toggle aria-hidden="true" className="size-3.5" />
+            {t('search_view_toggle')}
+          </button>
+        )}
         {onProject && (
           <button type="button" onClick={onProject} className={action}>
             <Project aria-hidden="true" className="size-3.5" />

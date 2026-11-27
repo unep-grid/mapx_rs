@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select v.view_id as \"id!\", v.id as \"version_id!\", v.type as \"kind!\",\n                  v.project_id, v.editor_id,\n                  to_json(v.modified_at) #>> '{}' as modified_at,\n                  v.readers::text[] as \"readers!\", v.editor_groups::text[] as \"editor_groups!\",\n                  v.data #- '{attribute,table}' as \"data!\",\n                  coalesce(($2::bigint is not null and exists (select 1 from view_version_editors e\n                                                     where e.version_id = v.id and e.user_id = $2))\n                   or ($4 and (v.editor_id = $2 or 'publishers' = any (v.editor_groups)\n                               or ($5 and 'admins' = any (v.editor_groups)))), false) as \"editable!\",\n                  -- the metadata of its source, for lists only (tiles and extent read one view)\n                  case when $7 and 'public' = any (v.readers) and v.type in ('vt', 'rt', 'cc')\n                       then mapx_view_source_metas(v.type, v.data) end as metas\n           from views_current v\n           where (v.project_id = $1\n                  -- an array holding the id (as legacy; not an object key)\n                  or v.data -> 'projects' @> jsonb_build_array($1::text)\n                  or exists (select 1 from project_external_views e\n                             where e.project_id = $1 and e.view_id = v.view_id)\n                  -- one view asked: a view of the catalog (public, shown in a public\n                  -- and active project) reads in any project, a temporary view (legacy)\n                  or ($6::text is not null and 'public' = any (v.readers)\n                      and cardinality(mapx_view_public_projects(v.view_id, v.project_id, v.data)) > 0))\n             and ('public' = any (v.readers)\n                  or ($2::bigint is not null and (\n                      v.editor_id = $2\n                      or exists (select 1 from view_version_readers r\n                                 where r.version_id = v.id and r.user_id = $2)\n                      or exists (select 1 from view_version_editors e\n                                 where e.version_id = v.id and e.user_id = $2)))\n                  or ($3 and 'members' = any (v.readers))\n                  or ($4 and ('publishers' = any (v.readers) or 'publishers' = any (v.editor_groups)))\n                  or ($5 and ('admins' = any (v.readers) or 'admins' = any (v.editor_groups))))\n             and ($6::text is null or v.view_id = $6)\n           order by v.view_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "version_id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "editor_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "modified_at",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "readers!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "editor_groups!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 8,
+        "name": "data!",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "editable!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "metas",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "372785ea049112b46972b479d2a3912ea29aaf3dde7c7844e8c0bc6bb96fbc05"
+}

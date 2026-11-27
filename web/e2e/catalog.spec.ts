@@ -39,6 +39,15 @@ test('the catalog finds a public view, marks the match, filters, and opens its m
   const win = page.getByRole('dialog', { name: /Metadata of the view Dev public view/ });
   await expect(win.getByRole('row', { name: /View id MX-DEV-V-PUBLIC/ })).toBeVisible();
   await page.keyboard.press('Escape');
+  // Activated: on the map, in the list of the open project (a temporary view
+  // when it is not one of the project's).
+  const activate = card.getByRole('button', { name: 'Activate this view' });
+  await activate.click();
+  await expect(activate).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: "Project's views" }).click();
+  const list = page.getByRole('list', { name: "Project's views" });
+  await expect(list.locator('[data-nav][aria-pressed="true"]').filter({ hasText: 'Dev public view' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Catalog' }).click();
   // Its project.
   await card.getByRole('button', { name: 'Open its project' }).click();
   await expect(page).toHaveURL(/project=MX-DEV-PUBLIC/);

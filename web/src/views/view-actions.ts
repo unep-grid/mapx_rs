@@ -17,6 +17,8 @@ export interface ActionsInput {
   onReset: () => void;
   /** Opens the attribute table of the view. */
   onTable: () => void;
+  /** Takes a temporary view (added from the catalog) out of the list. */
+  onRemoveTemporary?: () => void;
   tools: ToolsState;
 }
 
@@ -57,7 +59,10 @@ export function actionsOf(p: ActionsInput, settingsId: string, t: T, signedIn: b
   if (edit && vtGeom) out.push(soon('style', I.style, t('btn_opt_edit_style')));
   if (edit) out.push(soon('delete', I.remove, t('btn_opt_delete')));
   if (signedIn) out.push(soon('share', I.share, t('btn_opt_share_to_project')));
-  if (shared) out.push(soon('home', I.home, t('btn_opt_home_project')));
+  if (shared && !view.temporary) out.push(soon('home', I.home, t('btn_opt_home_project')));
+  // A temporary view (legacy): imported as an external view later; unlinked now.
+  if (view.temporary && signedIn) out.push(soon('import', I.import, t('btn_opt_import_view_linked')));
+  if (view.temporary && p.onRemoveTemporary) out.push({ id: 'remove-temporary', icon: I.removeTemp, label: t('btn_opt_remove_linked'), onSelect: p.onRemoveTemporary });
   return out;
 }
 

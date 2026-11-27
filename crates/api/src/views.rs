@@ -53,7 +53,9 @@ pub(crate) struct ViewRow {
     pub metadata_check: Option<Check>,
 }
 
-/// The views of `project` that a caller with `role` (and id `user`) reads.
+/// The views of `project` that a caller with `role` (and id `user`) reads;
+/// with `only`, that view, which may also be a view of the public catalog
+/// shown in another project (a temporary view, docs/search.md).
 pub(crate) async fn readable(
     db: &PgPool,
     project: &str,
@@ -79,7 +81,11 @@ pub(crate) async fn readable(
                   -- an array holding the id (as legacy; not an object key)
                   or v.data -> 'projects' @> jsonb_build_array($1::text)
                   or exists (select 1 from project_external_views e
-                             where e.project_id = $1 and e.view_id = v.view_id))
+                             where e.project_id = $1 and e.view_id = v.view_id)
+                  -- one view asked: a view of the catalog (public, shown in a public
+                  -- and active project) reads in any project, a temporary view (legacy)
+                  or ($6::text is not null and 'public' = any (v.readers)
+                      and cardinality(mapx_view_public_projects(v.view_id, v.project_id, v.data)) > 0))
              and ('public' = any (v.readers)
                   or ($2::bigint is not null and (
                       v.editor_id = $2
@@ -151,5 +157,23 @@ pub(crate) async fn list(
             Err(e) => internal(&e),
         },
         Err(e) => internal(&e),
+    }
+}
+
+/// `GET /projects/{id}/views/{view}` `{view}`: one view as the caller reads
+/// it in the project, a view of the public catalog included (the catalog's
+/// "Activate this view", a temporary view for the session); 404 otherwise,
+/// as for a project the caller may not see.
+pub(crate) async fn one(
+    State(state): State<ProjectsState>,
+    Path((id, view)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = state.auth() else {
+        return unavailable();
+    };
+    match crate::tiles::readable_view(auth, &headers, &id, &view).await {
+        Ok(row) => personal(Json(json!({ "view": row })).into_response()),
+        Err(refusal) => refusal,
     }
 }

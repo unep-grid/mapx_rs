@@ -653,3 +653,42 @@ async fn the_list_state_is_served_with_the_views_and_saved_by_admins(db: PgPool)
         (StatusCode::BAD_REQUEST, json!("unknown_group"))
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_public_catalog_view_reads_in_any_project_as_a_temporary_view(db: PgPool) {
+    let w = world(&db).await;
+    project(&db, "R", true).await;
+    let app = app(db.clone());
+    // One view of the catalog (public, in a public project): readable in R.
+    let (status, body) = get(&app, "/projects/R/views/V_PUBLIC", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["view"]["id"], "V_PUBLIC");
+    // Its tiles and extent follow the same rule: never "not found" there.
+    let (_, extent) = get(&app, "/projects/R/views/V_PUBLIC/extent", None).await;
+    assert_ne!(extent["error"], "not_found");
+    // In its own project too, by the usual rules.
+    assert_eq!(
+        get(&app, "/projects/P/views/V_PUBLIC", None).await.0,
+        StatusCode::OK
+    );
+    // Not public, or public in a private project only: not in R.
+    for view in ["V_MEMBERS", "V_OBJECT"] {
+        assert_eq!(
+            get(&app, &format!("/projects/R/views/{view}"), Some(&w.member))
+                .await
+                .0,
+            StatusCode::NOT_FOUND,
+            "{view}"
+        );
+    }
+    // Never in R's own list: added for a session by the caller only.
+    let (_, list) = get(&app, "/projects/R/views", None).await;
+    assert_eq!(list["views"], json!([]));
+    // A project the caller may not see: 404, as its list.
+    assert_eq!(
+        get(&app, "/projects/Q/views/V_PUBLIC", Some(&w.outsider))
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+}

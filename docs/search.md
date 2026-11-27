@@ -121,7 +121,8 @@ and **Clear** (query and filters).
   its project, its actions (**Direct link**: `?project=&viewsOpen=` in a new
   tab, the view put on the map once that project is shown, not another
   one shown first; **Metadata**: the
-  metadata window, the view read in its project; **Open its project**), its
+  metadata window, the view read in its project; **Activate this view**,
+  see below; **Open its project**), its
   keywords and GEMET terms (eight, then "n more"), places and type, and its
   first and last year. A click on any of these filters by it (pressed and
   underlined), again removes it.
@@ -148,13 +149,35 @@ example, each with a copy button.
   `SearchApiDialog.test.tsx`: decoding, the route with repeated keys, the
   card (actions, chips, years), filters from chips and the panel, axe.
 - `web/e2e/catalog.spec.ts`: the seeded public view found, marked,
-  filtered by its type chip and in the panel, its metadata and its project
-  (axe).
+  filtered by its type chip and in the panel, its metadata, activated (on in
+  the project's list), its project (axe).
+- `crates/api/tests/views.rs`: a view of the catalog reads in another
+  project (not a private or members-only one), never in its list.
+- `ViewsPanel.test.tsx`: a temporary view first, badged, never moved,
+  unlinked from its card.
 - `scripts/stack-smoke.sh`: the public search host hides keys; the
   configuration is served.
 
-## Later
+## Temporary views ("Activate this view")
 
-"Activate this view" (a public view added for the session to the current
-project's list, legacy temporary views) comes next (TODO, "Catalog as
-legacy").
+Legacy temporary views: a view of the catalog put on the map in the
+project open, without changing the project.
+
+- **API.** `GET /projects/{id}/views/{view}` `{view}`: one view as the
+  caller reads it in the project; a view of the public catalog (readable by
+  the public and shown in a public and active project, the rule of the
+  index) also reads in any project the caller may open, and so do its
+  tiles, extent, summary, table and metadata (`views::readable` with one
+  view). Never in the project's list. A project the caller may not see:
+  404.
+- **Catalog.** "Activate this view" (a toggle, pressed while the view is on;
+  only with a project open): a view of the project goes on the map; another
+  one is read in the project, added to the list for the session and put on
+  the map, and a toast says it goes when the project reloads.
+- **List.** Temporary views come first, with the badge "This view is
+  temporarily linked to this project" (in place of "shared"), out of the
+  list state: never saved, moved or dragged, nothing dropped next to them.
+  Their card offers "Remove / Unlink this temporary view" (and "Import as
+  external view", later). Another project shown drops them, as a reload.
+- **Tab.** The Catalog tab stays mounted once opened: its query, filters
+  and results survive a visit to another tab.

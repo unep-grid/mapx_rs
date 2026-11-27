@@ -11,7 +11,7 @@ import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
 import { fetchProjectViews, loadFixture, viewsFixture, viewsOpenParam } from './source';
 import { createViewFilters, type ViewFilters } from './filter-store';
 import { createListStore } from './list-store';
-import { type ActiveViews, createActiveViews, createOpenTable, ViewsContext, type ViewsState } from './store';
+import { type ActiveViews, createActiveViews, createOpenTable, createTemporaryViews, ViewsContext, type ViewsState } from './store';
 import type { ViewItem } from './types';
 
 export interface ViewsProviderProps {
@@ -50,6 +50,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const [table] = useState(() => createOpenTable());
   const [metadata] = useState(() => createOpenTable());
   const [list] = useState(() => createListStore());
+  const [temporary] = useState(() => createTemporaryViews());
+  const temporaryViews = useSyncExternalStore(temporary.subscribe, temporary.getSnapshot);
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
   const projects = useOptionalProjects();
   const caller = useCallerKey();
@@ -91,6 +93,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     // Another project starts with an empty map.
     if (project !== shownProject.current) {
       active.retain(new Set());
+      // Temporary views belong to the project they were added to (legacy: gone at reload).
+      temporary.clear();
       shownProject.current = project;
     }
     if (!wanted) return;
@@ -125,13 +129,19 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const shown: Pick<Loaded, 'views' | 'error'> =
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
   const shownProjectId = load ? null : project === undefined ? listProject : project || null;
+  // The list with the temporary views first, those already in the project left out.
+  const views = useMemo(() => {
+    if (!shown.views || temporaryViews.length === 0) return shown.views;
+    const listed = new Set(shown.views.map((v) => v.id));
+    return [...temporaryViews.filter((v) => !listed.has(v.id)), ...shown.views];
+  }, [shown.views, temporaryViews]);
   const value = useMemo<ViewsState>(
-    () => ({ views: shown.views, error: shown.error, active, filters, table, metadata, list, project: shownProjectId }),
-    [shown.views, shown.error, active, filters, table, metadata, list, shownProjectId],
+    () => ({ views, error: shown.error, active, filters, table, metadata, list, temporary, project: shownProjectId }),
+    [views, shown.error, active, filters, table, metadata, list, temporary, shownProjectId],
   );
   return (
     <ViewsContext value={value}>
-      <ViewLayersSync views={shown.views} active={active} filters={filters} project={shownProjectId} />
+      <ViewLayersSync views={views} active={active} filters={filters} project={shownProjectId} />
       {children}
     </ViewsContext>
   );

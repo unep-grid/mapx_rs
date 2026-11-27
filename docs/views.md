@@ -533,6 +533,8 @@ state holds view ids only (as legacy), never titles.
   the session.
 - **Focus.** Closing a menu or the group dialog puts focus back on its row.
   On fields and links inside a card, a right click keeps the browser's menu.
+- **Temporary views** (added from the catalog, docs/search.md) are listed
+  first and are never part of the state.
 - **Saved in the project** by admins: toolbox "Save views list state"
   confirms, then `PUT /api/projects/{id}/views-state` `{state}`; the
   saved state becomes the project's for everyone and the local copy is

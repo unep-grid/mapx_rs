@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { axeViolations } from '@/test/axe';
-import { ViewsContext, type ViewsState } from '@/views/store';
+import { createActiveViews, createTemporaryViews, ViewsContext, type ViewsState } from '@/views/store';
 
 import { NO_FILTERS } from './catalog';
 import { CatalogTab, yearBounds } from './CatalogTab';
@@ -19,12 +19,16 @@ const PAGE = {
   places: { CHE: 'Switzerland', m49_150: 'Europe' },
 };
 
+/** The views context of a test: no open project unless given. */
+const base = (over: Partial<ViewsState> = {}) =>
+  ({ metadata: { open: vi.fn() }, active: createActiveViews(), temporary: createTemporaryViews(), views: [], project: null, ...over }) as unknown as ViewsState;
+
 function setup() {
   const fetchFn = vi.fn(async (url: string) => new Response(url && JSON.stringify(PAGE)));
   vi.stubGlobal('fetch', fetchFn);
   const open = vi.fn();
   render(
-    <ViewsContext value={{ metadata: { open } } as unknown as ViewsState}>
+    <ViewsContext value={base({ metadata: { open } } as unknown as Partial<ViewsState>)}>
       <CatalogTab />
     </ViewsContext>,
   );
@@ -100,7 +104,7 @@ describe('CatalogTab', () => {
     const fetchFn = vi.fn(async (url: string) => new Response(url && JSON.stringify(pages[Math.min(call++, 1)])));
     vi.stubGlobal('fetch', fetchFn);
     render(
-      <ViewsContext value={{ metadata: { open: vi.fn() } } as unknown as ViewsState}>
+      <ViewsContext value={base()}>
         <CatalogTab />
       </ViewsContext>,
     );
@@ -122,7 +126,7 @@ describe('CatalogTab', () => {
     );
     vi.stubGlobal('fetch', fetchFn);
     render(
-      <ViewsContext value={{ metadata: { open: vi.fn() } } as unknown as ViewsState}>
+      <ViewsContext value={base()}>
         <CatalogTab />
       </ViewsContext>,
     );
@@ -130,5 +134,35 @@ describe('CatalogTab', () => {
     expect(screen.getByRole('button', { name: 'Show more results' })).toBeDisabled();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lakes' } });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Show more results' })).toBeEnabled());
+  });
+
+  it('activates a view of the catalog in the open project as a temporary view, and off again', async () => {
+    const fetchFn = vi.fn(async (url: string) =>
+      url.startsWith('/api/projects/R/views/V1')
+        ? new Response(JSON.stringify({ view: { id: 'V1', type: 'vt', versionId: '1', projectId: 'P', readers: ['public'], data: { title: { en: 'Water quality' } } } }))
+        : new Response(JSON.stringify(PAGE)),
+    );
+    vi.stubGlobal('fetch', fetchFn);
+    const views = base({ project: 'R' });
+    render(
+      <ViewsContext value={views}>
+        <CatalogTab />
+      </ViewsContext>,
+    );
+    const card = await screen.findByRole('article', { name: 'Water quality' });
+    const toggle = within(card).getByRole('button', { name: 'Activate this view' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'));
+    expect(views.temporary.getSnapshot().map((v) => [v.id, v.temporary])).toEqual([['V1', true]]);
+    expect(views.active.getSnapshot()).toEqual(['V1']);
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'false'));
+  });
+
+  it('offers no activation without an open project', async () => {
+    setup();
+    const card = await screen.findByRole('article', { name: 'Water quality' });
+    expect(within(card).queryByRole('button', { name: 'Activate this view' })).toBeNull();
   });
 });

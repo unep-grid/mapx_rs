@@ -2,7 +2,7 @@
 // The side panel (board 05, region 1): a floating card at the top left with
 // the project title, login and language, and three tabs: Project's views,
 // Toolbox, Catalog. User-resizable on desktop; a full sheet on narrow screens.
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { LoginButton } from '@/auth/LoginButton';
 import { panelIcons } from '@/components/icons';
@@ -43,6 +43,8 @@ const rowButton = cn(
 
 export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, onResetLayout }: MainPanelProps) {
   const { t } = useI18n();
+  /** The Catalog tab was opened once: kept mounted from then on. */
+  const [catalogSeen, setCatalogSeen] = useState(false);
   const titleId = useId();
   const ProjectsIcon = panelIcons.projects;
   const HomeIcon = panelIcons.home;
@@ -84,7 +86,7 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
           <LanguageSwitcher className={rowButton} />
         </div>
       </div>
-      <Tabs defaultValue="views" className="flex min-h-0 flex-1 flex-col gap-0">
+      <Tabs defaultValue="views" onValueChange={(v) => v === 'catalog' && setCatalogSeen(true)} className="flex min-h-0 flex-1 flex-col gap-0">
         <TabsList aria-label={t('btn_panel_main')}>
           <TabsTrigger value="views" className={tabClass}>
             <ViewsIcon aria-hidden="true" />
@@ -105,7 +107,8 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
         <TabsContent value="tools" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
           <ToolboxTab onResetLayout={onResetLayout} />
         </TabsContent>
-        <TabsContent value="catalog" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
+        {/* Kept once opened: its query, filters and results stay (legacy). */}
+        <TabsContent value="catalog" forceMount={catalogSeen || undefined} className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
           <CatalogTab />
         </TabsContent>
       </Tabs>

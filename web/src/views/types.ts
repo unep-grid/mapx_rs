@@ -98,4 +98,6 @@ export interface ViewItem {
   vector: VectorSpec | null;
   /** Raster views: tiles and legend (map/raster.ts); null for the others or without tiles. */
   raster: RasterSpec | null;
+  /** Added from the catalog for the session (legacy temporary view): not in the project, not in its list state. */
+  temporary?: boolean;
 }

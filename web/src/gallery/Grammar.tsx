@@ -15,6 +15,7 @@ import { sid } from './sid';
 const BADGE_LABELS: Record<ViewBadge, string> = {
   public: 'Public',
   shared: 'Shared',
+  temporary: 'Temporary',
   metadata: 'Metadata',
   issue: 'Metadata issue',
   editable: 'Editable',

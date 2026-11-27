@@ -52,3 +52,11 @@ export function viewsOpenParam(search: string): string[] {
   const raw = new URLSearchParams(search).get('viewsOpen') ?? '';
   return [...new Set(raw.split(',').map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_-]{1,64}$/.test(s)))].slice(0, 50);
 }
+
+/** One view as read in a project, a view of the catalog included (a temporary view); null when refused. */
+export async function fetchProjectView(project: string, view: string, fetchFn: typeof fetch = (...a) => fetch(...a)): Promise<unknown> {
+  const res = await fetchFn(`/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view)}`, { credentials: 'same-origin' });
+  if (!res.ok) return null;
+  const body: unknown = await res.json();
+  return typeof body === 'object' && body !== null && 'view' in body ? (body as { view: unknown }).view : null;
+}
