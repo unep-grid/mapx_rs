@@ -13,8 +13,8 @@ import { useI18n } from '@/i18n/context';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
 import { focusRing } from '@/lib/focus';
 import { cardClass } from '@/lib/surface';
-import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { ProjectBrowser } from '@/projects/ProjectBrowser';
 import { ViewsPanel } from '@/views/ViewsPanel';
 
 import { PANEL_MIN } from './layout';
@@ -44,7 +44,6 @@ const rowButton = cn(
 export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, onResetLayout }: MainPanelProps) {
   const { t } = useI18n();
   const titleId = useId();
-  const later = () => toast({ title: t('app_coming_soon') });
   const ProjectsIcon = panelIcons.projects;
   const HomeIcon = panelIcons.home;
   const ViewsIcon = panelIcons.views;
@@ -52,6 +51,9 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
   const CatalogIcon = panelIcons.catalog;
 
   return (
+    // The resize handle straddles the panel's edge, half over the map: it
+    // must not cover the panel's own controls (the projects button).
+    <div className={cn('relative h-full', sheet ? 'w-full' : 'w-fit')}>
     <section
       id={id}
       aria-labelledby={titleId}
@@ -71,9 +73,11 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
             <HomeIcon aria-hidden="true" className="size-5 text-link" />
             <span className="truncate">{project}</span>
           </h1>
-          <button type="button" aria-label={t('ui_project')} title={t('ui_project')} onClick={later} className={cn(rowButton, 'justify-center')}>
+          <ProjectBrowser>
+          <button type="button" aria-label={t('project_list')} title={t('project_list')} className={cn(rowButton, 'justify-center')}>
             <ProjectsIcon aria-hidden="true" className="size-4" />
           </button>
+          </ProjectBrowser>
         </header>
         <div className="grid grid-cols-2 items-center gap-2.5 p-[5px]">
           <LoginButton className={rowButton} />
@@ -121,6 +125,7 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
           </div>
         </TabsContent>
       </Tabs>
+    </section>
       {!sheet && (
         <Splitter
           aria-label={t('app_panel_resize', { panel: t('btn_panel_main') })}
@@ -130,9 +135,9 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
           max={maxWidth}
           onValueChange={onWidthChange}
           side="start"
-          className="absolute inset-y-0 end-0"
+          className="pointer-events-auto absolute inset-y-0 -end-3"
         />
       )}
-    </section>
+    </div>
   );
 }

@@ -15,7 +15,10 @@ import { PanelHandle } from '@/components/panel-handle';
 import { useI18n } from '@/i18n/context';
 import { MapContext, type MaplibreMap, MapStyleContext, type MapxStyle } from '@/map/context';
 import { cardClass } from '@/lib/surface';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { useProjects, useProjectStore } from '@/projects/store';
+import { resolveText } from '@/views/model';
 import { ViewsProvider } from '@/views/ViewsProvider';
 
 import { FeatureInfo } from './FeatureInfo';
@@ -29,14 +32,24 @@ const MapView = lazy(() => import('@/map/MapView'));
 
 const IDS = { panel: 'mx-main-panel', controls: 'mx-map-controls', notifications: 'mx-notifications' } as const;
 
-/** Project shown until projects load from the API (M3). */
-const PROJECT = 'Home';
+/** Header title when no project is open (none visible, or still loading). */
+const NO_PROJECT = 'MapX';
 
 /** Widest side panel for a viewport: the controls and some map stay visible. */
 const maxPanelWidth = (viewport: number): number => clampWidth(viewport - 220);
 
 export function Shell() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const projects = useProjects();
+  const store = useProjectStore();
+  const projectTitle = projects.current ? resolveText(projects.current.title, language).text || projects.current.id : NO_PROJECT;
+  // A URL naming a project the visitor may not see: say so once (the default
+  // project is open instead).
+  useEffect(() => {
+    if (!projects.missing) return;
+    toast({ title: t('project_access_denied') });
+    store.clearMissing();
+  }, [projects.missing, store, t]);
   const narrow = useMediaQuery(NARROW_QUERY);
   const viewport = useViewportWidth();
   const [map, setMap] = useState<MaplibreMap | null>(null);
@@ -104,7 +117,7 @@ export function Shell() {
               {panelOpen && (
                 <MainPanel
                   id={IDS.panel}
-                  project={PROJECT}
+                  project={projectTitle}
                   width={width}
                   maxWidth={maxPanelWidth(viewport)}
                   onWidthChange={(w) => setLayout((l) => ({ ...l, panel: { ...l.panel, width: w } }))}

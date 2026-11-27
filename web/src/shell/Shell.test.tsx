@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useEffect } from 'react';
 
 import { AppProviders } from '@/app-providers';
+import { project, projectStore } from '@/test/projects';
 import { createSession } from '@/auth/session';
 import { axeViolations } from '@/test/axe';
 
@@ -68,9 +69,13 @@ function setNarrow(narrow: boolean) {
   })) as unknown as typeof window.matchMedia;
 }
 
+/** The open project of the shell tests: its title heads the side panel. */
+const homeStore = () => projectStore([project('HOME', { title: { en: 'Home' } })]);
+
 const renderShell = async () => {
+  const projects = await homeStore();
   const view = render(
-    <AppProviders session={signedOut()}>
+    <AppProviders session={signedOut()} projects={projects}>
       <Shell />
     </AppProviders>,
   );
@@ -132,10 +137,11 @@ describe('Shell on wide screens', () => {
     expect(screen.queryByRole('group', { name: 'Map controls' })).toBeNull();
     expect(stored()).toMatchObject({ version: 2, panel: { open: false }, controls: { open: false } });
     unmount();
+    const projects = await homeStore();
     render(
-      <AppProviders session={signedOut()}>
+      <AppProviders session={signedOut()} projects={projects}>
         <Shell />
-    </AppProviders>,
+      </AppProviders>,
     );
     expect(panel()).toBeNull();
     expect(screen.queryByRole('group', { name: 'Map controls' })).toBeNull();

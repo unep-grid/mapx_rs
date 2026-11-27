@@ -4,7 +4,7 @@
 // from the URL (?project=), else from the configured default; switching
 // writes it in the URL. After a session change, roles and visibility change:
 // `refresh` reloads both.
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 import type { Project, ProjectsApi } from './api';
 
@@ -117,4 +117,19 @@ export function useProjectStore(): ProjectStore {
   const s = useContext(ProjectsContext);
   if (!s) throw new Error('useProjectStore outside ProjectsContext');
   return s;
+}
+
+/** The store's state, re-rendering on every change. */
+export function useProjects(): ProjectsState {
+  const store = useProjectStore();
+  return useSyncExternalStore(store.subscribe, store.getSnapshot);
+}
+
+const NO_PROJECTS: ProjectsState = { status: 'ready', current: null, missing: null, list: null, listStatus: 'idle' };
+const noop = () => () => {};
+
+/** As `useProjects`, outside a ProjectsContext too (then: no project). */
+export function useOptionalProjects(): ProjectsState {
+  const store = useContext(ProjectsContext);
+  return useSyncExternalStore(store?.subscribe ?? noop, store?.getSnapshot ?? (() => NO_PROJECTS));
 }

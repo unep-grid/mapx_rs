@@ -9,7 +9,8 @@ vi.mock('@/map/MapView', () => ({ default: () => <div data-slot="map" /> }));
 describe('App', () => {
   it('renders the map shell at /', async () => {
     render(<App pathname="/" />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    // No project API in unit tests: the header reads MapX until a project opens.
+    expect(screen.getByRole('heading', { level: 1, name: 'MapX' })).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Map controls' })).toBeInTheDocument();
     expect(await screen.findByText('', { selector: '[data-slot="map"]' })).toBeInTheDocument();

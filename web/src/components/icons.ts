@@ -5,6 +5,12 @@
  * by role, never by lucide name, so the set can change in one place.
  */
 import {
+  Archive,
+  Bookmark,
+  ChevronRight,
+  Shield,
+  Star,
+  Users,
   BookOpen,
   Layers,
   Menu,
@@ -100,6 +106,19 @@ export const badgeIcons = {
   issue: TriangleAlert,
   restricted: Lock,
   stats: ChartColumn,
+} satisfies Record<string, LucideIcon>;
+
+/** Project browser (docs/projects.md). */
+export const projectIcons = {
+  search: Search,
+  tools: SlidersHorizontal,
+  featured: Bookmark,
+  archived: Archive,
+  favorite: Star,
+  role: Shield,
+  views: Eye,
+  members: Users,
+  open: ChevronRight,
 } satisfies Record<string, LucideIcon>;
 
 /** Views filter bar: search, activated views only, filters panel. */

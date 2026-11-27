@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The project browser (docs/projects.md): the MapX "List of projects" modal,
+// rebuilt on the app's components. Search, then search tools (scope, role,
+// themes, sort) in a popover; one row per project with its avatar and role,
+// featured / archived marks, favourite star, views and collaborators.
+// A row is one button (the title) stretched over the row; the star is a
+// separate button above it.
+import { useId, useMemo, useState, useSyncExternalStore } from 'react';
+import type * as React from 'react';
+
+import { useSession } from '@/auth/session';
+import { projectIcons } from '@/components/icons';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useI18n } from '@/i18n/context';
+import type { MessageKey } from '@/i18n/translate';
+import { focusRing } from '@/lib/focus';
+import { cn } from '@/lib/utils';
+
+import { PROJECT_ROLES } from './api';
+import { ROLE_LABEL } from './roles';
+import { type BrowserState, DEFAULT_BROWSER_STATE, indexProjects, PROJECT_SORTS, type ProjectEntry, type ProjectSort, selectProjects } from './select';
+import { useProjectStore } from './store';
+
+const SORT_LABEL: Record<ProjectSort, MessageKey> = {
+  default: 'project_list_sort_default',
+  name_asc: 'project_list_sort_name_asc',
+  name_desc: 'project_list_sort_name_desc',
+  created_desc: 'project_list_sort_created_desc',
+  created_asc: 'project_list_sort_created_asc',
+  views_desc: 'project_list_sort_views_desc',
+  views_asc: 'project_list_sort_views_asc',
+  members_desc: 'project_list_sort_collaborators_desc',
+  members_asc: 'project_list_sort_collaborators_asc',
+};
+
+/** Legacy theme keys (`project_theme_<topic>`), when the dictionary has one. */
+const themeKey = (topic: string) => `project_theme_${topic}` as MessageKey;
+
+const roundButton = cn(
+  'inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-background px-3 text-body text-foreground hover:bg-surface-contrast',
+  focusRing,
+);
+
+export function ProjectBrowser({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
+  const store = useProjectStore();
+  const [open, setOpen] = useState(false);
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) void store.loadList();
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className="h-[min(48rem,calc(100dvh-2rem))] overflow-hidden sm:max-w-2xl" aria-describedby={undefined}>
+        <DialogHeader className="text-start">
+          <DialogTitle className="text-title">{t('project_list')}</DialogTitle>
+        </DialogHeader>
+        {open && <BrowserBody onOpened={() => setOpen(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BrowserBody({ onOpened }: { onOpened: () => void }) {
+  const { t, language } = useI18n();
+  const store = useProjectStore();
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const session = useSession();
+  const signedIn = useSyncExternalStore(session.subscribe, session.getSnapshot).status === 'signed_in';
+  const [filters, setFilters] = useState<BrowserState>(DEFAULT_BROWSER_STATE);
+  const listId = useId();
+  const entries = useMemo(() => indexProjects(state.list ?? [], language), [state.list, language]);
+  const shown = useMemo(() => selectProjects(entries, filters, language), [entries, filters, language]);
+  const topics = useMemo(() => [...new Set(entries.flatMap((e) => e.project.topics))].sort(), [entries]);
+  const total = entries.length;
+  const SearchIcon = projectIcons.search;
+
+  const openProject = async (id: string) => {
+    if (await store.switchTo(id)) onOpened();
+  };
+
+  let list: React.ReactNode;
+  if (state.listStatus === 'error') list = <Message>{t('project_list_error')}</Message>;
+  else if (state.list === null) list = <Message>{t('project_list_loading')}</Message>;
+  else if (shown.length === 0) list = <Message>{t('project_list_empty')}</Message>;
+  else
+    list = (
+      <ul id={listId} aria-label={t('project_list')} className="flex flex-col gap-2.5 p-2.5">
+        {shown.map((entry) => (
+          <ProjectRow
+            key={entry.project.id}
+            entry={entry}
+            current={entry.project.id === state.current?.id}
+            favorites={signedIn}
+            onOpen={() => void openProject(entry.project.id)}
+            onFavorite={(on) => void store.setFavorite(entry.project.id, on)}
+          />
+        ))}
+      </ul>
+    );
+
+  return (
+    <>
+      <div className="flex items-center gap-2 border-b border-input p-2.5">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            autoFocus
+            className="rounded-full ps-9"
+            aria-label={t('project_search_values')}
+            aria-controls={shown.length > 0 ? listId : undefined}
+            placeholder={t('project_search_values')}
+            value={filters.search}
+            onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
+          />
+        </div>
+        <SearchTools filters={filters} onChange={setFilters} topics={topics} />
+      </div>
+      <DialogBody className="bg-surface-faded p-0">{list}</DialogBody>
+      <DialogFooter className="justify-between">
+        <p aria-live="polite" className="text-small text-muted-foreground">
+          {t('project_list_showing')} {shown.length} {t('project_list_of')} {total} {t('project_list_results')}
+        </p>
+        <DialogClose className={roundButton}>{t('btn_close')}</DialogClose>
+      </DialogFooter>
+    </>
+  );
+}
+
+function Message({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex justify-center p-12 text-center text-title text-muted-foreground">
+      <span aria-hidden="true">[&nbsp;</span>
+      <span>{children}</span>
+      <span aria-hidden="true">&nbsp;]</span>
+    </p>
+  );
+}
+
+interface RowProps {
+  entry: ProjectEntry;
+  current: boolean;
+  favorites: boolean;
+  onOpen: () => void;
+  onFavorite: (on: boolean) => void;
+}
+
+function ProjectRow({ entry, current, favorites, onOpen, onFavorite }: RowProps) {
+  const { t } = useI18n();
+  const { project: p } = entry;
+  const I = projectIcons;
+  const roleLabel = `${t('project_list_role')}: ${t(ROLE_LABEL[p.role])}`;
+  const themes = p.topics.slice(0, 2).map((topic) => t(themeKey(topic)));
+  return (
+    <li
+      data-project-id={p.id}
+      className={cn(
+        'relative flex items-center gap-3 rounded-lg bg-background p-2.5 shadow-sm hover:bg-surface-contrast',
+        current && 'outline-2 -outline-offset-2 outline-ring',
+      )}
+    >
+      <span className="relative shrink-0" aria-hidden={p.role === 'guest' || undefined}>
+        <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-surface-contrast text-body uppercase">
+          {Array.from(entry.title)[0] ?? '?'}
+        </span>
+        {p.role !== 'guest' && (
+          <span
+            role="img"
+            aria-label={roleLabel}
+            title={roleLabel}
+            className="absolute -end-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-background shadow-xs"
+          >
+            <I.role aria-hidden="true" className="size-3.5" />
+            <span aria-hidden="true" className="absolute text-[0.5rem] leading-none uppercase">
+              {t(ROLE_LABEL[p.role]).slice(0, 1)}
+            </span>
+          </span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5">
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-current={current || undefined}
+            // Stretched over the row: the whole row opens the project.
+            className={cn('min-w-0 text-start text-body break-words after:absolute after:inset-0 after:rounded-lg', focusRing)}
+          >
+            <span data-slot="project-title" lang={entry.titleLang ?? undefined} dir="auto">
+              {entry.title}
+            </span>
+          </button>
+          {p.featuredRank !== null && <Mark icon={I.featured} label={t('project_featured')} filled />}
+          {p.archived && <Mark icon={I.archived} label={t('project_legacy')} />}
+          {favorites && (
+            <button
+              type="button"
+              aria-pressed={p.isFavorite}
+              aria-label={t(p.isFavorite ? 'project_favorite_remove' : 'project_favorite_add')}
+              title={t(p.isFavorite ? 'project_favorite_remove' : 'project_favorite_add')}
+              onClick={() => onFavorite(!p.isFavorite)}
+              className={cn('relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast', focusRing)}
+            >
+              <I.favorite aria-hidden="true" className={cn('size-4', p.isFavorite && 'fill-current')} />
+            </button>
+          )}
+        </span>
+        {entry.description && (
+          <span dir="auto" className="line-clamp-2 text-small text-muted-foreground">
+            {entry.description}
+          </span>
+        )}
+        {(p.orgName || themes.length > 0) && (
+          <span className="truncate text-small">{[p.orgName, ...themes].filter(Boolean).join(' · ')}</span>
+        )}
+      </span>
+      <span className="flex shrink-0 items-center gap-3 text-small text-muted-foreground">
+        <Stat icon={I.views} value={p.viewCount} label={t('project_list_views')} />
+        <Stat icon={I.members} value={p.memberCount} label={t('project_list_collaborators')} />
+        <I.open aria-hidden="true" className="size-4 rtl:rotate-180" />
+      </span>
+    </li>
+  );
+}
+
+function Mark({ icon: Icon, label, filled }: { icon: typeof projectIcons.featured; label: string; filled?: boolean }) {
+  return (
+    <span role="img" aria-label={label} title={label} className="inline-flex">
+      <Icon aria-hidden="true" className={cn('size-4', filled && 'fill-current')} />
+    </span>
+  );
+}
+
+function Stat({ icon: Icon, value, label }: { icon: typeof projectIcons.views; value: number; label: string }) {
+  const name = `${label}: ${value}`;
+  return (
+    <span role="img" aria-label={name} title={name} className="inline-flex items-center gap-1 tabular-nums">
+      <Icon aria-hidden="true" className="size-3.5" />
+      <span aria-hidden="true">{value}</span>
+    </span>
+  );
+}
+
+interface ToolsProps {
+  filters: BrowserState;
+  onChange: (update: (f: BrowserState) => BrowserState) => void;
+  topics: readonly string[];
+}
+
+/** Scope, role, themes and sort (legacy "Search tools"). */
+function SearchTools({ filters, onChange, topics }: ToolsProps) {
+  const { t } = useI18n();
+  const ids = { role: useId(), sort: useId() };
+  const active = filters.scope !== 'all' || filters.role !== 'any' || filters.topics.length > 0 || filters.sort !== 'default';
+  const ToolsIcon = projectIcons.tools;
+  const field = cn('h-9 w-full rounded-[5px] border border-input bg-background px-2 text-body text-foreground', focusRing);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" data-active={active || undefined} className={cn(roundButton, 'relative w-9 px-0 data-active:border-ring')}>
+          <ToolsIcon aria-hidden="true" className="size-4" />
+          <span className="sr-only">
+            {t('project_list_search_tools')}
+            {active ? `: ${t('project_list_filters_active')}` : ''}
+          </span>
+          {active && <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-ring" />}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label={t('project_list_search_tools')}
+        className="flex max-h-(--radix-popover-content-available-height) w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg p-3"
+      >
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="sr-only">{t('project_list_search_tools')}</legend>
+          {(['all', 'mine'] as const).map((scope) => (
+            <label
+              key={scope}
+              className="flex grow cursor-pointer items-center justify-center rounded-lg p-[5px] text-body hover:bg-surface-contrast has-checked:bg-surface-contrast has-focus-visible:outline-2 has-focus-visible:outline-ring"
+            >
+              <input
+                type="radio"
+                name="project-scope"
+                className="sr-only"
+                checked={filters.scope === scope}
+                onChange={() => onChange((f) => ({ ...f, scope }))}
+              />
+              {t(scope === 'all' ? 'project_list_all_accessible' : 'project_list_my_projects')}
+            </label>
+          ))}
+        </fieldset>
+        <label htmlFor={ids.role} className="flex flex-col gap-1 text-small text-muted-foreground">
+          {t('project_list_role')}
+          <select
+            id={ids.role}
+            className={field}
+            value={filters.role}
+            onChange={(e) => {
+              const role = PROJECT_ROLES.find((r) => r === e.target.value) ?? 'any';
+              onChange((f) => ({ ...f, role }));
+            }}
+          >
+            <option value="any">{t('project_list_all_roles')}</option>
+            {[...PROJECT_ROLES].reverse().map((role) => (
+              <option key={role} value={role}>
+                {t(ROLE_LABEL[role])}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label htmlFor={ids.sort} className="flex flex-col gap-1 text-small text-muted-foreground">
+          {t('sort_label')}
+          <select
+            id={ids.sort}
+            className={field}
+            value={filters.sort}
+            onChange={(e) => {
+              const sort = PROJECT_SORTS.find((s) => s === e.target.value) ?? 'default';
+              onChange((f) => ({ ...f, sort }));
+            }}
+          >
+            {PROJECT_SORTS.map((sort) => (
+              <option key={sort} value={sort}>
+                {t(SORT_LABEL[sort])}
+              </option>
+            ))}
+          </select>
+        </label>
+        {topics.length > 0 && (
+          <fieldset className="flex flex-col">
+            <legend className="mb-1 w-full border-b border-border pb-0.5 text-small text-muted-foreground">{t('project_list_all_themes')}</legend>
+            <div className="grid grid-cols-1 gap-x-4 min-[22rem]:grid-cols-2">
+              {topics.map((topic) => (
+                <TopicOption
+                  key={topic}
+                  label={t(themeKey(topic))}
+                  checked={filters.topics.includes(topic)}
+                  onToggle={(on) => onChange((f) => ({ ...f, topics: on ? [...f.topics, topic] : f.topics.filter((x) => x !== topic) }))}
+                />
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => onChange((f) => ({ ...DEFAULT_BROWSER_STATE, search: f.search }))}
+            className={cn('rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast', focusRing)}
+          >
+            {t('project_list_clear')}
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function TopicOption({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: (on: boolean) => void }) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-1 text-body hover:bg-surface-contrast">
+      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onToggle(v === true)} />
+      <span className="min-w-0 flex-1 break-words">{label}</span>
+    </label>
+  );
+}
