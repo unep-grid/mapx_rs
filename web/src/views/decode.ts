@@ -3,7 +3,7 @@
 // importer guarantees a `data` key's shape only when the key exists and does
 // not check `title`, `geometry` or `source`, so nothing here trusts the input:
 // unusable values become a safe default, never an exception.
-import { type I18nText, VIEW_TYPES, type ViewExtent, type ViewItem, type ViewType } from './types';
+import { type I18nText, type MetadataCheck, VIEW_TYPES, type ViewExtent, type ViewItem, type ViewType } from './types';
 import { decodeRaster } from '../map/raster';
 import { decodeVector } from '../map/vector-style';
 
@@ -46,6 +46,22 @@ function decodeBigint(value: unknown): string {
   return '';
 }
 
+/** Dictionary keys of the metadata check: anything else is dropped. */
+const CHECK_KEY = /^validate_meta_[a-z0-9_]{1,60}$/;
+
+/** `metadataCheck`: null when absent or not an object with a boolean `valid`. */
+export function decodeMetadataCheck(value: unknown): MetadataCheck | null {
+  if (!isObject(value) || typeof value.valid !== 'boolean') return null;
+  const issues = Array.isArray(value.issues)
+    ? value.issues.flatMap((i) => {
+        if (!isObject(i) || typeof i.test !== 'string' || !CHECK_KEY.test(i.test)) return [];
+        const reasons = decodeStrings(i.reasons).filter((r) => CHECK_KEY.test(r));
+        return reasons.length > 0 ? [{ test: i.test, reasons }] : [];
+      })
+    : [];
+  return { valid: value.valid, issues };
+}
+
 /** One row, or null when it has no usable id or type (it cannot be shown). */
 export function decodeView(raw: unknown): ViewItem | null {
   if (!isObject(raw)) return null;
@@ -61,6 +77,9 @@ export function decodeView(raw: unknown): ViewItem | null {
     collections: decodeStrings(data.collections),
     extent: decodeExtent(data.geometry),
     isPublic: Array.isArray(raw.readers) && raw.readers.includes('public'),
+    projectId: typeof raw.projectId === 'string' && raw.projectId ? raw.projectId : null,
+    editable: raw.editable === true,
+    metadataCheck: decodeMetadataCheck(raw.metadataCheck),
     vector: type === 'vt' ? decodeVector(data) : null,
     raster: type === 'rt' ? decodeRaster(data) : null,
   };

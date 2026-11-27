@@ -13,6 +13,13 @@
 //!   `publishers`, or an admin and it holds `admins`.
 //!
 //! Root reads as an admin of every project.
+//!
+//! Each view also says whether the caller edits it (`editable`, legacy
+//! `_edit`): it is granted edit on it by id, or is a publisher of the
+//! project and its editor, or `editor_groups` holds `publishers`, or holds
+//! `admins` and the caller is an admin. A public vector, raster or custom
+//! code view carries the check of its source metadata (`metadataCheck`,
+//! module `metadata_check`); others carry `null`.
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -23,6 +30,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::authz::{self, Role};
+use crate::metadata_check::{self, Check};
 use crate::projects::{ProjectsState, internal, personal, unavailable};
 
 /// One row of `views_current` as JSON (docs/schema.md, "View shape"):
@@ -41,6 +49,8 @@ pub(crate) struct ViewRow {
     pub readers: Vec<String>,
     pub editor_groups: Vec<String>,
     pub data: Value,
+    pub editable: bool,
+    pub metadata_check: Option<Check>,
 }
 
 /// The views of `project` that a caller with `role` (and id `user`) reads.
@@ -56,7 +66,17 @@ pub(crate) async fn readable(
                   v.project_id, v.editor_id,
                   to_json(v.modified_at) #>> '{}' as modified_at,
                   v.readers::text[] as "readers!", v.editor_groups::text[] as "editor_groups!",
-                  v.data #- '{attribute,table}' as "data!"
+                  v.data #- '{attribute,table}' as "data!",
+                  coalesce(($2::bigint is not null and exists (select 1 from view_version_editors e
+                                                     where e.version_id = v.id and e.user_id = $2))
+                   or ($4 and (v.editor_id = $2 or 'publishers' = any (v.editor_groups)
+                               or ($5 and 'admins' = any (v.editor_groups)))), false) as "editable!",
+                  'public' = any (v.readers) and v.type in ('vt', 'rt', 'cc') as "checked!",
+                  -- the metadata of its source: the layer of a vector view, else metadataId
+                  (select s.data -> 'meta' from sources_current s
+                    where 'public' = any (v.readers)
+                      and s.source_id = case when v.type = 'vt' then v.data #>> '{source,layerInfo,name}'
+                                             else v.data #>> '{source,metadataId}' end) as meta
            from views_current v
            where (v.project_id = $1
                   -- an array holding the id (as legacy; not an object key)
@@ -95,6 +115,11 @@ pub(crate) async fn readable(
             modified_at: r.modified_at,
             readers: r.readers,
             editor_groups: r.editor_groups,
+            metadata_check: r.checked.then(|| {
+                let attribute = r.data["attribute"]["name"].as_str();
+                metadata_check::check(r.meta.as_ref().unwrap_or(&Value::Null), attribute)
+            }),
+            editable: r.editable,
             data: r.data,
         })
         .collect())

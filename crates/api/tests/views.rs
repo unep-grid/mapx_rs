@@ -324,14 +324,22 @@ async fn a_view_reads_as_the_documented_row(db: PgPool) {
     .await;
     let app = app(db);
     let (_, body) = get(&app, "/projects/P/views", Some(&w.outsider)).await;
-    let full = body["views"]
+    let mut full = body["views"]
         .as_array()
         .expect("views")
         .iter()
         .find(|x| x["id"] == "V_FULL")
-        .expect("V_FULL");
+        .expect("V_FULL")
+        .clone();
+    // Computed for the caller: tested below.
+    let row = full.as_object_mut().expect("row");
+    assert_eq!(row.remove("editable"), Some(json!(false)));
+    assert!(
+        row.remove("metadataCheck")
+            .is_some_and(|c| c["valid"] == json!(false))
+    );
     assert_eq!(
-        full,
+        &full,
         &json!({
             "id": "V_FULL",
             "versionId": v.to_string(),
@@ -390,4 +398,134 @@ async fn views_of_a_hidden_project_answer_404_and_are_never_cached(db: PgPool) {
             .expect("response");
         assert_eq!(res.headers()[header::CACHE_CONTROL], "no-store", "{path}");
     }
+}
+
+fn field(body: &Value, view: &str, key: &str) -> Value {
+    body["views"]
+        .as_array()
+        .expect("views")
+        .iter()
+        .find(|x| x["id"] == view)
+        .unwrap_or_else(|| panic!("{view}"))[key]
+        .clone()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_view_says_whether_the_caller_edits_it(db: PgPool) {
+    let w = world(&db).await;
+    // An admins-only editor group, and an edit grant by id to `granted`.
+    version(
+        &db,
+        Version {
+            view: "V_ADMIN_EDIT",
+            readers: &["public"],
+            editor_groups: &["admins"],
+            ..Version::default()
+        },
+    )
+    .await;
+    let granted = sqlx::query_scalar!("select id from users where email = 'granted@mapx.test'")
+        .fetch_one(&db)
+        .await
+        .expect("granted");
+    let v = version(
+        &db,
+        Version {
+            view: "V_EDIT_GRANT",
+            readers: &["public"],
+            ..Version::default()
+        },
+    )
+    .await;
+    sqlx::query!(
+        "insert into view_version_editors (version_id, user_id) values ($1, $2)",
+        v,
+        granted
+    )
+    .execute(&db)
+    .await
+    .expect("edit grant");
+    let app = app(db);
+    // (caller, views it edits among V_PUBLIC, V_EDIT, V_DRAFT, V_ADMIN_EDIT, V_EDIT_GRANT)
+    let cases: [(&str, Option<&str>, &[&str]); 6] = [
+        ("anonymous", None, &[]),
+        ("member", Some(&w.member), &[]),
+        ("granted", Some(&w.granted), &["V_EDIT_GRANT"]),
+        ("publisher", Some(&w.publisher), &["V_EDIT", "V_DRAFT"]),
+        ("admin", Some(&w.admin), &["V_EDIT", "V_ADMIN_EDIT"]),
+        ("root", Some(&w.root), &["V_EDIT", "V_ADMIN_EDIT"]),
+    ];
+    for (who, cookie, edits) in cases {
+        let (_, body) = get(&app, "/projects/P/views", cookie).await;
+        for view in [
+            "V_PUBLIC",
+            "V_EDIT",
+            "V_DRAFT",
+            "V_ADMIN_EDIT",
+            "V_EDIT_GRANT",
+        ] {
+            if body["views"]
+                .as_array()
+                .expect("views")
+                .iter()
+                .any(|x| x["id"] == view)
+            {
+                assert_eq!(
+                    field(&body, view, "editable"),
+                    json!(edits.contains(&view)),
+                    "{who} {view}"
+                );
+            }
+        }
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_public_view_carries_the_check_of_its_source_metadata(db: PgPool) {
+    let w = world(&db).await;
+    sqlx::query!("insert into sources (id, type) values ('mx_wdpa', 'vector')")
+        .execute(&db)
+        .await
+        .expect("source");
+    sqlx::query!(
+        r#"insert into source_versions (source_id, type, data) values ('mx_wdpa', 'vector', '{"meta": {
+             "text": {"title": {"en": "WDPA"}, "abstract": {"en": "Protected areas"},
+                      "keywords": {"keys": ["nature"], "keys_m49": ["m49_world"]},
+                      "attributes": {"iucn": {"en": "IUCN category"}}},
+             "contact": {"contacts": [{"email": "data@unep.org"}]},
+             "temporal": {"issuance": {"periodicity": "annually", "released_at": "2020-01-31", "modified_at": "2021-01-31"}},
+             "origin": {"source": {"urls": [{"url": "https://www.protectedplanet.net"}]}},
+             "license": {"licenses": [{"name": "CC-BY", "text": "Attribution"}]}}}')"#
+    )
+    .execute(&db)
+    .await
+    .expect("metadata");
+    for (view, attribute) in [("V_META_OK", "iucn"), ("V_META_ATTR", "status")] {
+        version(
+            &db,
+            Version {
+                view,
+                readers: &["public"],
+                data: json!({ "source": { "layerInfo": { "name": "mx_wdpa" } }, "attribute": { "name": attribute } }),
+                ..Version::default()
+            },
+        )
+        .await;
+    }
+    let app = app(db);
+    let (_, body) = get(&app, "/projects/P/views", Some(&w.admin)).await;
+    assert_eq!(
+        field(&body, "V_META_OK", "metadataCheck"),
+        json!({ "valid": true, "issues": [] })
+    );
+    assert_eq!(
+        field(&body, "V_META_ATTR", "metadataCheck"),
+        json!({ "valid": false, "issues": [{ "test": "validate_meta_attribute", "reasons": ["validate_meta_invalid_attribute"] }] })
+    );
+    // No source: every test fails.
+    let none = field(&body, "V_PUBLIC", "metadataCheck");
+    assert_eq!(none["valid"], json!(false));
+    assert_eq!(none["issues"].as_array().map(Vec::len), Some(8));
+    // Not public: not checked.
+    assert_eq!(field(&body, "V_MEMBERS", "metadataCheck"), Value::Null);
 }

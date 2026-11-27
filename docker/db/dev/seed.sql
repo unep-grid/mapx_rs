@@ -158,7 +158,16 @@ insert into sources (id, type) values ('mx_dev_places', 'vector') on conflict (i
 delete from source_versions where source_id = 'mx_dev_places';
 insert into source_versions (source_id, type, project_id, readers, data)
 values ('mx_dev_places', 'vector', 'MX-DEV-PUBLIC', '{public}',
-    '{"meta": {"text": {"title": {"en": "Dev places"}}}}');
+    -- Complete for the metadata check (docs/views.md, "Badges"); the raster
+    -- view below has no source metadata: its badge says so.
+    '{"meta": {
+        "text": {"title": {"en": "Dev places"}, "abstract": {"en": "Three places of Switzerland."},
+                 "keywords": {"keys": ["places"], "keys_m49": ["m49_che"]},
+                 "attributes": {"kind": {"en": "Kind of place"}}},
+        "contact": {"contacts": [{"email": "data@mapx.test"}]},
+        "temporal": {"issuance": {"periodicity": "irregular", "released_at": "2024-01-01", "modified_at": "2024-06-01"}},
+        "origin": {"source": {"urls": [{"url": "https://mapx.test/places"}]}},
+        "license": {"licenses": [{"name": "CC-BY 4.0", "text": "Attribution"}]}}}');
 update view_versions set data = data || '{
     "source": {"layerInfo": {"name": "mx_dev_places"}},
     "attribute": {"name": "kind", "type": "string", "names": ["kind", "name"]},

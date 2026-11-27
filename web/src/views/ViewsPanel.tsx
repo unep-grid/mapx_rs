@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
 import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, resolveText, type Row, searchViews, type ViewRow } from './model';
 import { vectorLegend } from '../map/vector-style';
+import { viewBadges } from './badges';
 import { useViewTools } from './useViewTools';
 import { ViewMenu, ViewToolIcons } from './ViewTools';
 import { useViews } from './store';
@@ -40,14 +41,6 @@ function legendHeight(n: number): number {
 const LEGEND_IMAGE = 120;
 const LEGEND_IMAGE_ROW = LEGEND_HEAD + 24 + LEGEND_IMAGE;
 
-const NO_BADGE_LABELS: Record<ViewBadge, string> = {
-  public: '',
-  shared: '',
-  metadata: '',
-  issue: '',
-  restricted: '',
-  stats: '',
-};
 
 
 const rowClass = cn(
@@ -67,7 +60,16 @@ const toggled = (set: Collapsed, group: string, expanded: boolean): Collapsed =>
 
 export function ViewsPanel() {
   const { t, language } = useI18n();
-  const { views, active, error } = useViews();
+  const badgeLabels: Record<ViewBadge, string> = {
+    public: t('view_badge_public_valid'),
+    issue: t('view_badge_public_not_valid'),
+    shared: t('view_badge_shared'),
+    editable: t('view_badge_editable'),
+    restricted: t('view_badge_locked'),
+    metadata: t('btn_opt_meta'),
+    stats: t('btn_opt_stats'),
+  };
+  const { views, active, error, project } = useViews();
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
   const [query, setQuery] = useState('');
@@ -304,6 +306,10 @@ export function ViewsPanel() {
     const rasterLegend = raster?.legend && !brokenLegends.has(raster.legend) ? raster : null;
     const legendTitle = rasterLegend ? resolveText(rasterLegend.legendTitle, language).text : '';
     const legendId = `${baseId}-legend-${item.index}`;
+    const titleId = `${baseId}-title-${item.index}`;
+    const badgesId = `${baseId}-badges-${item.index}`;
+    const view = row.entry.view;
+    const issues = view.metadataCheck && !view.metadataCheck.valid;
     const state = checked ? 'checked' : 'unchecked';
     const title = (
       <span lang={row.entry.titleLang ?? undefined} dir="auto">
@@ -317,7 +323,9 @@ export function ViewsPanel() {
           <div
             {...rowProps(row, item)}
             aria-checked={checked}
-            aria-describedby={legend || rasterLegend?.legend ? `${legendId} ${hintId}` : hintId}
+            // Named by its title; described by its badges, its legend and the tools hint.
+            aria-labelledby={titleId}
+            aria-describedby={[badgesId, legend || rasterLegend?.legend ? legendId : null, hintId].filter(Boolean).join(' ')}
             data-view-id={row.entry.view.id}
             data-group={row.group}
             data-slot="views-item"
@@ -331,7 +339,11 @@ export function ViewsPanel() {
               title={row.entry.title}
               titleLang={row.entry.titleLang ?? undefined}
               titleClassName="line-clamp-2"
-              badgeLabels={NO_BADGE_LABELS}
+              titleId={titleId}
+              badges={viewBadges(view, project)}
+              badgeLabels={badgeLabels}
+              badgesId={badgesId}
+              onBadge={issues ? { issue: () => tools.showIssues(view) } : undefined}
               className={cn('h-full', legend || rasterLegend?.legend ? 'justify-start' : 'justify-center')}
               actions={checked ? <ViewToolIcons view={row.entry.view} tools={tools} /> : undefined}
             >

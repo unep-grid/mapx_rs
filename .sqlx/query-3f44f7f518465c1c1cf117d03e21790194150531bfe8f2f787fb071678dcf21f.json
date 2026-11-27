@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into source_versions (source_id, type, data) values ('mx_wdpa', 'vector', '{\"meta\": {\n             \"text\": {\"title\": {\"en\": \"WDPA\"}, \"abstract\": {\"en\": \"Protected areas\"},\n                      \"keywords\": {\"keys\": [\"nature\"], \"keys_m49\": [\"m49_world\"]},\n                      \"attributes\": {\"iucn\": {\"en\": \"IUCN category\"}}},\n             \"contact\": {\"contacts\": [{\"email\": \"data@unep.org\"}]},\n             \"temporal\": {\"issuance\": {\"periodicity\": \"annually\", \"released_at\": \"2020-01-31\", \"modified_at\": \"2021-01-31\"}},\n             \"origin\": {\"source\": {\"urls\": [{\"url\": \"https://www.protectedplanet.net\"}]}},\n             \"license\": {\"licenses\": [{\"name\": \"CC-BY\", \"text\": \"Attribution\"}]}}}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "3f44f7f518465c1c1cf117d03e21790194150531bfe8f2f787fb071678dcf21f"
+}

@@ -18,7 +18,7 @@ const row = (data: unknown, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const empty = { title: {}, collections: [], extent: null, isPublic: false, vector: null, raster: null };
+const empty = { title: {}, collections: [], extent: null, isPublic: false, vector: null, raster: null, projectId: null, editable: false, metadataCheck: null };
 
 describe('decodeView: importer outputs', () => {
   it('view_data(null) gives {}: no title, no collection, no extent', () => {
@@ -121,5 +121,27 @@ describe('decodeView: unchecked keys', () => {
     const items = decodeViews(HAND_WRITTEN);
     expect(items).toHaveLength(HAND_WRITTEN.length);
     expect(items.every((v) => v.extent !== null && Object.keys(v.title).length > 0)).toBe(true);
+  });
+});
+
+describe('decodeView: access and metadata check', () => {
+  it('keeps the project, whether the caller edits, and the check with dictionary keys only', () => {
+    const check = {
+      valid: false,
+      issues: [
+        { test: 'validate_meta_title', reasons: ['validate_meta_invalid_title', '<img>'] },
+        { test: 'not a key', reasons: ['validate_meta_no_source'] },
+        { test: 'validate_meta_source', reasons: ['x'] },
+      ],
+    };
+    expect(decodeView(row({}, { projectId: 'P', editable: true, metadataCheck: check }))).toMatchObject({
+      projectId: 'P',
+      editable: true,
+      metadataCheck: { valid: false, issues: [{ test: 'validate_meta_title', reasons: ['validate_meta_invalid_title'] }] },
+    });
+  });
+
+  it('reads anything else as not editable and not checked', () => {
+    expect(decodeView(row({}, { editable: 'yes', metadataCheck: { valid: 'no' } }))).toMatchObject({ editable: false, metadataCheck: null });
   });
 });

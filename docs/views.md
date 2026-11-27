@@ -44,6 +44,25 @@ Root reads as an admin of every project (docs/auth.md, "Roles"). Only the
 latest version of a view counts. Legacy user-made categories (project view
 states) and the `includeAllPublic` option are not served yet.
 
+Each row adds two fields computed for the caller:
+
+- `editable` (legacy `_edit`): the caller is granted edit on the view by
+  id, or is a publisher of the project (or admin, or root) and its editor,
+  or `editor_groups` holds `publishers`, or holds `admins` and the caller is
+  an admin;
+- `metadataCheck`: for a public vector, raster or custom code view, the
+  check of its source metadata (the source of `layerInfo` for a vector view,
+  `source.metadataId` otherwise), `{valid, issues: [{test, reasons}]}`, the
+  tests and limits of legacy `metadata/validation.js` and
+  `settings/validation.json` (`crates/api/src/metadata_check.rs`): English
+  title (1 to 300 characters), abstract and description of the styled
+  attribute (1 to 5000), keywords and M49 keywords (at least one; one over
+  30 characters is said but keeps the metadata valid, as legacy), contacts
+  with valid emails, issuance (periodicity of 3 characters or more, release
+  and modification dates), source URLs, licences with name and text.
+  Lengths are counted in characters after trimming. A missing source fails
+  every test; other views carry `null`.
+
 ### Following the project and the caller
 
 `ViewsProvider` loads the views of the current project (docs/projects.md):
@@ -187,6 +206,19 @@ geometry brought to WGS 84 before the box is taken, so projected sources
 keep their extremes; with a mask, only the parts inside the mask, so the
 extent tells nothing of what the mask hides. That scan shares the limits
 of tile builds: four at a time, 15 s at most.
+
+## Badges
+
+A view row shows its badges in legacy order (`web/src/views/badges.ts`,
+board 03 "View badges"): public (`readers` holds `public`); metadata issue
+(public, and `metadataCheck.valid` is false); shared (its project is not
+the open one) or else a lock, open when `editable`, closed otherwise; and
+metadata and statistics. The row is named by its title and described by
+its badges (their labels, legacy `view_badge_*`), then its legend and the
+tools hint. A click on the issue badge, or "Metadata validation" in the
+tools menu, lists the failed tests and their reasons in a dialog; closing
+it returns focus to the row. The metadata and statistics badges open their
+panels when those are built (M4 "Metadata and source summary").
 
 ## Types and the schema
 

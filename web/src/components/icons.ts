@@ -42,6 +42,7 @@ import {
   Lightbulb,
   ListTree,
   Lock,
+  LockOpen,
   type LucideIcon,
   Map as MapIcon,
   MapPin,
@@ -108,6 +109,7 @@ export const badgeIcons = {
   shared: Share2,
   metadata: Info,
   issue: TriangleAlert,
+  editable: LockOpen,
   restricted: Lock,
   stats: ChartColumn,
 } satisfies Record<string, LucideIcon>;
@@ -168,6 +170,7 @@ export const panelIcons = {
 export const viewActionIcons = {
   zoomAll: Scan,
   meta: Info,
+  metaIssues: TriangleAlert,
   legendFull: Expand,
   zoomFeatures: Binoculars,
   reset: RotateCcw,

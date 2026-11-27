@@ -10,8 +10,8 @@ import { FeatureInfo } from './FeatureInfo';
 import { attributes } from './inspect';
 
 const VIEWS: ViewItem[] = [
-  { id: 'A', versionId: '1', type: 'vt', title: { en: 'Mangroves', fr: 'Mangroves FR' }, collections: [], extent: null, isPublic: true, vector: null, raster: null },
-  { id: 'B', versionId: '1', type: 'rt', title: { en: 'Rivers' }, collections: [], extent: null, isPublic: true, vector: null, raster: null },
+  { id: 'A', versionId: '1', type: 'vt', title: { en: 'Mangroves', fr: 'Mangroves FR' }, collections: [], extent: null, isPublic: true, vector: null, raster: null, projectId: null, editable: false, metadataCheck: null },
+  { id: 'B', versionId: '1', type: 'rt', title: { en: 'Rivers' }, collections: [], extent: null, isPublic: true, vector: null, raster: null, projectId: null, editable: false, metadataCheck: null },
 ];
 
 function fakeMap() {
@@ -36,7 +36,7 @@ function setup() {
   const active = createActiveViews();
   const wrap = (children: ReactNode) => (
     <MapContext value={f.map as unknown as MaplibreMap}>
-      <ViewsContext value={{ views: VIEWS, error: false, active }}>{children}</ViewsContext>
+      <ViewsContext value={{ views: VIEWS, error: false, project: null, active }}>{children}</ViewsContext>
     </MapContext>
   );
   const view = render(wrap(<FeatureInfo />));

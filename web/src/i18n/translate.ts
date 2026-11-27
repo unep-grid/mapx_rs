@@ -20,3 +20,8 @@ export function translate(key: MessageKey, messages: Messages, params?: Params):
     Object.hasOwn(params, name) ? String(params[name]) : whole,
   );
 }
+
+/** Whether a key from outside (an API value) is a known message key. */
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.hasOwn(en, key);
+}

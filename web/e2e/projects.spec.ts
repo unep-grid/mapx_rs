@@ -45,6 +45,10 @@ test('lists the views of the current project that the caller reads', async ({ pa
   // A guest reads the public view only, not the members and publishers ones.
   await expect(tree.getByRole('treeitem', { name: /Dev public view/ })).toBeVisible();
   await expect(tree.getByRole('treeitem', { name: /Dev (members|publishers) view/ })).toHaveCount(0);
+  // Its badges: public with complete metadata, not editable by a guest.
+  const pub = tree.getByRole('treeitem', { name: /Dev public view/ });
+  await expect(pub).toHaveAccessibleDescription(/publicly available.*do not have editor rights/);
+  await expect(pub).not.toHaveAccessibleDescription(/incomplete metadata/);
 
   const toggle = tree.getByRole('treeitem', { name: /Dev public view/ });
   await toggle.click();
@@ -126,6 +130,21 @@ test('a vector view draws its tiles with its style, and shows its legend', async
   await expect
     .poll(() => page.evaluate(() => window.__mapx_map?.getLayer('mx-view:MX-DEV-V-PUBLIC:r0:circle') !== undefined))
     .toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('a public view without source metadata: its badge opens the failed checks', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto(`/?project=${OPEN.id}`);
+  const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev raster view/ });
+  await expect(item).toHaveAccessibleDescription(/incomplete metadata/);
+  await item.locator('[data-badge="issue"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Metadata validation' });
+  await expect(dialog.getByText('Missing license')).toBeVisible();
+  expect((await axeBuilder(page).include('[role="dialog"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(item).toBeFocused();
+  await expect(item).toHaveAttribute('aria-checked', 'false');
   expect(errors).toEqual([]);
 });
 

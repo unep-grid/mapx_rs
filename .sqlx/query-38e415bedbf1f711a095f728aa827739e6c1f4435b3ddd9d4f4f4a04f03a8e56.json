@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into sources (id, type) values ('mx_wdpa', 'vector')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "38e415bedbf1f711a095f728aa827739e6c1f4435b3ddd9d4f4f4a04f03a8e56"
+}

@@ -171,6 +171,25 @@ describe('ViewsPanel', () => {
     expect(first).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('describes a view by its badges; the metadata issues open from the badge and the menu, without toggling', async () => {
+    const check = { valid: false, issues: [{ test: 'validate_meta_title', reasons: ['validate_meta_invalid_title'] }] };
+    await renderPanel([
+      { id: 'V1', type: 'vt', versionId: '1', readers: ['public'], editable: true, metadataCheck: check, data: { title: { en: 'Lakes' } } },
+    ]);
+    const row = screen.getByRole('treeitem', { name: 'Lakes' });
+    expect(row).toHaveAccessibleDescription(/publicly available.*incomplete metadata.*editor rights.*Display metadata/);
+    fireEvent.click(row.querySelector('[data-badge="issue"]') as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'Metadata validation' });
+    expect(within(dialog).getByRole('heading', { name: 'Title' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Invalid title')).toBeInTheDocument();
+    expect(row).toHaveAttribute('aria-checked', 'false');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.contextMenu(row);
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Metadata validation' }));
+    expect(await screen.findByRole('dialog', { name: 'Metadata validation' })).toBeInTheDocument();
+  });
+
   it('toggles a view by click and by keyboard, and adds its placeholder layer to the map', async () => {
     const map = fakeMap();
     await renderPanel(HAND_WRITTEN, map);

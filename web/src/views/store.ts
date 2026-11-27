@@ -46,6 +46,8 @@ export interface ViewsState {
   /** The last load failed (the list is then empty). */
   error: boolean;
   active: ActiveViews;
+  /** The project the list belongs to; null for a fixed list. */
+  project: string | null;
 }
 
 export const ViewsContext = createContext<ViewsState | null>(null);

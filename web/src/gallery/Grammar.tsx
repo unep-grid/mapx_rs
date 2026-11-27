@@ -17,6 +17,7 @@ const BADGE_LABELS: Record<ViewBadge, string> = {
   shared: 'Shared',
   metadata: 'Metadata',
   issue: 'Metadata issue',
+  editable: 'Editable',
   restricted: 'Restricted',
   stats: 'Stats',
 };

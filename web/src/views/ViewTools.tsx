@@ -32,6 +32,12 @@ export function ViewMenu({ view, title, tools, children }: { view: ViewItem; tit
             {t('app_view_legend_full')}
           </ContextMenuItem>
         )}
+        {view.metadataCheck && !view.metadataCheck.valid && (
+          <ContextMenuItem onSelect={() => tools.showIssues(view)}>
+            <I.metaIssues aria-hidden="true" />
+            {t('validate_meta_modal_title')}
+          </ContextMenuItem>
+        )}
         <ContextMenuItem disabled title={later}>
           <I.meta aria-hidden="true" />
           {t('btn_opt_meta')}

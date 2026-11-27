@@ -32,6 +32,7 @@ const BADGE_COLOR: Record<ViewBadge, string> = {
   shared: 'text-view-rt',
   metadata: 'text-link',
   issue: 'text-destructive',
+  editable: 'text-success',
   restricted: 'text-view-cc',
   stats: 'text-view-sm',
 };
@@ -56,19 +57,37 @@ export interface ViewBadgesProps {
   badges: readonly ViewBadge[];
   /** Translated label per badge, read by screen readers. */
   labels: Readonly<Record<ViewBadge, string>>;
+  /** Id of the row, for a list describing its item with it. */
+  id?: string;
+  /** Pointer actions of some badges (the list gives keyboard users the same in a menu). */
+  onBadge?: Partial<Record<ViewBadge, () => void>>;
 }
 
-export function ViewBadges({ badges, labels }: ViewBadgesProps) {
+export function ViewBadges({ badges, labels, id, onBadge }: ViewBadgesProps) {
   if (badges.length === 0) return null;
   return (
     <span
+      id={id}
       data-slot="view-badges"
       className="flex shrink-0 items-center gap-1 opacity-40 saturate-50 transition-[opacity,filter] group-hover/view:opacity-100 group-hover/view:saturate-100"
     >
       {badges.map((b) => {
         const Icon: LucideIcon = badgeIcons[b];
         return (
-          <span key={b} title={labels[b]} className={cn('inline-flex', BADGE_COLOR[b])}>
+          <span
+            key={b}
+            title={labels[b]}
+            data-badge={b}
+            className={cn('inline-flex', BADGE_COLOR[b], onBadge?.[b] && 'cursor-pointer')}
+            onClick={
+              onBadge?.[b]
+                ? (e) => {
+                    e.stopPropagation();
+                    onBadge[b]?.();
+                  }
+                : undefined
+            }
+          >
             <Icon aria-hidden="true" className="size-3.5" />
             <span className="sr-only">{labels[b]}</span>
           </span>
@@ -84,6 +103,12 @@ export interface ViewItemProps extends Omit<React.ComponentProps<'div'>, 'title'
   on: boolean;
   badges?: readonly ViewBadge[];
   badgeLabels: Readonly<Record<ViewBadge, string>>;
+  /** Id of the badge row (a list describes its item with it). */
+  badgesId?: string;
+  /** Pointer actions of some badges. */
+  onBadge?: Partial<Record<ViewBadge, () => void>>;
+  /** Id of the title (a list names its item with it). */
+  titleId?: string;
   /** Language of the title, when it differs from the interface. */
   titleLang?: string;
   /** Open content (legend, description, action bar); the item is closed without it. */
@@ -94,7 +119,7 @@ export interface ViewItemProps extends Omit<React.ComponentProps<'div'>, 'title'
   actions?: React.ReactNode;
 }
 
-export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang, titleClassName, actions, children, className, ...props }: ViewItemProps) {
+export function ViewItem({ title, kind, on, badges = [], badgeLabels, badgesId, onBadge, titleId, titleLang, titleClassName, actions, children, className, ...props }: ViewItemProps) {
   return (
     <div
       data-slot="view-item"
@@ -104,10 +129,10 @@ export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang,
     >
       <div className="flex min-h-[50px] items-center gap-3 px-2.5">
         <RingToggle kind={kind} on={on} />
-        <span data-slot="view-title" lang={titleLang} dir="auto" className={cn('min-w-0 flex-1 text-body break-words', titleClassName)}>
+        <span id={titleId} data-slot="view-title" lang={titleLang} dir="auto" className={cn('min-w-0 flex-1 text-body break-words', titleClassName)}>
           {title}
         </span>
-        <ViewBadges badges={badges} labels={badgeLabels} />
+        <ViewBadges badges={badges} labels={badgeLabels} id={badgesId} onBadge={onBadge} />
         {actions}
       </div>
       {children && <div className="flex flex-col gap-5 px-2.5 pt-2.5">{children}</div>}

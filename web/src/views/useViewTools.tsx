@@ -1,28 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Actions of the view tools (ViewTools.tsx) and the full-size legend dialog.
-import { useState } from 'react';
+// Actions of the view tools (ViewTools.tsx) and the dialog they open: the
+// full-size legend of a raster, the issues of the metadata check.
+import { useRef, useState } from 'react';
 import type * as React from 'react';
 
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
+import { isMessageKey } from '@/i18n/translate';
 import { toast } from '@/lib/toast';
 import { useMap } from '@/map/context';
 import { useOptionalProjects } from '@/projects/store';
 
 import { viewExtent, zoomToExtent } from './tools';
-import type { ViewItem } from './types';
+import type { MetadataIssue, ViewItem } from './types';
 
 export interface ToolsState {
   zoom: (view: ViewItem) => Promise<void>;
   showLegend: (view: ViewItem) => void;
+  showIssues: (view: ViewItem) => void;
 }
 
-/** The tool actions and the full-size legend dialog they open. */
+type Shown = { kind: 'legend'; view: string; src: string } | { kind: 'issues'; view: string; issues: readonly MetadataIssue[] };
+
+/** The tool actions and the dialog they open. */
 export function useViewTools(): [ToolsState, React.ReactNode] {
   const { t } = useI18n();
   const map = useMap();
   const { current } = useOptionalProjects();
-  const [legend, setLegend] = useState<{ src: string; title: string; view: string } | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  // The view of the last dialog: `shown` is already null when focus returns.
+  const lastView = useRef<string | null>(null);
+  const show = (next: Shown) => {
+    lastView.current = next.view;
+    setShown(next);
+  };
   const tools: ToolsState = {
     async zoom(view) {
       const extent = await viewExtent(view, current?.id ?? null);
@@ -33,17 +44,20 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
       if (map) zoomToExtent(map, extent);
     },
     showLegend(view) {
-      if (view.raster?.legend) setLegend({ src: view.raster.legend, title: t('fold_view_legend'), view: view.id });
+      if (view.raster?.legend) show({ kind: 'legend', view: view.id, src: view.raster.legend });
+    },
+    showIssues(view) {
+      if (view.metadataCheck) show({ kind: 'issues', view: view.id, issues: view.metadataCheck.issues });
     },
   };
   const dialog = (
-    <Dialog open={legend !== null} onOpenChange={(open) => !open && setLegend(null)}>
+    <Dialog open={shown !== null} onOpenChange={(open) => !open && setShown(null)}>
       <DialogContent
         className="sm:max-w-3xl"
         aria-describedby={undefined}
         // Back to the row of the view: the dialog has no trigger of its own.
         onCloseAutoFocus={(e) => {
-          const row = legend && document.querySelector<HTMLElement>(`[role="treeitem"][data-view-id="${CSS.escape(legend.view)}"]`);
+          const row = lastView.current && document.querySelector<HTMLElement>(`[role="treeitem"][data-view-id="${CSS.escape(lastView.current)}"]`);
           if (row) {
             e.preventDefault();
             row.focus();
@@ -51,9 +65,31 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
         }}
       >
         <DialogHeader className="text-start">
-          <DialogTitle className="text-title">{legend?.title}</DialogTitle>
+          <DialogTitle className="text-title">{shown?.kind === 'issues' ? t('validate_meta_modal_title') : t('fold_view_legend')}</DialogTitle>
         </DialogHeader>
-        <DialogBody className="items-center">{legend && <img src={legend.src} alt={legend.title} referrerPolicy="no-referrer" className="max-w-full" />}</DialogBody>
+        {shown?.kind === 'legend' && (
+          <DialogBody className="items-center">
+            <img src={shown.src} alt={t('fold_view_legend')} referrerPolicy="no-referrer" className="max-w-full" />
+          </DialogBody>
+        )}
+        {shown?.kind === 'issues' && (
+          <DialogBody>
+            {shown.issues.length === 0 ? (
+              <p>{t('validate_meta_no_issue')}</p>
+            ) : (
+              shown.issues.map((issue) => (
+                <section key={issue.test} className="flex flex-col gap-1">
+                  <h3 className="text-body">{isMessageKey(issue.test) ? t(issue.test) : issue.test}</h3>
+                  <ul className="list-disc ps-5 text-small text-muted-foreground">
+                    {issue.reasons.map((r) => (
+                      <li key={r}>{isMessageKey(r) ? t(r) : r}</li>
+                    ))}
+                  </ul>
+                </section>
+              ))
+            )}
+          </DialogBody>
+        )}
       </DialogContent>
     </Dialog>
   );

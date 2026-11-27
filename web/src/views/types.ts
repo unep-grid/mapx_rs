@@ -59,6 +59,18 @@ export interface ViewExtent {
   lat2: number;
 }
 
+/** One failed (or noted) test of the metadata check: dictionary keys. */
+export interface MetadataIssue {
+  test: string;
+  reasons: readonly string[];
+}
+
+/** The check of the source metadata of a public view (API `metadataCheck`). */
+export interface MetadataCheck {
+  valid: boolean;
+  issues: readonly MetadataIssue[];
+}
+
 /** A decoded view: what the panel lists and the map draws (decode.ts). */
 export interface ViewItem {
   id: string;
@@ -72,6 +84,12 @@ export interface ViewItem {
   extent: ViewExtent | null;
   /** Readable by the public group (`readers` holds `public`). */
   isPublic: boolean;
+  /** Its project; null when unknown (fixtures). Another project than the open one: shared. */
+  projectId: string | null;
+  /** The caller edits it (API `editable`). */
+  editable: boolean;
+  /** Public vector, raster and custom code views: the check of their source metadata. */
+  metadataCheck: MetadataCheck | null;
   /** Vector views: source and style (vector-style.ts); null for the others or without a source. */
   vector: VectorSpec | null;
   /** Raster views: tiles and legend (map/raster.ts); null for the others or without tiles. */

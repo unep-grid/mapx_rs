@@ -95,10 +95,14 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const listProject = loaded.key && loaded.key !== FIXED ? loaded.key.slice(loaded.key.indexOf('|') + 1) || null : null;
   const shown: Pick<Loaded, 'views' | 'error'> =
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
-  const value = useMemo<ViewsState>(() => ({ views: shown.views, error: shown.error, active }), [shown.views, shown.error, active]);
+  const shownProjectId = load ? null : project === undefined ? listProject : project || null;
+  const value = useMemo<ViewsState>(
+    () => ({ views: shown.views, error: shown.error, active, project: shownProjectId }),
+    [shown.views, shown.error, active, shownProjectId],
+  );
   return (
     <ViewsContext value={value}>
-      <ViewLayersSync views={shown.views} active={active} project={load ? null : project === undefined ? listProject : project || null} />
+      <ViewLayersSync views={shown.views} active={active} project={shownProjectId} />
       {children}
     </ViewsContext>
   );

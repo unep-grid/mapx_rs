@@ -17,6 +17,7 @@ const BADGE_LABELS = {
   shared: 'Shared',
   metadata: 'Metadata',
   issue: 'Metadata issue',
+  editable: 'Editable',
   restricted: 'Restricted',
   stats: 'Stats',
 } as const;
