@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update users\n           set preferences = jsonb_set(preferences, '{favorite_projects}', (preferences -> 'favorite_projects') - $2::text)\n           where id = $1 and jsonb_typeof(preferences -> 'favorite_projects') = 'array'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "96ddbc83ea6407956c5365391d0eafd375f4a236000a8d447c92389c7fcf1e9e"
+}

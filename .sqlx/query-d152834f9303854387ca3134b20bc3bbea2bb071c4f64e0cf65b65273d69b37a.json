@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into views (id, type) values ($1, 'vt')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d152834f9303854387ca3134b20bc3bbea2bb071c4f64e0cf65b65273d69b37a"
+}

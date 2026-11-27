@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update users set preferences = '{\"language\": \"fr\", \"favorite_projects\": [\"OLD\"]}' where email = 'visitor@mapx.test'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "49315558bf9da52aac1a6071dceef54e0f02f6c719232ba8cfa52ce9d7aa4fd8"
+}

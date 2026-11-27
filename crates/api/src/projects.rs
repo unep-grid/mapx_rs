@@ -1,22 +1,139 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Project routes (docs/auth.md, "Roles"). For now the caller's role, which
-//! the app reads to show or hide what the role allows.
+//! Project routes (docs/projects.md): the projects a caller may see, one
+//! project, the caller's role and favourites. Visibility and roles follow
+//! `authz` (docs/auth.md, "Roles"); a project the caller may not see answers
+//! 404, as a missing one. Every answer is personal: never cached.
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, put};
 use axum::{Json, Router};
-use serde_json::json;
+use serde::Serialize;
+use serde_json::{Value, json};
+use sqlx::PgPool;
 
 use crate::auth::Auth;
-use crate::authz::{self, Role};
+use crate::auth::store::User;
+use crate::authz::{self, Refusal, Role};
 
 /// Routes under `/projects`; without the auth service every request answers 503.
 pub fn routes(auth: Option<Auth>) -> Router {
     Router::new()
+        .route("/projects", get(list))
+        .route("/projects/{id}", get(one))
         .route("/projects/{id}/role", get(role))
+        .route(
+            "/projects/{id}/favorite",
+            put(favorite_set).delete(favorite_clear),
+        )
         .with_state(auth)
+}
+
+/// A project as the browser and the header show it. Texts are i18n objects
+/// (language tag to text): the app picks the language.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent JSON flags of the API answer, not a state machine"
+)]
+pub struct ProjectItem {
+    pub id: String,
+    pub title: Value,
+    pub description: Value,
+    pub org_name: Option<String>,
+    pub topics: Vec<String>,
+    pub featured_rank: Option<i32>,
+    pub archived: bool,
+    pub is_public: bool,
+    pub allow_join: bool,
+    pub has_logo: bool,
+    /// ISO 8601.
+    pub created_at: Option<String>,
+    /// ISO 8601.
+    pub modified_at: Option<String>,
+    pub role: Role,
+    pub is_favorite: bool,
+    pub view_count: i64,
+    pub member_count: i64,
+}
+
+/// The projects `user` may see (one when `only` is set), by id.
+async fn visible(
+    db: &PgPool,
+    user: Option<&User>,
+    only: Option<&str>,
+) -> sqlx::Result<Vec<ProjectItem>> {
+    let root = user.is_some_and(|u| u.is_root);
+    let rows = sqlx::query!(
+        r#"with view_counts as (
+               select project_id, count(*) as n from views_current group by project_id
+           ),
+           member_counts as (
+               select project_id, count(*) as n from project_members group by project_id
+           ),
+           favorites as (
+               select jsonb_array_elements_text(preferences -> 'favorite_projects') as id
+               from users
+               where id = $1 and jsonb_typeof(preferences -> 'favorite_projects') = 'array'
+           )
+           select p.id, p.title, p.description, p.org_name, p.topics, p.featured_rank,
+                  p.is_legacy, p.is_public, p.is_active, p.allow_join,
+                  coalesce(p.logo, '') <> '' as "has_logo!",
+                  to_json(p.created_at) #>> '{}' as created_at,
+                  to_json(p.modified_at) #>> '{}' as modified_at,
+                  m.role as "membership?: String",
+                  coalesce(vc.n, 0) as "view_count!",
+                  coalesce(mc.n, 0) as "member_count!",
+                  exists (select 1 from favorites f where f.id = p.id) as "is_favorite!"
+           from projects p
+           left join project_members m on m.project_id = p.id and m.user_id = $1
+           left join view_counts vc on vc.project_id = p.id
+           left join member_counts mc on mc.project_id = p.id
+           where ($2 or (p.is_active and (p.is_public or m.role is not null)))
+             and ($3::text is null or p.id = $3)
+           order by p.id"#,
+        user.map(|u| u.id),
+        root,
+        only,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|r| {
+            // The same rules as every project route; the query only narrows.
+            let role =
+                authz::effective_role(root, r.is_active, r.is_public, r.membership.as_deref())?;
+            Some(ProjectItem {
+                id: r.id,
+                title: r.title,
+                description: r.description,
+                org_name: r.org_name,
+                topics: r.topics,
+                featured_rank: r.featured_rank,
+                archived: r.is_legacy,
+                is_public: r.is_public,
+                allow_join: r.allow_join,
+                has_logo: r.has_logo,
+                created_at: r.created_at,
+                modified_at: r.modified_at,
+                role,
+                is_favorite: r.is_favorite,
+                view_count: r.view_count,
+                member_count: r.member_count,
+            })
+        })
+        .collect())
+}
+
+fn unavailable() -> Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({ "error": "unavailable" })),
+    )
+        .into_response()
 }
 
 fn internal(e: &dyn std::fmt::Display) -> Response {
@@ -28,6 +145,49 @@ fn internal(e: &dyn std::fmt::Display) -> Response {
         .into_response()
 }
 
+/// Personal answers, refusals included: never cached (a 404 seen before
+/// signing in must not hide the project after).
+fn personal(res: Response) -> Response {
+    ([(header::CACHE_CONTROL, "no-store")], res).into_response()
+}
+
+/// `{projects: [...]}`: every project the caller may see.
+async fn list(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Response {
+    let Some(auth) = auth else {
+        return unavailable();
+    };
+    let user = match auth.user(&headers).await {
+        Ok(u) => u,
+        Err(e) => return internal(&e),
+    };
+    match visible(auth.db(), user.as_ref(), None).await {
+        Ok(projects) => personal(Json(json!({ "projects": projects })).into_response()),
+        Err(e) => internal(&e),
+    }
+}
+
+/// One project, as in the list, or 404.
+async fn one(
+    State(auth): State<Option<Auth>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = auth else {
+        return unavailable();
+    };
+    let user = match auth.user(&headers).await {
+        Ok(u) => u,
+        Err(e) => return internal(&e),
+    };
+    match visible(auth.db(), user.as_ref(), Some(&id)).await {
+        Ok(mut found) => personal(match found.pop() {
+            Some(p) => Json(p).into_response(),
+            None => Refusal::NotFound.into_response(),
+        }),
+        Err(e) => internal(&e),
+    }
+}
+
 /// `{project, role, root}`, or 404 when the project is not visible.
 async fn role(
     State(auth): State<Option<Auth>>,
@@ -35,11 +195,7 @@ async fn role(
     headers: HeaderMap,
 ) -> Response {
     let Some(auth) = auth else {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "error": "unavailable" })),
-        )
-            .into_response();
+        return unavailable();
     };
     let user = match auth.user(&headers).await {
         Ok(u) => u,
@@ -49,14 +205,88 @@ async fn role(
         Ok(r) => r,
         Err(e) => return internal(&e),
     };
-    // Personal answers, refusals included: never cached (a 404 seen before
-    // signing in must not hide the project after).
-    let res = match authz::require(user.as_ref(), role, Role::Guest) {
+    personal(match authz::require(user.as_ref(), role, Role::Guest) {
         Ok(role) => {
             Json(json!({ "project": id, "role": role, "root": user.is_some_and(|u| u.is_root) }))
                 .into_response()
         }
         Err(refusal) => refusal.into_response(),
+    })
+}
+
+/// The signed-in caller of a favourite change on a visible project.
+async fn favorite_caller(auth: &Auth, headers: &HeaderMap, id: &str) -> Result<User, Response> {
+    let user = auth.user(headers).await.map_err(|e| internal(&e))?;
+    let role = authz::project_role(auth.db(), user.as_ref(), id)
+        .await
+        .map_err(|e| internal(&e))?;
+    if role.is_none() {
+        return Err(personal(Refusal::NotFound.into_response()));
+    }
+    user.ok_or_else(|| personal(Refusal::SignInRequired.into_response()))
+}
+
+/// Adds the project to the caller's favourites (kept, as in legacy MapX, in
+/// `preferences.favorite_projects`); idempotent.
+async fn favorite_set(
+    State(auth): State<Option<Auth>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = auth else {
+        return unavailable();
     };
-    ([(header::CACHE_CONTROL, "no-store")], res).into_response()
+    let user = match favorite_caller(&auth, &headers, &id).await {
+        Ok(u) => u,
+        Err(res) => return res,
+    };
+    let done = sqlx::query!(
+        r#"update users
+           set preferences = jsonb_set(
+               preferences,
+               '{favorite_projects}',
+               case
+                   when jsonb_typeof(preferences -> 'favorite_projects') <> 'array' or preferences -> 'favorite_projects' is null
+                       then jsonb_build_array($2::text)
+                   when preferences -> 'favorite_projects' ? $2 then preferences -> 'favorite_projects'
+                   else (preferences -> 'favorite_projects') || to_jsonb($2::text)
+               end)
+           where id = $1"#,
+        user.id,
+        id,
+    )
+    .execute(auth.db())
+    .await;
+    match done {
+        Ok(_) => personal(StatusCode::NO_CONTENT.into_response()),
+        Err(e) => internal(&e),
+    }
+}
+
+/// Removes the project from the caller's favourites; idempotent.
+async fn favorite_clear(
+    State(auth): State<Option<Auth>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = auth else {
+        return unavailable();
+    };
+    let user = match favorite_caller(&auth, &headers, &id).await {
+        Ok(u) => u,
+        Err(res) => return res,
+    };
+    let done = sqlx::query!(
+        r#"update users
+           set preferences = jsonb_set(preferences, '{favorite_projects}', (preferences -> 'favorite_projects') - $2::text)
+           where id = $1 and jsonb_typeof(preferences -> 'favorite_projects') = 'array'"#,
+        user.id,
+        id,
+    )
+    .execute(auth.db())
+    .await;
+    match done {
+        Ok(_) => personal(StatusCode::NO_CONTENT.into_response()),
+        Err(e) => internal(&e),
+    }
 }

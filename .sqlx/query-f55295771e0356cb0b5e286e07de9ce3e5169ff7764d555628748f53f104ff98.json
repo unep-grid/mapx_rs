@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into projects (id, title, description, is_public, is_active, allow_join, org_name,\n                               topics, featured_rank, is_legacy, created_at, map_boundary_type)\n         values ($1, $2, jsonb_build_object('en', $3::text), $4, $5, $6, $7, $8, $9, $10, now(), 'un')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb",
+        "Text",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Text",
+        "TextArray",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f55295771e0356cb0b5e286e07de9ce3e5169ff7764d555628748f53f104ff98"
+}

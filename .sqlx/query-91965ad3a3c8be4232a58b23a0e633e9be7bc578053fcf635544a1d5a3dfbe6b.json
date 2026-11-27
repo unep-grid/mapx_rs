@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select preferences -> 'favorite_projects' from users where email = 'visitor@mapx.test'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "?column?",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "91965ad3a3c8be4232a58b23a0e633e9be7bc578053fcf635544a1d5a3dfbe6b"
+}

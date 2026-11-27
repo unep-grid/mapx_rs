@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update users\n           set preferences = jsonb_set(\n               preferences,\n               '{favorite_projects}',\n               case\n                   when jsonb_typeof(preferences -> 'favorite_projects') <> 'array' or preferences -> 'favorite_projects' is null\n                       then jsonb_build_array($2::text)\n                   when preferences -> 'favorite_projects' ? $2 then preferences -> 'favorite_projects'\n                   else (preferences -> 'favorite_projects') || to_jsonb($2::text)\n               end)\n           where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ac98088f4ed2fb546640f33c6955b5ec4ed67d1cae0a29509af21c9734e20871"
+}

@@ -4,111 +4,14 @@
 //! flow has its own tests in auth.rs). Root comes from the configuration
 //! (`MAPX_ROOT_IDS`): here the user id `ROOT_ID`.
 
-use axum::Router;
+mod common;
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use http_body_util::BodyExt;
-use mapx_api::auth::mail::Mailer;
-use mapx_api::auth::{Auth, Limits, secret};
-use mapx_api::{Config, router};
-use serde_json::{Value, json};
+use common::{ROOT_ID, app, app_with_roots, get, member, project, session, user, user_with_id};
+use serde_json::json;
 use sqlx::PgPool;
 use tower::ServiceExt;
-
-/// Id of the root user of `world`.
-const ROOT_ID: i64 = 42;
-
-fn app(db: PgPool) -> Router {
-    app_with_roots(db, &[ROOT_ID])
-}
-
-fn app_with_roots(db: PgPool, roots: &[i64]) -> Router {
-    let (mailer, _) = Mailer::outbox();
-    let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false)
-        .expect("auth")
-        .with_roots(roots.iter().copied());
-    router(Config {
-        s3: None,
-        auth: Some(auth),
-    })
-}
-
-async fn get(app: &Router, path: &str, cookie: Option<&str>) -> (StatusCode, Value) {
-    let mut req = Request::builder().uri(path);
-    if let Some(c) = cookie {
-        req = req.header(header::COOKIE, c);
-    }
-    let res = app
-        .clone()
-        .oneshot(req.body(Body::empty()).expect("request"))
-        .await
-        .expect("response");
-    let status = res.status();
-    let bytes = res.into_body().collect().await.expect("body").to_bytes();
-    (
-        status,
-        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
-    )
-}
-
-async fn user(db: &PgPool, email: &str) -> i64 {
-    sqlx::query_scalar!(
-        "insert into users (email) values ($1::text::citext) returning id",
-        email
-    )
-    .fetch_one(db)
-    .await
-    .expect("user")
-}
-
-/// A user with a given id (legacy ids are kept by the importer).
-async fn user_with_id(db: &PgPool, id: i64, email: &str) -> i64 {
-    sqlx::query_scalar!(
-        "insert into users (id, email) values ($1, $2::text::citext) returning id",
-        id,
-        email
-    )
-    .fetch_one(db)
-    .await
-    .expect("user")
-}
-
-async fn project(db: &PgPool, id: &str, is_public: bool) {
-    sqlx::query!(
-        "insert into projects (id, is_public, map_boundary_type) values ($1, $2, 'un')",
-        id,
-        is_public
-    )
-    .execute(db)
-    .await
-    .expect("project");
-}
-
-async fn member(db: &PgPool, project: &str, user: i64, role: &str) {
-    sqlx::query!(
-        "insert into project_members (project_id, user_id, role) values ($1, $2, $3::text::project_role)",
-        project,
-        user,
-        role
-    )
-    .execute(db)
-    .await
-    .expect("member");
-}
-
-/// A session cookie for `user`, as the API would set it.
-async fn session(db: &PgPool, user: i64) -> String {
-    let token = secret::new_token().expect("token");
-    sqlx::query!(
-        "insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + interval '1 hour')",
-        secret::token_digest(&token),
-        user
-    )
-        .execute(db)
-        .await
-        .expect("session");
-    format!("mapx_session={token}")
-}
 
 struct World {
     root: String,

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select preferences from users where email = 'visitor@mapx.test'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "preferences",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f70e5dd067e054832425b15a548ea813af4c18ecf339aa483d13c1d7b701999f"
+}
