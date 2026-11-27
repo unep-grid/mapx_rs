@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { focusRing } from '@/lib/focus';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 import { PROJECT_ROLES } from './api';
@@ -73,7 +74,7 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
   const signedIn = useSyncExternalStore(session.subscribe, session.getSnapshot).status === 'signed_in';
   const [filters, setFilters] = useState<BrowserState>(DEFAULT_BROWSER_STATE);
   const listId = useId();
-  const entries = useMemo(() => indexProjects(state.list ?? [], language), [state.list, language]);
+  const entries = useMemo(() => indexProjects(state.list ?? [], language, (topic) => t(themeKey(topic))), [state.list, language, t]);
   const shown = useMemo(() => selectProjects(entries, filters, language), [entries, filters, language]);
   const topics = useMemo(() => [...new Set(entries.flatMap((e) => e.project.topics))].sort(), [entries]);
   const total = entries.length;
@@ -97,7 +98,12 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
             current={entry.project.id === state.current?.id}
             favorites={signedIn}
             onOpen={() => void openProject(entry.project.id)}
-            onFavorite={(on) => void store.setFavorite(entry.project.id, on)}
+            pending={state.pendingFavorites.has(entry.project.id)}
+            onFavorite={(on) =>
+              void store.setFavorite(entry.project.id, on).then((ok) => {
+                if (!ok && !store.getSnapshot().pendingFavorites.has(entry.project.id)) toast({ title: t('project_favorite_error') });
+              })
+            }
           />
         ))}
       </ul>
@@ -124,7 +130,7 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
       <DialogBody className="bg-surface-faded p-0">{list}</DialogBody>
       <DialogFooter className="justify-between">
         <p aria-live="polite" className="text-small text-muted-foreground">
-          {t('project_list_showing')} {shown.length} {t('project_list_of')} {total} {t('project_list_results')}
+          {t('app_projects_shown', { count: shown.length, total })}
         </p>
         <DialogClose className={roundButton}>{t('btn_close')}</DialogClose>
       </DialogFooter>
@@ -146,11 +152,13 @@ interface RowProps {
   entry: ProjectEntry;
   current: boolean;
   favorites: boolean;
+  /** A favourite change awaits the API: the star waits. */
+  pending: boolean;
   onOpen: () => void;
   onFavorite: (on: boolean) => void;
 }
 
-function ProjectRow({ entry, current, favorites, onOpen, onFavorite }: RowProps) {
+function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite }: RowProps) {
   const { t } = useI18n();
   const { project: p } = entry;
   const I = projectIcons;
@@ -201,10 +209,12 @@ function ProjectRow({ entry, current, favorites, onOpen, onFavorite }: RowProps)
             <button
               type="button"
               aria-pressed={p.isFavorite}
-              aria-label={t(p.isFavorite ? 'project_favorite_remove' : 'project_favorite_add')}
+              aria-label={`${t(p.isFavorite ? 'project_favorite_remove' : 'project_favorite_add')}: ${entry.title}`}
               title={t(p.isFavorite ? 'project_favorite_remove' : 'project_favorite_add')}
+              aria-busy={pending || undefined}
+              disabled={pending}
               onClick={() => onFavorite(!p.isFavorite)}
-              className={cn('relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast', focusRing)}
+              className={cn('relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast disabled:opacity-50', focusRing)}
             >
               <I.favorite aria-hidden="true" className={cn('size-4', p.isFavorite && 'fill-current')} />
             </button>
@@ -349,7 +359,7 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => onChange((f) => ({ ...DEFAULT_BROWSER_STATE, search: f.search }))}
+            onClick={() => onChange(() => DEFAULT_BROWSER_STATE)}
             className={cn('rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast', focusRing)}
           >
             {t('project_list_clear')}

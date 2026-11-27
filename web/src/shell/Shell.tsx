@@ -50,6 +50,10 @@ export function Shell() {
     toast({ title: t('project_access_denied') });
     store.clearMissing();
   }, [projects.missing, store, t]);
+  // The API failed (not a 404): the URL is kept; say so.
+  useEffect(() => {
+    if (projects.status === 'error') toast({ title: t('project_list_error') });
+  }, [projects.status, t]);
   const narrow = useMediaQuery(NARROW_QUERY);
   const viewport = useViewportWidth();
   const [map, setMap] = useState<MaplibreMap | null>(null);

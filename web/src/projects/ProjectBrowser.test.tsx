@@ -67,7 +67,7 @@ describe('ProjectBrowser', () => {
     expect(within(afg).getByLabelText('Views: 209')).toBeInTheDocument();
     expect(within(afg).getByLabelText('Collaborators: 51')).toBeInTheDocument();
     expect(within(rows(dialog)[3] as HTMLElement).getByLabelText('Archived project')).toBeInTheDocument();
-    expect(within(dialog).getByText('Showing 4 of 4 projects')).toBeInTheDocument();
+    expect(within(dialog).getByText('Projects shown: 4 of 4')).toBeInTheDocument();
   });
 
   it('marks the open project and opens another one', async () => {
@@ -82,15 +82,23 @@ describe('ProjectBrowser', () => {
     const { dialog } = await setup();
     fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'geology' } });
     expect(titles(dialog)).toEqual(['UN Environment Afghanistan']);
-    expect(within(dialog).getByText('Showing 1 of 4 projects')).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), { target: { value: '' } });
+    expect(within(dialog).getByText('Projects shown: 1 of 4')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: /^Search tools/ }));
     const tools = await screen.findByRole('dialog', { name: 'Search tools' });
     fireEvent.click(within(tools).getByRole('radio', { name: 'My projects' }));
     expect(titles(dialog)).toEqual(['UN Environment Afghanistan']);
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'zzz' } });
     expect(within(dialog).getByRole('button', { name: /^Search tools/ })).toHaveAttribute('data-active', 'true');
     fireEvent.click(within(tools).getByRole('button', { name: 'Reset all' }));
+    // Search and tools alike.
+    expect(within(dialog).getByRole('searchbox', { name: 'Search projects' })).toHaveValue('');
     expect(titles(dialog)).toHaveLength(4);
+  });
+
+  it('finds a project by the name of its theme, in the interface language', async () => {
+    const { dialog } = await setup();
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'oceans' } });
+    expect(titles(dialog)).toEqual(['UN Environment Afghanistan']);
   });
 
   it('says when nothing matches', async () => {
@@ -101,7 +109,7 @@ describe('ProjectBrowser', () => {
 
   it('toggles a favourite for signed-in users only', async () => {
     const { dialog, store } = await setup();
-    const star = within(rows(dialog)[2] as HTMLElement).getByRole('button', { name: 'Add to favorites' });
+    const star = within(dialog).getByRole('button', { name: 'Add to favorites: World' });
     expect(star).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(star);
     await waitFor(() => expect(store.api.setFavorite).toHaveBeenCalledWith('HOME', true));

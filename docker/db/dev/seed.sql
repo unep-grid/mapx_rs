@@ -2,7 +2,7 @@
 -- Development accounts and projects (README "Dev accounts", docs/auth.md
 -- "Roles"). Stack only: `npm run stack:seed` runs it in the db container;
 -- never on production. Idempotent; it touches only @mapx.test addresses and
--- the MX-DEV-* projects. Sign in with any of the addresses; the code arrives
+-- the MX-DEV-* projects (private, public, open). Sign in with any of the addresses; the code arrives
 -- in Mailpit (http://mail.mapx.rs). Plain SQL: psql runs it as one
 -- transaction that stops at the first error (package.json), and the API
 -- tests run it as is (crates/api/tests/roles.rs).
@@ -51,7 +51,10 @@ insert into projects (id, title, description, is_public, map_boundary_type) valu
     ('MX-DEV-PRIVATE', '{"en": "Dev private project", "fr": "Projet privé de dev"}',
         '{"en": "Members only: the dev accounts with their roles."}', false, 'un'),
     ('MX-DEV-PUBLIC', '{"en": "Dev public project", "fr": "Projet public de dev"}',
-        '{"en": "Public: anyone is a guest; the dev accounts keep their roles."}', true, 'un')
+        '{"en": "Public: anyone is a guest; the dev accounts keep their roles."}', true, 'un'),
+    -- A second public project: the e2e tests switch between the two.
+    ('MX-DEV-OPEN', '{"en": "Dev open project", "fr": "Projet ouvert de dev"}',
+        '{"en": "Public, without members."}', true, 'un')
 on conflict (id) do update
     set title = excluded.title, description = excluded.description, is_public = excluded.is_public;
 

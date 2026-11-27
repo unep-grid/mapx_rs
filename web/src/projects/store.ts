@@ -9,70 +9,109 @@ import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Project, ProjectsApi } from './api';
 
 export interface ProjectsState {
-  status: 'loading' | 'ready';
+  /** `error`: the API failed (not a 404); the URL is kept for a retry. */
+  status: 'loading' | 'ready' | 'error';
   /** The open project; null when none is visible (no URL project, no default). */
   current: Project | null;
   /** The URL named a project the caller may not see (shown once, then cleared). */
   missing: string | null;
   list: Project[] | null;
   listStatus: 'idle' | 'loading' | 'ready' | 'error';
+  /** Projects whose favourite change awaits the API: their star waits too. */
+  pendingFavorites: ReadonlySet<string>;
 }
 
 export interface ProjectStore {
   subscribe(listener: () => void): () => void;
   getSnapshot(): ProjectsState;
+  /** Opens the project of the URL (start, back and forward). */
   start(): Promise<void>;
-  /** Opens a visible project; false (nothing changes) when it is not. */
+  /** Opens a visible project; false (nothing changes) when it is not, or a newer navigation won. */
   switchTo(id: string): Promise<boolean>;
+  /** After a session change: drops what the previous caller could see, then reloads. */
   refresh(): Promise<void>;
   loadList(): Promise<void>;
-  /** At once in the state; undone when the API refuses. */
+  /** At once in the state; undone when the API refuses; false when one is pending. */
   setFavorite(id: string, favorite: boolean): Promise<boolean>;
   clearMissing(): void;
 }
 
+export type NavigateMode = 'push' | 'replace';
+
 export interface ProjectStoreDeps {
   api: ProjectsApi;
   url?: () => string;
-  navigate?: (url: string) => void;
+  /** `push`: a project the user chose (a history entry); `replace`: a correction. */
+  navigate?: (url: string, mode: NavigateMode) => void;
 }
 
 export const PROJECT_PARAM = 'project';
 
-export function createProjectStore({
-  api,
-  url = () => window.location.href,
-  navigate = (next) => window.history.pushState(null, '', next),
-}: ProjectStoreDeps): ProjectStore {
-  let state: ProjectsState = { status: 'loading', current: null, missing: null, list: null, listStatus: 'idle' };
+const browserNavigate = (next: string, mode: NavigateMode) =>
+  mode === 'push' ? window.history.pushState(null, '', next) : window.history.replaceState(null, '', next);
+
+export function createProjectStore({ api, url = () => window.location.href, navigate = browserNavigate }: ProjectStoreDeps): ProjectStore {
+  let state: ProjectsState = {
+    status: 'loading',
+    current: null,
+    missing: null,
+    list: null,
+    listStatus: 'idle',
+    pendingFavorites: new Set(),
+  };
+  /** Navigations (start, switch, refresh): only the latest may change the state. */
+  let navigation = 0;
+  /** List loads: a load overtaken by another, or by a session change, is dropped. */
+  let listing = 0;
   const listeners = new Set<() => void>();
   const set = (patch: Partial<ProjectsState>) => {
     state = { ...state, ...patch };
     for (const l of listeners) l();
   };
-  const writeUrl = (id: string | null) => {
+  const writeUrl = (id: string | null, mode: NavigateMode) => {
     const next = new URL(url());
     if (id) next.searchParams.set(PROJECT_PARAM, id);
     else next.searchParams.delete(PROJECT_PARAM);
-    if (next.href !== url()) navigate(next.href);
+    if (next.href !== url()) navigate(next.href, mode);
   };
   const patchProject = (id: string, patch: Partial<Project>) => {
     const apply = (p: Project) => (p.id === id ? { ...p, ...patch } : p);
     set({ current: state.current && apply(state.current), list: state.list && state.list.map(apply) });
   };
 
-  /** The project to open: the one asked for when visible, else the default. */
+  /**
+   * Opens `asked` when visible, else the default project, correcting the URL
+   * in place. A failed request (not a 404) keeps the URL and reports an error.
+   */
   async function resolve(asked: string | null): Promise<void> {
-    const found = asked ? await api.get(asked).catch(() => null) : null;
-    if (found) {
-      set({ status: 'ready', current: found });
-      writeUrl(found.id);
-      return;
+    const ticket = ++navigation;
+    try {
+      const found = asked ? await api.get(asked) : null;
+      if (ticket !== navigation) return;
+      if (found) {
+        set({ status: 'ready', current: found });
+        writeUrl(found.id, 'replace');
+        return;
+      }
+      const fallback = await api.defaultId();
+      const project = fallback ? await api.get(fallback) : null;
+      if (ticket !== navigation) return;
+      set({ status: 'ready', current: project, missing: asked && asked !== project?.id ? asked : state.missing });
+      writeUrl(project?.id ?? null, 'replace');
+    } catch {
+      if (ticket === navigation) set({ status: 'error' });
     }
-    const fallback = await api.defaultId().catch(() => null);
-    const project = fallback ? await api.get(fallback).catch(() => null) : null;
-    set({ status: 'ready', current: project, missing: asked && asked !== project?.id ? asked : state.missing });
-    writeUrl(project?.id ?? null);
+  }
+
+  async function loadList(): Promise<void> {
+    const ticket = ++listing;
+    set({ listStatus: 'loading' });
+    try {
+      const list = await api.list();
+      if (ticket === listing) set({ list, listStatus: 'ready' });
+    } catch {
+      if (ticket === listing) set({ listStatus: 'error' });
+    }
   }
 
   return {
@@ -83,28 +122,32 @@ export function createProjectStore({
     getSnapshot: () => state,
     start: () => resolve(new URL(url()).searchParams.get(PROJECT_PARAM)),
     async switchTo(id) {
+      const ticket = ++navigation;
       const found = await api.get(id).catch(() => null);
-      if (!found) return false;
-      set({ current: found });
-      writeUrl(found.id);
+      if (!found || ticket !== navigation) return false;
+      set({ status: 'ready', current: found });
+      writeUrl(found.id, 'push');
       return true;
     },
     async refresh() {
-      await resolve(state.current?.id ?? new URL(url()).searchParams.get(PROJECT_PARAM));
-      if (state.listStatus !== 'idle') await this.loadList();
+      const asked = state.current?.id ?? new URL(url()).searchParams.get(PROJECT_PARAM);
+      const hadList = state.listStatus !== 'idle';
+      // Nothing of the previous caller stays on screen, nor arrives late.
+      listing += 1;
+      set({ status: 'loading', current: null, list: null, listStatus: hadList ? 'loading' : 'idle', pendingFavorites: new Set() });
+      await resolve(asked);
+      if (hadList) await loadList();
     },
-    async loadList() {
-      set({ listStatus: 'loading' });
-      try {
-        set({ list: await api.list(), listStatus: 'ready' });
-      } catch {
-        set({ listStatus: 'error' });
-      }
-    },
+    loadList,
     async setFavorite(id, favorite) {
+      if (state.pendingFavorites.has(id)) return false;
+      set({ pendingFavorites: new Set([...state.pendingFavorites, id]) });
       patchProject(id, { isFavorite: favorite });
       const ok = await api.setFavorite(id, favorite).catch(() => false);
       if (!ok) patchProject(id, { isFavorite: !favorite });
+      const pending = new Set(state.pendingFavorites);
+      pending.delete(id);
+      set({ pendingFavorites: pending });
       return ok;
     },
     clearMissing: () => set({ missing: null }),
@@ -125,7 +168,7 @@ export function useProjects(): ProjectsState {
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }
 
-const NO_PROJECTS: ProjectsState = { status: 'ready', current: null, missing: null, list: null, listStatus: 'idle' };
+const NO_PROJECTS: ProjectsState = { status: 'ready', current: null, missing: null, list: null, listStatus: 'idle', pendingFavorites: new Set() };
 const noop = () => () => {};
 
 /** As `useProjects`, outside a ProjectsContext too (then: no project). */

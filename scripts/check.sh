@@ -96,6 +96,8 @@ case $? in
   (0)
     MAPX_E2E_REQUIRE_MAILPIT=1
     export MAPX_E2E_REQUIRE_MAILPIT
+    # Known projects and accounts for the specs (idempotent, dev stack only).
+    step "stack seed" npm run -s stack:seed
     step "e2e" npm run e2e -w web
     ;;
   (3) echo "$e2e_line" ;;

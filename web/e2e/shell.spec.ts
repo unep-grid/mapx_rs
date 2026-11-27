@@ -82,7 +82,11 @@ test('desktop: the regions and metrics of board 05', async ({ page }, testInfo) 
   expect({ x: panel.x, y: panel.y, w: panel.w }, 'side panel').toEqual({ x: 15, y: 15, w: 470 });
   const handle = await box(page, 'button[aria-label="Main panel"]');
   expect(handle, 'panel handle').toEqual({ x: 15, y: 15, w: 40, h: 40 });
-  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+  // The open project's title (the stack's default project, or MapX without one), upper case.
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toBeVisible();
+  await expect(title).not.toBeEmpty();
+  await expect(title).toHaveCSS('text-transform', 'uppercase');
   await expect(page.getByRole('tab', { name: "Project's views" })).toHaveAttribute('aria-selected', 'true');
   // 2 · map controls: handle at the top right corner, then a 2-column group of 40 px circles.
   const controlsHandle = await box(page, 'button[aria-label="Controls panel"]');

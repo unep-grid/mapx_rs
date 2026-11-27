@@ -37,12 +37,15 @@ export interface ProjectEntry {
   title: string;
   titleLang: string | null;
   description: string;
-  /** Folded title, description, organisation and id: searched. */
+  /** Folded title, description, organisation, id and theme names: searched. */
   folded: string;
 }
 
-/** Resolved, searchable entries for a language (memoise per language). */
-export function indexProjects(projects: readonly Project[], lang: Language): ProjectEntry[] {
+/**
+ * Resolved, searchable entries for a language (memoise per language).
+ * `themeLabel` gives the displayed theme names, searched too (as legacy).
+ */
+export function indexProjects(projects: readonly Project[], lang: Language, themeLabel: (topic: string) => string = (t) => t): ProjectEntry[] {
   return projects.map((project) => {
     const { text: title, lang: titleLang } = resolveText(project.title, lang);
     const { text: description } = resolveText(project.description, lang);
@@ -51,7 +54,7 @@ export function indexProjects(projects: readonly Project[], lang: Language): Pro
       title: title || project.id,
       titleLang,
       description,
-      folded: foldText([title, description, project.orgName ?? '', project.id].join(' ')),
+      folded: foldText([title, description, project.orgName ?? '', project.id, ...project.topics.map(themeLabel)].join(' ')),
     };
   });
 }

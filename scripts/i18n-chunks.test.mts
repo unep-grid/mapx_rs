@@ -39,6 +39,16 @@ test('checkChunks rejects locale text in an eagerly loaded chunk', () => {
   assert.deepEqual(errors, ['fr: text "Langue" is in eager chunk shared-B2.js']);
 });
 
+test('checkChunks ignores coincidences: substrings of other texts and very short words', () => {
+  const coincidental = new Map<string, Bundle>([
+    ['fr', { btn_language: 'Langue', a: 'sur', b: 'Transport' }],
+    ['ar', { btn_language: 'لغة' }],
+  ]);
+  const eager = 'var e={t:`Transportation`,u:`sur`,v:`Langues anciennes`};';
+  const errors = checkChunks({ ...build({ ...good, 'index-A1.js': eager }), bundles: coincidental });
+  assert.deepEqual(errors, []);
+});
+
 test('checkChunks rejects a missing, duplicated or empty language chunk', () => {
   const { 'ar-D4.js': _ar, ...noAr } = good;
   assert.deepEqual(checkChunks(build(noAr)), ['ar: expected 1 chunk, found 0']);

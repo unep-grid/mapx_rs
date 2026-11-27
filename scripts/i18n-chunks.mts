@@ -38,6 +38,16 @@ function forms(text: string): string[] {
 
 const holds = (chunk: string, text: string): boolean => forms(text).some((f) => chunk.includes(f));
 
+/** Shortest text probed in eager chunks: shorter words match by chance (`de`, `sur`). */
+const MIN_PROBE = 4;
+
+/**
+ * Whether an eager chunk holds `text` as a whole string literal (a leaked
+ * bundle holds its texts quoted), not as a part of another text or of code.
+ */
+const holdsLiteral = (chunk: string, text: string): boolean =>
+  [...text].length >= MIN_PROBE && forms(text).some((f) => ['"', "'", '`'].some((q) => chunk.includes(q + f + q)));
+
 export function checkChunks(build: Build): string[] {
   const eager = eagerScripts(build.html);
   if (eager.length === 0) return ['index.html: no module script'];
@@ -57,7 +67,7 @@ export function checkChunks(build: Build): string[] {
     for (const name of eager) {
       const content = build.assets.get(name) ?? '';
       for (const text of own) {
-        if (holds(content, text)) errors.push(`${lang}: text ${JSON.stringify(text)} is in eager chunk ${name}`);
+        if (holdsLiteral(content, text)) errors.push(`${lang}: text ${JSON.stringify(text)} is in eager chunk ${name}`);
       }
     }
   }

@@ -32,10 +32,15 @@ Favourites stay where legacy MapX kept them, `users.preferences.favorite_project
 `?project=<id>` in the URL names the open project. Without it, or when the
 caller may not see it, the app opens the default project
 (`MAPX_PROJECT_DEFAULT`, the legacy Helm value `projectDefault`) and says
-"Access denied" once for a hidden one. Opening another project writes it in
-the URL (history entry), so back and forward switch projects. After a sign-in
-or sign-out the open project and the list are reloaded: roles and
-visibility change. Without any visible project the header reads "MapX".
+"Access denied" once for a hidden one; that correction replaces the URL
+(no history entry). Opening another project from the list adds a history
+entry, so back and forward switch projects. Only a 404 falls back to the
+default: a failed request keeps the URL and says the projects could not be
+loaded. Only the latest navigation (start, switch, back or forward, session
+change) updates the state and the URL. After a sign-in or sign-out, what
+the previous caller could see goes at once (open project, list, late
+answers), then both reload. Without any visible project the header reads
+"MapX".
 
 The header shows the project title (interface language, then English, then
 any); the login row shows "email – role" (root reads as Administrator,
@@ -56,7 +61,11 @@ The folder button of the side panel opens "List of projects" (legacy
   archived marks, favourite star (signed in), description, organisation and
   first two themes, views and collaborators. The title is the row's only
   button, stretched over the row; the star is a separate toggle button.
-- Footer: "Showing n of m projects" and Close.
+- Footer: "Projects shown: n of m" and Close.
+- A favourite shows at once; its star waits until the API answers, a refusal
+  restores it and says so. The star's name holds the project title.
+- Search also covers the displayed theme names; "Reset all" clears the
+  search and the tools.
 
 Not yet: logos (`hasLogo` is given; the logo route comes with project
 configuration), featured curation by root, joining a project (`allowJoin`).
@@ -66,5 +75,7 @@ configuration), featured curation by root, joining a project (`allowJoin`).
 - `crates/api/tests/projects.rs`: visibility per caller, item fields,
   default project, favourites (idempotent, other preferences kept).
 - `web/src/projects/*.test.ts(x)`: decoding, selection and sort rules, the
-  store (URL, default, refresh, favourites), the browser (order, marks,
-  search, tools, favourites, axe).
+  store (URL, default, races, history, failures, session change,
+  favourites), the browser (order, marks, search, tools, favourites, axe).
+- `web/e2e/projects.spec.ts`: switch between the seeded `MX-DEV-PUBLIC` and
+  `MX-DEV-OPEN`, back and forward (the gate seeds the stack first).
