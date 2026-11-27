@@ -119,7 +119,10 @@ test('a vector view draws its tiles with its style, and shows its legend', async
         }),
     );
   await expect.poll(drawn, { timeout: 15_000 }).toEqual(['Aletsch', 'Bern', 'Geneva']);
-  await item.click();
+  // Off by its title: a click on the legend reads it, it does not toggle.
+  await item.locator('[data-slot="view-legend"]').click();
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await item.locator('[data-slot="view-title"]').click();
   await expect
     .poll(() => page.evaluate(() => window.__mapx_map?.getLayer('mx-view:MX-DEV-V-PUBLIC:r0:circle') !== undefined))
     .toBe(false);
