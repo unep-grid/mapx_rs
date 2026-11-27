@@ -18,7 +18,8 @@ using (values
     ('admin@mapx.test', 910001),
     ('publisher@mapx.test', 910002),
     ('member@mapx.test', 910003),
-    ('visitor@mapx.test', 910004)
+    ('visitor@mapx.test', 910004),
+    ('e2e-admin@mapx.test', 910005)
 ) as d (email, id)
 where u.email = d.email and u.id <> d.id;
 
@@ -26,7 +27,8 @@ insert into users (id, email, is_validated, validated_at) values
     (910001, 'admin@mapx.test', true, now()),
     (910002, 'publisher@mapx.test', true, now()),
     (910003, 'member@mapx.test', true, now()),
-    (910004, 'visitor@mapx.test', true, now())
+    (910004, 'visitor@mapx.test', true, now()),
+    (910005, 'e2e-admin@mapx.test', true, now())
 on conflict (id) do nothing;
 
 do $$
@@ -38,11 +40,12 @@ begin
             (910001, 'admin@mapx.test'),
             (910002, 'publisher@mapx.test'),
             (910003, 'member@mapx.test'),
-            (910004, 'visitor@mapx.test')
+            (910004, 'visitor@mapx.test'),
+            (910005, 'e2e-admin@mapx.test')
         ) as d (id, email) on u.id = d.id
         where u.email::text <> d.email
     ) then
-        raise exception 'dev seed: an id in 910001-910004 belongs to another address';
+        raise exception 'dev seed: an id in 910001-910005 belongs to another address';
     end if;
 end
 $$;
@@ -54,7 +57,10 @@ insert into projects (id, title, description, is_public, map_boundary_type) valu
         '{"en": "Public: anyone is a guest; the dev accounts keep their roles."}', true, 'un'),
     -- A second public project: the e2e tests switch between the two.
     ('MX-DEV-OPEN', '{"en": "Dev open project", "fr": "Projet ouvert de dev"}',
-        '{"en": "Public, without members."}', true, 'un')
+        '{"en": "Public, without members."}', true, 'un'),
+    -- Edited by the e2e settings spec, as its admin e2e-admin@.
+    ('MX-DEV-SETTINGS', '{"en": "Dev settings project"}',
+        '{"en": "The e2e specs edit its settings."}', false, 'un')
 on conflict (id) do update
     set title = excluded.title, description = excluded.description, is_public = excluded.is_public;
 
@@ -76,6 +82,8 @@ from (values
 join users u on u.email = r.email
 cross join (values ('MX-DEV-PRIVATE'), ('MX-DEV-PUBLIC')) as p (id);
 
+insert into project_members (project_id, user_id, role) values ('MX-DEV-SETTINGS', 910005, 'admin')
+on conflict (project_id, user_id) do update set role = excluded.role;
 
 -- Views of the dev projects, one per reader group: the list differs by role
 -- (docs/views.md). Rewritten on every run.

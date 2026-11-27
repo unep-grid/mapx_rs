@@ -23,6 +23,8 @@ export interface WaitOptions {
   pageSize?: number;
   /** Mailpit base URL (default mailpitUrl()). */
   baseUrl?: string;
+  /** Only mails received at or after this time (epoch ms): a fixed address keeps older mails. */
+  since?: number;
 }
 
 interface Address {
@@ -35,6 +37,8 @@ interface Summary {
   To: Address[] | null;
   Cc: Address[] | null;
   Bcc: Address[] | null;
+  /** ISO 8601, when Mailpit received it. */
+  Created: string;
 }
 
 interface SearchPage {
@@ -117,6 +121,7 @@ async function findLatest(
   address: string,
   pageSize: number,
   deadline: number,
+  since = 0,
 ): Promise<Summary | undefined> {
   // `addressed:` covers To, Cc, Bcc (and From); it is not exact, so filter here.
   for (let start = 0; ; ) {
@@ -126,7 +131,7 @@ async function findLatest(
       limit: String(pageSize),
     });
     const page = await getJson<SearchPage>(baseUrl, `/api/v1/search?${query.toString()}`, deadline);
-    const hit = page.messages.find((m) => addressed(m, address));
+    const hit = page.messages.find((m) => addressed(m, address) && Date.parse(m.Created) >= since);
     if (hit) return hit;
     start += page.messages.length;
     if (page.messages.length === 0 || start >= page.messages_count) return undefined;
@@ -140,11 +145,11 @@ const list = (a: Address[] | null) => (a ?? []).map((x) => x.Address);
  * polling until one arrives or `timeoutMs` (all requests included) expires.
  */
 export async function latestMailFor(address: string, options: WaitOptions = {}): Promise<Mail> {
-  const { timeoutMs = 10_000, intervalMs = 200, pageSize = 50, baseUrl = mailpitUrl() } = options;
+  const { timeoutMs = 10_000, intervalMs = 200, pageSize = 50, baseUrl = mailpitUrl(), since } = options;
   const deadline = Date.now() + timeoutMs;
   try {
     for (;;) {
-      const hit = await findLatest(baseUrl, address, pageSize, deadline);
+      const hit = await findLatest(baseUrl, address, pageSize, deadline, since);
       if (hit) {
         const path = `/api/v1/message/${encodeURIComponent(hit.ID)}`;
         const m = await getJson<Message>(baseUrl, path, deadline);

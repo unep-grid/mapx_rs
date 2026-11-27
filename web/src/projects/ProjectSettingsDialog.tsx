@@ -219,7 +219,7 @@ function SettingsForm({ projectId, onDone, onSaved, api: given }: { projectId: s
 
           <Section title={t('project_appearance')}>
             <SelectField label={t('project_id_theme')} value={draft.theme} onChange={(v) => set('theme', v)} error={error('theme')}>
-              <option value="">{t('app_none')}</option>
+              <option value="">{t('app_theme_app_default')}</option>
               {THEME_IDS.map((id) => {
                 const label = getTheme(id).label;
                 return (
@@ -441,9 +441,12 @@ function I18nField({
   multiline?: boolean;
 }) {
   const { t, language } = useI18n();
-  const { main, other } = formLanguages(language);
-  // Unfolded when one of the other languages has a text or an error.
-  const otherOpen = other.some((l) => values[l]?.trim() || error(`${field}.${l}`));
+  const languages = formLanguages(language);
+  // Shown: English, the interface language and every language with a text;
+  // the empty others are folded (unfolded on an error).
+  const main = [...languages.main, ...languages.other.filter((l) => values[l]?.trim())];
+  const other = languages.other.filter((l) => !main.includes(l));
+  const otherOpen = other.some((l) => error(`${field}.${l}`));
   const name = (l: string) => (isLanguage(l) ? LANGUAGE_NAMES[l] : l);
   const one = (l: string) => (
     <TextField
@@ -459,12 +462,14 @@ function I18nField({
   return (
     <div className="flex flex-col gap-3">
       {main.map(one)}
-      <details open={otherOpen || undefined} className="rounded-[5px] border border-input px-3 py-2">
-        <summary className="cursor-pointer text-small text-muted-foreground">
-          {label}: {t('app_languages_other')}
-        </summary>
-        <div className="mt-3 flex flex-col gap-3">{other.map(one)}</div>
-      </details>
+      {other.length > 0 && (
+        <details open={otherOpen || undefined} className="rounded-[5px] border border-input px-3 py-2">
+          <summary className="cursor-pointer text-small text-muted-foreground">
+            {label}: {t('app_languages_other')}
+          </summary>
+          <div className="mt-3 flex flex-col gap-3">{other.map(one)}</div>
+        </details>
+      )}
     </div>
   );
 }

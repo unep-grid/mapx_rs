@@ -91,7 +91,19 @@ async fn auth_from_env() -> std::io::Result<Option<mapx_api::auth::Auth>> {
         .await
         .map_err(|e| Error::other(format!("migrations: {e}")))?;
     let secure = var("MAPX_COOKIE_SECURE").is_some_and(|v| v == "1");
-    let limits = mapx_api::auth::Limits::default();
+    let mut limits = mapx_api::auth::Limits::default();
+    // Codes per address in ten minutes (default 3); the dev stack raises it
+    // for the e2e specs, which sign the same seeded admin in on every run.
+    if let Some(n) = var("MAPX_AUTH_CODES_PER_EMAIL") {
+        let n: usize = n.parse().ok().filter(|n| *n > 0).ok_or_else(|| {
+            Error::new(
+                ErrorKind::InvalidInput,
+                "MAPX_AUTH_CODES_PER_EMAIL: a positive integer",
+            )
+        })?;
+        limits.per_email =
+            mapx_api::auth::limit::Limiter::new(n, std::time::Duration::from_secs(10 * 60));
+    }
     // Root user ids (Kubernetes / Helm config, D-16): `[1,17,55]` or
     // `1,17,55`. A wrong value stops the start rather than dropping a root.
     let roots = mapx_api::auth::parse_root_ids(&var("MAPX_ROOT_IDS").unwrap_or_default())

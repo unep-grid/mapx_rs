@@ -6,15 +6,11 @@ import { randomUUID } from 'node:crypto';
 
 import { axeBuilder } from './lib/axe';
 import { latestMailFor, mailpitReachable, mailpitUrl } from './lib/mailpit';
+import { codeOf } from './lib/signin';
 import { appErrors, expect, test } from './lib/test';
 
 const uniq = () => `e2e-${randomUUID()}@mapx.test`;
 
-function codeOf(text: string): string {
-  const code = /\b[0-9A-Z]{3}(?:-[0-9A-Z]{3}){4}\b/.exec(text)?.[0];
-  if (!code) throw new Error('no XXX-XXX-XXX-XXX-XXX code in the mail');
-  return code;
-}
 
 test.describe('login by email code', () => {
   test.beforeAll(async () => {

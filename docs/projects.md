@@ -16,6 +16,7 @@ answers 404 `not_found`, as a missing one.
 | `GET /projects/{id}` | one project, as in the list |
 | `GET /projects/{id}/role` | `{project, role, root}` |
 | `GET /projects/{id}/views` | `{views: [...]}`: the views the caller reads (docs/views.md, "API") |
+| `GET` / `PUT /projects/{id}/settings` | the settings; admins and root only ("Settings") |
 | `PUT` / `DELETE /projects/{id}/favorite` | 204; signed-in callers only (401 `sign_in_required`) |
 
 A project item: `id`, `title` and `description` (i18n objects: the app picks
@@ -71,6 +72,56 @@ The folder button of the side panel opens "List of projects" (legacy
 Not yet: logos (`hasLogo` is given; the logo route comes with project
 configuration), featured curation by root, joining a project (`allowJoin`).
 
+## Settings
+
+Admins of a project (root included) edit its settings from the Toolbox,
+group "Projects", "Project configuration": a dialog rebuilt from the legacy
+project configuration (`tools_project_config.R`), in four sections.
+
+| Section | Fields |
+|---|---|
+| Project info | title and description by language (English, the interface language and every language with a text shown, the others folded), topics (ISO 19115, the legacy project themes), alias, organisation (name, contact name and email), terms of use |
+| Appearance | default theme: a built-in theme, a stored theme (kept, shown by id), or the MapX default |
+| Map settings | countries to highlight (ISO 3166 alpha-3, names from the legacy dictionary), initial position (zoom, centre, pitch, bearing, extent; "Use the current map view"), fit to extent, limit panning, projection, globe disabled, boundary type (UN, WMO, OSM, none) |
+| Access | public, membership requests allowed |
+
+`GET /projects/{id}/settings` answers those fields (`title`, `description`,
+`topics`, `alias`, `orgName`, `orgContactName`, `orgContactEmail`,
+`termsOfUse`, `theme`, `countries`, `mapPosition`, `mapProjection`,
+`mapBoundaryType`, `isPublic`, `allowJoin`) with `id` and `modifiedAt`.
+`PUT` takes the same fields and the `modifiedAt` the edit started from, and
+answers the saved settings. Texts are trimmed; blank ones are dropped.
+
+| Answer | When |
+|---|---|
+| 401 `sign_in_required`, 403 `forbidden`, 404 `not_found` | not an admin (the usual refusals) |
+| 400 `bad_request` | the body is not the settings shape |
+| 422 `{error: "invalid", fields}` | field path (`title.en`, `mapPosition.z`) to a code: `required`, `too_long`, `taken`, `unknown_language`, `invalid`, `default_must_be_public` |
+| 409 `conflict` | the project changed since `modifiedAt`: another admin saved; nothing is overwritten |
+
+Rules, from the legacy validation (`validation.json`, `db_projects.R`):
+
+- title and description: English required; 150 and 5000 characters at most;
+  only interface languages;
+- a title may not equal, ignoring case, a title of another project in any
+  language;
+- alias: 1 to 30 of `[a-z0-9_-]`, unique; empty clears it;
+- organisation name and contact name 300 characters, terms 5000, contact
+  email of the form `name@domain.tld`;
+- topics from the 19 ISO 19115 categories; countries three upper case
+  letters (the legacy list and the boundaries table differ by a few codes:
+  an unknown code highlights nothing);
+- position: zoom 0–22, latitude ±90, longitude ±180, pitch 0–85, bearing
+  ±360; projection `mercator` or `globe`; boundary `un`, `wmo`, `osm`,
+  `none`;
+- the default project (`MAPX_PROJECT_DEFAULT`) stays public.
+
+Not ported: the legacy profanity check of titles, the logo (with project
+logos), and the browser-side draft of unsaved settings. After a save the
+header and the project list read the project again
+(`ProjectStore.reloadProject`). Applying the map settings when a project
+opens is the next item.
+
 ## Tests
 
 - `crates/api/tests/projects.rs`: visibility per caller, item fields,
@@ -80,3 +131,13 @@ configuration), featured curation by root, joining a project (`allowJoin`).
   favourites), the browser (order, marks, search, tools, favourites, axe).
 - `web/e2e/projects.spec.ts`: switch between the seeded `MX-DEV-PUBLIC` and
   `MX-DEV-OPEN`, back and forward (the gate seeds the stack first).
+- `crates/api/tests/project_settings.rs`: read and save by admins and root,
+  refusals by role, each validation rule field by field, the version check,
+  the default project kept public.
+- `web/src/projects/settings.test.ts` and `ProjectSettingsDialog.test.tsx`:
+  decoding and body, local checks, error messages, the dialog (save, field
+  errors focused, conflict, folded languages, axe) and the toolbox tools by
+  role.
+- `web/e2e/settings.spec.ts`: the seeded admin `e2e-admin@mapx.test` edits
+  `MX-DEV-SETTINGS` (a taken title refused, a description saved and read
+  back).

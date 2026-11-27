@@ -80,6 +80,9 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Project views from the API** — GET /projects/{id}/views with the legacy read rules (roles, groups, grants, shared and external views); the panel follows the project and the caller, nothing of a previous caller shown; seeded dev views per reader group; placeholder layers until M4 (0f0c489).
 - [ ] **Project configuration** — info, appearance (theme), map settings,
   access; admins only.
+- [ ] **Project map settings on open** — position (fit, max bounds),
+  projection, boundary type, theme and highlighted countries applied when a
+  project opens, as legacy.
 - [ ] **Members and invitations** — add by email, change role, remove;
   invitation mail.
 - [ ] **Project creation** — allowed to the legacy Helm `projectCreators`

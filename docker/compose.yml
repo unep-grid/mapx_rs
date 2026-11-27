@@ -114,6 +114,8 @@ services:
       # Root user ids (docs/auth.md, Roles): the dev root, admin@mapx.test
       # (docker/db/dev/seed.sql).
       MAPX_ROOT_IDS: ${MAPX_ROOT_IDS-[910001]}
+      # e2e specs sign the seeded admin in on every run (default 3).
+      MAPX_AUTH_CODES_PER_EMAIL: ${MAPX_AUTH_CODES_PER_EMAIL-30}
       # Project opened when the URL names none (legacy Helm projectDefault);
       # the stack: World, from the anonymised dump (empty: no project).
       MAPX_PROJECT_DEFAULT: ${MAPX_PROJECT_DEFAULT-MX-3ZK-82N-DY8-WU2-IGF}
