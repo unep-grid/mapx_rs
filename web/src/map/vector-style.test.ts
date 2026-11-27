@@ -69,7 +69,8 @@ describe('vectorLayers', () => {
     expect((layers[3] as { filter: unknown }).filter).toEqual(['all', withValue, ['all', ['>=', value, 1], ['<', value, 130000]]]);
     // The last class is open above.
     expect((layers[1] as { filter: unknown }).filter).toEqual(['all', withValue, ['>=', value, 1000000]]);
-    expect((layers[0] as { filter: unknown }).filter).toEqual(['any', ['!', ['has', 'pop']], ['==', value, 0]]);
+    // With a null value (0), the null class is the features holding it.
+    expect((layers[0] as { filter: unknown }).filter).toEqual(['all', ['has', 'pop'], ['==', value, 0]]);
     expect((layers[3] as { paint: Record<string, unknown> }).paint).toEqual({ 'fill-color': 'rgba(232,246,250,0.7)', 'fill-outline-color': 'rgba(0,0,0,0.5)' });
     expect(legend.map((l) => [l.label.en, l.isNull])).toEqual([
       ['L1', false],
@@ -102,7 +103,7 @@ describe('vectorLayers', () => {
     const icon = p.layers.find((l) => l.id.endsWith('r0:icon')) as { layout: Record<string, unknown>; filter: unknown };
     expect(icon.layout['icon-image']).toBe('maki-marker-15');
     expect(icon.layout['icon-size']).toBe(2);
-    expect(icon.filter).toEqual(['all', ['has', 'kind'], ['==', ['to-string', ['get', 'kind']], 'mine']]);
+    expect(icon.filter).toEqual(['all', ['has', 'kind'], ['==', ['get', 'kind'], 'mine']]);
     expect(p.layers.find((l) => l.id.endsWith('r1:circle'))).toMatchObject({ type: 'circle', paint: { 'circle-radius': 0.5 } });
 
     const areas = decodeVector({ ...CHOROPLETH, attribute: { name: 'kind' }, style: { rules: [rule('a', '#123456', { sprite: 't_b_woven_01' })] } });
@@ -152,5 +153,41 @@ describe('vectorLayers', () => {
     if (!light) throw new Error('rule');
     expect(borderColor(spec, light)).toBe('rgba(139,148,150,1)');
     expect(borderColor(spec, { ...light, color: '#000000' })).toBe('rgba(102,102,102,1)');
+  });
+});
+
+describe('legacy class edges', () => {
+  const classes = (style: Record<string, unknown>, type = 'number', attribute = 'v') => {
+    const spec = decodeVector({ source: { layerInfo: { name: 's' } }, attribute: { name: attribute, type }, geometry: { type: 'point' }, style: { hideNulls: true, ...style } });
+    if (!spec) throw new Error('spec');
+    return vectorLayers(spec, ctx()).layers.map((l) => (l as { filter: unknown[] }).filter[2]);
+  };
+
+  it('draws a boundary value in one class only, upper bounds included or not', () => {
+    const value = ['to-number', ['get', 'v'], 0];
+    const rules = [rule(0, '#111111'), rule(10, '#222222')];
+    // Bottom to top: the open last class first.
+    expect(classes({ rules, includeUpperBoundInInterval: true })).toEqual([['>', value, 10], ['all', ['>=', value, 0], ['<=', value, 10]]]);
+    expect(classes({ rules })).toEqual([['>=', value, 10], ['all', ['>=', value, 0], ['<', value, 10]]]);
+    // An explicit last class ending where the previous one ended adds nothing.
+    const closed = [rule(0, '#111111', { value_to: 10 }), rule(10, '#222222', { value_to: 10 })];
+    expect(classes({ rules: closed, includeUpperBoundInInterval: true })).toHaveLength(1);
+  });
+
+  it('keeps categories of every type apart, and reads gid from the feature id', () => {
+    const rules = [rule(true, '#111111'), rule(false, '#222222'), rule(1, '#333333'), rule('1', '#444444')];
+    expect(classes({ rules }, 'string', 'flag')).toEqual([
+      ['==', ['get', 'flag'], '1'],
+      ['==', ['get', 'flag'], 1],
+      ['==', ['get', 'flag'], false],
+      ['==', ['get', 'flag'], true],
+    ]);
+    expect(classes({ rules: [rule(5, '#111111')] }, 'string', 'gid')).toEqual([['==', ['coalesce', ['id'], ['get', 'gid']], 5]]);
+  });
+
+  it('draws missing values as nulls only without a null value', () => {
+    const spec = decodeVector({ source: { layerInfo: { name: 's' } }, attribute: { name: 'v', type: 'number' }, style: { rules: [rule(1, '#111111')], nulls: [{ value: '', color: '#999999', label_en: 'None' }] } });
+    if (!spec) throw new Error('spec');
+    expect((vectorLayers(spec, ctx()).layers[0] as { filter: unknown }).filter).toEqual(['!', ['has', 'v']]);
   });
 });

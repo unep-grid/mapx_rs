@@ -201,31 +201,30 @@ export function ViewActionBar({ label, actions }: { label: string; actions: read
 
 export interface LegendEntry {
   label: string;
-  /** Colours of the rule (data, not UI): fill with its opacity, outline when drawn. */
-  fill: string;
-  border: string | null;
+  /** Colours of the rule (map data, not UI): its fill with opacity, its outline when drawn. */
+  swatch: string;
+  outline: string | null;
   shape: 'point' | 'line' | 'polygon';
 }
 
 /**
- * The legend of a view inside its list row: not focusable (the row is the
- * control; it names the legend as its description), at most `max` rows,
- * then how many more.
+ * The legend of a view inside its list row: every class, not focusable (the
+ * row is the control; it names the legend as its description).
  */
-export function ViewLegendRows({ id, entries, max, moreLabel }: { id: string; entries: readonly LegendEntry[]; max: number; moreLabel: (n: number) => string }) {
-  const shown = entries.slice(0, max);
+export function ViewLegendRows({ id, entries }: { id: string; entries: readonly LegendEntry[] }) {
+  const shown = entries;
   return (
     <ul id={id} aria-hidden="true" data-slot="view-legend" className="flex flex-col">
       {shown.map((e, i) => (
         <li key={`${i}-${e.label}`} className="flex h-[27px] items-center gap-3 px-1 text-body">
           <span aria-hidden="true" className="flex size-[23px] shrink-0 items-center justify-center forced-color-adjust-none">
             {e.shape === 'line' ? (
-              <span className="h-[3px] w-full rounded-full" style={{ backgroundColor: e.fill }} />
+              <span className="h-[3px] w-full rounded-full" style={{ backgroundColor: e.swatch }} />
             ) : (
               <span
                 data-slot="legend-swatch"
                 className={cn('border', e.shape === 'point' ? 'size-3.5 rounded-full' : 'size-[21px]')}
-                style={{ backgroundColor: e.fill, borderColor: e.border ?? 'transparent' }}
+                style={{ backgroundColor: e.swatch, borderColor: e.outline ?? 'transparent' }}
               />
             )}
           </span>
@@ -234,7 +233,6 @@ export function ViewLegendRows({ id, entries, max, moreLabel }: { id: string; en
           </span>
         </li>
       ))}
-      {entries.length > max && <li className="h-[27px] px-1 text-small text-muted-foreground">{moreLabel(entries.length - max)}</li>}
     </ul>
   );
 }

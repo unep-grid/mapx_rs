@@ -98,7 +98,7 @@ builds no SQL. Unlike legacy, there is no tile cache (Redis).
 ## Vector layers
 
 An active vector view of a project draws its tiles ("Tiles") with its
-legacy style (`web/src/views/vector-style.ts`, rebuilt from the behaviour of
+legacy style (`web/src/map/vector-style.ts`, rebuilt from the behaviour of
 legacy `style_vt/`): `decodeVector` reads `data.source`, `data.attribute`
 (`type: number` gives numeric classes, else categories),
 `data.geometry.type` and `data.style`; `vectorLayers` gives the MapLibre
@@ -110,8 +110,8 @@ layers, bottom to top, under the basemap labels (`mxlayers` anchor), and
 | custom (`style.custom.json`, enabled) | the given layer, on the view tiles; no legend |
 | no attribute or no rule | one layer for every feature, in the view colour |
 | a rule `all` | one layer for the features with a value |
-| rules | one layer per rule; numeric classes from each value up to `value_to` or the next value (`includeUpperBoundInInterval` moves the bound, the first class includes its lower bound, the last its upper one, an open last class has no upper bound); categories by text; the first rule on top unless `reverseLayer` |
-| nulls | the features without the attribute or with the null value, at the bottom, unless `hideNulls` |
+| rules | one layer per rule; numeric classes from each value up to `value_to` or the next value (`includeUpperBoundInInterval` moves the bound, the first class includes its lower bound, the last its upper one, an open last class has no upper bound; with upper bounds included, a class ending where the previous one ended is dropped, as legacy); categories compared as stored (text, number and boolean are distinct classes); the first rule on top unless `reverseLayer` |
+| nulls | at the bottom, unless `hideNulls`: without a null value, the features missing the attribute; with one (a sentinel such as `0` or `-9999`), the features holding it |
 
 Per geometry: points are circles (radius half the size, default 10), or
 icons with a sprite (`icon-size` = size / icon width); lines are lines
@@ -119,13 +119,19 @@ icons with a sprite (`icon-size` = size / icon width); lines are lines
 (`polygonBorderConfig`: none, its colour, or an automatic darker or
 lighter shade) and a pattern layer above with a sprite. Sprite names are
 looked up in the MapX sprites (default, then `patterns:`); a name the map
-does not have is drawn without it. `zoomConfig` limits the zooms and, with
+does not have is drawn without it; the atlases may load after the view,
+so such a view is drawn once more when the map is next idle. Icon sizes
+use the display width of the image (a @2x atlas counts half). `gid`, the
+feature id of the tiles when it is an integer, is read from the id. A
+custom layer MapLibre refuses (imported paint or filter) gives way to the
+rules. While the project store reports an error, the list on screen keeps
+the tiles of its project. `zoomConfig` limits the zooms and, with
 size factors, scales sizes with the zoom. Colours carry the rule opacity.
 
 The legend shows under an active vector view in the list: one row per
 class (swatch by geometry, label in the interface language, else the
-value), the null class when it has a label, at most eight rows then "n
-more". It is not focusable: the row names it as its description
+value), the null class when it has a label; every class, the row grows
+with it. It is not focusable: the row names it as its description
 (`aria-describedby`). Views without a project (fixture) and the other
 types still draw placeholders.
 
@@ -311,7 +317,7 @@ follow the store.
 - `types.test.ts`: the type against docs/schema.md.
 - `map-layers.test.ts`: fake map; add, remove, order under labels, recolour,
   waiting for the style, dispose, no extent, ids that extend one another.
-- `web/src/views/vector-style.test.ts`: decoding, classes and bounds,
+- `web/src/map/vector-style.test.ts`: decoding, classes and bounds,
   categories, nulls, order, icons and patterns, zoom sizes, custom style,
   outlines; every layer checked against the MapLibre style spec.
 - `web/e2e/projects.spec.ts`: the seeded `MX-DEV-V-PUBLIC` (source

@@ -18,21 +18,19 @@ import { cn } from '@/lib/utils';
 
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
 import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, resolveText, type Row, searchViews, type ViewRow } from './model';
-import { vectorLegend } from './vector-style';
+import { vectorLegend } from '../map/vector-style';
 import { useViews } from './store';
 import { ViewsFilterBar } from './ViewsFilterBar';
 
 /** Row heights in CSS pixels: a view card (60 px, as MapX, and a 10 px gap), a group header. */
 const VIEW_ROW = 70;
 const GROUP_ROW = 36;
-/** Legend of an active vector view, inside its row: rows of 27 px, at most `LEGEND_MAX` then a "more" row, a label and spacing above. */
+/** Legend of an active vector view, inside its row: every class (rows of 27 px), a label and spacing above. */
 const LEGEND_ROW = 27;
-const LEGEND_MAX = 8;
 const LEGEND_HEAD = 36;
 
 function legendHeight(n: number): number {
-  if (n === 0) return 0;
-  return LEGEND_HEAD + Math.min(n, LEGEND_MAX) * LEGEND_ROW + (n > LEGEND_MAX ? LEGEND_ROW : 0);
+  return n === 0 ? 0 : LEGEND_HEAD + n * LEGEND_ROW;
 }
 
 const NO_BADGE_LABELS: Record<ViewBadge, string> = {
@@ -106,8 +104,8 @@ export function ViewsPanel() {
       if (!on.has(v.id) || !v.vector) continue;
       const items = vectorLegend(v.vector).map((item) => ({
         label: resolveText(item.label, language).text || item.value,
-        fill: item.fill,
-        border: item.border,
+        swatch: item.fill,
+        outline: item.border,
         shape: item.geometry,
       }));
       if (items.length > 0) out.set(v.id, items);
@@ -307,7 +305,7 @@ export function ViewsPanel() {
               {legend && (
                 <div aria-hidden="true">
                   <ViewSection label={t('fold_view_legend')}>
-                    <ViewLegendRows id={legendId} entries={legend} max={LEGEND_MAX} moreLabel={(n) => t('app_legend_more', { count: n })} />
+                    <ViewLegendRows id={legendId} entries={legend} />
                   </ViewSection>
                 </div>
               )}

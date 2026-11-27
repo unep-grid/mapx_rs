@@ -91,12 +91,14 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
 
   // The project store failed: keep the list only if it is this caller's.
   const kept = project === undefined && loaded.key?.startsWith(`${caller}|`);
+  // The project of the list on screen: kept while the project store reports an error.
+  const listProject = loaded.key && loaded.key !== FIXED ? loaded.key.slice(loaded.key.indexOf('|') + 1) || null : null;
   const shown: Pick<Loaded, 'views' | 'error'> =
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
   const value = useMemo<ViewsState>(() => ({ views: shown.views, error: shown.error, active }), [shown.views, shown.error, active]);
   return (
     <ViewsContext value={value}>
-      <ViewLayersSync views={shown.views} active={active} project={load ? null : project || null} />
+      <ViewLayersSync views={shown.views} active={active} project={load ? null : project === undefined ? listProject : project || null} />
       {children}
     </ViewsContext>
   );

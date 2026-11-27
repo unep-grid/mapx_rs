@@ -6,13 +6,13 @@
 // (`style_vt/view_to_mb_layers.js`, `simple_layer.js`), not from its code.
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from 'maplibre-gl';
 
-import type { I18nText } from './types';
+import type { I18nText } from '../views/types';
 
 export type GeometryKind = 'point' | 'line' | 'polygon';
 
 export interface StyleRule {
-  /** A number, a category, or `all` (one rule for every feature). */
-  value: string | number;
+  /** A number, a category (text, number or boolean, as stored), or `all` (one rule for every feature). */
+  value: string | number | boolean;
   /** Upper bound of a numeric class; null: up to the next rule. */
   valueTo: number | null;
   color: string;
@@ -65,7 +65,14 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 function decodeRule(raw: unknown): StyleRule | null {
   if (!isObject(raw)) return null;
-  const value = typeof raw.value === 'number' && Number.isFinite(raw.value) ? raw.value : typeof raw.value === 'string' && raw.value.trim() !== '' ? raw.value : null;
+  const value =
+    typeof raw.value === 'boolean'
+      ? raw.value
+      : typeof raw.value === 'number' && Number.isFinite(raw.value)
+        ? raw.value
+        : typeof raw.value === 'string' && raw.value.trim() !== ''
+          ? raw.value
+          : null;
   if (value === null) return null;
   const label: Record<string, string> = {};
   for (const l of LANGS) {
@@ -236,40 +243,78 @@ function size(spec: VectorSpec, value: number, factor = 1): number | ExpressionS
   return ['interpolate', ['exponential', exponent], ['zoom'], min, factorMin * value * factor, Math.max(max, min + 1), factorMax * value * factor];
 }
 
-/** The value of the styled attribute, as a number or a string. */
-const valueOf = (spec: VectorSpec, attribute: string): ExpressionSpecification =>
-  spec.numeric ? ['to-number', ['get', attribute], 0] : ['to-string', ['get', attribute]];
-
-function literal(spec: VectorSpec, value: string | number): string | number {
-  if (!spec.numeric) return String(value);
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
+/**
+ * The styled attribute in a tile. `gid` is the feature id of the tile (an
+ * integer gid) or a property (any other gid): read from either.
+ */
+function attr(attribute: string): ExpressionSpecification {
+  return attribute === 'gid' ? ['coalesce', ['id'], ['get', 'gid']] : ['get', attribute];
 }
 
-/** Filters of the features with and without a value (the null rule). */
+function has(attribute: string): ExpressionSpecification {
+  return attribute === 'gid' ? ['any', ['!=', ['id'], null], ['has', 'gid']] : ['has', attribute];
+}
+
+/** The value of the styled attribute for numeric classes. */
+const numberOf = (attribute: string): ExpressionSpecification => ['to-number', attr(attribute), 0];
+
+/** A numeric bound, or null when the value is not a number. */
+function bound(value: string | number | boolean): number | null {
+  if (typeof value === 'boolean') return null;
+  const n = typeof value === 'number' ? value : Number(value);
+  return typeof value === 'string' && value.trim() === '' ? null : Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Filters of the features with a value and of the null class (legacy):
+ * without a null value, the null class is the features missing the
+ * attribute; with one, the features holding it.
+ */
 function nullFilters(spec: VectorSpec, attribute: string): { withValue: FilterSpecification; nullOnes: FilterSpecification } {
-  const has: FilterSpecification = ['has', attribute];
+  const present = has(attribute);
   const nullValue = spec.hideNulls ? '' : (spec.nulls?.value ?? '');
-  if (nullValue === '') return { withValue: has, nullOnes: ['!', has] };
-  const isNull: ExpressionSpecification = ['==', valueOf(spec, attribute), literal(spec, nullValue)];
-  return { withValue: ['all', has, ['!', isNull]], nullOnes: ['any', ['!', has], isNull] };
+  if (nullValue === '') return { withValue: present as FilterSpecification, nullOnes: ['!', present] };
+  const sentinel = spec.numeric ? bound(nullValue) : null;
+  const isNull: ExpressionSpecification =
+    sentinel !== null ? ['==', numberOf(attribute), sentinel] : ['==', ['to-string', attr(attribute)], String(nullValue)];
+  return { withValue: ['all', present, ['!', isNull]], nullOnes: ['all', present, isNull] };
+}
+
+/** One rule and its filter; classes that repeat an upper bound are dropped (legacy). */
+interface Classed {
+  rule: StyleRule;
+  index: number;
+  filter: FilterSpecification;
 }
 
 /** The class filters of the rules (legacy order and bounds). */
-function ruleFilters(spec: VectorSpec, attribute: string, rules: readonly StyleRule[]): FilterSpecification[] {
-  const v = valueOf(spec, attribute);
-  return rules.map((rule, i) => {
-    if (!spec.numeric) return ['==', v, String(rule.value)];
-    const from = literal(spec, rule.value) as number;
-    const next = rules[i + 1];
-    const to = rule.valueTo ?? (next ? (literal(spec, next.value) as number) : null);
-    if (to === null || to === from) return to === from ? ['==', v, from] : ['>=', v, from];
-    const first = i === 0;
-    const last = i === rules.length - 1;
+function ruleFilters(spec: VectorSpec, attribute: string, rules: readonly StyleRule[]): Classed[] {
+  if (!spec.numeric) {
+    // Categories compare as stored: 1, "1" and true are three classes.
+    return rules.map((rule, index) => ({ rule, index, filter: ['==', attr(attribute), rule.value] as FilterSpecification }));
+  }
+  const v = numberOf(attribute);
+  const out: Classed[] = [];
+  let lastUpper: number | null = null;
+  rules.forEach((rule, index) => {
+    const from = bound(rule.value);
+    if (from === null) return;
+    const next = rules[index + 1];
+    const to = rule.valueTo ?? (next ? bound(next.value) : null);
+    // Legacy: with upper bounds included, a class ending where the last one ended adds nothing.
+    if (spec.includeUpperBound && lastUpper !== null && to === lastUpper) return;
+    const first = index === 0;
+    const last = index === rules.length - 1;
     const fromOp = first || !spec.includeUpperBound ? '>=' : '>';
     const toOp = last || spec.includeUpperBound ? '<=' : '<';
-    return ['all', [fromOp, v, from], [toOp, v, to]] as FilterSpecification;
+    let filter: FilterSpecification;
+    if (to === from) filter = ['==', v, from];
+    else if (to === null) filter = [fromOp, v, from] as FilterSpecification;
+    else filter = ['all', [fromOp, v, from], [toOp, v, to]] as FilterSpecification;
+    lastUpper = to;
+    out.push({ rule, index, filter });
   });
+  return out;
 }
 
 /** The layers drawing one rule: the geometry, a pattern over polygons, or an icon for points. */
@@ -379,11 +424,10 @@ export function vectorLayers(spec: VectorSpec, ctx: LayerContext): VectorLayers 
     layers.push(...ruleLayers(spec, ctx, all, withValue, 'all'));
   } else {
     const rules = spec.rules.filter((r) => r.value !== 'all');
-    const filters = ruleFilters(spec, attribute, rules);
-    const drawn = rules.map((rule, i) => ({ rule, i, filter: ['all', withValue, filters[i]] as FilterSpecification }));
+    const drawn = ruleFilters(spec, attribute, rules).map((c) => ({ ...c, filter: ['all', withValue, c.filter] as FilterSpecification }));
     // Legacy draws the first rule on top unless `reverseLayer`; layers here go bottom to top.
     const order = spec.reverseLayer ? drawn : [...drawn].reverse();
-    for (const d of order) layers.push(...ruleLayers(spec, ctx, d.rule, d.filter, `r${d.i}`));
+    for (const d of order) layers.push(...ruleLayers(spec, ctx, d.rule, d.filter, `r${d.index}`));
   }
   return { layers, legend: vectorLegend(spec) };
 }

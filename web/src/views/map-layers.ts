@@ -10,7 +10,9 @@ import type { Map as MaplibreMap } from 'maplibre-gl';
 import { VIEW_COLORS } from '../theme/view-colors';
 
 import type { ViewItem } from './types';
-import { vectorLayers } from './vector-style';
+import type { LayerSpecification } from 'maplibre-gl';
+
+import { vectorLayers } from '../map/vector-style';
 
 /**
  * The map methods used here, narrowed to what this module calls (a fake
@@ -26,11 +28,11 @@ export interface ViewLayerMap {
   getLayer(id: string): unknown;
   removeLayer(id: string): unknown;
   setPaintProperty(layer: string, name: string, value: unknown): unknown;
-  once(type: 'style.load', listener: () => void): unknown;
-  off(type: 'style.load', listener: () => void): unknown;
+  once(type: 'style.load' | 'idle', listener: () => void): unknown;
+  off(type: 'style.load' | 'idle', listener: () => void): unknown;
   /** Sprite images (icons, patterns): absent in tests that draw none. */
   hasImage?(id: string): boolean;
-  getImage?(id: string): { data: { width: number } } | null | undefined;
+  getImage?(id: string): { data: { width: number }; pixelRatio?: number } | null | undefined;
 }
 
 /** Tile URL template of a vector view, or null (no project: placeholders). */
@@ -142,6 +144,8 @@ export class ViewLayers {
   /** Remove every placeholder; safe when the map is already gone. */
   dispose(): void {
     if (this.waiting) this.map.off('style.load', this.onStyle);
+    if (this.retryScheduled) this.map.off('idle', this.retrySprites);
+    this.retryScheduled = false;
     this.waiting = false;
     this.wanted = [];
     try {
@@ -159,8 +163,13 @@ export class ViewLayers {
     for (const id of [...this.shown.keys()]) {
       if (!keep.has(id)) this.remove(id);
     }
+    this.missingSprites = false;
     for (const view of this.wanted) {
       if (!this.shown.has(view.id)) this.add(view);
+    }
+    if (this.missingSprites && !this.retryScheduled) {
+      this.retryScheduled = true;
+      this.map.once('idle', this.retrySprites);
     }
   }
 
@@ -189,29 +198,77 @@ export class ViewLayers {
   /** A sprite image of the map: the default sprite, then the patterns sprite (MapX style). */
   private sprite = (name: string): { image: string; width: number } | null => {
     for (const image of [name, `patterns:${name}`]) {
-      if (this.map.hasImage?.(image)) return { image, width: this.map.getImage?.(image)?.data.width ?? 64 };
+      if (this.map.hasImage?.(image)) {
+        const img = this.map.getImage?.(image);
+        // Display width: a @2x atlas holds images twice as wide.
+        return { image, width: img ? img.data.width / (img.pixelRatio ?? 1) : 64 };
+      }
     }
+    this.missingSprites = true;
     return null;
+  };
+
+  /**
+   * A sprite was missing when a view was drawn: the atlases may arrive after
+   * the style. Such views are drawn once more when the map is next idle
+   * (once: a name no atlas has stays missing).
+   */
+  private missingSprites = false;
+  private retried = new Set<string>();
+  private retryScheduled = false;
+
+  private readonly retrySprites = () => {
+    this.retryScheduled = false;
+    if (!this.ready()) return;
+    for (const view of this.wanted) {
+      const usesSprites = view.vector?.rules.some((r) => r.sprite) ?? false;
+      if (!usesSprites || this.retried.has(view.id) || !this.shown.has(view.id)) continue;
+      this.retried.add(view.id);
+      this.remove(view.id);
+      this.add(view);
+    }
   };
 
   private addVector(view: ViewItem, tiles: TileUrl): void {
     if (!view.vector) return;
     const source = viewSourceId(view.id);
-    const { layers } = vectorLayers(view.vector, {
+    const ctx = {
       source,
       sourceLayer: view.id,
       prefix: `mx-view:${view.id}:`,
       sprite: this.sprite,
       fallbackColor: viewColor(view.id, this.chart),
-    });
+    };
+    const { layers } = vectorLayers(view.vector, ctx);
     const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
     if (!this.map.getSource(source)) {
-      this.map.addSource(source, { type: 'vector', tiles: [tiles(view.id)], minzoom: 0, maxzoom: 22, promoteId: 'gid' });
+      this.map.addSource(source, { type: 'vector', tiles: [tiles(view.id)], minzoom: 0, maxzoom: 22 });
     }
+    const added = this.addLayers(layers, before);
+    // A custom style MapLibre refuses (imported data): the rules instead.
+    if (view.vector.custom && added.length < layers.length) {
+      for (const id of added) this.map.removeLayer(id);
+      const fallback = vectorLayers({ ...view.vector, custom: null }, ctx).layers;
+      this.shown.set(view.id, this.addLayers(fallback, before));
+      return;
+    }
+    this.shown.set(view.id, added);
+  }
+
+  /** Adds the layers MapLibre accepts (it reports and skips an invalid one); their ids. */
+  private addLayers(layers: readonly LayerSpecification[], before: string | undefined): string[] {
+    const added: string[] = [];
     for (const layer of layers) {
-      if (!this.map.getLayer(layer.id)) this.map.addLayer(layer, before);
+      if (!this.map.getLayer(layer.id)) {
+        try {
+          this.map.addLayer(layer, before);
+        } catch {
+          continue;
+        }
+      }
+      if (this.map.getLayer(layer.id)) added.push(layer.id);
     }
-    this.shown.set(view.id, layers.map((l) => l.id));
+    return added;
   }
 
   private remove(id: string): void {

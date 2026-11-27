@@ -233,7 +233,6 @@ describe('ViewLayers with tiles', () => {
       tiles: ['http://app.test/api/projects/MX-P/views/V1/tiles/{z}/{x}/{y}'],
       minzoom: 0,
       maxzoom: 22,
-      promoteId: 'gid',
     });
     const ids = map.layers.map((l) => l.id);
     expect(ids).toContain('mx-view:V1:r0:icon');
@@ -246,5 +245,51 @@ describe('ViewLayers with tiles', () => {
     layers.sync([]);
     expect(map.layers.map((l) => l.id)).toEqual(['background', 'mxlayers']);
     expect(map.sources.size).toBe(0);
+  });
+});
+
+describe('ViewLayers recovery', () => {
+  it('falls back to the rules when MapLibre refuses a custom layer, and draws sprites once the atlas is in', () => {
+    const map = new FakeMap();
+    let atlas = false;
+    let idle: (() => void) | null = null;
+    Object.assign(map, {
+      hasImage: (id: string) => atlas && id === 'maki-marker-15',
+      getImage: () => ({ data: { width: 40 }, pixelRatio: 2 }),
+      once: (type: string, fn: () => void) => {
+        if (type === 'idle') idle = fn;
+      },
+    });
+    const refuse = map.addLayer.bind(map);
+    map.addLayer = ((spec: never, before?: string) => {
+      if ((spec as { id: string }).id.endsWith('custom')) throw new Error('layers.x.paint: unknown property');
+      return refuse(spec, before);
+    }) as never;
+    const [custom] = decodeViews([
+      {
+        id: 'C',
+        type: 'vt',
+        data: {
+          source: { layerInfo: { name: 's' } },
+          attribute: { name: 'k' },
+          style: { custom: { json: JSON.stringify({ enable: true, type: 'fill', paint: { 'circle-radius': 3 } }) }, rules: [{ value: 'a', color: '#ff0000', sprite: 'maki-marker-15', size: 20 }] },
+        },
+      },
+    ]);
+    if (!custom) throw new Error('view');
+    const layers = new ViewLayers(map, VIEW_PALETTE);
+    layers.setTiles(tileUrl('P', 'http://app.test'));
+    layers.sync([custom]);
+    let ids = map.layers.map((l) => l.id);
+    expect(ids).not.toContain('mx-view:C:custom');
+    expect(ids).toContain('mx-view:C:r0:circle');
+    // The atlas arrives: drawn again once, with the icon at its display size.
+    atlas = true;
+    expect(idle).not.toBeNull();
+    (idle as unknown as () => void)();
+    ids = map.layers.map((l) => l.id);
+    expect(ids).toContain('mx-view:C:r0:icon');
+    const icon = map.layers.find((l) => l.id === 'mx-view:C:r0:icon')?.spec as { layout: Record<string, unknown> };
+    expect(icon.layout['icon-size']).toBe(1);
   });
 });
