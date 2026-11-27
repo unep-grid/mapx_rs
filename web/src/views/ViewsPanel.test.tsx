@@ -39,10 +39,17 @@ function ActiveIds() {
 }
 
 /** Adds a view of the catalog for the session, as the Catalog tab does. */
-function AddTemporary({ view }: { view: Parameters<ReturnType<typeof useViews>['temporary']['add']>[0] }) {
+function AddTemporary({ view }: { view: Parameters<ReturnType<typeof useViews>['temporary']['add']>[1] }) {
   const { temporary } = useViews();
   return (
-    <button type="button" onClick={() => temporary.add(view)}>
+    // A fixed list has no project: the test names one.
+    <button
+      type="button"
+      onClick={() => {
+        temporary.setProject('MX-FIXED');
+        temporary.add('MX-FIXED', view);
+      }}
+    >
       add temporary
     </button>
   );

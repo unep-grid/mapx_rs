@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update view_versions set editor_groups = '{publishers,admins}' where view_id = 'V_PUBLIC'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "92a75717c80b6a72a9595e208f403294c8a58fd49c61ce625eb95faf40d4655e"
+}

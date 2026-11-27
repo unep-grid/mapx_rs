@@ -681,6 +681,19 @@ async fn a_public_catalog_view_reads_in_any_project_as_a_temporary_view(db: PgPo
             "{view}"
         );
     }
+    // Read outside its projects: never editable, whatever the caller's role in R.
+    let editor = common::user(&db, "editor-r@mapx.test").await;
+    common::member(&db, "R", editor, "admin").await;
+    let cookie = common::session(&db, editor).await;
+    sqlx::query!(
+        "update view_versions set editor_groups = '{publishers,admins}' where view_id = 'V_PUBLIC'"
+    )
+    .execute(&db)
+    .await
+    .expect("editors");
+    let (status, body) = get(&app, "/projects/R/views/V_PUBLIC", Some(&cookie)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["view"]["editable"], false);
     // Never in R's own list: added for a session by the caller only.
     let (_, list) = get(&app, "/projects/R/views", None).await;
     assert_eq!(list["views"], json!([]));

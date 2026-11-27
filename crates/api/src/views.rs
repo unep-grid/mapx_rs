@@ -69,10 +69,15 @@ pub(crate) async fn readable(
                   to_json(v.modified_at) #>> '{}' as modified_at,
                   v.readers::text[] as "readers!", v.editor_groups::text[] as "editor_groups!",
                   v.data #- '{attribute,table}' as "data!",
+                  -- a view read outside its projects (a catalog view) is never editable there
                   coalesce(($2::bigint is not null and exists (select 1 from view_version_editors e
                                                      where e.version_id = v.id and e.user_id = $2))
                    or ($4 and (v.editor_id = $2 or 'publishers' = any (v.editor_groups)
-                               or ($5 and 'admins' = any (v.editor_groups)))), false) as "editable!",
+                               or ($5 and 'admins' = any (v.editor_groups)))), false)
+                  and coalesce(v.project_id = $1
+                       or v.data -> 'projects' @> jsonb_build_array($1::text)
+                       or exists (select 1 from project_external_views e
+                                  where e.project_id = $1 and e.view_id = v.view_id), false) as "editable!",
                   -- the metadata of its source, for lists only (tiles and extent read one view)
                   case when $7 and 'public' = any (v.readers) and v.type in ('vt', 'rt', 'cc')
                        then mapx_view_source_metas(v.type, v.data) end as metas

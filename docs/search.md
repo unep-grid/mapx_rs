@@ -168,16 +168,22 @@ project open, without changing the project.
   the public and shown in a public and active project, the rule of the
   index) also reads in any project the caller may open, and so do its
   tiles, extent, summary, table and metadata (`views::readable` with one
-  view). Never in the project's list. A project the caller may not see:
+  view). Never in the project's list, and never `editable` there (whatever
+  the caller's role in that project). A project the caller may not see:
   404.
 - **Catalog.** "Activate this view" (a toggle, pressed while the view is on;
   only with a project open): a view of the project goes on the map; another
   one is read in the project, added to the list for the session and put on
-  the map, and a toast says it goes when the project reloads.
+  the map, and a toast says it goes when the project reloads. While the
+  view loads the toggle is busy (`aria-busy`), never disabled, so focus
+  stays; another project shown meanwhile gets nothing.
 - **List.** Temporary views come first, with the badge "This view is
   temporarily linked to this project" (in place of "shared"), out of the
   list state: never saved, moved or dragged, nothing dropped next to them.
-  Their card offers "Remove / Unlink this temporary view" (and "Import as
-  external view", later). Another project shown drops them, as a reload.
+  A view whose id the saved state already holds (an item kept hidden)
+  shows once, in that place. Their card offers "Remove / Unlink this
+  temporary view", which also drops its filters (and "Import as external
+  view", later). Another project shown drops them; the same project loaded
+  again (a sign-in, a sign-out) keeps them, on the map if they were.
 - **Tab.** The Catalog tab stays mounted once opened: its query, filters
   and results survive a visit to another tab.

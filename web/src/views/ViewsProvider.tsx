@@ -93,8 +93,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     // Another project starts with an empty map.
     if (project !== shownProject.current) {
       active.retain(new Set());
-      // Temporary views belong to the project they were added to (legacy: gone at reload).
-      temporary.clear();
+      // Temporary views belong to the project they were added to.
+      temporary.setProject(project);
       shownProject.current = project;
     }
     if (!wanted) return;
@@ -105,7 +105,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
         const { views: raw, state } = splitBody(body);
         const views = decodeViews(raw);
         list.load(project, state, views.map((v) => v.id));
-        active.retain(new Set(views.map((v) => v.id)));
+        // The temporary views of this project stay on (a reload after a sign-in).
+        active.retain(new Set([...views.map((v) => v.id), ...temporary.getSnapshot().map((v) => v.id)]));
         // Only in the project of the link (another one may show first: a default, a fallback).
         const linked = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('project');
         if (toOpen.current && linked === project) {
@@ -120,7 +121,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
       },
     );
     return () => abort.abort();
-  }, [load, project, wanted, loadProject, active, list]);
+  }, [load, project, wanted, loadProject, active, list, temporary]);
 
   // The project store failed: keep the list only if it is this caller's.
   const kept = project === undefined && loaded.key?.startsWith(`${caller}|`);

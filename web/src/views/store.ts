@@ -77,17 +77,24 @@ export function parseMetaKey(key: string): { project: string; view: string } | n
   return at > 0 ? { project: key.slice(0, at), view: key.slice(at + 1) } : null;
 }
 
-/** Views added from the catalog for the session (legacy temporary views), newest first. */
+/**
+ * Views added from the catalog for the session (legacy temporary views),
+ * newest first, for one project: another project drops them, and a view
+ * asked for a project no longer shown is not added.
+ */
 export interface TemporaryViews {
   subscribe(listener: () => void): () => void;
   getSnapshot(): readonly ViewItem[];
-  add(view: ViewItem): void;
+  /** The project shown; another one drops the views. */
+  setProject(project: string | null): void;
+  /** Adds `view` to `project`'s list; false when that project is no longer shown. */
+  add(project: string, view: ViewItem): boolean;
   remove(id: string): void;
-  clear(): void;
 }
 
 export function createTemporaryViews(): TemporaryViews {
   let views: readonly ViewItem[] = [];
+  let shown: string | null = null;
   const listeners = new Set<() => void>();
   const set = (next: readonly ViewItem[]) => {
     views = next;
@@ -99,9 +106,17 @@ export function createTemporaryViews(): TemporaryViews {
       return () => listeners.delete(listener);
     },
     getSnapshot: () => views,
-    add: (view) => !views.some((v) => v.id === view.id) && set([{ ...view, temporary: true }, ...views]),
+    setProject(project) {
+      if (project === shown) return;
+      shown = project;
+      if (views.length > 0) set([]);
+    },
+    add(project, view) {
+      if (project !== shown) return false;
+      if (!views.some((v) => v.id === view.id)) set([{ ...view, temporary: true }, ...views]);
+      return true;
+    },
     remove: (id) => views.some((v) => v.id === id) && set(views.filter((v) => v.id !== id)),
-    clear: () => views.length > 0 && set([]),
   };
 }
 

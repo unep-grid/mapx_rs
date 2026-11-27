@@ -105,7 +105,8 @@ export function CatalogTab() {
       toast({ title: t('app_catalog_activate_failed'), variant: 'destructive' });
       return;
     }
-    temporary.add(view);
+    // Another project shown meanwhile: not added there.
+    if (!temporary.add(project, view)) return;
     active.set(view.id, true);
     toast({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }) });
   };
@@ -444,7 +445,15 @@ function ResultCard({
           {t('search_show_view_meta')}
         </button>
         {activation && (
-          <button type="button" aria-pressed={activation.on} disabled={activation.busy} onClick={activation.toggle} className={cn(action, 'aria-pressed:text-link disabled:opacity-50')}>
+          <button
+            type="button"
+            aria-pressed={activation.on}
+            // Busy, not disabled: focus stays on the button while the view loads.
+            aria-disabled={activation.busy || undefined}
+            aria-busy={activation.busy || undefined}
+            onClick={() => !activation.busy && activation.toggle()}
+            className={cn(action, 'aria-pressed:text-link aria-disabled:opacity-50')}
+          >
             <Toggle aria-hidden="true" className="size-3.5" />
             {t('search_view_toggle')}
           </button>

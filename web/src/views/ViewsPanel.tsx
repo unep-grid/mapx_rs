@@ -96,7 +96,9 @@ export function ViewsPanel() {
     // Groupless mode: the views flat, in their order (legacy).
     () => {
       // Temporary views (from the catalog) first, never in the list state.
-      const temp: StateEntry[] = (views ?? []).filter((v) => v.temporary).map((v) => ({ id: v.id, type: 'item', group: ROOT }));
+      // A view whose id the state already holds (an item kept hidden) shows there, once.
+      const inState = new Set(listState.state.map((e) => e.id));
+      const temp: StateEntry[] = (views ?? []).filter((v) => v.temporary && !inState.has(v.id)).map((v) => ({ id: v.id, type: 'item', group: ROOT }));
       const state = listState.groupless ? listState.state.filter((e) => e.type === 'item').map((e) => ({ ...e, group: ROOT })) : listState.state;
       return toTree([...temp, ...state]);
     },
@@ -492,6 +494,7 @@ export function ViewsPanel() {
             view.temporary
               ? () => {
                   if (on.has(view.id)) toggleView(view.id);
+                  filters.reset(view.id);
                   temporary.remove(view.id);
                   setNotice(t('app_view_temporary_removed', { title: row.entry.title }));
                 }

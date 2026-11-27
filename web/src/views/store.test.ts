@@ -89,17 +89,24 @@ describe('fetchProjectViews', () => {
 
 describe('createTemporaryViews', () => {
   const v = (id: string) => ({ id }) as ViewItem;
-  it('adds views once, removes and clears them', () => {
+  it('adds views once to the project shown, removes them, drops them with another project', () => {
     const tmp = createTemporaryViews();
     let calls = 0;
     tmp.subscribe(() => calls++);
-    tmp.add(v('A'));
-    tmp.add(v('A'));
-    tmp.add(v('B'));
+    tmp.setProject('P');
+    expect(tmp.add('P', v('A'))).toBe(true);
+    tmp.add('P', v('A'));
+    tmp.add('P', v('B'));
     expect(tmp.getSnapshot().map((x) => x.id)).toEqual(['B', 'A']);
     tmp.remove('A');
     expect(tmp.getSnapshot().map((x) => x.id)).toEqual(['B']);
-    tmp.clear();
+    // The same project again (a reload): kept.
+    tmp.setProject('P');
+    expect(tmp.getSnapshot().map((x) => x.id)).toEqual(['B']);
+    tmp.setProject('R');
+    expect(tmp.getSnapshot()).toEqual([]);
+    // An answer for a project no longer shown: not added.
+    expect(tmp.add('P', v('C'))).toBe(false);
     expect(tmp.getSnapshot()).toEqual([]);
     expect(calls).toBe(4);
   });

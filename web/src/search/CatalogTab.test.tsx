@@ -144,6 +144,8 @@ describe('CatalogTab', () => {
     );
     vi.stubGlobal('fetch', fetchFn);
     const views = base({ project: 'R' });
+    // As the provider does for the project shown.
+    views.temporary.setProject('R');
     render(
       <ViewsContext value={views}>
         <CatalogTab />
@@ -164,5 +166,31 @@ describe('CatalogTab', () => {
     setup();
     const card = await screen.findByRole('article', { name: 'Water quality' });
     expect(within(card).queryByRole('button', { name: 'Activate this view' })).toBeNull();
+  });
+
+  it('adds nothing when another project is shown before the view arrives', async () => {
+    let answer: (r: Response) => void = () => {};
+    const fetchFn = vi.fn((url: string) =>
+      url.startsWith('/api/projects/R/views/V1') ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(new Response(JSON.stringify(PAGE))),
+    );
+    vi.stubGlobal('fetch', fetchFn);
+    const views = base({ project: 'R' });
+    views.temporary.setProject('R');
+    render(
+      <ViewsContext value={views}>
+        <CatalogTab />
+      </ViewsContext>,
+    );
+    const card = await screen.findByRole('article', { name: 'Water quality' });
+    const toggle = within(card).getByRole('button', { name: 'Activate this view' });
+    fireEvent.click(toggle);
+    // Busy: still focusable, not disabled.
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-busy', 'true'));
+    expect(toggle).not.toBeDisabled();
+    views.temporary.setProject('S');
+    answer(new Response(JSON.stringify({ view: { id: 'V1', type: 'vt', versionId: '1', data: {} } })));
+    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-busy'));
+    expect(views.temporary.getSnapshot()).toEqual([]);
+    expect(views.active.getSnapshot()).toEqual([]);
   });
 });
