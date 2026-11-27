@@ -30,10 +30,11 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
  * (index.css). Forced colours drop fills and shadows: a bottom border marks it.
  */
 export const tabsTriggerClass = cn(
-  'relative inline-flex min-h-9 items-center justify-center gap-2.5 rounded-t-lg border-b-2 border-transparent p-[7px] text-body whitespace-nowrap text-foreground',
+  'relative inline-flex min-h-9 items-center justify-center gap-2.5 rounded-t-lg p-[7px] text-body whitespace-nowrap text-foreground',
   'first:rounded-ss-none last:rounded-se-none hover:z-1 hover:bg-surface-contrast disabled:pointer-events-none disabled:opacity-50',
   'data-[state=active]:z-1 data-[state=active]:bg-background data-[state=active]:shadow-sm data-[state=active]:hover:bg-background',
-  'forced-colors:data-[state=active]:border-[CanvasText]',
+  // Only in forced colours: a normal border would lift the joins off the strip's edge.
+  'forced-colors:data-[state=active]:border-b-2 forced-colors:data-[state=active]:border-[CanvasText]',
   "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   focusRing,
 );

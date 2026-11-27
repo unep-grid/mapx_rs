@@ -161,26 +161,33 @@
     z-index: 1;
     pointer-events: none;
   }
+  /* Inverse corners: a 10 px square filled with the panel background outside
+     a 10 px circle, so the selected tab flows into the panel without a seam
+     (a bordered arc, as in the legacy file, leaves the strip showing in the
+     corner). */
   [data-slot='tabs-trigger'][data-state='active']:not(:last-child)::after,
   [data-slot='tabs-trigger'][data-state='active']:not(:first-child)::before {
     content: '';
     position: absolute;
-    bottom: -3px;
-    width: 20px;
-    height: 20px;
-    z-index: -1;
-    border-bottom: 3px solid var(--mx_ui_background);
+    bottom: 0;
+    width: 10px;
+    height: 10px;
     pointer-events: none;
+    background: radial-gradient(circle at var(--mx-join-at), transparent 9.5px, var(--mx_ui_background) 10px);
   }
   [data-slot='tabs-trigger'][data-state='active']:not(:last-child)::after {
-    inset-inline-end: -17px;
-    border-inline-start: 3px solid var(--mx_ui_background);
-    border-end-start-radius: 10px;
+    inset-inline-end: -10px;
+    --mx-join-at: 100% 0;
   }
   [data-slot='tabs-trigger'][data-state='active']:not(:first-child)::before {
-    inset-inline-start: -17px;
-    border-inline-end: 3px solid var(--mx_ui_background);
-    border-end-end-radius: 10px;
+    inset-inline-start: -10px;
+    --mx-join-at: 0 0;
+  }
+  [dir='rtl'] [data-slot='tabs-trigger'][data-state='active']:not(:last-child)::after {
+    --mx-join-at: 0 0;
+  }
+  [dir='rtl'] [data-slot='tabs-trigger'][data-state='active']:not(:first-child)::before {
+    --mx-join-at: 100% 0;
   }
   [data-slot='tabs-trigger']:not([data-state='active']):not(:hover):not(:first-child)::after {
     content: '';
