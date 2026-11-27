@@ -82,7 +82,7 @@ export function ViewBadges({ badges, labels, id, onBadge }: ViewBadgesProps) {
               type="button"
               title={labels[b]}
               data-badge={b}
-              className={cn('inline-flex cursor-pointer rounded-sm', BADGE_COLOR[b], 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
+              className={cn('-m-[5px] inline-flex size-6 cursor-pointer items-center justify-center rounded-sm', BADGE_COLOR[b], 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
               onClick={(e) => {
                 e.stopPropagation();
                 onBadge[b]?.();
