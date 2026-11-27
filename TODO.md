@@ -77,9 +77,7 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Views filter bar** — one row: rounded search, activated-views toggle, Filters popover (View type, Rights) with faceted counts and Clear all; icon and count on a panel ≤ 469 px; Features wait for M4 (4cfef68); icon-only Filters with a fixed-width count, toggle greyed out while no view is on, MapX empty list (8450724)
 - [x] **Roles and authorization** — legacy rules (root ⊃ admin ⊃ publisher ⊃ member, guest on public projects), root from MAPX_ROOT_IDS (user ids, legacy Helm rootModeMembers), hidden private and inactive projects (404), one guard for project routes, GET /projects/{id}/role, dev accounts seeded with their roles (npm run stack:seed) (3fa995e)
 - [x] **Projects: list, search, switch** — GET /projects (visibility from the roles), one project, favourites, default project (MAPX_PROJECT_DEFAULT); project from ?project= or the default, title in the header, "email – role" in the login row; "List of projects" browser rebuilt from legacy (search, scope, role, themes, sort, favourites, featured, archived); races, history and sign-out handled; anonymised dump imported into the dev stack (bf12982). Not yet: logos, featured curation, join.
-- [ ] **Project views from the API** — GET /projects/{id}/views with the legacy
-  read rules (roles, groups, grants, shared and external views); the panel
-  follows the project and the caller; placeholder layers until M4.
+- [x] **Project views from the API** — GET /projects/{id}/views with the legacy read rules (roles, groups, grants, shared and external views); the panel follows the project and the caller, nothing of a previous caller shown; seeded dev views per reader group; placeholder layers until M4 (0f0c489).
 - [ ] **Project configuration** — info, appearance (theme), map settings,
   access; admins only.
 - [ ] **Members and invitations** — add by email, change role, remove;
