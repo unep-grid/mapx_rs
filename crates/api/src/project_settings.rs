@@ -198,6 +198,16 @@ fn i18n(
     out
 }
 
+/// `name@domain.tld`, without spaces.
+fn email_shape(email: &str) -> bool {
+    let parts: Vec<&str> = email.split('@').collect();
+    email.len() <= EMAIL_MAX
+        && parts.len() == 2
+        && !parts[0].is_empty()
+        && parts[1].contains('.')
+        && !email.chars().any(char::is_whitespace)
+}
+
 fn within(v: Option<f64>, min: f64, max: f64) -> bool {
     v.is_none_or(|x| x.is_finite() && (min..=max).contains(&x))
 }
@@ -296,16 +306,11 @@ pub fn check(input: &SettingsInput, is_default: bool) -> Result<Clean, FieldErro
             errors.insert(field.into(), "too_long");
         }
     }
-    if let Some(email) = &org_contact_email {
-        let parts: Vec<&str> = email.split('@').collect();
-        let ok = email.len() <= EMAIL_MAX
-            && parts.len() == 2
-            && !parts[0].is_empty()
-            && parts[1].contains('.')
-            && !email.chars().any(char::is_whitespace);
-        if !ok {
-            errors.insert("orgContactEmail".into(), "invalid");
-        }
+    if org_contact_email
+        .as_deref()
+        .is_some_and(|e| !email_shape(e))
+    {
+        errors.insert("orgContactEmail".into(), "invalid");
     }
     let theme = text(input.theme.as_ref());
     let countries: Vec<String> = input
@@ -568,7 +573,7 @@ pub(crate) async fn put(
 }
 
 enum Saved {
-    Done(Settings),
+    Done(Box<Settings>),
     Invalid(FieldErrors),
     Conflict,
     Missing,
@@ -591,7 +596,7 @@ async fn save(db: &PgPool, id: &str, version: Option<&str>, clean: &Clean) -> sq
     }
     let saved = read(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(saved.map_or(Saved::Missing, Saved::Done))
+    Ok(saved.map_or(Saved::Missing, |s| Saved::Done(Box::new(s))))
 }
 
 #[cfg(test)]
