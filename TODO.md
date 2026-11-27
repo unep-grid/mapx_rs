@@ -102,10 +102,7 @@ reference for behaviour, never for code.
 
 ## M4b — Feedback of 2026-11-27 (before M5)
 
-- [ ] **Toolbox complete** — every group and tool of a full legacy project
-  (Spotlight configuration, Views, Sources, Projects, Utilities, Theme
-  configuration), each shown: active, disabled by role or project (saying
-  why), or "soon" (later milestone); no "resize main panel" (gadget).
+- [x] **Toolbox complete** — every legacy tool listed in its group, unavailable ones tagged by the access they need (sign in, project, role) or soon; panel resize steps moved to its edge (594788d).
 - [ ] **Views list order** — the list state of the project (`states_views`:
   nested groups, order), drag and drop over the whole list (animated, with
   keyboard moves), context menu as legacy `nested_list` (group add, rename,
