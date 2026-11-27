@@ -22,7 +22,7 @@ struct App {
 
 fn app(db: PgPool) -> App {
     let (mailer, outbox) = Mailer::outbox();
-    let auth = Auth::new(db, mailer, Limits::default(), false);
+    let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false).expect("auth");
     App {
         router: router(Config {
             s3: None,
@@ -209,7 +209,7 @@ async fn a_code_works_once(db: PgPool) {
     let again = app.sign_in("a@x.org", &code).await;
     assert_eq!(
         (again.status, again.json["error"].as_str()),
-        (StatusCode::UNAUTHORIZED, Some("code_expired"))
+        (StatusCode::UNAUTHORIZED, Some("code_invalid"))
     );
 }
 
@@ -229,11 +229,12 @@ async fn wrong_codes_lock_the_code_after_five_attempts(db: PgPool) {
     let r = app.sign_in("a@x.org", &wrong).await;
     assert_eq!(
         (r.status, r.json["error"].as_str()),
-        (StatusCode::TOO_MANY_REQUESTS, Some("code_locked"))
+        (StatusCode::UNAUTHORIZED, Some("code_invalid")),
+        "the fifth wrong code reads like any refusal"
     );
     let r = app.sign_in("a@x.org", &code).await;
     assert_eq!(
-        r.json["error"], "code_expired",
+        r.json["error"], "code_invalid",
         "the right code is gone too"
     );
 }
@@ -282,7 +283,7 @@ async fn expired_codes_and_sessions_are_refused(db: PgPool) {
         .expect("expire");
     assert_eq!(
         app.sign_in("a@x.org", &code).await.json["error"],
-        "code_expired"
+        "code_invalid"
     );
 
     app.request_code("a@x.org", "en").await;
@@ -337,7 +338,15 @@ async fn an_existing_account_keeps_its_id_and_language(db: PgPool) {
     .expect("user");
     let app = app(db);
     app.request_code("OLD@x.org", "fr").await;
-    let r = app.sign_in("OLD@x.org", &app.code_for("OLD@x.org")).await;
+    assert!(
+        app.outbox
+            .lock()
+            .expect("lock")
+            .iter()
+            .all(|m| m.to == "old@x.org"),
+        "a known account is mailed at its registered address only"
+    );
+    let r = app.sign_in("OLD@x.org", &app.code_for("old@x.org")).await;
     assert_eq!(r.json["id"], id);
     assert_eq!(r.json["email"], "old@x.org");
     assert_eq!(r.json["language"], "ar");
@@ -349,6 +358,24 @@ async fn no_or_forged_cookie_reads_as_signed_out(db: PgPool) {
     assert_eq!(app.current(None).await, Value::Null);
     let forged = Some("mapx_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
     assert_eq!(app.current(forged).await, Value::Null);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_code_signs_in_once_under_concurrent_submissions(db: PgPool) {
+    let app = app(db.clone());
+    app.request_code("a@x.org", "en").await;
+    let code = app.code_for("a@x.org");
+    let (a, b) = tokio::join!(app.sign_in("a@x.org", &code), app.sign_in("a@x.org", &code));
+    let ok = [a.status, b.status]
+        .iter()
+        .filter(|s| **s == StatusCode::OK)
+        .count();
+    assert_eq!(ok, 1, "{} {}", a.status, b.status);
+    let sessions: i64 = sqlx::query_scalar("select count(*) from sessions")
+        .fetch_one(&db)
+        .await
+        .expect("count");
+    assert_eq!(sessions, 1);
 }
 
 #[tokio::test]

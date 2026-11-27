@@ -3,9 +3,11 @@
 //!
 //! - `POST /auth/code` `{email, language?}`: mails a 6-digit code, valid
 //!   20 minutes (the dictionary text says so). Same answer for known and new
-//!   emails: an account is created at its first sign-in.
+//!   emails: an account is created at its first sign-in. A known account is
+//!   mailed at its registered address only.
 //! - `POST /auth/session` `{email, code, language?}`: signs in; sets the
-//!   `mapx_session` cookie (`HttpOnly`, `SameSite=Lax`).
+//!   session cookie (`HttpOnly`, `SameSite=Lax`; `__Host-` and `Secure` on
+//!   HTTPS).
 //! - `GET /auth/session`: `{user}`, the signed-in user or null.
 //! - `DELETE /auth/session`: signs out.
 
@@ -28,10 +30,13 @@ use sqlx::PgPool;
 
 use self::limit::Limiter;
 use self::mail::Mailer;
-use self::store::Check;
+use self::store::{Attempt, SignIn};
 
-/// Session cookie name.
+/// Session cookie name on plain HTTP (development).
 pub const COOKIE: &str = "mapx_session";
+/// Session cookie name on HTTPS: the browser accepts it only from this host,
+/// with `Secure`, `Path=/` and no `Domain`, so a sibling host cannot set it.
+pub const SECURE_COOKIE: &str = "__Host-mapx_session";
 /// Code validity, as stated in the mail text.
 pub const CODE_TTL: Duration = Duration::from_secs(20 * 60);
 /// Wrong codes allowed before the code is dropped.
@@ -39,13 +44,39 @@ pub const MAX_ATTEMPTS: i32 = 5;
 /// Session lifetime.
 pub const SESSION_TTL: Duration = Duration::from_secs(30 * 24 * 3600);
 
-/// Auth service: database, mailer, rate limits, cookie policy.
-#[derive(Debug, Clone)]
+/// Error building the auth service.
+#[derive(Debug)]
+pub struct KeyTooShort;
+
+impl std::fmt::Display for KeyTooShort {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the auth key needs at least {} bytes",
+            secret::MIN_KEY_LEN
+        )
+    }
+}
+
+impl std::error::Error for KeyTooShort {}
+
+/// Auth service: database, server key, mailer, rate limits, cookie policy.
+#[derive(Clone)]
 pub struct Auth {
     db: PgPool,
+    key: Arc<[u8]>,
     mailer: Mailer,
     limits: Arc<Limits>,
     secure_cookie: bool,
+}
+
+impl std::fmt::Debug for Auth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Auth")
+            .field("mailer", &self.mailer)
+            .field("secure_cookie", &self.secure_cookie)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Code requests per email and in total (mail volume).
@@ -65,23 +96,60 @@ impl Default for Limits {
 }
 
 impl Auth {
-    /// `secure_cookie` adds `Secure` to the cookie (HTTPS deployments).
-    #[must_use]
-    pub fn new(db: PgPool, mailer: Mailer, limits: Limits, secure_cookie: bool) -> Self {
-        Self {
+    /// `key`: the server key for code MACs (at least 32 bytes, kept out of
+    /// the database). `secure_cookie`: HTTPS deployment.
+    ///
+    /// # Errors
+    /// [`KeyTooShort`].
+    pub fn new(
+        db: PgPool,
+        key: &[u8],
+        mailer: Mailer,
+        limits: Limits,
+        secure_cookie: bool,
+    ) -> Result<Self, KeyTooShort> {
+        if key.len() < secret::MIN_KEY_LEN {
+            return Err(KeyTooShort);
+        }
+        Ok(Self {
             db,
+            key: key.into(),
             mailer,
             limits: Arc::new(limits),
             secure_cookie,
+        })
+    }
+
+    fn cookie_name(&self) -> &'static str {
+        if self.secure_cookie {
+            SECURE_COOKIE
+        } else {
+            COOKIE
         }
     }
 
     fn cookie(&self, token: &str, max_age: u64) -> HeaderValue {
         let secure = if self.secure_cookie { "; Secure" } else { "" };
-        let v =
-            format!("{COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}");
+        let v = format!(
+            "{}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}",
+            self.cookie_name()
+        );
         HeaderValue::from_str(&v)
             .unwrap_or_else(|_| HeaderValue::from_static("mapx_session=; Max-Age=0"))
+    }
+
+    /// The session token of the request: exactly one cookie of our name.
+    /// Several (one planted by another host of the domain) count as none.
+    fn token<'h>(&self, headers: &'h HeaderMap) -> Option<&'h str> {
+        let name = self.cookie_name();
+        let mut found = headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|v| v.split(';'))
+            .filter_map(|kv| kv.trim().strip_prefix(name)?.strip_prefix('='));
+        let first = found.next()?;
+        (found.next().is_none() && !first.is_empty()).then_some(first)
     }
 }
 
@@ -106,20 +174,10 @@ fn internal(e: &dyn std::fmt::Display) -> Response {
     error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
 }
 
-/// A plausible mailbox: what the mail library accepts, at most 254 bytes.
+/// A plausible mailbox: what the mail library accepts (no spaces, line
+/// breaks or second address), at most 254 bytes.
 fn valid_email(email: &str) -> bool {
     email.len() <= 254 && email.parse::<lettre::Address>().is_ok()
-}
-
-/// The session token of the request cookie, if any.
-fn token(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .find_map(|kv| kv.trim().strip_prefix(COOKIE)?.strip_prefix('='))
-        .filter(|t| !t.is_empty())
 }
 
 #[derive(Debug, Deserialize)]
@@ -136,17 +194,22 @@ async fn request_code(State(auth): State<Option<Auth>>, Json(req): Json<CodeRequ
     if !valid_email(email) {
         return error(StatusCode::BAD_REQUEST, "email_invalid");
     }
-    if !auth.limits.per_email.allow(&email.to_lowercase()) || !auth.limits.total.allow("") {
+    // The total first: a refused request then adds no per-email key.
+    if !auth.limits.total.allow("") || !auth.limits.per_email.allow(&email.to_lowercase()) {
         return error(StatusCode::TOO_MANY_REQUESTS, "too_many_requests");
     }
+    let to = match store::account_email(&auth.db, email).await {
+        Ok(stored) => stored.unwrap_or_else(|| email.to_owned()),
+        Err(e) => return internal(&e),
+    };
     let code = match secret::new_code() {
         Ok(c) => c,
         Err(e) => return internal(&e),
     };
     if let Err(e) = store::put_code(
         &auth.db,
-        email,
-        &secret::code_digest(email, &code),
+        &to,
+        &secret::code_digest(&auth.key, &to, &code),
         CODE_TTL.as_secs_f64(),
     )
     .await
@@ -154,7 +217,7 @@ async fn request_code(State(auth): State<Option<Auth>>, Json(req): Json<CodeRequ
         return internal(&e);
     }
     let lang = mail::language(req.language.as_deref());
-    if let Err(e) = auth.mailer.send(mail::code_mail(email, &code, lang)).await {
+    if let Err(e) = auth.mailer.send(mail::code_mail(&to, &code, lang)).await {
         tracing::warn!(error = %e, "auth: code mail not sent");
         return error(StatusCode::BAD_GATEWAY, "mail_failed");
     }
@@ -162,13 +225,13 @@ async fn request_code(State(auth): State<Option<Auth>>, Json(req): Json<CodeRequ
 }
 
 #[derive(Debug, Deserialize)]
-struct SignIn {
+struct SignInRequest {
     email: String,
     code: String,
     language: Option<String>,
 }
 
-async fn sign_in(State(auth): State<Option<Auth>>, Json(req): Json<SignIn>) -> Response {
+async fn sign_in(State(auth): State<Option<Auth>>, Json(req): Json<SignInRequest>) -> Response {
     let Some(auth) = auth else {
         return unavailable();
     };
@@ -180,40 +243,24 @@ async fn sign_in(State(auth): State<Option<Auth>>, Json(req): Json<SignIn>) -> R
     if !secret::is_code(code) {
         return error(StatusCode::UNAUTHORIZED, "code_invalid");
     }
-    let lang = mail::language(req.language.as_deref());
-    let user = match store::check_code(
-        &auth.db,
-        email,
-        &secret::code_digest(email, code),
-        lang,
-        MAX_ATTEMPTS,
-    )
-    .await
-    {
-        Ok(Check::Valid(user)) => user,
-        Ok(Check::Missing) => return error(StatusCode::UNAUTHORIZED, "code_expired"),
-        Ok(Check::Wrong { locked: false }) => {
-            return error(StatusCode::UNAUTHORIZED, "code_invalid");
-        }
-        Ok(Check::Wrong { locked: true }) => {
-            return error(StatusCode::TOO_MANY_REQUESTS, "code_locked");
-        }
-        Err(e) => return internal(&e),
-    };
     let token = match secret::new_token() {
         Ok(t) => t,
         Err(e) => return internal(&e),
     };
-    if let Err(e) = store::open_session(
-        &auth.db,
-        &secret::token_digest(&token),
-        user.id,
-        SESSION_TTL.as_secs_f64(),
-    )
-    .await
-    {
-        return internal(&e);
-    }
+    let attempt = Attempt {
+        key: &auth.key,
+        email,
+        code,
+        language: mail::language(req.language.as_deref()),
+        max_attempts: MAX_ATTEMPTS,
+        token_digest: &secret::token_digest(&token),
+        session_ttl_secs: SESSION_TTL.as_secs_f64(),
+    };
+    let user = match store::sign_in(&auth.db, attempt).await {
+        Ok(SignIn::Valid(user)) => user,
+        Ok(SignIn::Refused) => return error(StatusCode::UNAUTHORIZED, "code_invalid"),
+        Err(e) => return internal(&e),
+    };
     let mut res = Json(user).into_response();
     res.headers_mut().insert(
         header::SET_COOKIE,
@@ -229,7 +276,7 @@ async fn current(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Respon
     let Some(auth) = auth else {
         return unavailable();
     };
-    let user = match token(&headers) {
+    let user = match auth.token(&headers) {
         None => None,
         Some(token) => match store::session_user(&auth.db, &secret::token_digest(token)).await {
             Ok(user) => user,
@@ -247,7 +294,7 @@ async fn sign_out(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Respo
     let Some(auth) = auth else {
         return unavailable();
     };
-    if let Some(token) = token(&headers)
+    if let Some(token) = auth.token(&headers)
         && let Err(e) = store::close_session(&auth.db, &secret::token_digest(token)).await
     {
         return internal(&e);
@@ -262,26 +309,75 @@ async fn sign_out(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Respo
 mod tests {
     use super::*;
 
-    #[test]
-    fn token_is_read_from_any_cookie_header() {
+    fn auth(secure: bool) -> Auth {
+        let db = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/none")
+            .expect("lazy pool");
+        Auth::new(
+            db,
+            &[1u8; 32],
+            Mailer::outbox().0,
+            Limits::default(),
+            secure,
+        )
+        .expect("auth")
+    }
+
+    fn cookies(values: &[&'static str]) -> HeaderMap {
         let mut h = HeaderMap::new();
-        h.append(
-            header::COOKIE,
-            HeaderValue::from_static("a=1; mapx_session_x=no"),
+        for v in values {
+            h.append(header::COOKIE, HeaderValue::from_static(v));
+        }
+        h
+    }
+
+    #[tokio::test]
+    async fn token_is_the_one_cookie_of_our_name() {
+        let a = auth(false);
+        assert_eq!(
+            a.token(&cookies(&[
+                "a=1; mapx_session_x=no",
+                "b=2; mapx_session=tok; c=3"
+            ])),
+            Some("tok")
         );
-        h.append(
-            header::COOKIE,
-            HeaderValue::from_static("b=2; mapx_session=tok; c=3"),
+        assert_eq!(a.token(&cookies(&["mapx_session="])), None);
+        assert_eq!(
+            a.token(&cookies(&["mapx_session=a; mapx_session=b"])),
+            None,
+            "ambiguous"
         );
-        assert_eq!(token(&h), Some("tok"));
-        let mut h = HeaderMap::new();
-        h.append(header::COOKIE, HeaderValue::from_static("mapx_session="));
-        assert_eq!(token(&h), None);
+        assert_eq!(a.token(&cookies(&["__Host-mapx_session=tok"])), None);
+    }
+
+    #[tokio::test]
+    async fn https_uses_a_host_only_secure_cookie() {
+        let a = auth(true);
+        assert_eq!(
+            a.token(&cookies(&["mapx_session=x; __Host-mapx_session=tok"])),
+            Some("tok")
+        );
+        let set = a.cookie("tok", 60);
+        let set = set.to_str().expect("ascii");
+        assert!(
+            set.starts_with("__Host-mapx_session=tok; Path=/;") && set.ends_with("; Secure"),
+            "{set}"
+        );
+        assert!(!set.contains("Domain"));
+    }
+
+    #[tokio::test]
+    async fn short_keys_are_refused() {
+        let db = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/none")
+            .expect("lazy pool");
+        assert!(Auth::new(db, &[1u8; 31], Mailer::outbox().0, Limits::default(), false).is_err());
     }
 
     #[test]
     fn email_shape() {
         assert!(valid_email("a.b@unepgrid.ch"));
+        let long = format!("{}@x.org", "a".repeat(250));
         for e in [
             "",
             "a",
@@ -289,9 +385,11 @@ mod tests {
             "@b",
             "a b@c.d",
             "a@b@c",
-            &format!("{}@x.org", "a".repeat(250)),
+            "a@x.org\r\nBcc: b@y.org",
+            "a@x.org, b@y.org",
+            &long,
         ] {
-            assert!(!valid_email(e), "{e}");
+            assert!(!valid_email(e), "{e:?}");
         }
     }
 }

@@ -18,22 +18,18 @@ export function LoginButton({ className }: { className?: string }) {
   const Icon = panelIcons.login;
   const email = state.status === 'signed_in' ? state.user.email : null;
   return (
-    <>
+    <LoginDialog open={open} onOpenChange={setOpen}>
       <button
         type="button"
         className={cn(className, 'min-w-0 max-w-full')}
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
         aria-busy={state.status === 'unknown' || undefined}
         aria-label={email ? `${t('login_user_status')}: ${email}` : undefined}
-        data-testid="login-button"
       >
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         <span className="truncate" dir={email ? 'ltr' : undefined}>
           {email ?? t('login_label')}
         </span>
       </button>
-      <LoginDialog open={open} onOpenChange={setOpen} />
-    </>
+    </LoginDialog>
   );
 }

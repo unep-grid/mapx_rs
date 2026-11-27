@@ -118,6 +118,13 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 - Placeholder view layers: colour by view type (as MapX) instead of a hashed palette slot (M4, with real view layers).
 - View badges (public, shared, metadata issue, …) need access and metadata fields from the API (M4).
 
+- Login (docs/auth.md), from the review of 2026-11-27: per-client rate limits
+  behind a trusted-proxy setting (Traefik → nginx → API); a durable mail
+  queue, so a failed or slow SMTP send neither replaces a working code nor
+  shows deliverability; bounded concurrent sign-in attempts before taking a
+  database connection; browser checks that a foreign origin cannot sign in
+  or out.
+
 ## Questions
 
 - (none open)

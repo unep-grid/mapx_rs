@@ -61,11 +61,17 @@ fn invalid(e: impl std::fmt::Display) -> Error {
     Error::new(ErrorKind::InvalidInput, e.to_string())
 }
 
-/// Login and sessions need `MAPX_DATABASE_URL` and `MAPX_SMTP_URL`; without
-/// them `/auth` answers 503. Migrations run here, before serving.
+/// Login and sessions need `MAPX_DATABASE_URL`, `MAPX_SMTP_URL` and
+/// `MAPX_AUTH_SECRET` (at least 32 random bytes); without them `/auth` answers 503. Migrations run here, before serving.
 async fn auth_from_env() -> std::io::Result<Option<mapx_api::auth::Auth>> {
-    let (Some(db_url), Some(smtp_url)) = (var("MAPX_DATABASE_URL"), var("MAPX_SMTP_URL")) else {
-        tracing::warn!("MAPX_DATABASE_URL or MAPX_SMTP_URL unset: /auth answers 503");
+    let (Some(db_url), Some(smtp_url), Some(key)) = (
+        var("MAPX_DATABASE_URL"),
+        var("MAPX_SMTP_URL"),
+        var("MAPX_AUTH_SECRET"),
+    ) else {
+        tracing::warn!(
+            "MAPX_DATABASE_URL, MAPX_SMTP_URL or MAPX_AUTH_SECRET unset: /auth answers 503"
+        );
         return Ok(None);
     };
     let from = var("MAPX_MAIL_FROM").unwrap_or_else(|| "MapX <noreply@mapx.rs>".into());
@@ -81,12 +87,10 @@ async fn auth_from_env() -> std::io::Result<Option<mapx_api::auth::Auth>> {
         .await
         .map_err(|e| Error::other(format!("migrations: {e}")))?;
     let secure = var("MAPX_COOKIE_SECURE").is_some_and(|v| v == "1");
-    Ok(Some(mapx_api::auth::Auth::new(
-        db,
-        mailer,
-        mapx_api::auth::Limits::default(),
-        secure,
-    )))
+    let limits = mapx_api::auth::Limits::default();
+    let auth =
+        mapx_api::auth::Auth::new(db, key.as_bytes(), mailer, limits, secure).map_err(invalid)?;
+    Ok(Some(auth))
 }
 
 #[tokio::main]

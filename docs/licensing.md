@@ -51,7 +51,7 @@ Both run in the gate (`npm run check`); advisory data needs network access.
 **Rust — `cargo deny --locked check`** with [`deny.toml`](../deny.toml):
 
 - licences: allowlist of GPL-3.0-or-later compatible licences (MIT,
-  Apache-2.0, BSD, ISC, Zlib, BSL-1.0, Unicode-3.0, MPL-2.0, CC0-1.0, …);
+  Apache-2.0, BSD, 0BSD, ISC, Zlib, BSL-1.0, Unicode-3.0, MPL-2.0, CC0-1.0, …);
   anything else fails;
 - advisories: every RustSec advisory and yanked crate fails; an accepted
   exception goes in `ignore` with its reason;

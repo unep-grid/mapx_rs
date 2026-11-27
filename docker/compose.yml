@@ -107,6 +107,10 @@ services:
       MAPX_DATABASE_URL: postgres://${MAPX_DB_USER:-mapx}:${MAPX_DB_PASSWORD:-mapx_dev_only}@db:5432/${MAPX_DB_NAME:-mapx}
       MAPX_SMTP_URL: ${MAPX_SMTP_URL:-smtp://mail:1025}
       MAPX_MAIL_FROM: ${MAPX_MAIL_FROM:-MapX <noreply@mapx.rs>}
+      # Key of the login code MACs: set your own outside development.
+      MAPX_AUTH_SECRET: ${MAPX_AUTH_SECRET:-dev-only-mapx-auth-key-change-me-0001}
+      # 1 on HTTPS: __Host- cookie with Secure (docs/auth.md).
+      MAPX_COOKIE_SECURE: ${MAPX_COOKIE_SECURE:-0}
     depends_on:
       db:
         condition: service_healthy

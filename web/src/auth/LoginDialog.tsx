@@ -1,49 +1,71 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Login by email code (docs/auth.md) in the MapX modal (board 04): title bar,
-// body, footer actions. Signed out: the email step, then the code step.
-// Signed in: the user status with Log out.
-import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from 'react';
+// body, footer actions. Signed out: the email step, then the code step for
+// the address the code was sent to. Signed in: the user status with Log out.
+// The trigger sits in the dialog root, so focus returns to it on close.
+import { type FormEvent, type ReactNode, useId, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 
-import { type LoginError, useSession } from './session';
+import { asciiDigits } from './digits';
+import { type LoginError, type Result, useSession } from './session';
 
 const ERROR_TEXT: Record<LoginError, MessageKey> = {
   email_invalid: 'app_login_email_invalid',
   too_many_requests: 'app_login_too_many',
   mail_failed: 'login_pwd_mail_sent_error',
   code_invalid: 'app_login_code_invalid',
-  code_expired: 'app_login_code_expired',
-  code_locked: 'app_login_code_locked',
   unavailable: 'app_login_unavailable',
 };
-
-type Step = 'email' | 'code';
 
 export interface LoginDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The opener, rendered as the dialog trigger. */
+  children: ReactNode;
 }
 
-export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
+export function LoginDialog({ open, onOpenChange, children }: LoginDialogProps) {
   const session = useSession();
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const close = () => onOpenChange(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {open && (state.status === 'signed_in' ? <UserStatus email={state.user.email} onDone={() => onOpenChange(false)} /> : <SignIn onDone={() => onOpenChange(false)} />)}
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      {open && (state.status === 'signed_in' ? <UserStatus email={state.user.email} onDone={close} /> : <SignIn onDone={close} />)}
     </Dialog>
+  );
+}
+
+function ErrorLine({ id, error }: { id: string; error: LoginError | 'signout' | null }) {
+  const { t } = useI18n();
+  const text = error === 'signout' ? t('app_login_signout_failed') : error ? t(ERROR_TEXT[error]) : '';
+  return (
+    <p id={id} role="alert" className="text-small text-destructive empty:hidden">
+      {text}
+    </p>
   );
 }
 
 function SignIn({ onDone }: { onDone: () => void }) {
   const { t, language } = useI18n();
   const session = useSession();
-  const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
+  /** Address the code was sent to: the code step is bound to it. */
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<LoginError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +73,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
   const codeRef = useRef<HTMLInputElement>(null);
   const ids = { email: useId(), code: useId(), error: useId(), hint: useId() };
 
-  const run = async (action: () => Promise<{ ok: true } | { ok: false; error: LoginError }>, then: () => void) => {
+  const run = async (action: () => Promise<Result>, then: () => void) => {
     setBusy(true);
     setError(null);
     const r = await action();
@@ -60,11 +82,11 @@ function SignIn({ onDone }: { onDone: () => void }) {
     else setError(r.error);
   };
 
-  const sendCode = () =>
+  const sendCode = (to: string) =>
     run(
-      () => session.requestCode(email, language),
+      () => session.requestCode(to, language),
       () => {
-        setStep('code');
+        setSentTo(to);
         setCode('');
         requestAnimationFrame(() => codeRef.current?.focus());
       },
@@ -73,12 +95,12 @@ function SignIn({ onDone }: { onDone: () => void }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (step === 'email') void sendCode();
-    else void run(() => session.signIn(email, code, language), onDone);
+    if (sentTo === null) void sendCode(email.trim());
+    else void run(() => session.signIn(sentTo, code, language), onDone);
   };
 
   const otherEmail = () => {
-    setStep('email');
+    setSentTo(null);
     setError(null);
     requestAnimationFrame(() => emailRef.current?.focus());
   };
@@ -93,14 +115,16 @@ function SignIn({ onDone }: { onDone: () => void }) {
         emailRef.current?.focus();
       }}
     >
-      <form onSubmit={submit} noValidate className="flex min-h-0 flex-col">
+      <form onSubmit={submit} noValidate className="flex min-h-0 flex-col" aria-busy={busy || undefined}>
         <DialogHeader>
           <DialogTitle>{t('login_title')}</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          {step === 'email' ? (
+          {sentTo === null ? (
             <>
-              <DialogDescription id={ids.hint}>{t('login_subtitle')}</DialogDescription>
+              <DialogDescription>
+                <span id={ids.hint}>{t('login_subtitle')}</span>
+              </DialogDescription>
               <label htmlFor={ids.email} className="text-small">
                 {t('login_email')}
               </label>
@@ -112,6 +136,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
                 autoComplete="email"
                 inputMode="email"
                 required
+                readOnly={busy}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={error === 'email_invalid' || undefined}
@@ -121,9 +146,11 @@ function SignIn({ onDone }: { onDone: () => void }) {
             </>
           ) : (
             <>
-              <DialogDescription id={ids.hint}>{t('login_pwd_mail_sent')}</DialogDescription>
+              <DialogDescription>
+                <span id={ids.hint}>{t('login_pwd_mail_sent')}</span>
+              </DialogDescription>
               <p className="text-small break-all" dir="ltr">
-                {email.trim()}
+                {sentTo}
               </p>
               <label htmlFor={ids.code} className="text-small">
                 {t('login_insert_pwd')}
@@ -134,38 +161,36 @@ function SignIn({ onDone }: { onDone: () => void }) {
                 name="code"
                 autoComplete="one-time-code"
                 inputMode="numeric"
-                pattern="[0-9]{6}"
                 maxLength={6}
                 dir="ltr"
                 required
+                readOnly={busy}
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                aria-invalid={(error !== null && error.startsWith('code_')) || undefined}
+                onChange={(e) => setCode(asciiDigits(e.target.value).slice(0, 6))}
+                aria-invalid={error === 'code_invalid' || undefined}
                 aria-describedby={describedBy}
                 className="tracking-[0.3em] tabular-nums"
               />
             </>
           )}
-          <p id={ids.error} role="alert" className="text-small text-destructive empty:hidden">
-            {error ? t(ERROR_TEXT[error]) : ''}
-          </p>
+          <ErrorLine id={ids.error} error={error} />
         </DialogBody>
         <DialogFooter>
-          {step === 'email' ? (
+          {sentTo === null ? (
             <>
               <Button type="button" onClick={onDone}>
                 {t('login_cancel')}
               </Button>
-              <Button type="submit" disabled={busy} aria-disabled={busy || undefined}>
+              <Button type="submit" disabled={busy}>
                 {t('login_send_pwd')}
               </Button>
             </>
           ) : (
             <>
-              <Button type="button" onClick={otherEmail}>
+              <Button type="button" disabled={busy} onClick={otherEmail}>
                 {t('app_login_other_email')}
               </Button>
-              <Button type="button" disabled={busy} onClick={() => void sendCode()}>
+              <Button type="button" disabled={busy} onClick={() => void sendCode(sentTo)}>
                 {t('app_login_resend')}
               </Button>
               <Button type="submit" disabled={busy || code.length !== 6}>
@@ -182,25 +207,31 @@ function SignIn({ onDone }: { onDone: () => void }) {
 function UserStatus({ email, onDone }: { email: string; onDone: () => void }) {
   const { t } = useI18n();
   const session = useSession();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const errorId = useId();
+  const signOut = async () => {
+    setBusy(true);
+    setFailed(false);
+    const r = await session.signOut();
+    setBusy(false);
+    if (r.ok) onDone();
+    else setFailed(true);
+  };
   return (
-    <DialogContent className="sm:max-w-md">
+    <DialogContent className="sm:max-w-md" aria-busy={busy || undefined}>
       <DialogHeader>
         <DialogTitle>{t('login_user_status')}</DialogTitle>
       </DialogHeader>
       <DialogBody>
         <DialogDescription>{t('app_login_signed_in_as', { email })}</DialogDescription>
+        <ErrorLine id={errorId} error={failed ? 'signout' : null} />
       </DialogBody>
       <DialogFooter>
         <Button type="button" onClick={onDone}>
           {t('login_cancel')}
         </Button>
-        <Button
-          type="button"
-          onClick={() => {
-            void session.signOut();
-            onDone();
-          }}
-        >
+        <Button type="button" disabled={busy} onClick={() => void signOut()} aria-describedby={failed ? errorId : undefined}>
           {t('login_out')}
         </Button>
       </DialogFooter>

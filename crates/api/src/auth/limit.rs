@@ -5,38 +5,63 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Keys kept before stale ones are pruned, bounding memory.
-const PRUNE_ABOVE: usize = 10_000;
+/// Keys tracked at most; a new key beyond it is refused (bounded memory).
+pub const DEFAULT_CAPACITY: usize = 10_000;
+/// Stale keys are swept at most this often, and only when at capacity.
+const PRUNE_EVERY: Duration = Duration::from_secs(1);
 
-/// At most `max` hits per key within `per`.
+#[derive(Debug, Default)]
+struct State {
+    hits: HashMap<String, VecDeque<Instant>>,
+    last_prune: Option<Instant>,
+}
+
+/// At most `max` hits per key within `per`, for at most `capacity` keys.
 #[derive(Debug)]
 pub struct Limiter {
     max: usize,
     per: Duration,
-    hits: Mutex<HashMap<String, VecDeque<Instant>>>,
+    capacity: usize,
+    state: Mutex<State>,
 }
 
 impl Limiter {
     #[must_use]
     pub fn new(max: usize, per: Duration) -> Self {
+        Self::with_capacity(max, per, DEFAULT_CAPACITY)
+    }
+
+    #[must_use]
+    pub fn with_capacity(max: usize, per: Duration, capacity: usize) -> Self {
         Self {
             max,
             per,
-            hits: Mutex::new(HashMap::new()),
+            capacity,
+            state: Mutex::new(State::default()),
         }
     }
 
     /// Count a hit for `key` at `now`; false when the key is over its limit
-    /// (the refused hit is not counted).
+    /// or a new key finds the limiter full (refused hits are not counted).
     pub fn allow_at(&self, key: &str, now: Instant) -> bool {
-        let mut hits = self
-            .hits
+        let mut s = self
+            .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if hits.len() > PRUNE_ABOVE {
-            hits.retain(|_, q| q.back().is_some_and(|t| now.duration_since(*t) < self.per));
+        if !s.hits.contains_key(key) && s.hits.len() >= self.capacity {
+            if s.last_prune
+                .is_none_or(|t| now.duration_since(t) >= PRUNE_EVERY)
+            {
+                let per = self.per;
+                s.hits
+                    .retain(|_, q| q.back().is_some_and(|t| now.duration_since(*t) < per));
+                s.last_prune = Some(now);
+            }
+            if s.hits.len() >= self.capacity {
+                return false;
+            }
         }
-        let q = hits.entry(key.to_owned()).or_default();
+        let q = s.hits.entry(key.to_owned()).or_default();
         while q
             .front()
             .is_some_and(|t| now.duration_since(*t) >= self.per)
@@ -71,13 +96,35 @@ mod tests {
     }
 
     #[test]
-    fn prunes_stale_keys() {
-        let l = Limiter::new(1, Duration::from_secs(1));
+    fn a_full_limiter_refuses_new_keys_until_old_ones_expire() {
+        let l = Limiter::with_capacity(1, Duration::from_secs(10), 3);
         let t0 = Instant::now();
-        for i in 0..=PRUNE_ABOVE {
-            l.allow_at(&i.to_string(), t0);
+        for k in ["a", "b", "c"] {
+            assert!(l.allow_at(k, t0));
         }
-        l.allow_at("new", t0 + Duration::from_secs(2));
-        assert!(l.hits.lock().expect("lock").len() <= 2);
+        assert!(
+            !l.allow_at("d", t0 + Duration::from_secs(1)),
+            "full of live keys"
+        );
+        assert_eq!(l.state.lock().expect("lock").hits.len(), 3, "bounded");
+        assert!(
+            l.allow_at("d", t0 + Duration::from_secs(11)),
+            "stale keys swept"
+        );
+        assert!(l.state.lock().expect("lock").hits.len() <= 3);
+    }
+
+    #[test]
+    fn a_sweep_frees_room_only_from_stale_keys() {
+        let l = Limiter::with_capacity(1, Duration::from_secs(10), 1);
+        let t0 = Instant::now();
+        assert!(l.allow_at("a", t0));
+        assert!(!l.allow_at("b", t0));
+        // "a" is stale at t0+10.5s: the sweep removes it.
+        assert!(l.allow_at("b", t0 + Duration::from_millis(10_500)));
+        assert!(
+            !l.allow_at("c", t0 + Duration::from_millis(10_600)),
+            "no sweep within a second, and b is live"
+        );
     }
 }

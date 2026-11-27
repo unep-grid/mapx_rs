@@ -72,10 +72,19 @@ describe('session', () => {
     expect(await s.signIn('ada@example.org', ' 012345 ', 'fr')).toEqual({ ok: true });
     expect(JSON.parse(String(f.calls[0]?.init?.body))).toEqual({ email: 'ada@example.org', code: '012345', language: 'fr' });
     expect(s.getSnapshot()).toEqual({ status: 'signed_in', user: ADA });
-    await s.signOut();
+    expect(await s.signOut()).toEqual({ ok: true });
     expect(f.calls[1]?.init?.method).toBe('DELETE');
     expect(s.getSnapshot().status).toBe('signed_out');
     expect(seen).toEqual(['signed_in', 'signed_out']);
+  });
+
+  it('stays signed in when signing out fails', async () => {
+    for (const handler of [() => ({ status: 500 }), () => Promise.reject(new TypeError('offline'))] as Handler[]) {
+      const s = createSession(fakeFetch((url, init) => (init?.method === 'POST' ? { status: 200, body: ADA } : handler(url, init))).fn);
+      await s.signIn('ada@example.org', '012345', 'fr');
+      expect(await s.signOut()).toEqual({ ok: false, error: 'unavailable' });
+      expect(s.getSnapshot().status).toBe('signed_in');
+    }
   });
 
   it('keeps the session state on a refused code', async () => {

@@ -18,13 +18,11 @@ export type LoginError =
   | 'too_many_requests'
   | 'mail_failed'
   | 'code_invalid'
-  | 'code_expired'
-  | 'code_locked'
   | 'unavailable';
 
 export type Result = { ok: true } | { ok: false; error: LoginError };
 
-const KNOWN: readonly LoginError[] = ['email_invalid', 'too_many_requests', 'mail_failed', 'code_invalid', 'code_expired', 'code_locked'];
+const KNOWN: readonly LoginError[] = ['email_invalid', 'too_many_requests', 'mail_failed', 'code_invalid'];
 
 export interface Session {
   subscribe(listener: () => void): () => void;
@@ -32,7 +30,8 @@ export interface Session {
   refresh(): Promise<void>;
   requestCode(email: string, language: string): Promise<Result>;
   signIn(email: string, code: string, language: string): Promise<Result>;
-  signOut(): Promise<void>;
+  /** Signed out only once the API confirms; on failure the session stays. */
+  signOut(): Promise<Result>;
 }
 
 export const API_BASE = '/api';
@@ -104,10 +103,13 @@ export function createSession(fetchFn: typeof fetch = (...a) => fetch(...a)): Se
     },
     async signOut() {
       try {
-        await call('/auth/session', { method: 'DELETE' });
-      } finally {
-        set({ status: 'signed_out' });
+        const res = await call('/auth/session', { method: 'DELETE' });
+        if (!res.ok) return { ok: false, error: 'unavailable' };
+      } catch {
+        return { ok: false, error: 'unavailable' };
       }
+      set({ status: 'signed_out' });
+      return { ok: true };
     },
   };
 }

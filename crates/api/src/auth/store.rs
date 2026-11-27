@@ -3,6 +3,8 @@
 
 use sqlx::PgPool;
 
+use super::secret;
+
 /// A signed-in user.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct User {
@@ -11,15 +13,40 @@ pub struct User {
     pub language: Option<String>,
 }
 
-/// Outcome of checking a code.
+/// Outcome of a sign-in attempt. Why a code was refused (none pending,
+/// expired, wrong, attempts used up) is not told apart outside: it would
+/// show whether an address has a login in progress.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Check {
-    /// Right code: consumed; the user is created or validated.
+pub enum SignIn {
+    /// Right code: consumed, user created or validated, session opened.
     Valid(User),
-    /// No pending code, or expired.
-    Missing,
-    /// Wrong code; `locked` once the attempts are used up (code removed).
-    Wrong { locked: bool },
+    Refused,
+}
+
+/// What a sign-in needs besides the database.
+#[derive(Debug, Clone, Copy)]
+pub struct Attempt<'a> {
+    pub key: &'a [u8],
+    pub email: &'a str,
+    pub code: &'a str,
+    pub language: &'a str,
+    pub max_attempts: i32,
+    pub token_digest: &'a [u8],
+    pub session_ttl_secs: f64,
+}
+
+/// The address an existing account was registered with: codes go there,
+/// never to another spelling of it.
+///
+/// # Errors
+/// Database errors.
+pub async fn account_email(db: &PgPool, email: &str) -> sqlx::Result<Option<String>> {
+    sqlx::query_scalar!(
+        r#"select email::text as "email!" from users where email = $1::text::citext"#,
+        email
+    )
+    .fetch_optional(db)
+    .await
 }
 
 /// Store a new code for `email`, replacing a pending one; drop expired codes.
@@ -45,61 +72,47 @@ pub async fn put_code(db: &PgPool, email: &str, digest: &[u8], ttl_secs: f64) ->
     Ok(())
 }
 
-/// Check `digest` against the pending code of `email`, counting the attempt.
+/// Check the code and, when right, consume it, create or validate the user
+/// and open the session, all in one transaction: a failure leaves the code
+/// usable. A wrong code counts one attempt; the last allowed one drops it.
 ///
 /// # Errors
 /// Database errors.
-pub async fn check_code(
-    db: &PgPool,
-    email: &str,
-    digest: &[u8],
-    language: &str,
-    max_attempts: i32,
-) -> sqlx::Result<Check> {
+pub async fn sign_in(db: &PgPool, a: Attempt<'_>) -> sqlx::Result<SignIn> {
     let mut tx = db.begin().await?;
     let row = sqlx::query!(
         r#"select code_hash, expires_at > now() as "fresh!", attempts
            from auth_codes where email = $1::text::citext for update"#,
-        email,
+        a.email,
     )
     .fetch_optional(&mut *tx)
     .await?;
     let Some(row) = row else {
-        return Ok(Check::Missing);
+        return Ok(SignIn::Refused);
     };
-    if !row.fresh {
-        sqlx::query!(
-            "delete from auth_codes where email = $1::text::citext",
-            email
-        )
-        .execute(&mut *tx)
-        .await?;
-        tx.commit().await?;
-        return Ok(Check::Missing);
-    }
-    if row.code_hash != digest {
-        let locked = row.attempts + 1 >= max_attempts;
-        if locked {
+    let right = row.fresh && secret::code_matches(a.key, a.email, a.code, &row.code_hash);
+    if !right {
+        if !row.fresh || row.attempts + 1 >= a.max_attempts {
             sqlx::query!(
                 "delete from auth_codes where email = $1::text::citext",
-                email
+                a.email
             )
             .execute(&mut *tx)
             .await?;
         } else {
             sqlx::query!(
                 "update auth_codes set attempts = attempts + 1 where email = $1::text::citext",
-                email
+                a.email
             )
             .execute(&mut *tx)
             .await?;
         }
         tx.commit().await?;
-        return Ok(Check::Wrong { locked });
+        return Ok(SignIn::Refused);
     }
     sqlx::query!(
         "delete from auth_codes where email = $1::text::citext",
-        email
+        a.email
     )
     .execute(&mut *tx)
     .await?;
@@ -112,38 +125,25 @@ pub async fn check_code(
                  validated_at = coalesce(users.validated_at, now()),
                  last_visit_at = now()
            returning id, email::text as "email!", language"#,
-        email,
-        language,
+        a.email,
+        a.language,
     )
     .fetch_one(&mut *tx)
     .await?;
-    tx.commit().await?;
-    Ok(Check::Valid(user))
-}
-
-/// Open a session for `user_id`; drop expired sessions.
-///
-/// # Errors
-/// Database errors.
-pub async fn open_session(
-    db: &PgPool,
-    digest: &[u8],
-    user_id: i64,
-    ttl_secs: f64,
-) -> sqlx::Result<()> {
     sqlx::query!("delete from sessions where expires_at < now()")
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
     sqlx::query!(
         "insert into sessions (token_hash, user_id, expires_at)
          values ($1, $2, now() + $3 * interval '1 second')",
-        digest,
-        user_id,
-        ttl_secs,
+        a.token_digest,
+        user.id,
+        a.session_ttl_secs,
     )
-    .execute(db)
+    .execute(&mut *tx)
     .await?;
-    Ok(())
+    tx.commit().await?;
+    Ok(SignIn::Valid(user))
 }
 
 /// The user of a live session, marking it seen.

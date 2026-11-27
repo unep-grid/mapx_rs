@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Core entities: truncate and reload in one transaction.
+//! Core entities: truncate and reload in one transaction. Sessions and
+//! pending login codes go too: they point at user ids the import replaces.
 //!
 //! Legacy rows are read from the typed foreign tables of the `legacy`
 //! schema, normalised in Rust (`crate::normalise`) and written in batches
@@ -219,7 +220,7 @@ pub(crate) async fn load(
          sources, source_versions, source_version_editors, source_version_readers, \
          views, view_versions, view_version_editors, view_version_readers, \
          project_external_views, translations, countries, gemet_terms, config, \
-         importer.quarantine restart identity"
+         importer.quarantine, sessions, auth_codes restart identity"
     )
     .execute(&mut *tx)
     .await
