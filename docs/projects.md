@@ -17,6 +17,7 @@ answers 404 `not_found`, as a missing one.
 | `GET /projects/{id}/role` | `{project, role, root}` |
 | `GET /projects/{id}/views` | `{views: [...]}`: the views the caller reads (docs/views.md, "API") |
 | `GET` / `PUT` / `POST /projects/{id}/members` | members and roles; admins and root only ("Members") |
+| `POST /projects/{id}/invitations`, `GET` / `POST /projects/invitations/{token}[/accept]` | invitations ("Invitations") |
 | `GET` / `PUT /projects/{id}/settings` | the settings; admins and root only ("Settings") |
 | `PUT` / `DELETE /projects/{id}/favorite` | 204; signed-in callers only (401 `sign_in_required`) |
 
@@ -165,6 +166,39 @@ concerned get a summary of every change, as in legacy
 mail is logged; the change stays made. Adding by address mails nobody, as
 in legacy.
 
+## Invitations
+
+Admins (root included) invite an address from the Toolbox, "Invite a new
+member" (D-17). The API stores the invitation (`project_invitations`: the
+link token as a SHA-256 digest, valid 14 days) and mails the link
+`MAPX_APP_URL/?project=<id>&invitation=<token>`, with the legacy invitation
+text (`project_invite_message*`, in the invitee's language when the address
+has an account) or the admin's own message: plain text, escaped, line
+breaks kept; `{{link}}` marks the link, else it comes at the end.
+
+The app opened with `?invitation=` shows the project and the invited
+address (`InvitationGate`):
+
+- signed out: "Log in" opens the login dialog with that address; a first
+  sign-in creates the account;
+- signed in with that address: "Accept invitation to the project …" makes
+  the account a member (a higher role is kept) and opens the project;
+- signed in with another address: says so; nothing is granted;
+- expired, used, or unknown: says so.
+
+The token leaves the URL once used or dismissed. The link never signs
+anyone in (legacy `auto_register` did): only a session of the invited
+address can accept, once.
+
+| Route | Answer |
+|---|---|
+| `POST /projects/{id}/invitations` `{email, message?}` | 201 `{email, expiresAt}`; admins only; 409 `already_member`, 422 `email_invalid` / `message_too_long`, 502 `mail_failed` |
+| `GET /projects/invitations/{token}` | `{projectId, projectTitle, email, state}` (`open`, `accepted`, `expired`); 404 for an unknown token or an inactive project |
+| `POST /projects/invitations/{token}/accept` | `{projectId}`; 401 `sign_in_required`, 403 `wrong_account`, 409 `used`, 410 `expired`; again by the same account: 200 |
+
+Not yet: listing and cancelling pending invitations, a limit on invitations
+per admin.
+
 ## Map settings on open
 
 Project items carry their map settings (`mapPosition`, `mapProjection`,
@@ -218,7 +252,13 @@ for the theme manager (the user's theme choice stays).
   language, each rule refusing the whole change, adding by address.
 - `web/src/projects/members.test.ts`, `MembersDialog.test.tsx`: the matrix
   inheritance, single contact, recap, errors, adding, axe.
+- `crates/api/tests/invitations.rs`: invite, mail and link, preview,
+  accept only as the invited address, once, before expiry; escaped message.
+- `web/src/projects/invitations.test.tsx`: helpers, the gate by session
+  state, the invite dialog.
 - `web/e2e/settings.spec.ts`: the seeded admin `e2e-admin@mapx.test` edits
   `MX-DEV-SETTINGS` (a taken title refused, a description saved and read
   back), adds visitor@ as a member, makes them publisher (the mail checked
-  in Mailpit), and takes them out again.
+  in Mailpit), and takes them out again; invites a new address, which
+  opens the mailed link in its own browser, signs in from the gate and
+  joins.

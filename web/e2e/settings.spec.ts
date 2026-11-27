@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import { axeBuilder } from './lib/axe';
 import { latestMailFor, mailpitReachable, mailpitUrl } from './lib/mailpit';
-import { signIn } from './lib/signin';
+import { codeOf, signIn } from './lib/signin';
 import { appErrors, expect, test } from './lib/test';
 
 const ADMIN = 'e2e-admin@mapx.test';
@@ -87,5 +87,46 @@ test('an admin adds a member, changes the roles, and the member is mailed', asyn
   await dialog.getByRole('checkbox', { name: `Member: ${VISITOR}` }).click();
   await dialog.getByRole('button', { name: 'Save changes (1)' }).click();
   await expect(dialog.getByRole('checkbox', { name: `Member: ${VISITOR}` })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an invited address signs in from the mailed link and joins', async ({ page, browser }) => {
+  const errors = appErrors(page);
+  const guest = `e2e-${randomUUID()}@mapx.test`;
+  await page.goto('/');
+  await signIn(page, ADMIN);
+  await page.goto(`/?project=${PROJECT}`);
+  await page.getByRole('tab', { name: 'Toolbox' }).click();
+  await page.getByRole('region', { name: 'Projects' }).getByRole('button', { name: 'Invite a new member' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite a new member' });
+  await invite.getByLabel('Email').fill(guest);
+  await invite.getByRole('button', { name: 'Invite' }).click();
+  await expect(invite.getByRole('status')).toHaveText(`Invitation sent to ${guest}`);
+  const mail = await latestMailFor(guest, { timeoutMs: 15_000 });
+  expect(mail.subject).toBe('Invitation to join the project Dev settings project');
+  const link = /href="([^"]+)"/.exec(mail.html)?.[1]?.replaceAll('&amp;', '&');
+  if (!link) throw new Error('no link in the invitation');
+  const url = new URL(link);
+
+  // The invitee, in their own browser.
+  const other = await browser.newContext();
+  const visitor = await other.newPage();
+  await visitor.goto(`${url.pathname}${url.search}`);
+  const gate = visitor.getByRole('dialog', { name: 'Invitation' });
+  await expect(gate).toContainText(`You are invited to join the project Dev settings project as ${guest}`);
+  await gate.getByRole('button', { name: 'Login' }).click();
+  const login = visitor.getByRole('dialog', { name: 'Log in' });
+  await expect(login.getByLabel('Email')).toHaveValue(guest);
+  const since = Date.now() - 1_000;
+  await login.getByRole('button', { name: 'Send' }).click();
+  const code = await latestMailFor(guest, { timeoutMs: 15_000, since });
+  await login.getByLabel('Insert the single usage password').fill(codeOf(code.text));
+  await login.getByRole('button', { name: 'Log in' }).click();
+  await gate.getByRole('button', { name: 'Accept invitation to the project Dev settings project' }).click();
+  await expect(gate).toBeHidden();
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Dev settings project');
+  await expect(visitor.getByRole('button', { name: new RegExp(`User status: ${guest}`) })).toContainText('Member');
+  expect(visitor.url()).not.toContain('invitation=');
+  await other.close();
   expect(errors).toEqual([]);
 });

@@ -9,6 +9,7 @@ import { ListButton, ListGroup } from '@/components/list-button';
 import { SplitterButtons } from '@/components/splitter';
 import { useI18n } from '@/i18n/context';
 import { getTheme, THEME_IDS } from '@/mapx-style/themes';
+import { InviteDialog } from '@/projects/InviteDialog';
 import { MembersDialog } from '@/projects/MembersDialog';
 import { ProjectSettingsDialog } from '@/projects/ProjectSettingsDialog';
 import { useOptionalProjects, useOptionalProjectStore } from '@/projects/store';
@@ -121,6 +122,7 @@ function ProjectTools() {
   const store = useOptionalProjectStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   if (!signedIn) return null;
   const role = current?.role ?? 'guest';
   const publisher = role === 'publisher' || role === 'admin';
@@ -144,7 +146,7 @@ function ProjectTools() {
           <ListButton icon={panelIcons.tilesReport} {...soon}>
             {t('btn_show_tiles_report')}
           </ListButton>
-          <ListButton icon={panelIcons.inviteMember} {...soon}>
+          <ListButton icon={panelIcons.inviteMember} onClick={() => setInviteOpen(true)}>
             {t('btn_show_invite_member')}
           </ListButton>
           <ListButton icon={panelIcons.projectSettings} onClick={() => setSettingsOpen(true)}>
@@ -153,6 +155,7 @@ function ProjectTools() {
           <ListButton icon={panelIcons.viewsStates} {...soon}>
             {t('btn_show_project_views_states')}
           </ListButton>
+          <InviteDialog projectId={current.id} open={inviteOpen} onOpenChange={setInviteOpen} />
           <MembersDialog
             projectId={current.id}
             open={membersOpen}

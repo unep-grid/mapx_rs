@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Core entities: truncate and reload in one transaction. Sessions and
-//! pending login codes go too: they point at user ids the import replaces.
+//! pending login codes go too, and project invitations: they point at user
+//! and project ids the import replaces.
 //!
 //! Legacy rows are read from the typed foreign tables of the `legacy`
 //! schema, normalised in Rust (`crate::normalise`) and written in batches

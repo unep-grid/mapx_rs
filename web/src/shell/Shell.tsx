@@ -18,6 +18,7 @@ import { parseMapHash } from '@/map/hash';
 import { cardClass } from '@/lib/surface';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { InvitationGate } from '@/projects/InvitationGate';
 import { ProjectMapSync } from '@/projects/ProjectMapSync';
 import { useProjects, useProjectStore } from '@/projects/store';
 import { resolveText } from '@/views/model';
@@ -92,6 +93,7 @@ export function Shell() {
     <MapContext value={map}>
       <MapStyleContext value={style}>
         <ProjectMapSync positionInUrl={positionInUrl} />
+        <InvitationGate />
         <ViewsProvider>
           <div data-slot="shell" className="relative h-svh w-full overflow-hidden bg-background">
             <main className="absolute inset-0" inert={covered}>

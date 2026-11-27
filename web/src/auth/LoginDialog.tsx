@@ -34,18 +34,20 @@ const ERROR_TEXT: Record<LoginError, MessageKey> = {
 export interface LoginDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The opener, rendered as the dialog trigger. */
-  children: ReactNode;
+  /** The opener, rendered as the dialog trigger; none when opened from elsewhere. */
+  children?: ReactNode;
+  /** Address to start with (an invitation names it). */
+  email?: string;
 }
 
-export function LoginDialog({ open, onOpenChange, children }: LoginDialogProps) {
+export function LoginDialog({ open, onOpenChange, children, email }: LoginDialogProps) {
   const session = useSession();
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const close = () => onOpenChange(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      {open && (state.status === 'signed_in' ? <UserStatus email={state.user.email} onDone={close} /> : <SignIn onDone={close} />)}
+      {children && <DialogTrigger asChild>{children}</DialogTrigger>}
+      {open && (state.status === 'signed_in' ? <UserStatus email={state.user.email} onDone={close} /> : <SignIn onDone={close} initialEmail={email} />)}
     </Dialog>
   );
 }
@@ -60,10 +62,10 @@ function ErrorLine({ id, error }: { id: string; error: LoginError | 'signout' | 
   );
 }
 
-function SignIn({ onDone }: { onDone: () => void }) {
+function SignIn({ onDone, initialEmail = '' }: { onDone: () => void; initialEmail?: string }) {
   const { t, language } = useI18n();
   const session = useSession();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   /** Address the code was sent to: the code step is bound to it. */
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
