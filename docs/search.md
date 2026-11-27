@@ -21,7 +21,8 @@ index (else English, else any) and drops the multilingual objects:
   `view_modified_at`;
 - its projects: `project_id` (its own), `projects_id`, `projects_title`,
   `projects_description` (the public and active projects showing it, in
-  the same order), `project_title`;
+  the same order), `project_title` (its own project's, only when that one
+  is public and active: a private project is never named);
 - its source metadata: `source_title`, `source_abstract`, `source_notes`,
   `source_keywords` (trimmed, lower case), `source_keywords_gemet` (ids)
   and `source_keywords_gemet_label`, `source_keywords_m49` (ISO3 and
@@ -31,7 +32,7 @@ index (else English, else any) and drops the multilingual objects:
 - dates as seconds since the epoch: `source_start_at`, `source_end_at`,
   `source_released_at`, `source_modified_at` (a date before the year 1000
   counts as none, legacy `0001-01-01` included); `range_start_at` and
-  `range_end_at` the earliest and latest of all dates, their years
+  `range_end_at` the earliest and latest of all dates, their years (UTC)
   `range_start_at_year`, `range_end_at_year`, and `range_years`.
 
 Not kept from legacy: `source_tiles` (built from the legacy API address)
@@ -41,8 +42,10 @@ Indexed: views readable by the public (`readers` holds `public`) shown in
 at least one public and active project: their own, a project importing them
 (external views) or one they are shared to (`data.projects`), as legacy.
 GEMET labels come from `gemet_terms`, place names from `translations`
-(`mapx_m49_names`), which also gives the synonyms of each language (a code
-and its name, both ways, legacy `generateLocaleSynonyms`). Settings as
+(`mapx_m49_names`). No place synonyms (legacy `generateLocaleSynonyms`):
+the documents hold the codes and their names already, and a code as a
+synonym turns words into countries ("can" for Canada, "per" for Peru).
+Settings as
 legacy `config.js`: searched (by weight) titles, descriptions, keywords,
 place and GEMET labels, notes, project titles, ids; filterable: type,
 keywords, places, GEMET labels, projects, years and dates; ranking rules
@@ -50,7 +53,8 @@ with `view_modified_at:asc` last.
 
 Rebuilt by the API at start and every `MAPX_SEARCH_EVERY_MIN` minutes (15),
 one rebuild at a time across API instances (a PostgreSQL advisory lock):
-every language staged into `views_<lang>_next`, then all swapped with the
+every language staged into `mapx_staging_<lang>` (outside `views_*`, so
+the public key never reaches a staging index), then all swapped with the
 live indexes in one request (all languages or none), then the old ones
 dropped; a failed run leaves the live indexes as they were and is logged.
 A raster or custom code view brings the metadata of its `metadataId`
@@ -65,7 +69,8 @@ so it stays:
   `/multi-search` and `/indexes/views_<lang>/search` only; keys, settings,
   tasks and documents answer 404 from outside (`scripts/stack-smoke.sh`).
 - The API ensures a key named `mapx-public-search`, actions `search` on
-  `views_*` only (created when missing; never the key the API holds).
+  `views_*` only (created when missing, once even for concurrent calls,
+  then kept in memory; never the key the API holds).
 - `GET /api/search/config` (anyone, legacy "Get search API key and
   configuration", a toolbox tool): `{url, key, index: "views_{language}",
   languages, primaryKey}`; `url` is `MAPX_SEARCH_PUBLIC_URL`; 503 without
@@ -79,8 +84,9 @@ keys: `type` (one of `vt rt cc sm gj`; any of them), `keyword`, `gemet`
 facets combine with AND), `from` and `to` (years the view's range
 overlaps: `range_start_at_year <= to AND range_end_at_year >= from`, the
 legacy slider). Values: at most 20 per kind, 100 characters, no control
-characters; quoted and escaped as legacy (`attr = "value"`), never filter
-syntax from the caller. The API queries Meilisearch with its own key. Each
+character and no backslash (it does not round-trip through the filter
+syntax); quoted, their quotes escaped, as legacy (`attr = "value"`), never
+filter syntax from the caller; `from` after `to` is refused (`bad_year`). The API queries Meilisearch with its own key. Each
 hit is confirmed in the database before it is answered (still public,
 still shown in a public and active project): the index lags the database by
 up to one rebuild (the total and counts may lag that long). `lang` one of
@@ -88,8 +94,9 @@ the ten (default `en`), `limit` 1 to 50 (20), `offset` at most 10000, `q`
 at most 200 characters.
 
 Answers `{hits: [{id, type, title, abstract, project: {id, title}, keywords,
-gemet, places, years}], total, facets: {types, keywords, gemet, places},
-places: {code: name}}`: matches in `title` and `abstract` between U+0002
+gemet, places, years}], total, next, facets: {types, keywords, gemet,
+places}, places: {code: name}}`: `next` the offset of the next page (after
+every hit Meilisearch gave, those left out as revoked included); matches in `title` and `abstract` between U+0002
 and U+0003 (never markup), `abstract` cropped around them; `project` its
 own when public, else the first public project showing it; `years` the
 first and last year or null; `facets` the matches by value given the query
@@ -112,13 +119,16 @@ and **Clear** (query and filters).
 - **Results**: a card per view, as legacy: its title and description with
   matches underlined (`<mark>` elements built from the marks, never HTML),
   its project, its actions (**Direct link**: `?project=&viewsOpen=` in a new
-  tab, the view put on the map once its project is shown; **Metadata**: the
+  tab, the view put on the map once that project is shown, not another
+  one shown first; **Metadata**: the
   metadata window, the view read in its project; **Open its project**), its
   keywords and GEMET terms (eight, then "n more"), places and type, and its
   first and last year. A click on any of these filters by it (pressed and
   underlined), again removes it.
-- "Show more results" loads the next 20 of the results shown (never of a
-  query changed meanwhile). A session change (sign-in, sign-out) closes the
+- "Show more results" loads the next 20 from where the server says (`next`),
+  a view already shown once only, never for a query changed meanwhile
+  (a new query frees the button). Years from cards stay within the slider
+  range; a bound set past the other drops the other. A session change (sign-in, sign-out) closes the
   windows the previous caller opened (metadata, table).
 
 The toolbox "Get search API key and configuration" (`SearchApiDialog.tsx`)

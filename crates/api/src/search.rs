@@ -41,6 +41,8 @@ pub struct Search {
     /// Where aggregators reach the search (`MAPX_SEARCH_PUBLIC_URL`), with
     /// the search-only key; none: `/search/config` answers 503.
     public_url: Option<String>,
+    /// The search-only key once found or made: one lookup, one creation.
+    public_key: std::sync::Arc<tokio::sync::Mutex<Option<String>>>,
 }
 
 impl Search {
@@ -60,6 +62,7 @@ impl Search {
             key: key.to_owned(),
             http,
             public_url: None,
+            public_key: std::sync::Arc::default(),
         })
     }
 
@@ -73,6 +76,17 @@ impl Search {
     /// The search-only key of the view indexes (legacy `mwGetSearchKey`),
     /// created when missing; never the key the API holds.
     async fn public_key(&self) -> Result<String, String> {
+        // Held while looking up or creating: concurrent first calls make one key.
+        let mut cached = self.public_key.lock().await;
+        if let Some(k) = cached.as_ref() {
+            return Ok(k.clone());
+        }
+        let key = self.find_or_create_key().await?;
+        *cached = Some(key.clone());
+        Ok(key)
+    }
+
+    async fn find_or_create_key(&self) -> Result<String, String> {
         let find = |keys: &Value| {
             keys["results"]
                 .as_array()
@@ -332,14 +346,11 @@ async fn place_names(
 }
 
 /// Index settings, legacy `config.js`: what is searched (in order of
-/// weight), filtered (facets, years, dates), ranked; place names and their
-/// codes as synonyms (legacy `generateLocaleSynonyms`).
-fn settings(names: &[(String, String)]) -> Value {
-    let mut synonyms = serde_json::Map::new();
-    for (code, name) in names {
-        synonyms.insert(code.clone(), json!([name]));
-        synonyms.insert(name.clone(), json!([code]));
-    }
+/// weight), filtered (facets, years, dates), ranked. No place synonyms
+/// (legacy `generateLocaleSynonyms`): documents hold the codes and their
+/// names already, and a code as a synonym turns words into countries ("can"
+/// for Canada, "per" for Peru).
+fn settings() -> Value {
     json!({
         "searchableAttributes": [
             "view_title", "view_abstract", "source_title", "source_abstract", "source_keywords",
@@ -355,11 +366,10 @@ fn settings(names: &[(String, String)]) -> Value {
         ],
         "rankingRules": ["attribute", "exactness", "proximity", "words", "typo", "sort", "view_modified_at:asc"],
         "faceting": { "maxValuesPerFacet": 500 },
-        "synonyms": synonyms,
     })
 }
 
-/// Rebuilds every language index: into `views_<lang>_next`, then swapped in,
+/// Rebuilds every language index: into `mapx_staging_<lang>`, then swapped in,
 /// so a search never meets a half-built index.
 ///
 /// # Errors
@@ -383,17 +393,15 @@ pub async fn index_all(db: &PgPool, search: &Search) -> Result<usize, String> {
     built
 }
 
-/// Every language staged in `views_<lang>_next`, then all swapped in one
+/// Every language staged in `mapx_staging_<lang>`, then all swapped in one
 /// request (all or none), then the old ones dropped.
 async fn stage_and_swap(db: &PgPool, search: &Search) -> Result<usize, String> {
     let rows = rows(db).await.map_err(|e| e.to_string())?;
     let mut pairs = Vec::new();
     for lang in LANGUAGES {
         let live = format!("views_{lang}");
-        let next = format!("views_{lang}_next");
-        let names = place_names(db, lang, None)
-            .await
-            .map_err(|e| e.to_string())?;
+        // Outside `views_*`: the public search-only key never reaches a staging index.
+        let next = format!("mapx_staging_{lang}");
         // A leftover of a failed run, or nothing.
         if let Ok(t) = search
             .send(reqwest::Method::DELETE, &format!("indexes/{next}"), None)
@@ -413,7 +421,7 @@ async fn stage_and_swap(db: &PgPool, search: &Search) -> Result<usize, String> {
             .send(
                 reqwest::Method::PATCH,
                 &format!("indexes/{next}/settings"),
-                Some(&settings(&names)),
+                Some(&settings()),
             )
             .await?;
         search.wait(&t).await?;
@@ -457,7 +465,7 @@ async fn stage_and_swap(db: &PgPool, search: &Search) -> Result<usize, String> {
         if let Ok(t) = search
             .send(
                 reqwest::Method::DELETE,
-                &format!("indexes/views_{lang}_next"),
+                &format!("indexes/mapx_staging_{lang}"),
                 None,
             )
             .await
@@ -518,7 +526,11 @@ fn parse(pairs: Vec<(String, String)>) -> Result<SearchQuery, &'static str> {
     };
     let value = |v: String| -> Result<String, &'static str> {
         let v = v.trim().to_owned();
-        if v.is_empty() || v.chars().count() > MAX_VALUE || v.chars().any(char::is_control) {
+        // A backslash does not round-trip through Meilisearch filters: refused.
+        if v.is_empty()
+            || v.chars().count() > MAX_VALUE
+            || v.chars().any(|c| c.is_control() || c == '\\')
+        {
             return Err("bad_filter");
         }
         Ok(v)
@@ -549,6 +561,11 @@ fn parse(pairs: Vec<(String, String)>) -> Result<SearchQuery, &'static str> {
     if !LANGUAGES.contains(&q.lang.as_str()) {
         return Err("bad_language");
     }
+    if let (Some(from), Some(to)) = (q.from, q.to)
+        && from > to
+    {
+        return Err("bad_year");
+    }
     if q.limit == 0 || q.limit > MAX_LIMIT || q.offset > 10_000 || q.q.chars().count() > 200 {
         return Err("bad_query");
     }
@@ -561,12 +578,10 @@ fn parse(pairs: Vec<(String, String)>) -> Result<SearchQuery, &'static str> {
     Ok(q)
 }
 
-/// `attr = "value"`, the value escaped (legacy `_facet_filter_expression`).
+/// `attr = "value"`, its quotes escaped (legacy `_facet_filter_expression`;
+/// values never hold a backslash, see `parse`).
 fn equals(attr: &str, value: &str) -> Value {
-    json!(format!(
-        "{attr} = \"{}\"",
-        value.replace('\\', "\\\\").replace('"', "\\\"")
-    ))
+    json!(format!("{attr} = \"{}\"", value.replace('"', "\\\"")))
 }
 
 /// The Meilisearch filter: types with OR, every other value with AND
@@ -769,6 +784,9 @@ async fn search_views(
     Json(json!({
         "hits": hits,
         "total": found["estimatedTotalHits"].as_u64().unwrap_or(0),
+        // Where the next page starts: after every hit Meilisearch gave, those
+        // left out as revoked included (`hits` may be shorter).
+        "next": q.offset + raw.len(),
         "facets": facets,
         "places": places,
     }))

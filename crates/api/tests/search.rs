@@ -174,7 +174,7 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
     let docs = |lang: &str| {
         calls
             .iter()
-            .find(|(_, p, _)| p == &format!("indexes/views_{lang}_next/documents"))
+            .find(|(_, p, _)| p == &format!("indexes/mapx_staging_{lang}/documents"))
             .map(|(_, _, b)| b.clone())
             .expect("documents")
     };
@@ -192,16 +192,28 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
     assert_eq!(fr[0]["view_abstract"], "Alps");
     assert_eq!(fr[0]["projects_id"], json!(["P"]));
     assert_eq!(fr[2]["projects_id"], json!(["P"]));
+    // Its own project is private: never named in the public index.
+    sqlx::query!("update projects set title = '{\"en\": \"Secret project\"}' where id = 'Q'")
+        .execute(&db)
+        .await
+        .expect("title");
+    let row = sqlx::query_scalar!(
+        r#"select d as "d!" from mapx_search_documents() d where d ->> 'view_id' = 'V_SHARED'"#
+    )
+    .fetch_one(&db)
+    .await
+    .expect("document");
+    assert!(!row.to_string().contains("Secret project"));
     assert!(fr[0].get("meta_multilingual").is_none());
     // Legacy settings: primary key, filters for the facets and the years.
     let created = calls
         .iter()
-        .find(|(_, p, b)| p == "indexes" && b["uid"] == "views_fr_next")
+        .find(|(_, p, b)| p == "indexes" && b["uid"] == "mapx_staging_fr")
         .expect("created");
     assert_eq!(created.2["primaryKey"], "view_id");
     let settings = calls
         .iter()
-        .find(|(_, p, _)| p == "indexes/views_fr_next/settings")
+        .find(|(_, p, _)| p == "indexes/mapx_staging_fr/settings")
         .map(|(_, _, b)| b.clone())
         .expect("settings");
     for key in [
@@ -221,6 +233,9 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
             "{key}"
         );
     }
+    // No code synonyms: "can" or "per" never stand for Canada or Peru (the
+    // documents hold the codes and their names already).
+    assert!(settings.get("synonyms").is_none());
     // Every language built aside, then all swapped in one request.
     let swaps: Vec<&Value> = calls
         .iter()
@@ -231,7 +246,7 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
     assert_eq!(swaps[0].as_array().map(Vec::len), Some(10));
     assert_eq!(
         swaps[0][0],
-        json!({ "indexes": ["views_en", "views_en_next"] })
+        json!({ "indexes": ["views_en", "mapx_staging_en"] })
     );
     // A raster view naming a data source as its metadata: not indexed with it.
     assert_eq!(docs("en")[1]["source_title"], "");
@@ -249,7 +264,7 @@ async fn a_search_is_bounded_and_marks_matches_without_markup(db: PgPool) {
     let app = common::app_with_search(db.clone(), Search::new(&url, "key").expect("search"));
     let (status, body) = api_get(
         &app,
-        "/search/views?q=lakes&lang=fr&type=vt&type=rt&keyword=water&keyword=a%22b%5C&gemet=lake&place=CHE&from=2000&to=2015&limit=5",
+        "/search/views?q=lakes&lang=fr&type=vt&type=rt&keyword=water&keyword=a%22b&gemet=lake&place=CHE&from=2000&to=2015&limit=5",
         None,
     )
     .await;
@@ -260,6 +275,8 @@ async fn a_search_is_bounded_and_marks_matches_without_markup(db: PgPool) {
                  "keywords": ["water"], "gemet": ["lake"], "places": ["CHE", "m49_150"], "years": [2010, 2022] }])
     );
     assert_eq!(body["total"], 1);
+    // The next page starts after the hits Meilisearch gave, revoked ones included.
+    assert_eq!(body["next"], 1);
     assert_eq!(
         body["facets"],
         json!({ "types": { "vt": 1 }, "keywords": { "water": 1 }, "gemet": { "lake": 1 }, "places": { "CHE": 1, "m49_150": 1 } })
@@ -280,7 +297,7 @@ async fn a_search_is_bounded_and_marks_matches_without_markup(db: PgPool) {
         json!([
             ["view_type = \"vt\"", "view_type = \"rt\""],
             "source_keywords = \"water\"",
-            "source_keywords = \"a\\\"b\\\\\"",
+            "source_keywords = \"a\\\"b\"",
             "source_keywords_gemet_label = \"lake\"",
             "source_keywords_m49 = \"CHE\"",
             "range_start_at_year <= 2015",
@@ -305,6 +322,9 @@ async fn a_search_is_bounded_and_marks_matches_without_markup(db: PgPool) {
         "from=abc",
         "place=not%20a%20code",
         "keyword=%01",
+        // A backslash would not round-trip through the filter syntax.
+        "keyword=a%5Cb",
+        "from=2020&to=2000",
     ] {
         assert_eq!(
             api_get(&app, &format!("/search/views?{bad}"), None).await.0,

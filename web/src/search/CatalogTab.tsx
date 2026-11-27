@@ -78,6 +78,8 @@ export function CatalogTab() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [hits, setHits] = useState<CatalogHit[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  /** Where the next page starts (the server's count, revoked hits included). */
+  const [next, setNext] = useState(0);
   const [facets, setFacets] = useState<CatalogFacets>(NO_FACETS);
   /** Names of the places met so far, in the language. */
   const [names, setNames] = useState<Record<string, string>>({});
@@ -96,7 +98,9 @@ export function CatalogTab() {
     const call = ++latest.current;
     const abort = new AbortController();
     // A page of the previous query still on its way: not for these results.
+    // Dropped (null): its answer, aborted, frees the "more" button.
     moreAbort.current?.abort();
+    moreAbort.current = null;
     const asked = JSON.stringify([query.trim(), filters, language]);
     const timer = setTimeout(() => {
       void searchCatalog({ q: query.trim(), lang: language, filters, offset: 0, limit: PAGE }, abort.signal).then((page) => {
@@ -107,6 +111,7 @@ export function CatalogTab() {
         }
         setHits(page.hits);
         setTotal(page.total);
+        setNext(page.next);
         setFacets(page.facets);
         setNames((n) => ({ ...n, ...page.names }));
         setShownKey(asked);
@@ -131,11 +136,17 @@ export function CatalogTab() {
     moreAbort.current?.abort();
     moreAbort.current = abort;
     setMore(true);
-    void searchCatalog({ q: query.trim(), lang: language, filters, offset: hits.length, limit: PAGE }, abort.signal).then((page) => {
-      if (abort.signal.aborted) return;
+    void searchCatalog({ q: query.trim(), lang: language, filters, offset: next, limit: PAGE }, abort.signal).then((page) => {
+      if (abort.signal.aborted) {
+        // Aborted by a new query (not by a newer page): the button is free again.
+        if (moreAbort.current === null) setMore(false);
+        return;
+      }
       setMore(false);
       if (call !== latest.current || !page) return;
-      setHits((h) => [...h, ...page.hits]);
+      // A view already shown (the index changed between pages) once only.
+      setHits((h) => [...h, ...page.hits.filter((p) => !h.some((x) => x.id === p.id))]);
+      setNext(page.next);
       setNames((n) => ({ ...n, ...page.names }));
     });
   };
@@ -194,20 +205,35 @@ export function CatalogTab() {
               filters={filters}
               names={names}
               onToggle={toggle}
-              onYears={(from, to) => change({ ...filters, from, to })}
+              onYears={(from, to) => change({ ...filters, ...yearBounds(from, to, filters) })}
               onMeta={() => metadata.open(metaKey(h.project.id, h.id))}
               onProject={projects && h.project.id ? () => void projects.switchTo(h.project.id) : null}
             />
           </li>
         ))}
       </ul>
-      {total !== null && hits.length < total && status === 'idle' && shownKey === key && (
+      {total !== null && next < total && status === 'idle' && shownKey === key && (
         <Button variant="secondary" size="sm" onClick={showMore} disabled={more} className="self-center">
           {t('app_catalog_more')}
         </Button>
       )}
     </div>
   );
+}
+
+/**
+ * Years from a card, kept in the slider's range and in order: a bound set
+ * past the other one drops the other (`changed` tells which was set).
+ */
+export function yearBounds(from: number | null, to: number | null, before: CatalogFilters): { from: number | null; to: number | null } {
+  const clamp = (y: number | null) => (y === null ? null : Math.min(YEAR_MAX, Math.max(YEAR_MIN, y)));
+  let f = clamp(from);
+  let t = clamp(to);
+  if (f !== null && t !== null && f > t) {
+    if (f !== before.from) t = null;
+    else f = null;
+  }
+  return { from: f === YEAR_MIN ? null : f, to: t === YEAR_MAX ? null : t };
 }
 
 /** Values of a facet: those with matches, and those picked (even without). */

@@ -32,6 +32,8 @@ export interface CatalogFacets {
 export interface CatalogPage {
   hits: CatalogHit[];
   total: number;
+  /** Offset of the next page (hits left out as revoked are counted). */
+  next: number;
   /** Matches by value, given the query and the filters. */
   facets: CatalogFacets;
   /** Names of the places (hits and facets), in the language asked. */
@@ -98,6 +100,7 @@ export function decodeCatalog(body: unknown): CatalogPage | null {
   return {
     hits,
     total: typeof body.total === 'number' ? body.total : hits.length,
+    next: typeof body.next === 'number' ? body.next : hits.length,
     facets: { types: counts(f.types), keywords: counts(f.keywords), gemet: counts(f.gemet), places: counts(f.places) },
     names,
   };

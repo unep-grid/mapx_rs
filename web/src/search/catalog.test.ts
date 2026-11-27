@@ -30,6 +30,7 @@ describe('decodeCatalog', () => {
     ).toEqual({
       hits: [{ id: 'V', type: 'vt', title: 'T', abstract: '', project: { id: 'P', title: 'W' }, keywords: ['water'], gemet: ['lake'], places: ['CHE'], years: [2010, 2022] }],
       total: 3,
+      next: 1,
       facets: { types: { vt: 2 }, keywords: { water: 1 }, gemet: {}, places: { CHE: 1 } },
       names: { CHE: 'Switzerland' },
     });

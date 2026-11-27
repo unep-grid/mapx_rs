@@ -4,7 +4,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { axeViolations } from '@/test/axe';
 import { ViewsContext, type ViewsState } from '@/views/store';
 
-import { CatalogTab } from './CatalogTab';
+import { NO_FILTERS } from './catalog';
+import { CatalogTab, yearBounds } from './CatalogTab';
 
 const PAGE = {
   hits: [
@@ -75,5 +76,59 @@ describe('CatalogTab', () => {
     expect(within(panel).getByRole('group', { name: 'Country' })).toHaveTextContent('Switzerland');
     expect(within(panel).getAllByRole('slider').map((s) => s.getAttribute('aria-label'))).toEqual(['Start year', 'End year']);
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it('keeps years from cards in range and in order', () => {
+    const year = new Date().getFullYear();
+    expect(yearBounds(1800, null, NO_FILTERS)).toEqual({ from: null, to: null });
+    expect(yearBounds(2010, 3000, NO_FILTERS)).toEqual({ from: 2010, to: null });
+    // A start past the end set before: the end goes.
+    expect(yearBounds(2020, 2015, { ...NO_FILTERS, to: 2015 })).toEqual({ from: 2020, to: null });
+    // An end before the start set before: the start goes.
+    expect(yearBounds(2020, 2015, { ...NO_FILTERS, from: 2020 })).toEqual({ from: null, to: 2015 });
+    expect(yearBounds(2000, year - 1, NO_FILTERS)).toEqual({ from: 2000, to: year - 1 });
+  });
+
+  it('asks the next page where the server says and shows a view once', async () => {
+    const hit = PAGE.hits[0];
+    const pages = [
+      { ...PAGE, total: 3, next: 2, hits: [hit] },
+      // The next page repeats a view (the index changed between pages).
+      { ...PAGE, total: 3, next: 3, hits: [hit, { ...hit, id: 'V2', title: 'Second' }] },
+    ];
+    let call = 0;
+    const fetchFn = vi.fn(async (url: string) => new Response(url && JSON.stringify(pages[Math.min(call++, 1)])));
+    vi.stubGlobal('fetch', fetchFn);
+    render(
+      <ViewsContext value={{ metadata: { open: vi.fn() } } as unknown as ViewsState}>
+        <CatalogTab />
+      </ViewsContext>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more results' }));
+    await screen.findByRole('article', { name: 'Second' });
+    expect(new URL(String(fetchFn.mock.calls[1]?.[0]), 'http://x').searchParams.get('offset')).toBe('2');
+    expect(screen.getAllByRole('article', { name: 'Water quality' })).toHaveLength(1);
+    // Everything shown: no more button.
+    expect(screen.queryByRole('button', { name: 'Show more results' })).toBeNull();
+  });
+
+  it('frees "Show more" when a new query drops the page on its way', async () => {
+    const first = { ...PAGE, total: 3, next: 1 };
+    // The page asked by "more" never answers until aborted.
+    const fetchFn = vi.fn((url: string, init?: RequestInit) =>
+      url.includes('offset=1')
+        ? new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+        : Promise.resolve(new Response(JSON.stringify(first))),
+    );
+    vi.stubGlobal('fetch', fetchFn);
+    render(
+      <ViewsContext value={{ metadata: { open: vi.fn() } } as unknown as ViewsState}>
+        <CatalogTab />
+      </ViewsContext>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more results' }));
+    expect(screen.getByRole('button', { name: 'Show more results' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lakes' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show more results' })).toBeEnabled());
   });
 });

@@ -102,9 +102,13 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
         const views = decodeViews(raw);
         list.load(project, state, views.map((v) => v.id));
         active.retain(new Set(views.map((v) => v.id)));
-        const open = toOpen.current;
-        toOpen.current = null;
-        for (const id of open ?? []) if (views.some((v) => v.id === id)) active.set(id, true);
+        // Only in the project of the link (another one may show first: a default, a fallback).
+        const linked = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('project');
+        if (toOpen.current && linked === project) {
+          const open = toOpen.current;
+          toOpen.current = null;
+          for (const id of open) if (views.some((v) => v.id === id)) active.set(id, true);
+        }
         setLoaded({ key: wanted, views, error: false });
       },
       () => {
