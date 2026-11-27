@@ -332,3 +332,16 @@ async fn root_follows_the_user_id_not_the_address(db: PgPool) {
         false
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_dev_seed_never_renames_an_account_holding_one_of_its_ids(db: PgPool) {
+    user_with_id(&db, 910_002, "someone@example.org").await;
+    let seed = include_str!("../../../docker/db/dev/seed.sql");
+    let err = sqlx::raw_sql(seed).execute(&db).await.expect_err("refused");
+    assert!(err.to_string().contains("another address"), "{err}");
+    let email = sqlx::query_scalar!("select email::text from users where id = 910002")
+        .fetch_one(&db)
+        .await
+        .expect("kept");
+    assert_eq!(email.as_deref(), Some("someone@example.org"));
+}

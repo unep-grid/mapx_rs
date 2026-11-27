@@ -257,7 +257,8 @@ Inactive projects are visible to root only.
 **Consequences.** The role is computed per request, so removing an id
 takes effect on open sessions as soon as the API restarts; a root keeps
 the role through an address change. Nothing about root is stored. The dev
-stack seeds its accounts with fixed ids (900001–900004) so its
+stack seeds its accounts with fixed ids (910001–910004, clear of the
+fixture profiles 900001–900005) so its
 configuration can name the dev root. The `users.is_root` column of migration 20261127000003,
 dropped by 20261127000004, was never released: no running API reads it. (The
 comment of 20261127000004 names `MAPX_ROOT_EMAILS`, the first form of this

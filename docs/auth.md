@@ -92,7 +92,7 @@ the app origin; other `/api/` paths answer 404.
 | `MAPX_MAIL_FROM` | Sender, default `MapX <noreply@mapx.rs>` |
 | `MAPX_AUTH_SECRET` | Key of the code MACs, at least 32 random bytes |
 | `MAPX_COOKIE_SECURE` | `1` on HTTPS: `__Host-` cookie with `Secure` |
-| `MAPX_ROOT_IDS` | Root user ids, `[1,17,55]` or `1,17,55` (stack: `[900001]`, admin@mapx.test) |
+| `MAPX_ROOT_IDS` | Root user ids, `[1,17,55]` or `1,17,55` (stack: `[910001]`, admin@mapx.test) |
 
 Without the database, SMTP URL or key, `/auth` answers 503. The stack sets
 them to its `db`, Mailpit (`mail`) and a development key.

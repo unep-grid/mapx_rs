@@ -7,24 +7,45 @@
 -- transaction that stops at the first error (package.json), and the API
 -- tests run it as is (crates/api/tests/roles.rs).
 
--- Fixed ids: the stack names its root by id (MAPX_ROOT_IDS=[900001] in
--- docker/compose.yml: admin@). A dev account created earlier under another
--- id is replaced, with its sessions and memberships.
+-- Fixed ids: the stack names its root by id (MAPX_ROOT_IDS=[910001] in
+-- docker/compose.yml: admin@). 9100xx: clear of legacy ids and of the
+-- fixture's test profiles (900001-900005, *@fixture.mapx.test). A dev account
+-- created earlier under another id is replaced, with its sessions and
+-- memberships. An id held by another address is never renamed: the seed
+-- stops instead.
 delete from users u
 using (values
-    ('admin@mapx.test', 900001),
-    ('publisher@mapx.test', 900002),
-    ('member@mapx.test', 900003),
-    ('visitor@mapx.test', 900004)
+    ('admin@mapx.test', 910001),
+    ('publisher@mapx.test', 910002),
+    ('member@mapx.test', 910003),
+    ('visitor@mapx.test', 910004)
 ) as d (email, id)
 where u.email = d.email and u.id <> d.id;
 
 insert into users (id, email, is_validated, validated_at) values
-    (900001, 'admin@mapx.test', true, now()),
-    (900002, 'publisher@mapx.test', true, now()),
-    (900003, 'member@mapx.test', true, now()),
-    (900004, 'visitor@mapx.test', true, now())
-on conflict (id) do update set email = excluded.email;
+    (910001, 'admin@mapx.test', true, now()),
+    (910002, 'publisher@mapx.test', true, now()),
+    (910003, 'member@mapx.test', true, now()),
+    (910004, 'visitor@mapx.test', true, now())
+on conflict (id) do nothing;
+
+do $$
+begin
+    if exists (
+        select 1
+        from users u
+        join (values
+            (910001, 'admin@mapx.test'),
+            (910002, 'publisher@mapx.test'),
+            (910003, 'member@mapx.test'),
+            (910004, 'visitor@mapx.test')
+        ) as d (id, email) on u.id = d.id
+        where u.email::text <> d.email
+    ) then
+        raise exception 'dev seed: an id in 910001-910004 belongs to another address';
+    end if;
+end
+$$;
 
 insert into projects (id, title, description, is_public, map_boundary_type) values
     ('MX-DEV-PRIVATE', '{"en": "Dev private project", "fr": "Projet privé de dev"}',

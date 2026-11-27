@@ -113,7 +113,7 @@ services:
       MAPX_COOKIE_SECURE: ${MAPX_COOKIE_SECURE:-0}
       # Root user ids (docs/auth.md, Roles): the dev root, admin@mapx.test
       # (docker/db/dev/seed.sql).
-      MAPX_ROOT_IDS: ${MAPX_ROOT_IDS-[900001]}
+      MAPX_ROOT_IDS: ${MAPX_ROOT_IDS-[910001]}
     depends_on:
       db:
         condition: service_healthy
