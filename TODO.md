@@ -82,8 +82,7 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Project map settings on open** — project items carry their map settings; position (whole camera, legacy defaults, fit or jump), panning limit (normalised extent), projection and globe button, boundary type and highlighted countries applied on open; URL position wins for the first project; cleared when no project is left; theme waits for the theme manager (2b59ba5).
 - [x] **Members** — role manager from the legacy role matrix (contact, admin, publisher, member; one contact; own admin kept; project keeps an admin; stale edits refused), account added by address, roles mail to each user concerned and a summary to the other admins (9e1fd75).
 - [x] **Invitations** — admins invite an address (legacy text or own message, mail caps, one open link per address); the link opens the app, the owner of the address signs in and accepts once (D-17: the link never signs anyone in); token kept out of paths, logs and referrers (3d1eb16).
-- [ ] **Project creation** — allowed to the legacy Helm `projectCreators`
-  (user ids, like `MAPX_ROOT_IDS`) and root.
+- [x] **Project creation** — root and `MAPX_PROJECT_CREATOR_IDS` (legacy Helm `projectCreators`, user ids) create a private project from an English name (3–50, free in every language); legacy ids; creator admin and contact; opened at once (fe769c6).
 - [ ] **Staged project deletion** — request, confirm by mail, purge.
 
 ## M4 – M7
