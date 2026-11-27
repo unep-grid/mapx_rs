@@ -186,6 +186,12 @@ impl Auth {
         }
     }
 
+    /// The mailer of the service (project mails use it too).
+    #[must_use]
+    pub fn mailer(&self) -> &Mailer {
+        &self.mailer
+    }
+
     /// The database the service reads.
     #[must_use]
     pub fn db(&self) -> &PgPool {

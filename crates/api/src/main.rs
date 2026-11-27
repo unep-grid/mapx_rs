@@ -50,6 +50,7 @@ fn config(s3_base: Result<String, VarError>) -> std::io::Result<mapx_api::Config
         s3,
         auth: None,
         default_project: var("MAPX_PROJECT_DEFAULT"),
+        app_url: var("MAPX_APP_URL"),
     })
 }
 

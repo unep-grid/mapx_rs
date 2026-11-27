@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select u.id, u.email::text as \"email!\", u.language, p.title\n           from users u, projects p where u.id = any($1) and p.id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "email!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "language",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "8c3c4390e4452d0d0db179beee2eec774ea0d784356b783ec47584f77761cd35"
+}

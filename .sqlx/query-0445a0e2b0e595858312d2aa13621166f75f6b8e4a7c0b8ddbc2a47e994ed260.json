@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into project_members (project_id, user_id, role) values ($1, $2, 'member')\n         on conflict do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0445a0e2b0e595858312d2aa13621166f75f6b8e4a7c0b8ddbc2a47e994ed260"
+}

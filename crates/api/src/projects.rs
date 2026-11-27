@@ -25,6 +25,8 @@ pub struct ProjectsState {
     auth: Option<Auth>,
     /// `MAPX_PROJECT_DEFAULT`.
     default_project: Option<Arc<str>>,
+    /// `MAPX_APP_URL`, without a trailing slash.
+    app_url: Option<Arc<str>>,
 }
 
 impl ProjectsState {
@@ -35,13 +37,22 @@ impl ProjectsState {
     pub(crate) fn default_project(&self) -> Option<&str> {
         self.default_project.as_deref()
     }
+
+    pub(crate) fn app_url(&self) -> Option<&str> {
+        self.app_url.as_deref()
+    }
 }
 
 /// Routes under `/projects`; without the auth service every request answers 503.
-pub fn routes(auth: Option<Auth>, default_project: Option<String>) -> Router {
+pub fn routes(
+    auth: Option<Auth>,
+    default_project: Option<String>,
+    app_url: Option<String>,
+) -> Router {
     let state = ProjectsState {
         auth,
         default_project: default_project.map(Arc::from),
+        app_url: app_url.map(|u| Arc::from(u.trim_end_matches('/'))),
     };
     Router::new()
         .route("/projects", get(list))
@@ -52,6 +63,12 @@ pub fn routes(auth: Option<Auth>, default_project: Option<String>) -> Router {
         .route(
             "/projects/{id}/settings",
             get(crate::project_settings::get).put(crate::project_settings::put),
+        )
+        .route(
+            "/projects/{id}/members",
+            get(crate::members::list)
+                .put(crate::members::update)
+                .post(crate::members::add),
         )
         .route(
             "/projects/{id}/favorite",

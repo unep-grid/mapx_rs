@@ -33,6 +33,7 @@ fn app_with(db: PgPool, limits: Limits) -> App {
             s3: None,
             auth: Some(auth),
             default_project: None,
+            app_url: None,
         }),
         outbox,
     }

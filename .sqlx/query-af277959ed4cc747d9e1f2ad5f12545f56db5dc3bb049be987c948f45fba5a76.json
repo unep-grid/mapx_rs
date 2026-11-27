@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into project_contacts (project_id, user_id) values ('P', $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af277959ed4cc747d9e1f2ad5f12545f56db5dc3bb049be987c948f45fba5a76"
+}

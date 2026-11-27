@@ -8,7 +8,9 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
-use mapx_api::auth::mail::Mailer;
+use std::sync::{Arc, Mutex};
+
+use mapx_api::auth::mail::{Mail, Mailer};
 use mapx_api::auth::{Auth, Limits, secret};
 use mapx_api::{Config, router};
 use serde_json::Value;
@@ -28,15 +30,34 @@ pub fn app_with_roots(db: PgPool, roots: &[i64]) -> Router {
 
 /// The router with root ids and a default project (`MAPX_PROJECT_DEFAULT`).
 pub fn app_with(db: PgPool, roots: &[i64], default_project: Option<&str>) -> Router {
-    let (mailer, _) = Mailer::outbox();
+    app_and_outbox(db, roots, default_project).0
+}
+
+/// Mails sent by the API (an in-memory outbox).
+pub type Outbox = Arc<Mutex<Vec<Mail>>>;
+
+/// The router (app URL `http://app.test`) and its outbox.
+pub fn app_and_outbox(
+    db: PgPool,
+    roots: &[i64],
+    default_project: Option<&str>,
+) -> (Router, Outbox) {
+    let (mailer, outbox) = Mailer::outbox();
     let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false)
         .expect("auth")
         .with_roots(roots.iter().copied());
-    router(Config {
+    let app = router(Config {
         s3: None,
         auth: Some(auth),
         default_project: default_project.map(str::to_owned),
-    })
+        app_url: Some("http://app.test".to_owned()),
+    });
+    (app, outbox)
+}
+
+/// The mails sent so far, emptied.
+pub fn take(outbox: &Outbox) -> Vec<Mail> {
+    std::mem::take(&mut *outbox.lock().expect("outbox"))
 }
 
 pub async fn get(app: &Router, path: &str, cookie: Option<&str>) -> (StatusCode, Value) {

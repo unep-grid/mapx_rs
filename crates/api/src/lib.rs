@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 pub mod auth;
 pub mod authz;
+mod members;
 pub mod project_settings;
 pub mod projects;
 pub mod s3;
@@ -20,6 +21,8 @@ pub struct Config {
     pub auth: Option<auth::Auth>,
     /// Project opened when the URL names none (`MAPX_PROJECT_DEFAULT`).
     pub default_project: Option<String>,
+    /// Public URL of the app (`MAPX_APP_URL`), for links in mails.
+    pub app_url: Option<String>,
 }
 
 /// Build the API router.
@@ -30,6 +33,7 @@ pub fn router(config: Config) -> Router {
         .merge(projects::routes(
             config.auth.clone(),
             config.default_project,
+            config.app_url,
         ))
         .merge(auth::routes(config.auth))
 }

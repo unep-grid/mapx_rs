@@ -58,7 +58,8 @@ pub fn code_mail(to: &str, code: &str, lang: &str) -> Mail {
 
 /// Plain-text alternative of the dictionary HTML: line breaks and rules kept,
 /// other tags dropped.
-fn text_of(html: &str) -> String {
+#[must_use]
+pub fn text_of(html: &str) -> String {
     let mut out = String::new();
     let mut rest = html;
     while let Some(start) = rest.find('<') {
