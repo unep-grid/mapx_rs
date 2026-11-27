@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into users (email, is_validated, validated_at, last_visit_at, language)\n           values ($1::text::citext, true, now(), now(), $2)\n           on conflict (email) do update\n             set is_validated = true,\n                 validated_at = coalesce(users.validated_at, now()),\n                 last_visit_at = now()\n           -- The code proves only the mailbox it went to: an account registered\n           -- meanwhile under another spelling is not signed in.\n           where users.email::text = excluded.email::text\n           returning id, email::text as \"email!\", language, is_root",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "email!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "language",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_root",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "d792f754d502d66031d2aafd8a64467c47ce62a66be6279bf891b5c49ab78da6"
+}

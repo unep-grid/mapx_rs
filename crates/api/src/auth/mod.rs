@@ -31,7 +31,7 @@ use sqlx::PgPool;
 
 use self::limit::Limiter;
 use self::mail::Mailer;
-use self::store::{Attempt, SignIn};
+use self::store::{Attempt, SignIn, User};
 
 /// Session cookie name on plain HTTP (development).
 pub const COOKIE: &str = "mapx_session";
@@ -151,6 +151,24 @@ impl Auth {
             .filter_map(|kv| kv.trim().strip_prefix(name)?.strip_prefix('='));
         let first = found.next()?;
         (found.next().is_none() && !first.is_empty()).then_some(first)
+    }
+
+    /// The signed-in user of the request, if any (no cookie, or an unknown,
+    /// expired or duplicated one, reads as anonymous).
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn user(&self, headers: &HeaderMap) -> sqlx::Result<Option<User>> {
+        match self.token(headers) {
+            None => Ok(None),
+            Some(token) => store::session_user(&self.db, &secret::token_digest(token)).await,
+        }
+    }
+
+    /// The database the service reads.
+    #[must_use]
+    pub fn db(&self) -> &PgPool {
+        &self.db
     }
 }
 
@@ -283,12 +301,9 @@ async fn current(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Respon
     let Some(auth) = auth else {
         return unavailable();
     };
-    let user = match auth.token(&headers) {
-        None => None,
-        Some(token) => match store::session_user(&auth.db, &secret::token_digest(token)).await {
-            Ok(user) => user,
-            Err(e) => return internal(&e),
-        },
+    let user = match auth.user(&headers).await {
+        Ok(user) => user,
+        Err(e) => return internal(&e),
     };
     (
         [(header::CACHE_CONTROL, "no-store")],

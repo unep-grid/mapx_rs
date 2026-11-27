@@ -17,6 +17,7 @@
     "stack:up": "docker compose -p mapx-rs -f docker/compose.yml up -d --build --wait",
     "stack:down": "docker compose -p mapx-rs -f docker/compose.yml down",
     "stack:smoke": "sh scripts/stack-smoke.sh",
+    "stack:seed": "docker compose -p mapx-rs -f docker/compose.yml exec -T db sh -c 'psql -q -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"' < docker/db/dev/seed.sql",
     "legacy:restore": "sh scripts/legacy-restore.sh",
     "legacy:inventory": "sh scripts/legacy-inventory.sh",
     "legacy:files": "sh scripts/legacy-files.sh",

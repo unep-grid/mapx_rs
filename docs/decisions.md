@@ -230,3 +230,25 @@ metaphors. Every UI change is checked by a screenshot against the boards.
 
 **Consequences.** Less freedom for new visual ideas; details can improve on
 legacy, the grammar cannot drift.
+
+## D-16 — Roles as in legacy MapX; root in the database; hidden private projects
+
+Accepted 2026-11-27.
+
+**Context.** Legacy MapX computes roles per request: root (user ids in the
+server settings) is admin of every project; admin includes publisher,
+publisher includes member; a non-member of a public project is a guest.
+
+**Decision.** The same rules (`crates/api/src/authz.rs`), with root stored
+as `users.is_root`, granted only in the database (no API sets it). One
+function gives the caller's role in a project and one guard (`require`)
+checks it on every project route. Without a role the project does not
+exist for the caller: 404 `not_found`, the same answer as a missing
+project, so private projects are not revealed; a visible project with too
+low a role answers 401 `sign_in_required` (anonymous) or 403 `forbidden`.
+Inactive projects are visible to root only.
+
+**Consequences.** Granting root is a database operation, audited with the
+data. The legacy root list (settings) is not imported: production needs the
+root ids set once at migration. Project creator and developer (legacy
+global groups) wait for the items that use them.

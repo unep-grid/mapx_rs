@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.is_public, p.is_active, m.role as \"role?: String\"\n           from projects p\n           left join project_members m on m.project_id = p.id and m.user_id = $2\n           where p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_public",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "is_active",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "role?: String",
+        "type_info": {
+          "Custom": {
+            "name": "project_role",
+            "kind": {
+              "Enum": [
+                "member",
+                "publisher",
+                "admin"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "dbb8cfd8720c2080b775ec4557a4e67c4685d0d996fba2368c9374543aac5e19"
+}

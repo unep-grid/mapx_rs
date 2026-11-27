@@ -55,9 +55,11 @@ Use the reserved `.test` domain:
 | `visitor@mapx.test` | signed in, no role |
 | `e2e-<uuid>@mapx.test` | e2e specs, one fresh address per test |
 
-An account is created at its first sign-in. The roles land with M3
-"Roles and authorization", which seeds them in the stack only; until then
-every account is a plain signed-in user. Details: [docs/auth.md](docs/auth.md).
+`npm run stack:seed` creates the accounts above and two projects,
+`MX-DEV-PRIVATE` and `MX-DEV-PUBLIC`, where publisher@ and member@ have
+their roles; admin@ is root, visitor@ is a guest of the public one only.
+Stack only, never production. Any other address gets an account at its first
+sign-in. Details: [docs/auth.md](docs/auth.md) ("Roles").
 
 When finished:
 

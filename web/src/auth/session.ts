@@ -8,6 +8,8 @@ export interface User {
   id: number;
   email: string;
   language: string | null;
+  /** Administers every project (docs/auth.md, "Roles"). */
+  isRoot?: boolean;
 }
 
 export type SessionState = { status: 'unknown' } | { status: 'signed_out' } | { status: 'signed_in'; user: User };

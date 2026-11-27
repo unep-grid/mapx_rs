@@ -41,6 +41,27 @@ allowance. Rate limits are in memory (one API
 instance), at most 10 000 tracked addresses. Per-client limits wait for a
 trusted proxy setting (the API sits behind nginx and Traefik).
 
+## Roles
+
+Rules of legacy MapX (D-16, `crates/api/src/authz.rs`):
+
+| Caller | Role in a project |
+|---|---|
+| `users.is_root` | admin of every project, inactive ones included |
+| `project_members` row | its role: `admin` ⊃ `publisher` ⊃ `member` |
+| anyone else, public project | `guest` |
+| anyone else, private or inactive project | none: the project answers 404 |
+
+`GET /projects/{id}/role` answers `{project, role, root}` or 404
+`not_found` (missing and hidden projects alike). Routes that need more than
+the caller has answer 401 `sign_in_required` (anonymous) or 403
+`forbidden`. `GET /auth/session` gives `user.isRoot`. Root is granted in
+the database only.
+
+The stack has dev accounts with roles (README "Dev accounts"):
+`npm run stack:seed` creates them and the projects `MX-DEV-PRIVATE` and
+`MX-DEV-PUBLIC`.
+
 ## Mail
 
 Subject and body come from the MapX dictionary (legacy data,
@@ -50,7 +71,7 @@ dictionary HTML and a plain-text version of it.
 
 ## Origin
 
-The app calls the login API on its own origin under `/api/auth/` (stack:
+The app calls the login and roles API on its own origin under `/api/auth/` and `/api/projects/` (stack:
 nginx in the `app` image; dev server: Vite proxy to `MAPX_API_PROXY`,
 default `http://api.mapx.rs`). The cookie stays first-party and no CORS is
 needed. No other API path is proxied: stored objects (`/s3`) never share
@@ -81,6 +102,8 @@ The stack catches all mail in Mailpit (http://mail.mapx.rs). The reserved
 - `crates/api/tests/auth.rs`: `sqlx::test`, one fresh migrated database per
   test on the server named by `DATABASE_URL` (the gate derives it from the
   dev stack); mails go to an in-memory outbox.
+- `crates/api/tests/roles.rs`: each role on a private and a public project,
+  root everywhere, hidden and inactive projects, expired and forged sessions.
 - `web/e2e/auth.spec.ts`: the real flow through Mailpit, reload, sign-out,
   wrong code, French mail. Needs the stack API built from this checkout
   (`npm run stack:up`).
