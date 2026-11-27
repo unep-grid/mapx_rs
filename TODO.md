@@ -72,21 +72,15 @@ Items from [docs/feature-inventory.md](docs/feature-inventory.md) (M3 rows).
 The app calls the API on its own origin under `/api` (nginx and Vite proxy),
 so the session is an HttpOnly cookie and no cross-site CORS is needed.
 
-- [ ] **Login by email code** — boards 04 (modal), 05 (login row), 08 (logged-in row)
-  - Migration: `auth_codes` (email, SHA-256 of a 6-digit code, expiry 10 min,
-    attempts ≤ 5) and `sessions` (SHA-256 of a 256-bit token, user, expiry,
-    last seen); typed sqlx queries only.
-  - API: `POST /auth/code` (email, language → mail via SMTP; same answer for
-    known and new emails), `POST /auth/session` (email + code → user created
-    on first login, cookie `mapx_session` HttpOnly, SameSite=Lax),
-    `GET /auth/session` (`{user}` or null), `DELETE /auth/session`. Rate limits per email and in total on
-    code requests (per client once a trusted proxy is configured), 5 attempts per code. Mail text from the legacy
-    dictionary strings, in the user language.
-  - UI: Login opens the MapX modal (title bar, body, footer): email, then
-    code; errors in the interface voice; logged in, the row shows the email
-    and Log out (the role comes with the roles item).
-  - Checks: Rust tests on a test database; e2e through Mailpit (request,
-    read the mail, sign in, reload keeps the session, log out); axe.
+- [x] **Login by email code** — MapX modal, single-use code XXX-XXX-XXX-XXX-XXX (75 bits, HMAC, 5 attempts, bound to the mailed address), atomic sign-in, HttpOnly session on the app origin, rate limits, mail from the dictionary in 10 languages, e2e through Mailpit (55c7027)
+- [ ] **MapX panel grammar** — the legacy look (_mapx app CSS: mx_panel.less,
+  mx_view_toggle.css, mx_modifiers.css; screenshots of UNEP Afghanistan):
+  header title underline and hover, tabs raised with curved joins and
+  separators, filter field and filter bar, views list background, view item
+  (ring, faded badges, open: legend, description between rules, action bar
+  at half opacity), map control hover and active colours, untinted blurred
+  backdrop. Gallery shows each component, light and dark. Opening items in
+  the live list waits for M4 (real legends; tree semantics).
 - [ ] **Roles and authorization** — project roles (member, publisher, admin)
   plus root; one extractor giving the caller and their role in a project;
   guards tested per role; the README dev accounts seeded with their roles in
