@@ -79,8 +79,8 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
   - API: `POST /auth/code` (email, language → mail via SMTP; same answer for
     known and new emails), `POST /auth/session` (email + code → user created
     on first login, cookie `mapx_session` HttpOnly, SameSite=Lax),
-    `GET /auth/session` (`{user}` or null), `DELETE /auth/session`. Rate limits per email and per
-    client on code requests and attempts. Mail text from the legacy
+    `GET /auth/session` (`{user}` or null), `DELETE /auth/session`. Rate limits per email and in total on
+    code requests (per client once a trusted proxy is configured), 5 attempts per code. Mail text from the legacy
     dictionary strings, in the user language.
   - UI: Login opens the MapX modal (title bar, body, footer): email, then
     code; errors in the interface voice; logged in, the row shows the email
