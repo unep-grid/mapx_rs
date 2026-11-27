@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects\n           set states_views = coalesce((select jsonb_agg(s) from jsonb_array_elements(states_views) s\n                                        where s ->> 'id' <> 'default'), '[]'::jsonb)\n                              || jsonb_build_array(jsonb_build_object('id', 'default',\n                                     'label', jsonb_build_object('en', 'Default'), 'state', $2::jsonb)),\n               modified_at = now()\n           where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3af542a77cd506687a4dad70e7a8ac1ac3503edb1789e5806bd5c443d9c77116"
+}

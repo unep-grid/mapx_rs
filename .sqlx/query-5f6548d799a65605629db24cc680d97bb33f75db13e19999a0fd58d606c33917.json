@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects set states_views = '[{\"id\": \"old\", \"state\": []},\n              {\"id\": \"default\", \"state\": [{\"id\": \"V_PUBLIC\", \"type\": \"item\", \"group\": \"root\"}]}]' where id = 'P'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "5f6548d799a65605629db24cc680d97bb33f75db13e19999a0fd58d606c33917"
+}

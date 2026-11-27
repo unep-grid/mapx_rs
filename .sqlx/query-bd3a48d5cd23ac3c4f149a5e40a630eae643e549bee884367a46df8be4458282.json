@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select states_views from projects where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "states_views",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bd3a48d5cd23ac3c4f149a5e40a630eae643e549bee884367a46df8be4458282"
+}

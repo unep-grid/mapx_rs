@@ -145,7 +145,11 @@ pub(crate) async fn list(
         Err(refusal) => return personal(refusal.into_response()),
     };
     match readable(auth.db(), &id, user.as_ref().map(|u| u.id), role, None).await {
-        Ok(views) => personal(Json(json!({ "views": views })).into_response()),
+        Ok(views) => match crate::views_state::project_state(auth.db(), &id).await {
+            // The list order of the project (docs/views.md, "List order").
+            Ok(state) => personal(Json(json!({ "views": views, "state": state })).into_response()),
+            Err(e) => internal(&e),
+        },
         Err(e) => internal(&e),
     }
 }

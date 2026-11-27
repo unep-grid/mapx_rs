@@ -20,6 +20,7 @@ mod tiles;
 mod view_meta;
 mod view_table;
 mod views;
+mod views_state;
 
 /// API configuration, read once at start-up.
 #[derive(Debug, Clone, Default)]

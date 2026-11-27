@@ -583,3 +583,70 @@ async fn a_join_view_checks_its_base_and_joined_sources(db: PgPool) {
         json!({ "valid": false, "issues": [{ "test": "validate_meta_license", "reasons": ["validate_meta_no_license"] }] })
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_list_state_is_served_with_the_views_and_saved_by_admins(db: PgPool) {
+    let w = world(&db).await;
+    sqlx::query!(
+        r#"update projects set states_views = '[{"id": "old", "state": []},
+              {"id": "default", "state": [{"id": "V_PUBLIC", "type": "item", "group": "root"}]}]' where id = 'P'"#
+    )
+    .execute(&db)
+    .await
+    .expect("state");
+    let app = app(db.clone());
+    let (_, body) = get(&app, "/projects/P/views", None).await;
+    assert_eq!(
+        body["state"],
+        json!([{ "id": "V_PUBLIC", "type": "item", "group": "root" }])
+    );
+
+    let state = json!({ "state": [
+        { "id": "g1", "type": "group", "title": { "en": "Water" }, "color": "#3366ff" },
+        { "id": "V_PUBLIC", "type": "item", "group": "g1" },
+    ] });
+    // Admins only.
+    let (status, _) = common::send(
+        &app,
+        "PUT",
+        "/projects/P/views-state",
+        Some(&w.publisher),
+        &state,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, saved) = common::send(
+        &app,
+        "PUT",
+        "/projects/P/views-state",
+        Some(&w.admin),
+        &state,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        saved["state"][1],
+        json!({ "id": "V_PUBLIC", "type": "item", "group": "g1" })
+    );
+    let (_, body) = get(&app, "/projects/P/views", None).await;
+    assert_eq!(body["state"][0]["title"], json!({ "en": "Water" }));
+    // The other legacy states stay.
+    let kept = sqlx::query_scalar!("select states_views from projects where id = 'P'")
+        .fetch_one(&db)
+        .await
+        .expect("states");
+    assert!(
+        kept.as_array()
+            .expect("states")
+            .iter()
+            .any(|s| s["id"] == "old")
+    );
+    // A broken tree is refused.
+    let bad = json!({ "state": [{ "id": "V", "type": "item", "group": "nope" }] });
+    let (status, body) =
+        common::send(&app, "PUT", "/projects/P/views-state", Some(&w.admin), &bad).await;
+    assert_eq!(
+        (status, body["error"].clone()),
+        (StatusCode::BAD_REQUEST, json!("unknown_group"))
+    );
+}
