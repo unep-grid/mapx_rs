@@ -96,8 +96,7 @@ reference for behaviour, never for code.
 - [x] **View extent and tools** — context menu of a view row (zoom to all features: stored extent, metadata box, masked table extent; full-size raster legend), icons on the active card (7fa3b30).
 - [x] **View badges** — public, metadata issue (legacy checks, joins included, dialog of failed tests), shared, editable or locked, metadata, stats; `editable` and `metadataCheck` from the API (7d40a8f).
 - [x] **Filters** — view card with everything inline (legend class filter, description, action bar per type as legacy, settings: values, numeric and time ranges, transparency); source summary API in the mask; list of cards instead of a tree (d10c584).
-- [ ] **Attribute table (read)** — Tabulator over the source of a view, paged
-  from the API, synced with the filters.
+- [x] **Attribute table (read)** — Tabulator in a floating window (move, resize), continuous scroll from the API, row numbers, follows the view filters; table API in the mask, no spatial column (cedc0df).
 - [ ] **Metadata and source summary** — metadata panel of a view and its
   source; summary statistics of an attribute.
 - [ ] **Search** — Meilisearch index of public views and sources, indexing
