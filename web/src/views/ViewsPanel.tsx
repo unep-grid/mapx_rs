@@ -37,7 +37,7 @@ const NO_BADGE_LABELS: Record<ViewBadge, string> = {
 /** MapX filter bar button (mx_base.css): grows, radius 10, contrast on hover and when on, with a tick below. */
 const filterButton = cn(
   'relative flex grow items-center justify-center gap-1 rounded-lg p-[5px] text-body text-foreground hover:bg-surface-contrast disabled:opacity-50',
-  'aria-pressed:bg-surface-contrast aria-pressed:after:absolute aria-pressed:after:top-full aria-pressed:after:left-[calc(50%-5px)] aria-pressed:after:border-x-[5px] aria-pressed:after:border-t-[5px] aria-pressed:after:border-x-transparent aria-pressed:after:border-t-surface-contrast',
+  'aria-pressed:bg-surface-contrast aria-pressed:after:absolute aria-pressed:after:top-full aria-pressed:after:left-[calc(50%-5px)] aria-pressed:after:border-x-[5px] aria-pressed:after:border-t-[5px] aria-pressed:after:border-x-transparent aria-pressed:after:border-t-current',
   'forced-colors:aria-pressed:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 );
 

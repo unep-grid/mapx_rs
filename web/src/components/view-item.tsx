@@ -11,6 +11,7 @@
 import type * as React from 'react';
 
 import { cardClass, cardPadding } from '@/lib/surface';
+import { useOverflows } from '@/lib/overflow';
 import { cn } from '@/lib/utils';
 
 import { badgeIcons, type LucideIcon } from './icons';
@@ -96,10 +97,10 @@ export function ViewItem({ title, kind, on, badges = [], badgeLabels, titleLang,
     <div
       data-slot="view-item"
       data-state={on ? 'on' : 'off'}
-      className={cn('group/view flex w-full flex-col', cardClass, cardPadding, className)}
+      className={cn('group/view flex min-h-[60px] w-full flex-col', cardClass, cardPadding, className)}
       {...props}
     >
-      <div className="flex min-h-[60px] items-center gap-3 px-2.5">
+      <div className="flex min-h-[50px] items-center gap-3 px-2.5">
         <RingToggle kind={kind} on={on} />
         <span data-slot="view-title" lang={titleLang} dir="auto" className={cn('min-w-0 flex-1 text-body break-words', titleClassName)}>
           {title}
@@ -132,14 +133,15 @@ export interface LegendRule {
  * rest scroll (legacy mx_legends.css). Patterns and complex legends: M4.
  */
 export function ViewLegend({ label, rules }: { label: string; rules: readonly LegendRule[] }) {
+  const [ref, overflows] = useOverflows<HTMLUListElement>();
   return (
-    <ul aria-label={label} className="flex max-h-[156px] flex-col overflow-y-auto border-b border-border">
+    <ul ref={ref} aria-label={label} tabIndex={overflows ? 0 : undefined} className="flex max-h-[156px] flex-col overflow-y-auto border-b border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
       {rules.map((rule) => (
         <li key={rule.label} className="flex min-h-[27px] items-center gap-3 rounded-sm px-1 text-body hover:bg-surface-contrast">
           <span
             aria-hidden="true"
             data-slot="legend-swatch"
-            className="size-[23px] shrink-0 border border-border"
+            className="size-[23px] shrink-0 border border-border forced-color-adjust-none"
             style={{ backgroundColor: rule.swatch }}
           />
           <span dir="auto" className="min-w-0 break-words">
@@ -153,8 +155,15 @@ export function ViewLegend({ label, rules }: { label: string; rules: readonly Le
 
 /** The view's description, between two rules; long text scrolls. */
 export function ViewDescription({ children, lang }: { children: React.ReactNode; lang?: string }) {
+  const [ref, overflows] = useOverflows<HTMLParagraphElement>();
   return (
-    <p lang={lang} dir="auto" className="max-h-[220px] overflow-y-auto border-y border-border p-2.5 text-body break-words">
+    <p
+      ref={ref}
+      lang={lang}
+      dir="auto"
+      tabIndex={overflows ? 0 : undefined}
+      className="max-h-[220px] overflow-y-auto border-y border-border p-2.5 text-body break-words focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
       {children}
     </p>
   );

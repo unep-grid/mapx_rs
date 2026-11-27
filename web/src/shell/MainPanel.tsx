@@ -84,15 +84,15 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
         <TabsList aria-label={t('btn_panel_main')}>
           <TabsTrigger value="views" className={tabClass}>
             <ViewsIcon aria-hidden="true" />
-            {t('btn_tab_views')}
+            <span data-slot="tab-label">{t('btn_tab_views')}</span>
           </TabsTrigger>
           <TabsTrigger value="tools" className={tabClass}>
             <ToolsIcon aria-hidden="true" />
-            {t('btn_tab_tools')}
+            <span data-slot="tab-label">{t('btn_tab_tools')}</span>
           </TabsTrigger>
           <TabsTrigger value="catalog" className={tabClass}>
             <CatalogIcon aria-hidden="true" />
-            {t('btn_tab_search')}
+            <span data-slot="tab-label">{t('btn_tab_search')}</span>
           </TabsTrigger>
         </TabsList>
         <TabsContent value="views" className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">

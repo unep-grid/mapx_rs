@@ -201,8 +201,17 @@ for (const lang of ['ru', 'ar'] as const) {
     await openShell(page);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     expect((await box(page, '[data-slot="main-panel"]')).w).toBe(320);
+    // The label, not the tab: the selected tab's curved joins sit outside its box.
     const clipped = await page.getByRole('tab').evaluateAll((tabs) =>
-      tabs.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent),
+      tabs
+        .filter((tab) => {
+          const label = tab.querySelector('[data-slot="tab-label"]');
+          if (!label) return true;
+          const [t, l] = [tab.getBoundingClientRect(), label.getBoundingClientRect()];
+          const outside = l.left < t.left - 1 || l.right > t.right + 1 || l.top < t.top - 1 || l.bottom > t.bottom + 1;
+          return outside || label.scrollWidth > label.clientWidth + 1;
+        })
+        .map((el) => el.textContent),
     );
     expect(clipped, 'clipped tab labels').toEqual([]);
   });
