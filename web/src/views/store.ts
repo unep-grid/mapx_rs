@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react';
 
 import type { ViewFilters } from './filter-store';
+import type { ListStore } from './list-store';
 import type { ViewItem } from './types';
 
 export interface ActiveViews {
@@ -86,6 +87,8 @@ export interface ViewsState {
   filters: ViewFilters;
   /** The open attribute table. */
   table: OpenTable;
+  /** The order of the list (list-store.ts). */
+  list: ListStore;
   /** The open metadata window: `metaKey(project, view)` (a catalog view may be of another project). */
   metadata: OpenTable;
   /** The project the list belongs to; null for a fixed list. */

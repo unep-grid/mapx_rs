@@ -19,6 +19,7 @@ import { ProjectSettingsDialog } from '@/projects/ProjectSettingsDialog';
 import { useOptionalProjects, useOptionalProjectStore } from '@/projects/store';
 import { isPreference } from '@/theme/controller';
 import { useTheme } from '@/theme/useTheme';
+import { SaveListStateDialog } from '@/views/SaveListStateDialog';
 
 export interface ToolboxTabProps {
   /** Puts the panels back to their default sizes. */
@@ -192,6 +193,7 @@ function ProjectTools({ reason }: { reason: (need: Need, ready?: boolean) => str
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [stateOpen, setStateOpen] = useState(false);
   const creating = reason('creator', true);
   const admin = reason('admin', true);
   return (
@@ -214,12 +216,13 @@ function ProjectTools({ reason }: { reason: (need: Need, ready?: boolean) => str
       <ListButton icon={panelIcons.projectSettings} reason={admin} onClick={() => setSettingsOpen(true)}>
         {t('btn_show_project_config')}
       </ListButton>
-      <ListButton icon={panelIcons.viewsStates} reason={reason('admin')}>
+      <ListButton icon={panelIcons.viewsStates} reason={admin} onClick={() => setStateOpen(true)}>
         {t('btn_show_project_views_states')}
       </ListButton>
       {!creating && <CreateProjectDialog open={createOpen} onOpenChange={setCreateOpen} />}
       {!admin && current && (
         <>
+          <SaveListStateDialog projectId={current.id} open={stateOpen} onOpenChange={setStateOpen} />
           <InviteDialog projectId={current.id} open={inviteOpen} onOpenChange={setInviteOpen} />
           <MembersDialog
             projectId={current.id}

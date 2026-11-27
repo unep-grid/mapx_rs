@@ -9,7 +9,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import { decodeViews } from './decode';
 import { facetCounts, NO_FACETS } from './facets';
-import { generateViews, HAND_WRITTEN } from './fixture';
+import { categoryState, generateViews, HAND_WRITTEN } from './fixture';
 import { viewLayerIds } from './map-layers';
 import { useViews } from './store';
 import { ViewsPanel } from './ViewsPanel';
@@ -58,7 +58,10 @@ function fakeMap() {
   };
 }
 
-async function renderPanel(views: unknown = HAND_WRITTEN, map: ReturnType<typeof fakeMap> | null = null) {
+/** Views with the list state of the fixture (a group per category); a list alone has no groups. */
+const grouped = (views: Parameters<typeof categoryState>[0]) => ({ views, state: categoryState(views) });
+
+async function renderPanel(views: unknown = grouped(HAND_WRITTEN), map: ReturnType<typeof fakeMap> | null = null) {
   const result = render(
     <ThemeProvider>
       <TooltipProvider>
@@ -82,7 +85,9 @@ const navs = () => [...list().querySelectorAll<HTMLElement>('[data-nav]')];
 /** View toggles (the header button of each card). */
 const toggles = () => navs().filter((el) => el.hasAttribute('aria-pressed'));
 const search = () => screen.getByRole('searchbox', { name: 'Filter views within current project...' });
-const header = (name: string) => list().querySelector<HTMLElement>(`[data-slot="views-group"][data-group="${CSS.escape(name)}"] button`) as HTMLElement;
+/** The header button of a group, by its title. */
+const header = (name: string) =>
+  [...list().querySelectorAll<HTMLElement>('[data-slot="views-group"] button')].find((el) => el.textContent?.replace(/\s*\d+$/, '') === name) as HTMLElement;
 const card = (el: HTMLElement) => el.closest<HTMLElement>('[data-slot="view-item"]') as HTMLElement;
 const viewId = (el: HTMLElement) => card(el).dataset.viewId ?? '';
 const viewToggle = (name: RegExp) => screen.getAllByRole('button', { name }).find((el) => el.hasAttribute('data-nav')) as HTMLElement;
@@ -254,7 +259,7 @@ describe('ViewsPanel', () => {
 
   it('toggles a view by click and by keyboard, and adds its placeholder layer to the map', async () => {
     const map = fakeMap();
-    await renderPanel(HAND_WRITTEN, map);
+    await renderPanel(grouped(HAND_WRITTEN), map);
     const [first] = toggles() as [HTMLElement];
     const id = viewId(first);
     fireEvent.click(first);
@@ -357,7 +362,8 @@ describe('ViewsPanel', () => {
       map,
     );
     expect(screen.getByText('Views shown: 3 of 3')).toBeInTheDocument();
-    expect(header('')).toHaveAccessibleName('Other views 3');
+    // No list state: the views flat, no group.
+    expect(list().querySelector('[data-slot="views-group"]')).toBeNull();
     expect(viewToggle(/^MX-A/)).toBeInTheDocument();
     expect(viewToggle(/^MX-B/)).toBeInTheDocument();
     const lago = viewToggle(/^Lago/);
@@ -382,7 +388,7 @@ describe('ViewsPanel with 1000 views', () => {
   const many = generateViews(1000);
 
   it('renders a bounded number of rows', async () => {
-    await renderPanel(many);
+    await renderPanel(grouped(many));
     const items = within(list()).getAllByRole('listitem');
     expect(items.length).toBeGreaterThan(5);
     expect(items.length).toBeLessThan(80);
@@ -391,7 +397,7 @@ describe('ViewsPanel with 1000 views', () => {
   });
 
   it('reaches the last view with End, keeps the focused row rendered, and toggles it', async () => {
-    await renderPanel(many);
+    await renderPanel(grouped(many));
     act(() => (navs()[0] as HTMLElement).focus());
     fireEvent.keyDown(navs()[0] as HTMLElement, { key: 'End' });
     const last = document.activeElement as HTMLElement;
@@ -415,7 +421,7 @@ describe('ViewsPanel with 1000 views', () => {
   });
 
   it('filters 1000 views quickly', async () => {
-    await renderPanel(many);
+    await renderPanel(grouped(many));
     const start = performance.now();
     fireEvent.change(search(), { target: { value: 'forest' } });
     const elapsed = performance.now() - start;
@@ -529,5 +535,96 @@ describe('ViewsPanel with "Filter activated views"', () => {
     await waitFor(() => expect(viewToggle(/^Protected areas/)).toHaveFocus());
     fireEvent.click(viewToggle(/^Protected areas/));
     await waitFor(() => expect(filter).toHaveFocus());
+  });
+
+  it('moves a view with Alt + arrows, says so, and undoes from the list menu', async () => {
+    await renderPanel();
+    const firstTitle = () => (toggles()[0]?.textContent ?? '').trim();
+    const before = toggles().slice(0, 2).map((el) => el.textContent);
+    const first = toggles()[0] as HTMLElement;
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'ArrowDown', altKey: true });
+    expect(toggles().slice(0, 2).map((el) => el.textContent)).toEqual([before[1], before[0]]);
+    expect(first).toHaveFocus();
+    expect(screen.getByText(/moved down$/)).toHaveAttribute('aria-live', 'polite');
+    // The list menu of the row (context menu key): undo.
+    fireEvent.keyDown(first, { key: 'ContextMenu' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Undo last action' }));
+    await waitFor(() => expect(firstTitle()).toBe((before[0] ?? '').trim()));
+  });
+
+  it('moves a group to the bottom and back to the project order from its menu', async () => {
+    await renderPanel();
+    const groupTitles = () => [...list().querySelectorAll('[data-slot="views-group"] button')].map((el) => el.textContent);
+    const [top] = groupTitles();
+    fireEvent.contextMenu(header('Biodiversity'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to bottom' }));
+    await waitFor(() => expect(groupTitles()[0]).not.toBe(top));
+    fireEvent.contextMenu(header('Climate'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reset the original order of the project' }));
+    await waitFor(() => expect(groupTitles()[0]).toBe(top));
+  });
+
+  it('shows the views flat in groupless mode, and leaves it', async () => {
+    await renderPanel();
+    fireEvent.contextMenu(header('Climate'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Enter groupless mode' }));
+    await waitFor(() => expect(list().querySelector('[data-slot="views-group"]')).toBeNull());
+    fireEvent.contextMenu(toggles()[0] as HTMLElement);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Leave groupless mode' }));
+    await waitFor(() => expect(header('Climate')).toBeInTheDocument());
+  });
+
+  it('drags a view below another with the pointer, without toggling it', async () => {
+    await renderPanel();
+    Element.prototype.setPointerCapture ??= () => {};
+    const [a, b] = toggles();
+    if (!a || !b) throw new Error('no views');
+    const titleA = a.textContent;
+    const rowOf = (el: HTMLElement) => el.closest<HTMLElement>('[role="listitem"]') as HTMLElement;
+    const y = (el: HTMLElement) => Number(/translateY\((\d+)/.exec(rowOf(el).style.transform)?.[1] ?? 0);
+    // Below the middle of the second row: after it.
+    const target = y(b) + 60;
+    fireEvent.pointerDown(a, { pointerId: 1, button: 0, isPrimary: true, clientY: y(a) + 10 });
+    fireEvent.pointerMove(list(), { pointerId: 1, clientY: y(a) + 30 });
+    fireEvent.pointerMove(list(), { pointerId: 1, clientY: target });
+    expect(rowOf(a)).toHaveAttribute('data-dragging');
+    expect(list().querySelector('[data-slot="views-drop"]')).toBeInTheDocument();
+    fireEvent.pointerUp(list(), { pointerId: 1, clientY: target });
+    fireEvent.click(a);
+    expect(a).toHaveAttribute('aria-pressed', 'false');
+    expect(toggles()[1]?.textContent).toBe(titleA);
+    expect(screen.getByText(/ moved$/)).toBeInTheDocument();
+  });
+
+  it('keeps the order while the list is filtered', async () => {
+    await renderPanel();
+    fireEvent.change(search(), { target: { value: 'a' } });
+    const first = toggles()[0] as HTMLElement;
+    const titles = toggles().map((el) => el.textContent);
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'ArrowDown', altKey: true });
+    expect(toggles().map((el) => el.textContent)).toEqual(titles);
+  });
+
+  it('renames and colours a group, adds one and removes it, from the list menu', async () => {
+    await renderPanel();
+    fireEvent.contextMenu(header('Climate'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename the group, set its colour' }));
+    const name = await screen.findByRole('textbox', { name: 'Group name' });
+    fireEvent.change(name, { target: { value: 'Climate change' } });
+    fireEvent.change(screen.getByLabelText('Group colour'), { target: { value: '#3366ff' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(header('Climate change')).toBeInTheDocument());
+    expect(header('Climate change').querySelector('[style]')).toHaveStyle({ backgroundColor: '#3366ff' });
+    // A new group inside it, at its top, then removed: its views stay.
+    fireEvent.contextMenu(header('Climate change'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add a new group' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(header('New group')).toHaveAccessibleName('New group 0'));
+    fireEvent.contextMenu(header('New group'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Remove the group/ }));
+    await waitFor(() => expect(header('New group')).toBeUndefined());
+    expect(header('Climate change')).toHaveAccessibleName('Climate change 3');
   });
 });

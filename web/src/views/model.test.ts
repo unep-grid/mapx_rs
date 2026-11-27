@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { generateViews, HAND_WRITTEN } from './fixture';
-import { categoryOf, flattenRows, foldText, groupViews, indexViews, navigate, OTHER, resolveText, type Row } from './model';
+import { type StateEntry, toTree } from './list-state';
+import { categoryOf, foldText, indexViews, navigate, OTHER, resolveText, type Row, searchViews, treeRows } from './model';
 import { decodeViews } from './decode';
 import type { ViewItem } from './types';
 
@@ -9,6 +10,7 @@ const view = (id: string, title: ViewItem['title'], collections: string[] = ['Wa
   versionId: '1',
   type,
   projectId: null,
+  modifiedAt: null,
   editable: false,
   metadataCheck: null,
   vector: null,
@@ -60,97 +62,104 @@ describe('categoryOf', () => {
   });
 });
 
-describe('groupViews', () => {
+describe('searchViews', () => {
   const views = [
     view('1', { en: 'Rivers' }, ['Water']),
     view('2', { en: 'Lakes', fr: 'Lacs' }, ['Water']),
     view('3', { fr: 'Écosystèmes côtiers' }, ['Coast']),
     view('4', { en: 'Population density' }, []),
   ];
-
-  it('groups by category, sorted, with OTHER last, and titles sorted', () => {
-    const groups = groupViews(indexViews(views, 'en'), '', 'en');
-    expect(groups.map((g) => g.id)).toEqual(['Coast', 'Water', OTHER]);
-    expect(groups[1]?.entries.map((e) => e.title)).toEqual(['Lakes', 'Rivers']);
-  });
+  const ids = (lang: 'en' | 'fr', q: string) => searchViews(indexViews(views, lang), q).map((e) => e.view.id);
 
   it('filters by resolved title in the current language, ignoring case and diacritics', () => {
-    expect(groupViews(indexViews(views, 'fr'), 'lac', 'fr').flatMap((g) => g.entries.map((e) => e.view.id))).toEqual(['2']);
-    expect(groupViews(indexViews(views, 'en'), 'LAKE', 'en').flatMap((g) => g.entries.map((e) => e.view.id))).toEqual(['2']);
-    expect(groupViews(indexViews(views, 'en'), 'ECOSYSTEMES cot', 'en').flatMap((g) => g.entries.map((e) => e.view.id))).toEqual(['3']);
-    expect(groupViews(indexViews(views, 'en'), 'nothing', 'en')).toEqual([]);
+    expect(ids('fr', 'lac')).toEqual(['2']);
+    expect(ids('en', 'LAKE')).toEqual(['2']);
+    expect(ids('en', 'ECOSYSTEMES cot')).toEqual(['3']);
+    expect(ids('en', 'nothing')).toEqual([]);
   });
 
   it('matches every word of the query, in any order', () => {
-    expect(groupViews(indexViews(views, 'en'), 'density population', 'en').flatMap((g) => g.entries.map((e) => e.view.id))).toEqual(['4']);
+    expect(ids('en', 'density population')).toEqual(['4']);
   });
 
   it('filters 1000 generated views well within a frame budget', () => {
     const entries = indexViews(decodeViews(generateViews(1000)), 'en');
     const start = performance.now();
-    for (const q of ['f', 'fo', 'for', 'fore', 'fores', 'forest']) groupViews(entries, q, 'en');
+    for (const q of ['f', 'fo', 'for', 'fore', 'fores', 'forest']) searchViews(entries, q);
     // Six keystrokes; generous bound so a slow CI never flakes.
     expect(performance.now() - start).toBeLessThan(500);
   });
 });
 
-describe('flattenRows', () => {
-  const groups = groupViews(
-    indexViews([view('1', { en: 'B' }, ['W']), view('2', { en: 'A' }, ['W']), view('3', { en: 'C' }, ['X'])], 'en'),
-    '',
-    'en',
-  );
+// A list state: view 1 at the top, group W (views 2, then group X holding view 3), view 4.
+const STATE: StateEntry[] = [
+  { id: '1', type: 'item', group: 'root' },
+  { id: 'W', type: 'group', group: 'root', title: { en: 'Water' }, color: '#3366ff', collapsed: false },
+  { id: '2', type: 'item', group: 'W' },
+  { id: 'X', type: 'group', group: 'W', title: { en: 'Coast' }, color: null, collapsed: true },
+  { id: '3', type: 'item', group: 'X' },
+  { id: '4', type: 'item', group: 'root' },
+];
+const ENTRIES = new Map(indexViews(['1', '2', '3', '4'].map((id) => view(id, { en: `View ${id}` })), 'en').map((e) => [e.view.id, e]));
+const rowsOf = (shown = ['1', '2', '3', '4'], folded: Record<string, boolean> = {}, filtering = false) =>
+  treeRows(toTree(STATE), ENTRIES, new Set(shown), (id, stored) => folded[id] ?? stored, filtering);
 
-  it('gives a header per group followed by its views, with tree positions', () => {
-    const rows = flattenRows(groups, new Set());
-    expect(rows.map((r) => r.key)).toEqual(['g:W', 'v:2', 'v:1', 'g:X', 'v:3']);
-    expect(rows[0]).toMatchObject({ kind: 'group', level: 1, posinset: 1, setsize: 2, count: 2, expanded: true });
-    expect(rows[2]).toMatchObject({ kind: 'view', level: 2, posinset: 2, setsize: 2, group: 'W', parent: 0 });
-    expect(rows[4]).toMatchObject({ kind: 'view', parent: 3 });
-    expect(rows[3]).toMatchObject({ kind: 'group', posinset: 2, setsize: 2 });
+describe('treeRows', () => {
+  it('gives the rows of the nested state in order, with depth, parent and positions', () => {
+    const rows = rowsOf();
+    // X is folded in the state: its views are left out.
+    expect(rows.map((r) => r.key)).toEqual(['v:1', 'g:W', 'v:2', 'g:X', 'v:4']);
+    expect(rows[1]).toMatchObject({ kind: 'group', level: 1, parent: -1, posinset: 2, setsize: 3, count: 2, expanded: true, color: '#3366ff' });
+    expect(rows[2]).toMatchObject({ kind: 'view', level: 2, parent: 1, group: 'W', posinset: 1, setsize: 2 });
+    expect(rows[3]).toMatchObject({ kind: 'group', level: 2, parent: 1, count: 1, expanded: false });
   });
 
-  it('leaves the views of a collapsed group out', () => {
-    const rows = flattenRows(groups, new Set(['W']));
-    expect(rows.map((r) => r.key)).toEqual(['g:W', 'g:X', 'v:3']);
-    expect(rows[0]).toMatchObject({ expanded: false, count: 2 });
+  it('unfolds a group on demand, and leaves out groups without matches while filtering', () => {
+    expect(rowsOf(undefined, { X: false }).map((r) => r.key)).toEqual(['v:1', 'g:W', 'v:2', 'g:X', 'v:3', 'v:4']);
+    expect(rowsOf(['3'], { X: false }, true).map((r) => r.key)).toEqual(['g:W', 'g:X', 'v:3']);
+    // Not filtering: empty groups show.
+    expect(rowsOf(['1'], {}, false).map((r) => r.key)).toEqual(['v:1', 'g:W', 'g:X']);
   });
 });
 
 describe('navigate', () => {
-  const groups = groupViews(indexViews([view('1', { en: 'A' }, ['W']), view('2', { en: 'B' }, ['W']), view('3', { en: 'C' }, ['X'])], 'en'), '', 'en');
-  const open = flattenRows(groups, new Set()); // g:W v:1 v:2 g:X v:3
-  const closed = flattenRows(groups, new Set(['W'])); // g:W g:X v:3
+  const open = rowsOf(undefined, { X: false }); // v:1 g:W v:2 g:X v:3 v:4
+  const closed = rowsOf(undefined, { W: true }); // v:1 g:W v:4
   const nav = (rows: Row[], index: number, key: string, dir: 'ltr' | 'rtl' = 'ltr') => navigate(rows, index, key, dir);
 
   it('moves up, down, home and end, stopping at the ends', () => {
     expect(nav(open, 0, 'ArrowDown')).toEqual({ type: 'focus', index: 1 });
-    expect(nav(open, 4, 'ArrowDown')).toEqual({ type: 'focus', index: 4 });
+    expect(nav(open, 5, 'ArrowDown')).toEqual({ type: 'focus', index: 5 });
     expect(nav(open, 2, 'ArrowUp')).toEqual({ type: 'focus', index: 1 });
     expect(nav(open, 0, 'ArrowUp')).toEqual({ type: 'focus', index: 0 });
     expect(nav(open, 2, 'Home')).toEqual({ type: 'focus', index: 0 });
-    expect(nav(open, 2, 'End')).toEqual({ type: 'focus', index: 4 });
+    expect(nav(open, 2, 'End')).toEqual({ type: 'focus', index: 5 });
   });
 
-  it('expands, enters, leaves and collapses groups with the arrows', () => {
-    expect(nav(closed, 0, 'ArrowRight')).toEqual({ type: 'expand', group: 'W', expanded: true });
-    expect(nav(open, 0, 'ArrowRight')).toEqual({ type: 'focus', index: 1 });
+  it('expands, enters, leaves and collapses nested groups with the arrows', () => {
+    expect(nav(closed, 1, 'ArrowRight')).toEqual({ type: 'expand', group: 'W', expanded: true });
+    expect(nav(open, 1, 'ArrowRight')).toEqual({ type: 'focus', index: 2 });
     expect(nav(open, 2, 'ArrowRight')).toBeNull();
-    expect(nav(open, 2, 'ArrowLeft')).toEqual({ type: 'focus', index: 0 });
-    expect(nav(open, 0, 'ArrowLeft')).toEqual({ type: 'expand', group: 'W', expanded: false });
-    expect(nav(closed, 0, 'ArrowLeft')).toBeNull();
+    // From a view in a nested group to that group, then to its parent group.
+    expect(nav(open, 4, 'ArrowLeft')).toEqual({ type: 'focus', index: 3 });
+    expect(nav(open, 3, 'ArrowLeft')).toEqual({ type: 'expand', group: 'X', expanded: false });
+    expect(nav(rowsOf(), 3, 'ArrowLeft')).toEqual({ type: 'focus', index: 1 });
+    expect(nav(open, 1, 'ArrowLeft')).toEqual({ type: 'expand', group: 'W', expanded: false });
+    // At the top: nowhere to go.
+    expect(nav(closed, 1, 'ArrowLeft')).toBeNull();
+    expect(nav(open, 0, 'ArrowLeft')).toBeNull();
   });
 
   it('mirrors left and right in right-to-left languages', () => {
-    expect(nav(closed, 0, 'ArrowLeft', 'rtl')).toEqual({ type: 'expand', group: 'W', expanded: true });
-    expect(nav(open, 2, 'ArrowRight', 'rtl')).toEqual({ type: 'focus', index: 0 });
+    expect(nav(closed, 1, 'ArrowLeft', 'rtl')).toEqual({ type: 'expand', group: 'W', expanded: true });
+    expect(nav(open, 2, 'ArrowRight', 'rtl')).toEqual({ type: 'focus', index: 1 });
   });
 
   it('toggles a view or a group with Space and Enter', () => {
-    expect(nav(open, 1, ' ')).toEqual({ type: 'toggle', id: '1' });
-    expect(nav(open, 1, 'Enter')).toEqual({ type: 'toggle', id: '1' });
-    expect(nav(open, 0, 'Enter')).toEqual({ type: 'expand', group: 'W', expanded: false });
-    expect(nav(closed, 0, ' ')).toEqual({ type: 'expand', group: 'W', expanded: true });
+    expect(nav(open, 0, ' ')).toEqual({ type: 'toggle', id: '1' });
+    expect(nav(open, 0, 'Enter')).toEqual({ type: 'toggle', id: '1' });
+    expect(nav(open, 1, 'Enter')).toEqual({ type: 'expand', group: 'W', expanded: false });
+    expect(nav(closed, 1, ' ')).toEqual({ type: 'expand', group: 'W', expanded: true });
   });
 
   it('ignores other keys and an empty list', () => {

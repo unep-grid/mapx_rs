@@ -130,3 +130,20 @@ export function generateViews(n: number, seed = 1): View[] {
   }
   return views;
 }
+
+/**
+ * A list state for made-up views, as a project would keep one: a group per
+ * category (by name), views without one in a last "Other views" group, views
+ * by title within their group.
+ */
+export function categoryState(views: readonly View[]): unknown[] {
+  const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+  const title = (v: View) => (v.data.title as I18nText | undefined)?.en ?? v.id;
+  const category = (v: View) => (Array.isArray(v.data.collections) && typeof v.data.collections[0] === 'string' ? v.data.collections[0] : '');
+  const names = [...new Set(views.map(category))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : collator.compare(a, b)));
+  return names.flatMap((name, i) => {
+    const group = `group-${i + 1}`;
+    const inside = views.filter((v) => category(v) === name).sort((a, b) => collator.compare(title(a), title(b)));
+    return [{ id: group, type: 'group', group: 'root', title: { en: name || 'Other views' } }, ...inside.map((v) => ({ id: v.id, type: 'item', group }))];
+  });
+}

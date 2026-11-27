@@ -1,7 +1,7 @@
 # Views panel
 
 The left panel of the map shell ("Project's views") lists the views of the
-project, grouped by category, with a search by title and a toggle that puts
+project, in the project's order and nested groups ("List order"), with a search by title and a toggle that puts
 a view on the map. The list comes from the API, for the current project and
 the caller (see "API" below); vector views draw their tiles with their
 style ("Vector layers"), the other types a placeholder until their item. Code: `web/src/views/` and
@@ -13,7 +13,12 @@ style ("Vector layers"), the other types a placeholder until their item. Code: `
 | `decode.ts`        | Untrusted rows → `ViewItem` (never throws)                           |
 | `fixture.ts`       | Hand-written views and the seeded generator; its own lazy chunk      |
 | `source.ts`        | Where the list comes from: the API, or the fixture in dev (`?views=`) |
-| `model.ts`         | i18n text, search, grouping, flat row model, keyboard navigation     |
+| `model.ts`         | i18n text, search, rows of the list state tree, keyboard navigation  |
+| `list-state.ts`    | The list state (order, nested groups): decode, reconcile, moves, groups, sorts |
+| `list-store.ts`    | The state shown: the project's or this browser's copy; undo, reset, groupless |
+| `list-drag.ts`     | Drag and drop: where a dragged row lands, and the move               |
+| `ListMenu.tsx`     | The list menu (right click) and the group dialog                     |
+| `SaveListStateDialog.tsx` | Toolbox "Save views list state" (admins)                      |
 | `store.ts`         | Active views (external store) and the `ViewsContext`                 |
 | `map-layers.ts`    | Placeholder source and layers per active view                        |
 | `ViewsProvider.tsx`| Loads the list of the current project, holds the store, keeps the map in step |
@@ -391,12 +396,8 @@ sample that differs from the documented columns and keys, and checks that
 bigint columns are documented as decimal strings and which keys are
 unchecked.
 
-**Category.** The schema has no per-project category of a view (legacy
-"categories" were a user-made grouping saved in the project view states,
-not imported yet). The panel groups by the first entry of `data.collections`
-(the legacy collections, also used by the legacy filters); views without one
-go to "Other views", listed last. Groups sort by name, views by title, in the
-collation of the current language.
+**Groups.** Groups come from the project's list state ("List order"), not
+from the view data. A list without a state shows its views flat.
 
 ## Fixture
 
@@ -406,6 +407,9 @@ collation of the current language.
 - `generateViews(n, seed = 1)`: `n` views from word lists (some with a French
   title), twelve collections and some without one, random extents;
   deterministic per seed (mulberry32).
+- `categoryState(views)`: a list state for those views, as a project would
+  keep one: a group per first collection (by name), views without one in a
+  last "Other views" group, views by title. The dev fixture is served with it.
 - Dev and e2e servers only: `/?views=fixture` loads the hand-written set and
   `/?views=1000` 1000 generated views (`viewsFixture`, up to 10 000), in
   place of the API. `import.meta.env.DEV` is false in a build,
@@ -421,8 +425,9 @@ The fixture is its own chunk, loaded with a dynamic import.
   Cyrillic (`foldText`: U+0300–U+036F after NFD; marks of other scripts, such
   as Bengali vowel signs, are letters and stay). A polite live region
   announces "Views shown: n of total". No match shows "No views found".
-- **Groups**: header with the name and the number of views shown, folded and
-  unfolded by click or keyboard. While a query is active every group with a
+- **Groups**: header with the colour dot, the name and the number of views
+  shown (nested groups included), folded and unfolded by click or keyboard;
+  nested groups indent their content (12 px a level). While a query is active every group with a
   match starts open; folding during a search is kept for that search only,
   and clearing the query restores the folding chosen before it.
 - **Rows**: a view item card (board 04, `components/view-item.tsx`): ring in
@@ -475,6 +480,8 @@ enters its open card.
 | ArrowRight (ArrowLeft in RTL)| Unfold a group; on an unfolded group, its first view    |
 | ArrowLeft (ArrowRight in RTL)| Fold a group; on a view, its group                      |
 | Space / Enter                | View: on or off the map. Group: fold or unfold          |
+| Alt + ArrowUp / ArrowDown    | Move the row among its siblings ("List order")          |
+| Shift + F10, context menu key| The list menu of the row                                |
 
 Arrow keys inside an open card belong to its controls (sliders, lists).
 
@@ -483,6 +490,50 @@ survives scrolling it out of view. A keyboard move focuses a rendered row at
 once and scrolls it into view; a row not rendered yet gets focus right after
 the render that adds it.
 Right-to-left follows the language (ar, fa, ps).
+
+## List order
+
+Legacy `nested_list` and `states_views`: the order of the views and their
+nested groups is central in MapX. The project keeps one **list state**, a
+flat list in order (`[{id, type: "item" | "group", group, title?, color?,
+collapsed?}]`, `group` the parent group id or `root`), served with the
+views (`GET /api/projects/{id}/views` answers `{views, state}`;
+`crates/api/src/views_state.rs`). Views missing from the state come first
+(new views on top, as legacy); entries of views gone are dropped.
+
+- **This browser's copy.** Any change is kept in this browser per project
+  (`localStorage` `mapx:views-state:<project>`, legacy "save this state
+  locally") and shown instead of the project's, with an undo history (50
+  steps) and a reset to the project's state.
+- **Drag and drop** over the whole list: press a view toggle or a group
+  header and move (6 px threshold). A line shows where the row lands: before
+  or after a view (by half), before a group (its top quarter) or into it
+  (highlighted, first). A group moves with its content, never into itself.
+  The list scrolls near its edges; Escape cancels; the release is not a
+  click. Rows slide to their new place (200 ms, none with reduced motion).
+- **List menu** (right click, the context menu key or Shift+F10 on a row; on
+  the empty list, the root): on a group, its settings (title in the
+  interface language, colour; default the theme text colour, as legacy), a
+  new group inside, removal (its content goes to its parent, in place); on a
+  view, a new group holding it; move to top, up, down, bottom among the
+  siblings; sorts within the group (title a–z, z–a; date new–old, old–new:
+  views by modification, groups by creation); undo, reset, groupless mode
+  (all views flat in their order, per project in this browser).
+- **Keyboard**: Alt + Up / Down moves the focused row among its siblings.
+  Each move is announced in a polite live region.
+- **Off while filtered.** Moves and drags are off while a search, a facet or
+  "Filter activated views" narrows the list, and in groupless mode: a
+  position among hidden rows would be ambiguous. The menu stays.
+- **Saved in the project** by admins: toolbox "Save views list state"
+  confirms, then `PUT /api/projects/{id}/views-state` `{state}`; the
+  saved state becomes the project's for everyone and the local copy is
+  dropped. The API validates the state (ids `[A-Za-z0-9_-]{1,64}`, no
+  repeat, a parent group listed before its content, known keys only, a hex
+  colour or none, at most 10 000 entries) and replaces the `default` state,
+  other legacy states kept.
+
+Accessibility: list items carry `aria-level`; the list is described by the
+hint "Drag to reorder; Alt + arrow keys move it." when moves are on.
 
 ## Map
 

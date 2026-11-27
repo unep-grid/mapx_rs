@@ -10,6 +10,7 @@ import { decodeViews } from './decode';
 import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
 import { fetchProjectViews, loadFixture, viewsFixture } from './source';
 import { createViewFilters, type ViewFilters } from './filter-store';
+import { createListStore } from './list-store';
 import { type ActiveViews, createActiveViews, createOpenTable, ViewsContext, type ViewsState } from './store';
 import type { ViewItem } from './types';
 
@@ -48,6 +49,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const [filters] = useState(() => createViewFilters());
   const [table] = useState(() => createOpenTable());
   const [metadata] = useState(() => createOpenTable());
+  const [list] = useState(() => createListStore());
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
   const projects = useOptionalProjects();
   const caller = useCallerKey();
@@ -68,13 +70,19 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     if (!load) return;
     let current = true;
     load().then(
-      (list) => current && setLoaded({ key: FIXED, views: decodeViews(list), error: false }),
+      (body) => {
+        if (!current) return;
+        const { views: raw, state } = splitBody(body);
+        const views = decodeViews(raw);
+        list.load(null, state, views.map((v) => v.id));
+        setLoaded({ key: FIXED, views, error: false });
+      },
       () => current && setLoaded({ key: FIXED, views: [], error: true }),
     );
     return () => {
       current = false;
     };
-  }, [load]);
+  }, [load, list]);
 
   useEffect(() => {
     if (load || project === null || project === undefined) return;
@@ -86,9 +94,11 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     if (!wanted) return;
     const abort = new AbortController();
     loadProject(project, abort.signal).then(
-      (list) => {
+      (body) => {
         if (abort.signal.aborted) return;
-        const views = decodeViews(list);
+        const { views: raw, state } = splitBody(body);
+        const views = decodeViews(raw);
+        list.load(project, state, views.map((v) => v.id));
         active.retain(new Set(views.map((v) => v.id)));
         setLoaded({ key: wanted, views, error: false });
       },
@@ -97,7 +107,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
       },
     );
     return () => abort.abort();
-  }, [load, project, wanted, loadProject, active]);
+  }, [load, project, wanted, loadProject, active, list]);
 
   // The project store failed: keep the list only if it is this caller's.
   const kept = project === undefined && loaded.key?.startsWith(`${caller}|`);
@@ -107,8 +117,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
   const shownProjectId = load ? null : project === undefined ? listProject : project || null;
   const value = useMemo<ViewsState>(
-    () => ({ views: shown.views, error: shown.error, active, filters, table, metadata, project: shownProjectId }),
-    [shown.views, shown.error, active, filters, table, metadata, shownProjectId],
+    () => ({ views: shown.views, error: shown.error, active, filters, table, metadata, list, project: shownProjectId }),
+    [shown.views, shown.error, active, filters, table, metadata, list, shownProjectId],
   );
   return (
     <ViewsContext value={value}>
@@ -119,6 +129,14 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
 }
 
 const FIXED = 'fixed';
+
+/** A list answer: `{views, state}` (the API), or the views alone (a fixture). */
+function splitBody(body: unknown): { views: unknown; state: unknown } {
+  if (typeof body === 'object' && body !== null && !Array.isArray(body) && 'views' in body) {
+    return { views: (body as { views: unknown }).views, state: (body as { state?: unknown }).state ?? null };
+  }
+  return { views: body, state: null };
+}
 const NONE = { views: [], error: false } as const;
 const LOADING = { views: null, error: false } as const;
 const FAILED = { views: [], error: true } as const;

@@ -5,6 +5,7 @@
 import { DEFAULT_LANGUAGE, type Language, LANGUAGES } from '@/i18n/languages';
 
 import type { I18nText, ViewItem } from './types';
+import { type Node, ROOT } from './list-state';
 
 export interface ResolvedText {
   text: string;
@@ -60,56 +61,38 @@ export function indexViews(views: readonly ViewItem[], lang: Language): ViewEntr
   });
 }
 
-export interface ViewGroup {
-  /** Category; OTHER for views without one. */
-  id: string;
-  entries: ViewEntry[];
-}
-
 /** Entries whose title holds every word of `query` (folded: no case, no diacritics). */
 export function searchViews(entries: readonly ViewEntry[], query: string): ViewEntry[] {
   const words = foldText(query).split(/\s+/).filter(Boolean);
   return words.length === 0 ? [...entries] : entries.filter((entry) => words.every((w) => entry.folded.includes(w)));
 }
 
-/**
- * Entries whose title holds every word of `query`, grouped by category:
- * groups by name with OTHER last, entries by title, in `lang` collation.
- */
-export function groupViews(entries: readonly ViewEntry[], query: string, lang: Language): ViewGroup[] {
-  const byCategory = new Map<string, ViewEntry[]>();
-  for (const entry of searchViews(entries, query)) {
-    const list = byCategory.get(entry.category);
-    if (list) list.push(entry);
-    else byCategory.set(entry.category, [entry]);
-  }
-  const collator = new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
-  return [...byCategory]
-    .sort(([a], [b]) => (a === OTHER ? 1 : b === OTHER ? -1 : collator.compare(a, b)))
-    .map(([id, list]) => ({ id, entries: list.sort((a, b) => collator.compare(a.title, b.title)) }));
-}
-
-interface TreeRow {
+interface RowBase {
   key: string;
-  level: 1 | 2;
+  /** Depth, 1 at the top: aria-level. */
+  level: number;
+  /** Index of the row of the parent group, -1 at the top. */
+  parent: number;
   /** Position among siblings (1-based) and their count: aria-posinset / aria-setsize. */
   posinset: number;
   setsize: number;
 }
 
-export interface GroupRow extends TreeRow {
+export interface GroupRow extends RowBase {
   kind: 'group';
   id: string;
+  title: I18nText;
+  color: string | null;
+  /** Views shown inside, at any depth. */
   count: number;
   expanded: boolean;
 }
 
-export interface ViewRow extends TreeRow {
+export interface ViewRow extends RowBase {
   kind: 'view';
   entry: ViewEntry;
+  /** Id of the parent group, `root` at the top. */
   group: string;
-  /** Index of the group row. */
-  parent: number;
 }
 
 export type Row = GroupRow | ViewRow;
@@ -117,18 +100,36 @@ export type Row = GroupRow | ViewRow;
 export const groupKey = (id: string): string => `g:${id}`;
 export const viewKey = (id: string): string => `v:${id}`;
 
-/** Header and view rows in display order; collapsed groups keep their header only. */
-export function flattenRows(groups: readonly ViewGroup[], collapsed: ReadonlySet<string>): Row[] {
+/**
+ * The rows of the list: the tree of the list state (list-state.ts) in
+ * order, a folded group keeping its header only. `shown`: the views that
+ * pass the search and filters; while `filtering`, groups holding none of
+ * them are left out (otherwise empty groups show, as legacy).
+ */
+export function treeRows(
+  tree: readonly Node[],
+  entries: ReadonlyMap<string, ViewEntry>,
+  shown: ReadonlySet<string>,
+  folded: (id: string, stored: boolean) => boolean,
+  filtering: boolean,
+): Row[] {
   const rows: Row[] = [];
-  groups.forEach((g, gi) => {
-    const expanded = !collapsed.has(g.id);
-    rows.push({ kind: 'group', key: groupKey(g.id), id: g.id, level: 1, posinset: gi + 1, setsize: groups.length, count: g.entries.length, expanded });
-    if (!expanded) return;
-    const parent = rows.length - 1;
-    g.entries.forEach((entry, i) => {
-      rows.push({ kind: 'view', key: viewKey(entry.view.id), entry, group: g.id, parent, level: 2, posinset: i + 1, setsize: g.entries.length });
+  const count = (nodes: readonly Node[]): number => nodes.reduce((n, x) => n + (x.type === 'item' ? (shown.has(x.id) ? 1 : 0) : count(x.children)), 0);
+  const walk = (nodes: readonly Node[], level: number, parent: number, group: string) => {
+    const visible = nodes.filter((n) => (n.type === 'item' ? shown.has(n.id) && entries.has(n.id) : !filtering || count(n.children) > 0));
+    visible.forEach((n, i) => {
+      const at = { level, parent, posinset: i + 1, setsize: visible.length };
+      if (n.type === 'item') {
+        const entry = entries.get(n.id) as ViewEntry;
+        rows.push({ kind: 'view', key: viewKey(n.id), entry, group, ...at });
+        return;
+      }
+      const expanded = !folded(n.entry.id, n.entry.collapsed);
+      rows.push({ kind: 'group', key: groupKey(n.entry.id), id: n.entry.id, title: n.entry.title, color: n.entry.color, count: count(n.children), expanded, ...at });
+      if (expanded) walk(n.children, level + 1, rows.length - 1, n.entry.id);
     });
-  });
+  };
+  walk(tree, 1, -1, ROOT);
   return rows;
 }
 
@@ -161,10 +162,10 @@ export function navigate(rows: readonly Row[], index: number, key: string, dir: 
     case forward:
       if (row.kind === 'view') return null;
       if (!row.expanded) return { type: 'expand', group: row.id, expanded: true };
-      return rows[index + 1]?.kind === 'view' ? { type: 'focus', index: index + 1 } : null;
+      return rows[index + 1]?.parent === index ? { type: 'focus', index: index + 1 } : null;
     case back:
-      if (row.kind === 'group') return row.expanded ? { type: 'expand', group: row.id, expanded: false } : null;
-      return { type: 'focus', index: row.parent };
+      if (row.kind === 'group' && row.expanded) return { type: 'expand', group: row.id, expanded: false };
+      return row.parent >= 0 ? { type: 'focus', index: row.parent } : null;
     case ' ':
     case 'Enter':
       return row.kind === 'view' ? { type: 'toggle', id: row.entry.view.id } : { type: 'expand', group: row.id, expanded: !row.expanded };

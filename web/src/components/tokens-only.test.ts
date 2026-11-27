@@ -44,8 +44,12 @@ const COLOUR_ONLY = /^(?:color|fill|stroke|stop-?color|flood-?color|lighting-?co
 /** Shorthands that may embed a colour among other values (`1px solid red`). */
 const SHORTHAND = /^(?:background|border(?:-?[a-z]+)*|outline|box-?shadow|text-?shadow|text-?decoration|column-?rule|caret|accent)$/i;
 
+/** A TypeScript type, not a value: `color: string | null;` in an interface. */
+const TS_TYPE = /^(?:string|number|boolean|null|undefined)(?:\s*\|\s*(?:string|number|boolean|null|undefined))*$/;
+
 function badDeclaration(prop: string, value: string): boolean {
   const v = value.trim().replace(/_/g, ' ').replace(/\s*!important$/, '');
+  if (TS_TYPE.test(v)) return false;
   if (COLOUR_ONLY.test(prop)) return !ALLOWED_VALUE.test(v);
   return SHORTHAND.test(prop) && NAMED_WORD.test(v);
 }
@@ -151,6 +155,7 @@ describe('colour literal detector', () => {
     '.thumb { color: inherit; border: 1px solid var(--mx-color-input); }',
     "const variant: 'default' | 'destructive' = 'default';",
     "style={{ borderRadius: '4px', boxShadow: 'var(--mx-elevation-1)' }}",
+    'interface Group { color: string | null; }',
   ])('accepts %s', (sample) => {
     expect(colourLiterals(sample)).toEqual([]);
   });

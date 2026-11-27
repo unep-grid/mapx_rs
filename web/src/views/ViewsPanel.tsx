@@ -11,7 +11,7 @@
 // its open card.
 import { defaultRangeExtractor, useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { ChevronDown } from 'lucide-react';
-import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +24,10 @@ import { cn } from '@/lib/utils';
 import { vectorLegend } from '../map/vector-style';
 import { viewBadges } from './badges';
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
-import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, resolveText, type Row, searchViews, type ViewRow } from './model';
+import { dropAt, type Drop, dropMove, rowId } from './list-drag';
+import { move, type Move, ROOT, sameOrder, type StateEntry, toTree } from './list-state';
+import { ListMenu, type MenuTarget } from './ListMenu';
+import { type GroupRow, groupKey, indexViews, navigate, type NavAction, resolveText, type Row, searchViews, treeRows, type ViewRow } from './model';
 import { metaKey, useViews } from './store';
 import { useViewTools } from './useViewTools';
 import { ViewCard } from './ViewCard';
@@ -33,15 +36,13 @@ import { ViewsFilterBar } from './ViewsFilterBar';
 /** Estimated heights before a row is measured: a closed card (60 px and a 10 px gap), a group header. */
 const VIEW_ROW = 70;
 const GROUP_ROW = 36;
+/** Indent per nesting level of the list state. */
+const NEST_INDENT = 12;
 
-type Collapsed = ReadonlySet<string>;
+/** Groups folded or unfolded by the user, over the folding stored in the state. */
+type Folds = ReadonlyMap<string, boolean>;
 
-const toggled = (set: Collapsed, group: string, expanded: boolean): Collapsed => {
-  const next = new Set(set);
-  if (expanded) next.delete(group);
-  else next.add(group);
-  return next;
-};
+const toggled = (folds: Folds, group: string, expanded: boolean): Folds => new Map(folds).set(group, !expanded);
 
 const navClass = 'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
@@ -56,7 +57,7 @@ export function ViewsPanel() {
     metadata: t('btn_opt_meta'),
     stats: t('btn_opt_stats'),
   };
-  const { views, active, error, project, filters, table, metadata } = useViews();
+  const { views, active, error, project, filters, table, metadata, list: listStore } = useViews();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
@@ -67,8 +68,8 @@ export function ViewsPanel() {
   const [facets, setFacets] = useState<Facets>(NO_FACETS);
   // Folded groups: the user's choice, and a separate one while searching
   // (every group with a match starts open), dropped when the query clears.
-  const [collapsed, setCollapsed] = useState<Collapsed>(() => new Set());
-  const [searchCollapsed, setSearchCollapsed] = useState<Collapsed>(() => new Set());
+  const [collapsed, setCollapsed] = useState<Folds>(() => new Map());
+  const [searchCollapsed, setSearchCollapsed] = useState<Folds>(() => new Map());
   const [focusKey, setFocusKey] = useState<string | null>(null);
   /** Views whose settings section is open. */
   const [settingsOpen, setSettingsOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -89,9 +90,31 @@ export function ViewsPanel() {
   const searched = useMemo(() => searchViews(entries, query), [entries, query]);
   const counts = useMemo(() => facetCounts(searched.map((e) => e.view), facets), [searched, facets]);
   const filtered = useMemo(() => searched.filter((e) => matchesFacets(e.view, facets)), [searched, facets]);
-  const groups = useMemo(() => groupViews(filtered, '', language), [filtered, language]);
-  const rows = useMemo(() => flattenRows(groups, folded), [groups, folded]);
-  const shown = useMemo(() => groups.reduce((n, g) => n + g.entries.length, 0), [groups]);
+  const listState = useSyncExternalStore(listStore.subscribe, listStore.getSnapshot);
+  const tree = useMemo(
+    // Groupless mode: the views flat, in their order (legacy).
+    () => toTree(listState.groupless ? listState.state.filter((e) => e.type === 'item').map((e) => ({ ...e, group: ROOT })) : listState.state),
+    [listState.state, listState.groupless],
+  );
+  const byId = useMemo(() => new Map(allEntries.map((e) => [e.view.id, e])), [allEntries]);
+  const filtering = searching || activeOnly || facets !== NO_FACETS;
+  const rows = useMemo(() => {
+    const shownIds = new Set(filtered.map((e) => e.view.id));
+    // While searching, matching groups start open; otherwise the stored folding, then the user's.
+    const isFolded = (id: string, stored: boolean) => (searching ? (folded.get(id) ?? false) : (folded.get(id) ?? stored));
+    return treeRows(tree, byId, shownIds, isFolded, filtering);
+  }, [tree, byId, filtered, folded, searching, filtering]);
+  const shown = filtered.length;
+  /** The order can change: not on a filtered or groupless list (positions would be ambiguous). */
+  const canReorder = !filtering && !listState.groupless;
+  /** What changed in the order, said (a live region). */
+  const [notice, setNotice] = useState('');
+  /** A pointer pressed on a row, a drag once it moved past the threshold. */
+  const press = useRef<{ id: string; key: string; pointer: number; y0: number; y: number; moved: boolean; cancelled?: boolean } | null>(null);
+  const [dragging, setDragging] = useState<{ key: string; drop: Drop | null } | null>(null);
+  const suppressClick = useRef(false);
+  /** A row moved by the keyboard: scrolled into view once drawn. */
+  const scrollTo = useRef<string | null>(null);
   const found = rows.findIndex((r) => r.key === focusKey);
   /** The row holding the single tab stop (roving tabindex). */
   const focusIndex = found >= 0 ? found : 0;
@@ -134,10 +157,112 @@ export function ViewsPanel() {
 
   // A row that was not rendered yet gets focus once it is.
   useLayoutEffect(() => {
+    if (scrollTo.current) {
+      const at = rows.findIndex((r) => r.key === scrollTo.current);
+      scrollTo.current = null;
+      if (at >= 0) virtualizer.scrollToIndex(at, { align: 'auto' });
+    }
     if (!pendingFocus.current) return;
     pendingFocus.current = false;
     navElement(focusIndex)?.focus();
   });
+
+  /** The drop under a pointer at `clientY`. */
+  const dropUnder = (clientY: number): Drop | null => {
+    const list = listRef.current;
+    if (!list) return null;
+    return dropAt(rows, virtualizer.getVirtualItems(), clientY - list.getBoundingClientRect().top);
+  };
+
+  // While dragging near an edge of the list, it scrolls (and the drop follows).
+  const draggingNow = dragging !== null;
+  useEffect(() => {
+    if (!draggingNow) return;
+    let frame = 0;
+    const step = () => {
+      const p = press.current;
+      const box = scrollRef.current?.getBoundingClientRect();
+      if (p && box && scrollRef.current) {
+        const edge = 40;
+        const by = p.y < box.top + edge ? -(box.top + edge - p.y) / 4 : p.y > box.bottom - edge ? (p.y - box.bottom + edge) / 4 : 0;
+        if (by !== 0) {
+          scrollRef.current.scrollTop += by;
+          setDragging({ key: p.key, drop: dropUnder(p.y) });
+        }
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one loop per drag; it reads the latest pointer from the ref.
+  }, [draggingNow]);
+
+  const endDrag = () => {
+    press.current = null;
+    setDragging(null);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!canReorder || e.button !== 0 || !e.isPrimary || !(e.target instanceof Element)) return;
+    const at = e.target.closest<HTMLElement>('[data-nav]')?.closest<HTMLElement>('[data-index]');
+    const row = at ? rows[Number(at.dataset.index)] : undefined;
+    if (!row) return;
+    press.current = { id: rowId(row), key: row.key, pointer: e.pointerId, y0: e.clientY, y: e.clientY, moved: false };
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (!p || e.pointerId !== p.pointer || p.cancelled) return;
+    p.y = e.clientY;
+    if (!p.moved) {
+      if (Math.abs(e.clientY - p.y0) < 6) return;
+      p.moved = true;
+      listRef.current?.setPointerCapture(e.pointerId);
+    }
+    e.preventDefault();
+    setDragging({ key: p.key, drop: dropUnder(e.clientY) });
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (!p || e.pointerId !== p.pointer) return;
+    endDrag();
+    if (!p.moved) return;
+    // The click that ends a drag (dispatched right after) is not a toggle.
+    suppressClick.current = true;
+    setTimeout(() => (suppressClick.current = false), 0);
+    if (p.cancelled) return;
+    const drop = dropUnder(e.clientY);
+    const next = drop ? dropMove(listState.state, rows, p.id, drop) : null;
+    if (!next) return;
+    listStore.apply(() => next);
+    setNotice(t('app_list_moved', { title: titleOf(p.id) }));
+  };
+
+  /** Title of a view or a group, in the interface language. */
+  const titleOf = (id: string): string => {
+    const view = byId.get(id);
+    if (view) return view.title;
+    const group = listState.state.find((e) => e.id === id);
+    return group?.type === 'group' ? resolveText(group.title, language).text || t('app_views_group_untitled') : id;
+  };
+  const sortText = (e: StateEntry) => titleOf(e.id);
+  const sortDate = (e: StateEntry) => (e.type === 'group' ? (e.date ?? 0) : (byId.get(e.id)?.view.modifiedAt ?? 0));
+
+  const moveRow = (row: Row, where: Move) => {
+    const id = rowId(row);
+    const next = move(listState.state, id, where);
+    if (sameOrder(next, listState.state)) return;
+    listStore.apply(() => next);
+    scrollTo.current = row.key;
+    setNotice(t(`app_list_moved_${where}`, { title: titleOf(id) }));
+  };
+
+  const menu = (target: MenuTarget, child: React.ReactElement, key?: string) => (
+    <ListMenu key={key} target={target} store={listStore} snapshot={listState} text={sortText} date={sortDate} announce={setNotice}>
+      {child}
+    </ListMenu>
+  );
 
   const run = (action: NavAction) => {
     switch (action.type) {
@@ -193,11 +318,33 @@ export function ViewsPanel() {
 
   /** Arrow keys on the roving tab stops only: keys inside an open card are its controls'. */
   const onListKeyDown = (e: React.KeyboardEvent) => {
+    // Escape cancels a drag; the pointer, still down, then ends nothing.
+    if (e.key === 'Escape' && press.current?.moved && !press.current.cancelled) {
+      e.preventDefault();
+      press.current.cancelled = true;
+      setDragging(null);
+      return;
+    }
     if (e.defaultPrevented || !(e.target instanceof HTMLElement) || !e.target.hasAttribute('data-nav')) return;
     const at = e.target.closest<HTMLElement>('[data-index]');
     const index = at ? Number(at.dataset.index) : focusIndex;
     // Space and Enter are the buttons' own (a click).
     if (e.key === ' ' || e.key === 'Enter') return;
+    // The list menu of a row: the context menu key or Shift+F10, which not
+    // every browser turns into a contextmenu event.
+    if (at && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+      e.preventDefault();
+      const r = e.target.getBoundingClientRect();
+      at.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + r.height / 2 }));
+      return;
+    }
+    // Alt + Up / Down: the row moves among its siblings.
+    const row = rows[index];
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && row) {
+      e.preventDefault();
+      if (canReorder) moveRow(row, e.key === 'ArrowUp' ? 'up' : 'down');
+      return;
+    }
     const action = navigate(rows, index, e.key, dir);
     if (!action) return;
     e.preventDefault();
@@ -205,7 +352,7 @@ export function ViewsPanel() {
   };
 
   const onSearch = (value: string) => {
-    if (!searching && value.trim()) setSearchCollapsed(new Set());
+    if (!searching && value.trim()) setSearchCollapsed(new Map());
     setQuery(value);
   };
 
@@ -216,7 +363,7 @@ export function ViewsPanel() {
     filters.set(id, { legend: next.length === (legends.get(id)?.length ?? 0) ? [] : next });
   };
 
-  const groupLabel = (id: string) => (id === OTHER ? t('app_views_other') : id);
+  const groupLabel = (row: GroupRow) => resolveText(row.title, language).text || t('app_views_group_untitled');
 
   const navProps = (row: Row, item: VirtualItem) => ({
     'data-nav': row.key,
@@ -231,13 +378,22 @@ export function ViewsPanel() {
       'data-index': item.index,
       'aria-setsize': row.setsize,
       'aria-posinset': row.posinset,
+      'aria-level': row.level,
       ref: virtualizer.measureElement,
-      className: 'absolute inset-x-0 top-0',
-      style: { transform: `translateY(${item.start}px)` },
+      'data-dragging': dragging?.key === row.key ? '' : undefined,
+      className: cn(
+        'absolute inset-x-0 top-0 transition-transform duration-200 ease-out motion-reduce:transition-none',
+        dragging?.key === row.key && 'opacity-50',
+        dragging?.drop?.where === 'into' && rows[dragging.drop.index]?.key === row.key && 'rounded-lg bg-highlight',
+      ),
+      // Nested groups indent their content.
+      style: { transform: `translateY(${item.start}px)`, paddingInlineStart: `${(row.level - 1) * NEST_INDENT}px` },
     }) as const;
 
-  const renderGroup = (row: GroupRow, item: VirtualItem) => (
-    <div key={row.key} {...itemProps(row, item)} data-group={row.id} data-slot="views-group">
+  const renderGroup = (row: GroupRow, item: VirtualItem) =>
+    menu(
+      { type: 'group', id: row.id, title: groupLabel(row) },
+    <div {...itemProps(row, item)} data-group={row.id} data-slot="views-group">
       <h3 className="m-0">
         <button
           type="button"
@@ -250,11 +406,13 @@ export function ViewsPanel() {
           className={cn('flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-1 text-start text-body select-none', navClass)}
         >
           <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !row.expanded && '-rotate-90 rtl:rotate-90')} />
-          <span className="min-w-0 flex-1 truncate">{groupLabel(row.id)}</span> <Badge variant="secondary">{row.count}</Badge>
+          {row.color && <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full forced-color-adjust-none" style={{ backgroundColor: row.color }} />}
+          <span className="min-w-0 flex-1 truncate">{groupLabel(row)}</span> <Badge variant="secondary">{row.count}</Badge>
         </button>
       </h3>
-    </div>
-  );
+    </div>,
+      row.key,
+    );
 
   const renderView = (row: ViewRow, item: VirtualItem) => {
     const view = row.entry.view;
@@ -262,8 +420,10 @@ export function ViewsPanel() {
     const raster = checked && !view.raster?.mirror ? view.raster : null;
     const rasterLegend =
       raster?.legend && !brokenLegends.has(raster.legend) ? { src: raster.legend, title: resolveText(raster.legendTitle, language).text } : null;
-    return (
-      <div key={row.key} {...itemProps(row, item)} data-group={row.group} data-slot="views-item" data-state={checked ? 'checked' : 'unchecked'} className="absolute inset-x-0 top-0 py-[5px]">
+    const props = itemProps(row, item);
+    return menu(
+      { type: 'item', id: view.id, title: row.entry.title },
+      <div {...props} data-group={row.group} data-slot="views-item" data-state={checked ? 'checked' : 'unchecked'} className={cn(props.className, 'py-[5px]')}>
         <ViewCard
           view={view}
           title={row.entry.title}
@@ -288,7 +448,8 @@ export function ViewsPanel() {
           tools={tools}
           toggleProps={navProps(row, item)}
         />
-      </div>
+      </div>,
+      row.key,
     );
   };
 
@@ -300,24 +461,42 @@ export function ViewsPanel() {
   } else if (rows.length === 0) {
     list = <EmptyList>{t('search_results_empty')}</EmptyList>;
   } else {
-    list = (
+    list = menu(
+      { type: 'root' },
       <div ref={scrollRef} data-slot="views-scroll" className="min-h-0 flex-1 overflow-auto border-t border-border bg-surface-faded px-2.5 py-1">
         <div
           ref={listRef}
           id={listId}
           role="list"
           aria-label={t('btn_tab_views')}
-          className="relative w-full"
+          aria-describedby={canReorder ? `${listId}-hint` : undefined}
+          className={cn('relative w-full', dragging && 'cursor-grabbing select-none')}
           style={{ height: virtualizer.getTotalSize() }}
           onKeyDown={onListKeyDown}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={endDrag}
+          onLostPointerCapture={() => press.current?.moved && endDrag()}
+          onClickCapture={(e) => {
+            // Menus and dialogs are portalled: their clicks bubble here through React, never suppressed.
+            if (!suppressClick.current || !(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
+            suppressClick.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
         >
           {virtualizer.getVirtualItems().map((item) => {
             const row = rows[item.index];
             if (!row) return null;
             return row.kind === 'group' ? renderGroup(row, item) : renderView(row, item);
           })}
+          <DropLine drop={dragging?.drop ?? null} items={virtualizer.getVirtualItems()} />
         </div>
-      </div>
+        <p id={`${listId}-hint`} hidden>
+          {t('app_list_drag_hint')}
+        </p>
+      </div>,
     );
   }
 
@@ -351,9 +530,20 @@ export function ViewsPanel() {
           {t('app_views_count', { count: shown, total: views.length })}
         </p>
       )}
+      <p aria-live="polite" className="sr-only">
+        {notice}
+      </p>
       {list}
     </div>
   );
+}
+
+/** Where a dragged row would land: a line before or after a row ("into" a group highlights it). */
+function DropLine({ drop, items }: { drop: Drop | null; items: readonly VirtualItem[] }) {
+  const at = drop && drop.where !== 'into' ? items.find((i) => i.index === drop.index) : undefined;
+  if (!drop || !at) return null;
+  const y = drop.where === 'before' ? at.start : at.start + at.size;
+  return <div aria-hidden="true" data-slot="views-drop" className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 rounded-full bg-ring" style={{ top: y }} />;
 }
 
 function withOut(set: ReadonlySet<string>, id: string): ReadonlySet<string> {

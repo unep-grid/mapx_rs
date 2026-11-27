@@ -86,6 +86,8 @@ export interface ViewItem {
   extent: ViewExtent | null;
   /** Readable by the public group (`readers` holds `public`). */
   isPublic: boolean;
+  /** Last modification, ms since the epoch; null when absent or invalid. */
+  modifiedAt: number | null;
   /** Its project; null when unknown (fixtures). Another project than the open one: shared. */
   projectId: string | null;
   /** The caller edits it (API `editable`). */

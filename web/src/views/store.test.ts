@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { fetchProjectViews, viewsFixture } from './source';
+import { fetchProjectViews, saveViewsState, viewsFixture } from './source';
 import { createActiveViews } from './store';
 
 describe('createActiveViews', () => {
@@ -50,11 +50,26 @@ describe('viewsFixture', () => {
   });
 });
 
+describe('saveViewsState', () => {
+  it('puts the list state of a project, with the session cookie, and says whether it was saved', async () => {
+    const fetchFn = vi.fn(async () => new Response('{}', { status: 200 }));
+    const state = [{ id: 'V1', type: 'item' as const, group: 'root' }];
+    await expect(saveViewsState('MX-A/B', state, fetchFn)).resolves.toBe(true);
+    expect(fetchFn).toHaveBeenCalledWith('/api/projects/MX-A%2FB/views-state', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ state }),
+    });
+    await expect(saveViewsState('P', state, vi.fn(async () => new Response('', { status: 403 })))).resolves.toBe(false);
+  });
+});
+
 describe('fetchProjectViews', () => {
-  it('asks the API for the project views, with the session cookie, and returns the untrusted list', async () => {
+  it('asks the API for the project views, with the session cookie, and returns the untrusted body (views and list state)', async () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ views: [{ id: 'V1' }] }), { status: 200 }));
     const signal = new AbortController().signal;
-    await expect(fetchProjectViews('MX-A/B', signal, fetchFn)).resolves.toEqual([{ id: 'V1' }]);
+    await expect(fetchProjectViews('MX-A/B', signal, fetchFn)).resolves.toEqual({ views: [{ id: 'V1' }] });
     expect(fetchFn).toHaveBeenCalledWith('/api/projects/MX-A%2FB/views', { credentials: 'same-origin', signal });
   });
 

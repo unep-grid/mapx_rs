@@ -13,6 +13,7 @@ const view = (over: Partial<ViewItem> = {}): ViewItem => ({
   extent: null,
   isPublic: false,
   projectId: 'P',
+  modifiedAt: null,
   editable: false,
   metadataCheck: null,
   vector: null,

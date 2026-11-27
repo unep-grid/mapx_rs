@@ -78,6 +78,7 @@ export function decodeView(raw: unknown): ViewItem | null {
     collections: decodeStrings(data.collections),
     extent: decodeExtent(data.geometry),
     isPublic: Array.isArray(raw.readers) && raw.readers.includes('public'),
+    modifiedAt: typeof raw.modifiedAt === 'string' && Number.isFinite(Date.parse(raw.modifiedAt)) ? Date.parse(raw.modifiedAt) : null,
     projectId: typeof raw.projectId === 'string' && raw.projectId ? raw.projectId : null,
     editable: raw.editable === true,
     metadataCheck: decodeMetadataCheck(raw.metadataCheck),

@@ -3,6 +3,8 @@
 // (`GET /api/projects/{id}/views`), or in the dev and e2e servers the fixture,
 // in its own chunk. Either way the answer is untrusted JSON: ViewsProvider
 // decodes it (decode.ts).
+import type { ListState } from './list-state';
+
 const MAX_GENERATED = 10_000;
 
 /**
@@ -21,13 +23,26 @@ export function viewsFixture(search: string, dev: boolean): { size: number | nul
 
 export async function loadFixture(size: number | null): Promise<unknown> {
   const fixture = await import('./fixture');
-  return size === null ? fixture.HAND_WRITTEN : fixture.generateViews(size);
+  const views = size === null ? fixture.HAND_WRITTEN : fixture.generateViews(size);
+  // Grouped by category, as a project's list state would.
+  return { views, state: fixture.categoryState(views) };
 }
 
-/** The views of a project the caller reads, as the API lists them (`{views}`); rejects on an error answer. */
+/** The views of a project the caller reads and its list state, as the API answers (`{views, state}`); rejects on an error answer. */
 export async function fetchProjectViews(id: string, signal: AbortSignal, fetchFn: typeof fetch = (...a) => fetch(...a)): Promise<unknown> {
   const res = await fetchFn(`/api/projects/${encodeURIComponent(id)}/views`, { credentials: 'same-origin', signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body: unknown = await res.json();
-  return typeof body === 'object' && body !== null && 'views' in body ? body.views : null;
+  return typeof body === 'object' && body !== null && 'views' in body ? body : null;
+}
+
+/** Saves the list state of a project (admins, `PUT /api/projects/{id}/views-state`); false when refused. */
+export async function saveViewsState(id: string, state: ListState, fetchFn: typeof fetch = (...a) => fetch(...a)): Promise<boolean> {
+  const res = await fetchFn(`/api/projects/${encodeURIComponent(id)}/views-state`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ state }),
+  });
+  return res.ok;
 }
