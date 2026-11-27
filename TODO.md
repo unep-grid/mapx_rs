@@ -80,8 +80,7 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Project views from the API** — GET /projects/{id}/views with the legacy read rules (roles, groups, grants, shared and external views); the panel follows the project and the caller, nothing of a previous caller shown; seeded dev views per reader group; placeholder layers until M4 (0f0c489).
 - [x] **Project configuration** — GET/PUT /projects/{id}/settings for admins and root with the legacy validation (titles and alias unique, editor language required, default project public), version check (409), one save at a time; settings dialog from the Toolbox "Projects" tools (info, appearance, map settings, access); seeded e2e admin (3aa3105). Not ported: profanity check, logo, local drafts.
 - [x] **Project map settings on open** — project items carry their map settings; position (whole camera, legacy defaults, fit or jump), panning limit (normalised extent), projection and globe button, boundary type and highlighted countries applied on open; URL position wins for the first project; cleared when no project is left; theme waits for the theme manager (2b59ba5).
-- [ ] **Members** — role manager (contact, admin, publisher, member), add an
-  account by address, roles mail.
+- [x] **Members** — role manager from the legacy role matrix (contact, admin, publisher, member; one contact; own admin kept; project keeps an admin; stale edits refused), account added by address, roles mail to each user concerned and a summary to the other admins (9e1fd75).
 - [ ] **Invitations** — invite an address to a project by mail; the invitee
   signs in with that address and accepts.
 - [ ] **Project creation** — allowed to the legacy Helm `projectCreators`
