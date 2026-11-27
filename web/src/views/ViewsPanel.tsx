@@ -308,9 +308,9 @@ export function ViewsPanel() {
 
   let list: React.ReactNode;
   if (views === null) {
-    list = <p className="text-small text-muted-foreground">{t('search_results_loading')}</p>;
+    list = <EmptyList>{t('search_results_loading')}</EmptyList>;
   } else if (rows.length === 0) {
-    list = <p className="text-small text-muted-foreground">{t('search_results_empty')}</p>;
+    list = <EmptyList>{t('search_results_empty')}</EmptyList>;
   } else {
     list = (
       <div ref={scrollRef} data-slot="views-scroll" className="min-h-0 flex-1 overflow-auto border-t border-border bg-surface-faded px-2.5 py-1">
@@ -345,6 +345,7 @@ export function ViewsPanel() {
           }}
           controls={rows.length > 0 ? treeId : undefined}
           activeOnly={activeOnly}
+          anyActive={on.size > 0}
           onActiveOnlyChange={setActiveOnly}
           activeOnlyRef={filterRef}
           facets={facets}
@@ -361,5 +362,16 @@ export function ViewsPanel() {
       )}
       {list}
     </div>
+  );
+}
+
+/** Empty or loading list, as MapX shows it: centred, large and faded, between brackets. */
+function EmptyList({ children }: { children: React.ReactNode }) {
+  return (
+    <p data-slot="views-empty" className="flex flex-1 justify-center border-t border-border bg-surface-faded p-12 text-center text-title text-muted-foreground">
+      <span aria-hidden="true">[&nbsp;</span>
+      <span>{children}</span>
+      <span aria-hidden="true">&nbsp;]</span>
+    </p>
   );
 }

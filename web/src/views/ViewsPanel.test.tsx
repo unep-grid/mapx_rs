@@ -381,14 +381,40 @@ describe('ViewsPanel with "Filter activated views"', () => {
     expect(within(panel).getAllByRole('checkbox')[0]).toHaveFocus();
   });
 
-  it('keeps the activated-views toggle apart from the filters, with its own pressed state', async () => {
+  it('keeps the activated-views toggle apart from the filters, greyed out while no view is on', async () => {
     await renderPanel();
     const toggle = screen.getByRole('button', { name: 'Filter activated views' });
+    expect(toggle).toBeDisabled();
+    fireEvent.click(screen.getByRole('treeitem', { name: /^Mangroves/ }));
+    expect(toggle).toBeEnabled();
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByRole('tree')).toBeNull();
-    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(`0 / ${HAND_WRITTEN.length}`);
+    expect(items().filter((el) => el.getAttribute('aria-level') === '2').map((el) => el.dataset.viewId)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(`1 / ${HAND_WRITTEN.length}`);
+    // Pressed, it stays usable once the last view is off, to switch it back.
+    fireEvent.click(screen.getByRole('treeitem', { name: /^Mangroves/ }));
+    expect(toggle).toBeEnabled();
+  });
+
+  it('shows the Filters button as an icon with a fixed-width count', async () => {
+    await renderPanel();
+    const filters = screen.getByRole('button', { name: /^Filters/ });
+    expect(within(filters).getByText('Filters')).toHaveClass('sr-only');
+    const count = filters.querySelector<HTMLElement>('[data-slot="filters-count"]');
+    // Room for "total / total" in tabular figures: the width does not follow the count.
+    const digits = String(HAND_WRITTEN.length).length;
+    expect(count?.style.minWidth).toBe(`${2 * digits + 3}ch`);
+    expect(count?.className).toContain('tabular-nums');
+  });
+
+  it('shows the empty list centred and faded, as MapX does', async () => {
+    await renderPanel();
+    fireEvent.change(search(), { target: { value: 'zzz no such view' } });
+    const empty = document.querySelector('[data-slot="views-empty"]');
+    expect(empty).toHaveTextContent('[ No views found ]');
+    expect(empty?.className).toContain('justify-center');
+    expect(empty?.className).toContain('text-muted-foreground');
   });
 
   it('keeps focus in the list when a view switched off leaves it, then on the filter button', async () => {

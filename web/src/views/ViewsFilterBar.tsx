@@ -28,6 +28,8 @@ export interface ViewsFilterBarProps {
   /** Id of the list the search filters, when it is shown. */
   controls?: string;
   activeOnly: boolean;
+  /** Whether any view is on the map: the toggle is greyed out otherwise (unless pressed). */
+  anyActive: boolean;
   onActiveOnlyChange: (on: boolean) => void;
   /** Focus target kept by the panel (focus lands here when the list empties). */
   activeOnlyRef?: React.Ref<HTMLButtonElement>;
@@ -47,7 +49,7 @@ const barButton = cn(
 const ACCESS_LABEL: Record<Access, MessageKey> = { public: 'public', restricted: 'app_filter_restricted' };
 
 export function ViewsFilterBar(props: ViewsFilterBarProps) {
-  const { query, onQueryChange, onQueryKeyDown, controls, activeOnly, onActiveOnlyChange, activeOnlyRef } = props;
+  const { query, onQueryChange, onQueryKeyDown, controls, activeOnly, anyActive, onActiveOnlyChange, activeOnlyRef } = props;
   const { facets, onFacetsChange, counts, shown, total } = props;
   const { t } = useI18n();
   const SearchIcon = filterIcons.search;
@@ -79,10 +81,11 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
             ref={activeOnlyRef}
             type="button"
             aria-pressed={activeOnly}
+            disabled={!anyActive && !activeOnly}
             aria-label={t('btn_filter_checked')}
             onClick={() => onActiveOnlyChange(!activeOnly)}
             // Filled when on, like a pressed map control; a thicker border in forced colours.
-            className={cn(barButton, 'w-9 aria-pressed:bg-foreground aria-pressed:text-background forced-colors:aria-pressed:border-[3px]')}
+            className={cn(barButton, 'w-9 disabled:opacity-50 aria-pressed:bg-foreground aria-pressed:text-background forced-colors:aria-pressed:border-[3px]')}
           >
             <ActiveIcon aria-hidden="true" className="size-4" />
           </button>
@@ -97,8 +100,15 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
             className={cn(barButton, 'group/filters px-3 data-active:border-ring data-active:border-2')}
           >
             <FiltersIcon aria-hidden="true" className="size-4" />
-            <span className="@max-[470px]:sr-only">{t('app_filters')}</span>{' '}
-            <span className="text-muted-foreground tabular-nums" dir="ltr">
+            {/* An icon is enough; the name stays for screen readers. */}
+            <span className="sr-only">{t('app_filters')}</span>{' '}
+            {/* Room for "total / total": the button keeps its width as the count changes. */}
+            <span
+              data-slot="filters-count"
+              className="text-center text-muted-foreground tabular-nums"
+              dir="ltr"
+              style={{ minWidth: `${2 * String(total).length + 3}ch` }}
+            >
               {shown} / {total}
             </span>
             {picked > 0 && (
