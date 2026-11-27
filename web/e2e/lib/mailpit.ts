@@ -121,7 +121,7 @@ async function findLatest(
   address: string,
   pageSize: number,
   deadline: number,
-  since = 0,
+  since?: number,
 ): Promise<Summary | undefined> {
   // `addressed:` covers To, Cc, Bcc (and From); it is not exact, so filter here.
   for (let start = 0; ; ) {
@@ -131,7 +131,7 @@ async function findLatest(
       limit: String(pageSize),
     });
     const page = await getJson<SearchPage>(baseUrl, `/api/v1/search?${query.toString()}`, deadline);
-    const hit = page.messages.find((m) => addressed(m, address) && Date.parse(m.Created) >= since);
+    const hit = page.messages.find((m) => addressed(m, address) && (since === undefined || Date.parse(m.Created) >= since));
     if (hit) return hit;
     start += page.messages.length;
     if (page.messages.length === 0 || start >= page.messages_count) return undefined;
