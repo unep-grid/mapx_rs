@@ -100,6 +100,27 @@ reference for behaviour, never for code.
 - [x] **Metadata and source summary** — metadata window from the badge: view record, source and join parts, attributes, values of the styled attribute; metadata API (visible projects only, no e-mails, external metadata sources only) (094fc95).
 - [x] **Search** — Meilisearch index per language (public views of public projects, built aside, swapped as one), search route with hits confirmed in the database, Catalog tab (board 08) (6d29f47).
 
+## M4b — Feedback of 2026-11-27 (before M5)
+
+- [ ] **Toolbox complete** — every group and tool of a full legacy project
+  (Spotlight configuration, Views, Sources, Projects, Utilities, Theme
+  configuration), each shown: active, disabled by role or project (saying
+  why), or "soon" (later milestone); no "resize main panel" (gadget).
+- [ ] **Views list order** — the list state of the project (`states_views`:
+  nested groups, order), drag and drop over the whole list (animated, with
+  keyboard moves), context menu as legacy `nested_list` (group add, rename,
+  colour, remove; move top, up, down, bottom; sorts by title and date; undo,
+  reset, save locally, groupless mode); "Save views list state" in the
+  project (admins, toolbox).
+- [ ] **Catalog as legacy** — the public Meilisearch endpoint for
+  aggregators (a search-only key, "Get search API key and configuration"
+  tool), the legacy filters (dates and years, keywords, GEMET, M49, types,
+  projects), a polished UI; "add to the project" for a temporary view (API:
+  a public view tiled in any project).
+- [ ] **Users and projects lifecycle** — in the interface: account (profile,
+  e-mail change, deletion), root user management, project archive and
+  restore, deletion, creation (exists), members (exists).
+
 ## M5 – M7
 
 Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
