@@ -2,7 +2,8 @@
 //! Roles and authorization (docs/auth.md, "Roles"), against a fresh migrated
 //! database per test. Sessions are opened directly in the database (the login
 //! flow has its own tests in auth.rs). Root comes from the configuration
-//! (`MAPX_ROOT_EMAILS`): here `Root@mapx.test`, matched without case.
+//! (`MAPX_ROOT_EMAILS`): here `root@MAPX.test`; the domain matches without
+//! case, the local part exactly.
 
 use axum::Router;
 use axum::body::Body;
@@ -16,7 +17,7 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 
 fn app(db: PgPool) -> Router {
-    app_with_roots(db, &["Root@mapx.test"])
+    app_with_roots(db, &["root@MAPX.test"])
 }
 
 fn app_with_roots(db: PgPool, roots: &[&str]) -> Router {
@@ -282,6 +283,21 @@ async fn removing_a_root_from_the_configuration_takes_effect_on_open_sessions(db
     );
     assert_eq!(
         get(&after, "/auth/session", Some(&w.root)).await.1["user"]["isRoot"],
+        false
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_root_address_matches_its_local_part_exactly(db: PgPool) {
+    let w = world(&db).await;
+    // root@mapx.test proved that exact mailbox; Root@ may be another one.
+    let app = app_with_roots(db, &["Root@mapx.test"]);
+    assert_eq!(
+        get(&app, "/projects/P/role", Some(&w.root)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        get(&app, "/auth/session", Some(&w.root)).await.1["user"]["isRoot"],
         false
     );
 }

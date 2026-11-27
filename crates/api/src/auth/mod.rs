@@ -70,7 +70,7 @@ pub struct Auth {
     mailer: Mailer,
     limits: Arc<Limits>,
     secure_cookie: bool,
-    /// Root addresses, lower case (docs/auth.md, "Roles").
+    /// Root addresses, domain in lower case (docs/auth.md, "Roles").
     roots: Arc<[String]>,
 }
 
@@ -126,13 +126,15 @@ impl Auth {
         })
     }
 
-    /// The root addresses (`MAPX_ROOT_EMAILS`), compared without case; blank
-    /// entries are ignored.
+    /// The root addresses (`MAPX_ROOT_EMAILS`); blank entries are ignored.
+    /// An address matches the account's stored one (the spelling its login
+    /// code proved) with the local part exact and the domain without case:
+    /// a mail server may tell `Admin@` from `admin@`.
     #[must_use]
     pub fn with_roots(mut self, emails: impl IntoIterator<Item = String>) -> Self {
         self.roots = emails
             .into_iter()
-            .map(|e| e.trim().to_lowercase())
+            .map(|e| root_key(e.trim()))
             .filter(|e| !e.is_empty())
             .collect();
         self
@@ -140,7 +142,8 @@ impl Auth {
 
     /// `user` with its root flag from the configuration.
     fn with_root_flag(&self, mut user: User) -> User {
-        user.is_root = self.roots.iter().any(|r| *r == user.email.to_lowercase());
+        let key = root_key(&user.email);
+        user.is_root = self.roots.contains(&key);
         user
     }
 
@@ -194,6 +197,14 @@ impl Auth {
     #[must_use]
     pub fn db(&self) -> &PgPool {
         &self.db
+    }
+}
+
+/// An address as root addresses compare: local part as is, domain lower case.
+fn root_key(email: &str) -> String {
+    match email.rsplit_once('@') {
+        Some((local, domain)) => format!("{local}@{}", domain.to_lowercase()),
+        None => email.to_owned(),
     }
 }
 

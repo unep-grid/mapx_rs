@@ -241,7 +241,8 @@ publisher includes member; a non-member of a public project is a guest.
 
 **Decision.** The same rules (`crates/api/src/authz.rs`). Root comes from
 the configuration, as in legacy: `MAPX_ROOT_EMAILS` (addresses, comma
-separated, compared without case), set by the Kubernetes / Helm values, so
+separated; local part exact, domain without case), set by the Kubernetes /
+Helm values, so
 an operator removes a root with a config change and a restart, without
 touching the database (user's choice, 2026-11-27). Addresses rather than ids:
 readable in the values and the same in every environment. One
@@ -257,5 +258,7 @@ takes effect on open sessions as soon as the API restarts. Nothing about
 root is stored; an account renamed to a root address becomes root, so root
 addresses must be mailboxes the operators control. The legacy root list
 (user ids in the settings) maps to the addresses of those users in the
-production values. Project creator and developer (legacy
+production values. The `users.is_root` column of migration 20261127000003,
+dropped by 20261127000004, was never released: no running API reads it.
+Project creator and developer (legacy
 global groups) wait for the items that use them.

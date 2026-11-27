@@ -59,7 +59,9 @@ Rows are read in order; the first that applies wins.
 `not_found` (missing and hidden projects alike). Routes that need more than
 the caller has answer 401 `sign_in_required` (anonymous) or 403
 `forbidden`. `GET /auth/session` gives `user.isRoot`. Root is configuration
-only (D-16): `MAPX_ROOT_EMAILS`, comma separated, without case; removing an
+only (D-16): `MAPX_ROOT_EMAILS`, comma separated. An address matches the
+account's (the spelling its login code proved) with the local part exact and
+the domain without case; removing an
 address and restarting the API drops the role, open sessions included.
 
 The stack has dev accounts with roles (README "Dev accounts"):
