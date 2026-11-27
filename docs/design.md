@@ -93,11 +93,24 @@ UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
 | Component | File | Board |
 |---|---|---|
 | Map control button, control group | `web/src/components/map-control.tsx` | 03, 05: 40 px circle, filled = active toggle; 2 columns, 120 px, padding 10, gap 5 |
-| Panel handle | `web/src/components/panel-handle.tsx` | 05: 40 × 40, radius 10, `aria-expanded` / `aria-controls`, optional counter |
+| Panel handle | `web/src/components/panel-handle.tsx` | 05: 40 × 40, radius 10, `aria-expanded` / `aria-controls`, optional counter; `attached`: merged with its open panel (below) |
 | View item, ring toggle, badges, action bar | `web/src/components/view-item.tsx` | 03, 04: ring in the view type colour (3 px, 5 px when on or hovered), muted badges |
 | List button, list group | `web/src/components/list-button.tsx` | 04: Toolbox rows, label first, icon last |
 | Feature popup | `web/src/components/feature-popup.tsx` | 04, 05: one block per view, `[ No value ]` |
 | Theme toggles | `web/src/theme/ThemeToggle.tsx` | 06: dark / vegetation / water as map controls |
+
+#### Attached panel (reference pattern)
+
+The map controls are the reference for every floating panel that a handle
+opens: the handle (`PanelHandle attached`) and its panel are one surface on
+`--mx_ui_background_transparent`, without gap or shadow, the panel's corner
+under the handle square, and a 10 px concave curve on the handle's inner side
+(`index.css`, mirrored in right-to-left). Open, hover fades the icon instead
+of inverting the shape. To reuse for (user, 2026-11-27):
+
+- legends of static pages (story maps, dashboards shown read-only);
+- dashboard widgets in app mode;
+- notifications.
 
 ### Base components
 
