@@ -5,7 +5,7 @@
 // featured / archived marks, favourite star, views and collaborators.
 // A row is one button (the title) stretched over the row; the star is a
 // separate button above it.
-import { useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
 import { useSession } from '@/auth/session';
@@ -79,7 +79,14 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
   const creator = sessionState.status === 'signed_in' && sessionState.user.isProjectCreator === true;
   const root = sessionState.status === 'signed_in' && sessionState.user.isRoot === true;
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
-  const change = async (id: string, run: () => Promise<{ ok: boolean; error?: string }>, failed: MessageKey) => {
+  const searchRef = useRef<HTMLInputElement>(null);
+  /** Why the API refused a change made on a stale list (another root changed it meanwhile). */
+  const REFUSED: Record<string, MessageKey> = {
+    featured: 'project_legacy_featured_blocked',
+    archived: 'project_featured_legacy_blocked',
+    default_project: 'app_project_default_not_archived',
+  };
+  const change = async (id: string, title: string, run: () => Promise<{ ok: boolean; error?: string }>, done: MessageKey, failed: MessageKey) => {
     setBusy((b) => new Set(b).add(id));
     const r = await run();
     setBusy((b) => {
@@ -87,9 +94,12 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
       next.delete(id);
       return next;
     });
-    if (!r.ok) toast({ title: t(r.error === 'default_project' ? 'app_project_default_not_archived' : failed), variant: 'destructive' });
+    if (r.ok) toast({ title: t(done, { title }) });
+    else toast({ title: t((r.error && REFUSED[r.error]) || failed), variant: 'destructive' });
     await store.loadList();
     if (id === store.getSnapshot().current?.id) await store.reloadProject(id);
+    // The row may have left the list (a filter): focus goes back to the search box.
+    if (!document.activeElement || document.activeElement === document.body) searchRef.current?.focus();
   };
   const [deleting, setDeleting] = useState<string | null>(null);
   const [filters, setFilters] = useState<BrowserState>(DEFAULT_BROWSER_STATE);
@@ -123,8 +133,10 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
                 ? {
                     root,
                     busy: busy.has(entry.project.id),
-                    onArchive: (on) => void change(entry.project.id, () => setArchived(entry.project.id, on), 'project_legacy_error'),
-                    onFeature: (on) => void change(entry.project.id, () => setFeatured(entry.project.id, on), 'project_featured_error'),
+                    onArchive: (on) =>
+                      void change(entry.project.id, entry.title, () => setArchived(entry.project.id, on), on ? 'app_project_archived' : 'app_project_restored', 'project_legacy_error'),
+                    onFeature: (on) =>
+                      void change(entry.project.id, entry.title, () => setFeatured(entry.project.id, on), on ? 'app_project_featured' : 'app_project_unfeatured', 'project_featured_error'),
                     onDelete: entry.project.archived && entry.project.id !== state.current?.id ? () => setDeleting(entry.project.id) : undefined,
                   }
                 : undefined
@@ -146,6 +158,7 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
         <div className="relative min-w-0 flex-1">
           <SearchIcon aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchRef}
             type="search"
             autoFocus
             className="rounded-full ps-9"
@@ -285,7 +298,7 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
         )}
       </span>
       <span className="flex shrink-0 items-center gap-3 text-small text-muted-foreground">
-        {actions && <RowMenu title={entry.title} archived={p.archived} featured={p.featuredRank !== null} actions={actions} />}
+        {actions && <RowMenu title={entry.title} archived={p.archived} featured={p.featuredRank !== null} isDefault={p.isDefault} actions={actions} />}
         <Stat icon={I.views} value={p.viewCount} label={t('project_list_views')} />
         <Stat icon={I.members} value={p.memberCount} label={t('project_list_collaborators')} />
         <I.open aria-hidden="true" className="size-4 rtl:rotate-180" />
@@ -299,10 +312,26 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
  * restore, feature or unfeature (root), delete an archived project. What
  * the project's state forbids shows disabled, saying why.
  */
-function RowMenu({ title, archived, featured, actions }: { title: string; archived: boolean; featured: boolean; actions: RowActions }) {
+function RowMenu({ title, archived, featured, isDefault, actions }: { title: string; archived: boolean; featured: boolean; isDefault: boolean; actions: RowActions }) {
   const { t } = useI18n();
   const I = projectIcons;
-  const hint = (text: string) => <span className="block text-small text-muted-foreground">{text}</span>;
+  const id = useId();
+  // Why an item is off: read as its description, the item still reached by the arrows.
+  const archiveBlock = archived ? null : featured ? t('project_legacy_featured_blocked') : isDefault ? t('app_project_default_not_archived') : null;
+  const featureBlock = !featured && archived ? t('project_featured_legacy_blocked') : null;
+  const hint = (text: string | null, hintId: string) =>
+    text && (
+      // Out of the name (from the content); read through aria-describedby.
+      <span id={hintId} aria-hidden="true" className="block text-small text-muted-foreground">
+        {text}
+      </span>
+    );
+  /** Off (busy, or blocked with a reason): focusable, never chosen. */
+  const guard = (off: boolean, run: () => void) => (e: Event) => {
+    if (off) e.preventDefault();
+    else run();
+  };
+  const offClass = 'aria-disabled:opacity-60';
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -314,19 +343,29 @@ function RowMenu({ title, archived, featured, actions }: { title: string; archiv
         <I.actions aria-hidden="true" className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label={`${t('app_project_actions')}: ${title}`}>
-        <DropdownMenuItem disabled={actions.busy || (!archived && featured)} onSelect={() => actions.onArchive(!archived)}>
+        <DropdownMenuItem
+          aria-disabled={actions.busy || archiveBlock !== null || undefined}
+          aria-describedby={archiveBlock ? `${id}-archive` : undefined}
+          className={offClass}
+          onSelect={guard(actions.busy || archiveBlock !== null, () => actions.onArchive(!archived))}
+        >
           {archived ? <I.restore aria-hidden="true" /> : <I.archive aria-hidden="true" />}
           <span>
-            {t(archived ? 'project_legacy_remove' : 'project_legacy_add')}
-            {!archived && featured && hint(t('project_legacy_featured_blocked'))}
+            <span>{t(archived ? 'project_legacy_remove' : 'project_legacy_add')}</span>
+            {hint(archiveBlock, `${id}-archive`)}
           </span>
         </DropdownMenuItem>
         {actions.root && (
-          <DropdownMenuItem disabled={actions.busy || (!featured && archived)} onSelect={() => actions.onFeature(!featured)}>
+          <DropdownMenuItem
+            aria-disabled={actions.busy || featureBlock !== null || undefined}
+            aria-describedby={featureBlock ? `${id}-feature` : undefined}
+            className={offClass}
+            onSelect={guard(actions.busy || featureBlock !== null, () => actions.onFeature(!featured))}
+          >
             {featured ? <I.unfeature aria-hidden="true" /> : <I.featured aria-hidden="true" />}
             <span>
-              {t(featured ? 'project_featured_remove' : 'project_featured_add')}
-              {!featured && archived && hint(t('project_featured_legacy_blocked'))}
+              <span>{t(featured ? 'project_featured_remove' : 'project_featured_add')}</span>
+              {hint(featureBlock, `${id}-feature`)}
             </span>
           </DropdownMenuItem>
         )}

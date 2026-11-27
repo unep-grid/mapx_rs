@@ -141,6 +141,8 @@ pub struct ProjectItem {
     pub topics: Vec<String>,
     pub featured_rank: Option<i32>,
     pub archived: bool,
+    /// The configured default project (never archived, never deleted).
+    pub is_default: bool,
     pub is_public: bool,
     pub allow_join: bool,
     pub has_logo: bool,
@@ -219,6 +221,7 @@ pub(crate) async fn visible(
                 topics: r.topics,
                 featured_rank: r.featured_rank,
                 archived: r.is_legacy,
+                is_default: false,
                 is_public: r.is_public,
                 allow_join: r.allow_join,
                 has_logo: r.has_logo,
@@ -263,8 +266,20 @@ pub(crate) fn personal(res: Response) -> Response {
 }
 
 /// `{projects: [...]}`: every project the caller may see.
+/// Marks the configured default project among `projects`.
+fn mark_default(mut projects: Vec<ProjectItem>, default: Option<&str>) -> Vec<ProjectItem> {
+    for p in &mut projects {
+        p.is_default = default == Some(p.id.as_str());
+    }
+    projects
+}
+
 async fn list(
-    State(ProjectsState { auth, .. }): State<ProjectsState>,
+    State(ProjectsState {
+        auth,
+        default_project,
+        ..
+    }): State<ProjectsState>,
     headers: HeaderMap,
 ) -> Response {
     let Some(auth) = auth else {
@@ -275,7 +290,10 @@ async fn list(
         Err(e) => return internal(&e),
     };
     match visible(auth.db(), user.as_ref(), None).await {
-        Ok(projects) => personal(Json(json!({ "projects": projects })).into_response()),
+        Ok(projects) => personal(
+            Json(json!({ "projects": mark_default(projects, default_project.as_deref()) }))
+                .into_response(),
+        ),
         Err(e) => internal(&e),
     }
 }
@@ -302,7 +320,11 @@ async fn default(State(state): State<ProjectsState>, headers: HeaderMap) -> Resp
 
 /// One project, as in the list, or 404.
 async fn one(
-    State(ProjectsState { auth, .. }): State<ProjectsState>,
+    State(ProjectsState {
+        auth,
+        default_project,
+        ..
+    }): State<ProjectsState>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
@@ -314,10 +336,12 @@ async fn one(
         Err(e) => return internal(&e),
     };
     match visible(auth.db(), user.as_ref(), Some(&id)).await {
-        Ok(mut found) => personal(match found.pop() {
-            Some(p) => Json(p).into_response(),
-            None => Refusal::NotFound.into_response(),
-        }),
+        Ok(found) => personal(
+            match mark_default(found, default_project.as_deref()).pop() {
+                Some(p) => Json(p).into_response(),
+                None => Refusal::NotFound.into_response(),
+            },
+        ),
         Err(e) => internal(&e),
     }
 }

@@ -12,6 +12,7 @@ export const project = (id: string, over: Partial<Project> = {}): Project => ({
   topics: [],
   featuredRank: null,
   archived: false,
+  isDefault: false,
   isPublic: true,
   allowJoin: false,
   hasLogo: false,

@@ -10,6 +10,7 @@ const RAW = {
   topics: ['oceans', 3, 'biota'],
   featuredRank: 6000,
   archived: false,
+  isDefault: false,
   isPublic: true,
   allowJoin: false,
   hasLogo: true,

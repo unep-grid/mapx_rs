@@ -20,7 +20,7 @@ function session(state: SessionState): Session {
 }
 
 const PROJECTS = [
-  project('HOME', { title: { en: 'World' } }),
+  project('HOME', { title: { en: 'World' }, isDefault: true }),
   project('AFG', {
     title: { en: 'UN Environment Afghanistan' },
     description: { en: 'Geology and land cover' },
@@ -75,7 +75,14 @@ describe('ProjectBrowser', () => {
     menu = await menuOf('UN Environment Afghanistan');
     const archive = within(menu).getByRole('menuitem', { name: /Archive project/ });
     expect(archive).toHaveAttribute('aria-disabled', 'true');
-    expect(archive).toHaveTextContent('Remove this project from Featured before archiving it');
+    // Reached by the arrows (not data-disabled), its reason read as its description.
+    expect(archive).not.toHaveAttribute('data-disabled');
+    expect(archive).toHaveAccessibleName('Archive project');
+    expect(archive).toHaveAccessibleDescription('Remove this project from Featured before archiving it');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    // The default project is never archived.
+    menu = await menuOf('World');
+    expect(within(menu).getByRole('menuitem', { name: 'Archive project' })).toHaveAccessibleDescription('The default project cannot be archived.');
     fireEvent.keyDown(menu, { key: 'Escape' });
     menu = await menuOf('Fred demo');
     expect(within(menu).queryByRole('menuitem', { name: 'Delete project' })).toBeNull();

@@ -19,6 +19,8 @@ export interface Project {
   topics: string[];
   featuredRank: number | null;
   archived: boolean;
+  /** The configured default project: never archived. */
+  isDefault: boolean;
   isPublic: boolean;
   allowJoin: boolean;
   hasLogo: boolean;
@@ -52,6 +54,7 @@ export function decodeProject(raw: unknown): Project | null {
     topics: decodeStrings(raw.topics),
     featuredRank: int(raw.featuredRank),
     archived: raw.archived === true,
+    isDefault: raw.isDefault === true,
     isPublic: raw.isPublic === true,
     allowJoin: raw.allowJoin === true,
     hasLogo: raw.hasLogo === true,

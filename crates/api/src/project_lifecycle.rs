@@ -148,6 +148,10 @@ pub(crate) async fn set_featured(
             return Ok(Err(error(StatusCode::CONFLICT, "archived")));
         }
         let rank = if featured {
+            // One automatic rank at a time: two features at once never read the same last one.
+            sqlx::query_scalar!("select pg_advisory_xact_lock(hashtext('mapx.featured_rank'))")
+                .fetch_one(&mut *tx)
+                .await?;
             // After the last featured one, as legacy (+1000).
             sqlx::query_scalar!(
                 r#"update projects

@@ -105,7 +105,9 @@ Legacy `setLegacyProject` and `setFeaturedProject`
 (`api/modules/project/browser.js`): root and the project creators who can
 see a project archive and restore it (the legacy `legacy` flag, our
 `is_legacy`); root features a project. Each change runs under the project
-row lock.
+row lock; an automatic rank also under one advisory lock, so two features
+at once never read the same last rank. Projects carry `isDefault` (the
+configured default project) in the list and in `GET /projects/{id}`.
 
 | Route | Answer |
 |---|---|
@@ -115,11 +117,15 @@ row lock.
 In the project browser, root and creators have a menu per row ("Project
 actions"): Archive / Unarchive project, Feature project / Remove from
 featured (root), and Delete project for an archived one that is not open.
-What the project's state forbids shows disabled with the legacy reason
-("Remove this project from Featured before archiving it", "Unarchive this
-project before adding it to Featured"). After a change the list reloads
-(archived projects sort last) and the open project is read again; a
-refusal says so in a toast.
+What the project's state forbids stays in the menu, reached by the arrow
+keys but never chosen (`aria-disabled`), its reason as its description:
+"Remove this project from Featured before archiving it", "Unarchive this
+project before adding it to Featured", "The default project cannot be
+archived.". A change says so in a toast ("… archived", "… unarchived",
+"… featured", "… removed from featured"); a refusal on a list changed
+meanwhile gives the same reason. The list then reloads (archived projects
+sort last) and the open project is read again; when the row has left the
+list (a filter), focus goes back to the search box.
 
 ## Deletion
 

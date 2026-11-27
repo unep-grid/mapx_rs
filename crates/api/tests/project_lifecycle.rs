@@ -61,6 +61,12 @@ async fn creators_archive_and_restore_root_features_never_both(db: PgPool) {
     assert_eq!(body, json!({ "archived": true }));
     let (_, one) = get(&app, "/projects/A", Some(&creator)).await;
     assert_eq!(one["archived"], true);
+    // The list marks the default project (its Archive is offered disabled).
+    let (_, home) = get(&app, "/projects/HOME", Some(&creator)).await;
+    assert_eq!(
+        (home["isDefault"].clone(), one["isDefault"].clone()),
+        (json!(true), json!(false))
+    );
     let (status, _) = send(
         &app,
         "PUT",
