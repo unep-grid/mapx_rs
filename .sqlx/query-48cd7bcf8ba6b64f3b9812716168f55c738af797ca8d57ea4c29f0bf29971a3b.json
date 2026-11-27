@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects set title = '{\"en\": \"  \", \"fr\": \"Vieux\"}' where id = 'OLD'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "48cd7bcf8ba6b64f3b9812716168f55c738af797ca8d57ea4c29f0bf29971a3b"
+}

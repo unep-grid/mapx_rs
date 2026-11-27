@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct s.source_id as \"id!\", s.project_id, used.id as \"source_id!\"\n           from source_versions s,\n                lateral (select s.data #>> '{join,base,id_source}' as id\n                         union all\n                         select j ->> 'id_source'\n                         from jsonb_array_elements(\n                             case when jsonb_typeof(s.data #> '{join,joins}') = 'array'\n                                  then s.data #> '{join,joins}' else '[]'::jsonb end) j) used\n           where s.type = 'join' and s.project_id is distinct from $1 and used.id = any ($2)\n           order by 1, 3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "source_id!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "aa0b93b86367609cc07b412a1c08d8fbb84d0cb5e7ae719cb738f10943d89a98"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.id as \"id!\", p.id as \"project_id!\"\n           from themes t join projects p on p.theme_ref = t.id\n           where t.project_id = $1 and p.id <> $1\n           order by 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "0e3ba394421eab7ae9d1ab62b6ed8b24e28e38372eb33bda87662ebfc0028209"
+}

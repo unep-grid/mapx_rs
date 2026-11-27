@@ -107,11 +107,12 @@ analysis and the project name (English) typed again.
 
 | Route | Answer |
 |---|---|
-| `GET /projects/{id}/deletion` | `{projectId, title, views, sources, themes, usedElsewhere}`: what goes, and what other projects use |
+| `GET /projects/{id}/deletion` | `{projectId, title, confirm, views, sources, themes, sharedWith, usedElsewhere}`: what goes, the text to type, and what blocks it |
 | `DELETE /projects/{id}` `{confirm}` | 204; 401, 403 `forbidden` (not a creator), 404, 409 `not_archived` / `default_project` / `in_use`, 422 `confirm_mismatch` |
 
-Guards (both routes): the caller is root or a creator (an admin of the
-project is not enough, as in legacy), the project is active and archived
+Guards (both routes): the caller is root or a creator who can see the
+project (an admin of the project is not enough, as in legacy; a project
+hidden from the caller answers 404), the project is active and archived
 (legacy `legacy` flag), and it is not the default project. The deletion
 runs in one transaction, under the project lock: the project's views (their
 external references in other projects follow), its sources and their data
@@ -119,10 +120,19 @@ tables (`layers.<source id>`, dropped by the SQL function `mapx_drop_layer`
 with the id as a bound parameter), its themes, then the project (members,
 contacts, invitations follow).
 
-Unlike legacy, a source of the project that a view or a join source of
-another project still uses blocks the deletion (409 `in_use`, listed in the
-analysis); legacy deleted those views and sources of the other projects
-too. Legacy's staged session (start, progress over WebSocket, commit or
+Unlike legacy, nothing of another project is removed. The deletion is
+blocked (409 `in_use`, each listed in the analysis as `{kind, id,
+projectId, sourceId?}`) while a view (`view`) or join source (`join`) of
+another project or of none, in any version, uses a source of the project;
+while a view or source of the project has a version owned by another
+project (`version`); or while another project opens with a theme of the
+project (`theme`). Legacy deleted those views and sources of the other
+projects too. Views of the project shown in other projects (`data.projects`,
+`sharedWith`) leave them, as external references do. The text to type is
+the English title, else the id. The analysis inside the deletion locks the
+project row, so a settings save waits; source and view edits arrive with
+M5 and will take the same lock. `mapx_drop_layer` refuses anything but a
+legacy source id (`[a-z0-9_]`, 1–63 bytes: PostgreSQL cuts longer names). Legacy's staged session (start, progress over WebSocket, commit or
 stop) becomes the analysis and the typed confirmation before a single
 transaction (question in TODO.md).
 

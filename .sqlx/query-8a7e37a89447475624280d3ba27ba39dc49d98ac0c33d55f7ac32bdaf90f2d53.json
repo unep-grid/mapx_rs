@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select title, is_legacy from projects where id = $1 and is_active for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 1,
+        "name": "is_legacy",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8a7e37a89447475624280d3ba27ba39dc49d98ac0c33d55f7ac32bdaf90f2d53"
+}

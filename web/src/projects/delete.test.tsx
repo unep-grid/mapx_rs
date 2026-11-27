@@ -10,17 +10,21 @@ import { DeleteProjectDialog } from './DeleteProjectDialog';
 const RAW = {
   projectId: 'OLD',
   title: { en: 'Old atlas', fr: 'Vieil atlas' },
+  confirm: 'Old atlas',
   views: [{ id: 'V1' }],
   sources: [{ id: 'mx_src', title: { en: 'Rivers' } }],
   themes: [{ id: 'T1' }],
+  sharedWith: [],
   usedElsewhere: [],
 };
 
 describe('deletion API', () => {
   it('decodes the analysis, blockers included', () => {
-    expect(decodeAnalysis({ ...RAW, usedElsewhere: [{ viewId: 'V9', projectId: 'P', sourceId: 'mx_src' }, { joinId: 'J', projectId: 'Q', sourceId: 'mx_src' }] })).toEqual({
+    expect(decodeAnalysis({ ...RAW, usedElsewhere: [{ kind: 'view', id: 'V9', projectId: 'P', sourceId: 'mx_src' }, { kind: 'join', id: 'J', projectId: 'Q', sourceId: 'mx_src' }] })).toEqual({
       projectId: 'OLD',
       title: { en: 'Old atlas', fr: 'Vieil atlas' },
+      confirm: 'Old atlas',
+      sharedWith: [],
       views: ['V1'],
       sources: [{ id: 'mx_src', title: { en: 'Rivers' } }],
       themes: ['T1'],
@@ -69,9 +73,9 @@ describe('DeleteProjectDialog', () => {
   });
 
   it('shows what other projects use and offers no deletion', async () => {
-    const analysis = decodeAnalysis({ ...RAW, usedElsewhere: [{ viewId: 'V9', projectId: 'OTHER', sourceId: 'mx_src' }] }) as DeletionAnalysis;
+    const analysis = decodeAnalysis({ ...RAW, usedElsewhere: [{ kind: 'view', id: 'V9', projectId: 'OTHER', sourceId: 'mx_src' }] }) as DeletionAnalysis;
     const { dialog } = await open(fakeApi(analysis));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('V9 in project OTHER uses mx_src');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('View V9 in project OTHER uses mx_src');
     expect(within(dialog).queryByRole('button', { name: 'Delete project' })).not.toBeInTheDocument();
   });
 });

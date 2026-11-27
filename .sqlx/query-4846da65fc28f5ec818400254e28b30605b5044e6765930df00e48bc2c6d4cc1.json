@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id, data)\n           values ('V_OTHER', 'vt', 'OTHER', '{\"source\": {\"layerInfo\": {\"name\": \"mx_src_old\"}}}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "4846da65fc28f5ec818400254e28b30605b5044e6765930df00e48bc2c6d4cc1"
+}

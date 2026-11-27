@@ -7,12 +7,19 @@ import type { I18nText } from '@/views/types';
 export interface DeletionAnalysis {
   projectId: string;
   title: I18nText;
+  /** What to type: the English title, else the id. */
+  confirm: string;
   views: string[];
   sources: { id: string; title: I18nText }[];
   themes: string[];
-  /** Views and join sources of other projects using a source of this one: they block the deletion. */
-  usedElsewhere: { id: string; kind: 'view' | 'join'; projectId: string; sourceId: string }[];
+  /** Other projects showing a view of this one: it leaves them. */
+  sharedWith: { viewId: string; projectId: string }[];
+  /** What blocks the deletion (docs/projects.md, "Deletion"). */
+  usedElsewhere: { kind: BlockerKind; id: string; projectId: string; sourceId: string }[];
 }
+
+export type BlockerKind = 'view' | 'join' | 'version' | 'theme';
+const KINDS: readonly BlockerKind[] = ['view', 'join', 'version', 'theme'];
 
 export type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -25,12 +32,15 @@ export function decodeAnalysis(raw: unknown): DeletionAnalysis | null {
   return {
     projectId: raw.projectId,
     title: decodeI18n(raw.title),
+    confirm: str(raw.confirm) || raw.projectId,
     views: list(raw.views).map((v) => str(v.id)),
     sources: list(raw.sources).map((s) => ({ id: str(s.id), title: decodeI18n(s.title) })),
     themes: list(raw.themes).map((t) => str(t.id)),
+    sharedWith: list(raw.sharedWith).map((u) => ({ viewId: str(u.viewId), projectId: str(u.projectId) })),
+    // An unknown kind still blocks: shown as a view.
     usedElsewhere: list(raw.usedElsewhere).map((u) => ({
-      id: str(u.viewId) || str(u.joinId),
-      kind: typeof u.viewId === 'string' ? 'view' : 'join',
+      kind: KINDS.find((k) => k === u.kind) ?? 'view',
+      id: str(u.id),
       projectId: str(u.projectId),
       sourceId: str(u.sourceId),
     })),

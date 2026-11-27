@@ -13,7 +13,14 @@ import { roundButtonClass } from '@/lib/form';
 import { cn } from '@/lib/utils';
 import { resolveText } from '@/views/model';
 
-import { createDeletionApi, type DeletionAnalysis, type DeletionApi, deletionErrorKey } from './delete';
+import { type BlockerKind, createDeletionApi, type DeletionAnalysis, type DeletionApi, deletionErrorKey } from './delete';
+
+const BLOCKER_TEXT: Record<BlockerKind, MessageKey> = {
+  view: 'app_delete_used_by',
+  join: 'app_delete_joined_by',
+  version: 'app_delete_version_of',
+  theme: 'app_delete_theme_of',
+};
 
 export interface DeleteProjectDialogProps {
   projectId: string;
@@ -43,8 +50,8 @@ export function DeleteProjectDialog({ projectId, onClose, onDeleted, api: given 
     };
   }, [api, projectId, t]);
 
-  // The name to type: the English title, as the API checks it.
-  const name = analysis ? (analysis.title.en ?? analysis.projectId) : '';
+  // The name to type, as the API checks it.
+  const name = analysis?.confirm ?? '';
   const shown = analysis ? resolveText(analysis.title, language).text || analysis.projectId : '';
   const blocked = (analysis?.usedElsewhere.length ?? 0) > 0;
 
@@ -97,12 +104,16 @@ export function DeleteProjectDialog({ projectId, onClose, onDeleted, api: given 
                 analysis.sources.map((s) => `${resolveText(s.title, language).text || s.id} (${s.id})`),
               )}
               {section(t('project_delete_table_themes'), analysis.themes)}
+              {section(
+                t('app_delete_shared_with'),
+                analysis.sharedWith.map((s) => `${s.viewId} → ${s.projectId}`),
+              )}
               {blocked ? (
                 <div role="alert" className="text-small text-destructive">
                   <p>{t('app_delete_in_use')}</p>
                   <ul className="mt-1 ps-4">
                     {analysis.usedElsewhere.map((u) => (
-                      <li key={`${u.kind}-${u.id}`}>{t('app_delete_used_by', { id: u.id, project: u.projectId, source: u.sourceId })}</li>
+                      <li key={`${u.kind}-${u.id}-${u.projectId}-${u.sourceId}`}>{t(BLOCKER_TEXT[u.kind], { id: u.id, project: u.projectId || '–', source: u.sourceId })}</li>
                     ))}
                   </ul>
                 </div>

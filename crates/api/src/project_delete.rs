@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Project deletion (docs/projects.md, "Deletion"), from the legacy staged
 //! deletion (`api/modules/project/delete/`): root and the project creators
-//! delete an archived, active project that is not the default one. The
-//! analysis lists what goes with it; the deletion needs the English title
-//! typed again and runs in one transaction: the project's views, its
-//! sources and their data tables, its themes, then the project (members,
-//! contacts, invitations and external references follow by cascade).
+//! who can see the project delete it when it is archived, active and not the
+//! default one. The analysis lists what goes with it and what blocks it; the
+//! deletion needs the English title (else the id) typed again and runs in
+//! one transaction, the project row locked: the project's views, its sources
+//! and their data tables, its themes, then the project (members, contacts,
+//! invitations and external references follow by cascade).
 //!
-//! Unlike legacy, a source still drawn or joined by another project blocks
-//! the deletion (409 `in_use`) instead of taking that project's views and
-//! sources with it.
+//! Unlike legacy, nothing of another project is ever removed. The deletion
+//! is blocked (409 `in_use`) while:
+//! - a view or join source of another project (or of none), in any version,
+//!   uses a source of the project (`view` / `join`);
+//! - a view or source of the project has a version owned by another project
+//!   (`version`): deleting it would erase that history;
+//! - another project uses a theme of the project as its default (`theme`).
 
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
@@ -20,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::auth::store::User;
-use crate::authz::Refusal;
+use crate::authz::{self, Refusal};
 use crate::projects::{ProjectsState, internal, personal, unavailable};
 
 #[derive(Debug, Deserialize)]
@@ -34,9 +39,14 @@ pub struct DeleteBody {
 struct Analysis {
     project_id: String,
     title: Value,
+    /// The text to type: the English title, else the id.
+    confirm: String,
     views: Vec<Value>,
     sources: Vec<Value>,
     themes: Vec<Value>,
+    /// Other projects showing a view of this one (`data.projects`): it leaves them.
+    shared_with: Vec<Value>,
+    /// `{kind, id, projectId, sourceId?}`: what blocks the deletion.
     used_elsewhere: Vec<Value>,
 }
 
@@ -58,110 +68,228 @@ async fn creator(state: &ProjectsState, headers: &HeaderMap) -> Result<User, Res
     }
 }
 
-/// The analysis of `project`, or the guard that refuses it.
+/// The analysis of `project` for `user`, or the guard that refuses it.
+/// `lock`: take the project row for the transaction (the deletion).
 async fn analyse(
     db: &mut sqlx::PgConnection,
     state: &ProjectsState,
+    user: &User,
     project: &str,
+    lock: bool,
 ) -> Result<Analysis, Response> {
     let fail = |e: sqlx::Error| internal(&e);
-    let row = sqlx::query!(
-        "select title, is_legacy from projects where id = $1 and is_active",
-        project
-    )
-    .fetch_optional(&mut *db)
-    .await
-    .map_err(fail)?;
-    let Some(row) = row else {
+    // A project the caller may not see does not exist for them.
+    let role = authz::project_role(&mut *db, Some(user), project)
+        .await
+        .map_err(fail)?;
+    if role.is_none() {
+        return Err(personal(Refusal::NotFound.into_response()));
+    }
+    let row = if lock {
+        sqlx::query!(
+            "select title, is_legacy from projects where id = $1 and is_active for update",
+            project
+        )
+        .fetch_optional(&mut *db)
+        .await
+        .map_err(fail)?
+        .map(|r| (r.title, r.is_legacy))
+    } else {
+        sqlx::query!(
+            "select title, is_legacy from projects where id = $1 and is_active",
+            project
+        )
+        .fetch_optional(&mut *db)
+        .await
+        .map_err(fail)?
+        .map(|r| (r.title, r.is_legacy))
+    };
+    let Some((title, archived)) = row else {
         return Err(personal(Refusal::NotFound.into_response()));
     };
     if state.default_project() == Some(project) {
         return Err(error(StatusCode::CONFLICT, "default_project"));
     }
-    if !row.is_legacy {
+    if !archived {
         return Err(error(StatusCode::CONFLICT, "not_archived"));
     }
+    let confirm = title
+        .get("en")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .unwrap_or(project)
+        .to_owned();
+    let content = content(db, project).await.map_err(fail)?;
+    let used_elsewhere = blockers(db, project, &content.sources)
+        .await
+        .map_err(fail)?;
+    Ok(Analysis {
+        project_id: project.to_owned(),
+        title,
+        confirm,
+        views: content.views.iter().map(|id| json!({ "id": id })).collect(),
+        sources: content
+            .sources
+            .iter()
+            .zip(content.source_titles)
+            .map(|(id, title)| json!({ "id": id, "title": title }))
+            .collect(),
+        themes: content
+            .themes
+            .iter()
+            .map(|id| json!({ "id": id }))
+            .collect(),
+        shared_with: content.shared_with,
+        used_elsewhere,
+    })
+}
+
+struct Content {
+    views: Vec<String>,
+    sources: Vec<String>,
+    source_titles: Vec<Value>,
+    themes: Vec<String>,
+    shared_with: Vec<Value>,
+}
+
+/// The views, sources and themes of `project` (current versions).
+async fn content(db: &mut sqlx::PgConnection, project: &str) -> sqlx::Result<Content> {
     let views = sqlx::query_scalar!(
         r#"select view_id as "id!" from views_current where project_id = $1 order by view_id"#,
         project
     )
     .fetch_all(&mut *db)
-    .await
-    .map_err(fail)?;
+    .await?;
     let sources = sqlx::query!(
-        r#"select source_id as "id!", data #> '{meta,text,title}' as title
+        r#"select source_id as "id!", coalesce(data #> '{meta,text,title}', '{}') as "title!"
            from sources_current where project_id = $1 order by source_id"#,
         project
     )
     .fetch_all(&mut *db)
-    .await
-    .map_err(fail)?;
+    .await?;
     let themes = sqlx::query_scalar!(
         "select id from themes where project_id = $1 order by id",
         project
     )
     .fetch_all(&mut *db)
-    .await
-    .map_err(fail)?;
-    let ids: Vec<String> = sources.iter().map(|s| s.id.clone()).collect();
-    let used_views = sqlx::query!(
-        r#"select view_id as "view_id!", project_id as "project_id!",
+    .await?;
+    let shared = sqlx::query!(
+        r#"select v.view_id as "view_id!", p.value as "project_id!"
+           from views_current v, jsonb_array_elements_text(
+               case when jsonb_typeof(v.data -> 'projects') = 'array' then v.data -> 'projects'
+                    else '[]'::jsonb end) p
+           where v.project_id = $1 and p.value <> $1
+           order by 1, 2"#,
+        project
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    Ok(Content {
+        views,
+        sources: sources.iter().map(|s| s.id.clone()).collect(),
+        source_titles: sources.into_iter().map(|s| s.title).collect(),
+        themes,
+        shared_with: shared
+            .into_iter()
+            .map(|s| json!({ "viewId": s.view_id, "projectId": s.project_id }))
+            .collect(),
+    })
+}
+
+/// What blocks the deletion of `project` (see the module comment).
+async fn blockers(
+    db: &mut sqlx::PgConnection,
+    project: &str,
+    sources: &[String],
+) -> sqlx::Result<Vec<Value>> {
+    let ids: Vec<String> = sources.to_vec();
+    // Views of others (or of none), any version, drawing a source of the project.
+    let views = sqlx::query!(
+        r#"select distinct view_id as "id!", project_id,
                   data #>> '{source,layerInfo,name}' as "source_id!"
-           from views_current
-           where project_id <> $1 and data #>> '{source,layerInfo,name}' = any ($2)
-           order by view_id"#,
+           from view_versions
+           where project_id is distinct from $1
+             and data #>> '{source,layerInfo,name}' = any ($2)
+           order by 1"#,
         project,
         &ids
     )
     .fetch_all(&mut *db)
-    .await
-    .map_err(fail)?;
-    let used_joins = sqlx::query!(
-        r#"select distinct s.source_id as "join_id!", s.project_id as "project_id!", used.id as "source_id!"
-           from sources_current s,
-                lateral (select data #>> '{join,base,id_source}' as id
+    .await?;
+    // Join sources of others, any version, joining a source of the project.
+    let joins = sqlx::query!(
+        r#"select distinct s.source_id as "id!", s.project_id, used.id as "source_id!"
+           from source_versions s,
+                lateral (select s.data #>> '{join,base,id_source}' as id
                          union all
                          select j ->> 'id_source'
                          from jsonb_array_elements(
-                             case when jsonb_typeof(data #> '{join,joins}') = 'array'
-                                  then data #> '{join,joins}' else '[]'::jsonb end) j) used
-           where s.type = 'join' and s.project_id <> $1 and used.id = any ($2)
+                             case when jsonb_typeof(s.data #> '{join,joins}') = 'array'
+                                  then s.data #> '{join,joins}' else '[]'::jsonb end) j) used
+           where s.type = 'join' and s.project_id is distinct from $1 and used.id = any ($2)
            order by 1, 3"#,
         project,
         &ids
     )
     .fetch_all(&mut *db)
-    .await
-    .map_err(fail)?;
-    let mut used_elsewhere: Vec<Value> = used_views
+    .await?;
+    // Views and sources of the project with a version owned elsewhere.
+    let versions = sqlx::query!(
+        r#"select distinct v.view_id as "id!", v.project_id
+           from view_versions v
+           where v.view_id in (select view_id from views_current where project_id = $1)
+             and v.project_id is distinct from $1
+           union
+           select distinct s.source_id, s.project_id
+           from source_versions s
+           where s.source_id in (select source_id from sources_current where project_id = $1)
+             and s.project_id is distinct from $1
+           order by 1"#,
+        project
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    // Themes of the project that other projects open with.
+    let themes = sqlx::query!(
+        r#"select t.id as "id!", p.id as "project_id!"
+           from themes t join projects p on p.theme_ref = t.id
+           where t.project_id = $1 and p.id <> $1
+           order by 1, 2"#,
+        project
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    let mut out: Vec<Value> = views
         .into_iter()
-        .map(|v| json!({ "viewId": v.view_id, "projectId": v.project_id, "sourceId": v.source_id }))
+        .map(|v| json!({ "kind": "view", "id": v.id, "projectId": v.project_id, "sourceId": v.source_id }))
         .collect();
-    used_elsewhere.extend(used_joins.into_iter().map(
-        |j| json!({ "joinId": j.join_id, "projectId": j.project_id, "sourceId": j.source_id }),
+    out.extend(joins.into_iter().map(
+        |j| json!({ "kind": "join", "id": j.id, "projectId": j.project_id, "sourceId": j.source_id }),
     ));
-    Ok(Analysis {
-        project_id: project.to_owned(),
-        title: row.title,
-        views: views.into_iter().map(|id| json!({ "id": id })).collect(),
-        sources: sources
+    out.extend(
+        versions
             .into_iter()
-            .map(|s| json!({ "id": s.id, "title": s.title.unwrap_or_else(|| json!({})) }))
-            .collect(),
-        themes: themes.into_iter().map(|id| json!({ "id": id })).collect(),
-        used_elsewhere,
-    })
+            .map(|v| json!({ "kind": "version", "id": v.id, "projectId": v.project_id })),
+    );
+    out.extend(
+        themes
+            .into_iter()
+            .map(|t| json!({ "kind": "theme", "id": t.id, "projectId": t.project_id })),
+    );
+    Ok(out)
 }
 
-/// `GET /projects/{id}/deletion`: root and creators.
+/// `GET /projects/{id}/deletion`: root and creators who see the project.
 pub(crate) async fn analysis(
     State(state): State<ProjectsState>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    if let Err(res) = creator(&state, &headers).await {
-        return res;
-    }
+    let user = match creator(&state, &headers).await {
+        Ok(u) => u,
+        Err(res) => return res,
+    };
     let Some(auth) = state.auth() else {
         return unavailable();
     };
@@ -169,7 +297,7 @@ pub(crate) async fn analysis(
         Ok(c) => c,
         Err(e) => return internal(&e),
     };
-    match analyse(&mut conn, &state, &id).await {
+    match analyse(&mut conn, &state, &user, &id, false).await {
         Ok(a) => personal(Json(a).into_response()),
         Err(res) => res,
     }
@@ -182,9 +310,10 @@ pub(crate) async fn delete(
     headers: HeaderMap,
     body: Result<Json<DeleteBody>, JsonRejection>,
 ) -> Response {
-    if let Err(res) = creator(&state, &headers).await {
-        return res;
-    }
+    let user = match creator(&state, &headers).await {
+        Ok(u) => u,
+        Err(res) => return res,
+    };
     let Ok(Json(DeleteBody { confirm })) = body else {
         return error(StatusCode::BAD_REQUEST, "bad_request");
     };
@@ -196,7 +325,8 @@ pub(crate) async fn delete(
         Ok(t) => t,
         Err(e) => return fail(e),
     };
-    // The same lock as member changes and invitations of the project.
+    // The same lock as member changes and invitations of the project; the
+    // project row itself is locked by the analysis (settings saves wait).
     if let Err(e) = sqlx::query!(
         "select pg_advisory_xact_lock(hashtext('mapx.members.' || $1))",
         id
@@ -206,32 +336,23 @@ pub(crate) async fn delete(
     {
         return fail(e);
     }
-    let analysis = match analyse(&mut tx, &state, &id).await {
+    let analysis = match analyse(&mut tx, &state, &user, &id, true).await {
         Ok(a) => a,
         Err(res) => return res,
     };
-    let title = analysis
-        .title
-        .get("en")
-        .and_then(Value::as_str)
-        .unwrap_or(&id)
-        .trim();
-    if confirm.trim() != title {
+    if confirm.trim() != analysis.confirm {
         return error(StatusCode::UNPROCESSABLE_ENTITY, "confirm_mismatch");
     }
     if !analysis.used_elsewhere.is_empty() {
         return error(StatusCode::CONFLICT, "in_use");
     }
-    let views: Vec<String> = analysis
-        .views
-        .iter()
-        .filter_map(|v| v["id"].as_str().map(str::to_owned))
-        .collect();
-    let sources: Vec<String> = analysis
-        .sources
-        .iter()
-        .filter_map(|s| s["id"].as_str().map(str::to_owned))
-        .collect();
+    let ids = |items: &[Value]| -> Vec<String> {
+        items
+            .iter()
+            .filter_map(|v| v["id"].as_str().map(str::to_owned))
+            .collect()
+    };
+    let (views, sources) = (ids(&analysis.views), ids(&analysis.sources));
     let steps = async {
         sqlx::query!("delete from views where id = any ($1)", &views)
             .execute(&mut *tx)

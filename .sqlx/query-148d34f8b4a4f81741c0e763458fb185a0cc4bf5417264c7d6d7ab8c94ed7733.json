@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id) values ('V_OLD', 'vt', 'OLD')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "148d34f8b4a4f81741c0e763458fb185a0cc4bf5417264c7d6d7ab8c94ed7733"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct v.view_id as \"id!\", v.project_id\n           from view_versions v\n           where v.view_id in (select view_id from views_current where project_id = $1)\n             and v.project_id is distinct from $1\n           union\n           select distinct s.source_id, s.project_id\n           from source_versions s\n           where s.source_id in (select source_id from sources_current where project_id = $1)\n             and s.project_id is distinct from $1\n           order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "45825c4120bdbdd41013a519461ab0d62b96271d6664fab4d7f7d7c65d4c6686"
+}

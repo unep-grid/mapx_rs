@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects set theme_ref = 'T_OLD' where id = 'OTHER'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "77f33d05fa3b5d76a13e3c9308e4310297e7ce978c6b047b076c487ae3e1cac9"
+}

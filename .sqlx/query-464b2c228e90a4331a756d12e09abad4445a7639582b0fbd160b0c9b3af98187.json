@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select source_id as \"id!\", data #> '{meta,text,title}' as title\n           from sources_current where project_id = $1 order by source_id",
+  "query": "select source_id as \"id!\", coalesce(data #> '{meta,text,title}', '{}') as \"title!\"\n           from sources_current where project_id = $1 order by source_id",
   "describe": {
     "columns": [
       {
@@ -10,7 +10,7 @@
       },
       {
         "ordinal": 1,
-        "name": "title",
+        "name": "title!",
         "type_info": "Jsonb"
       }
     ],
@@ -24,5 +24,5 @@
       null
     ]
   },
-  "hash": "d2e2ce5d6720118ba2f0dd7382589290932335e4a6722a8cf96245428047fe4d"
+  "hash": "464b2c228e90a4331a756d12e09abad4445a7639582b0fbd160b0c9b3af98187"
 }
