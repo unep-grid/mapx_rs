@@ -58,7 +58,8 @@ async fn readable(
                   v.data #- '{attribute,table}' as "data!"
            from views_current v
            where (v.project_id = $1
-                  or v.data -> 'projects' ? $1
+                  -- an array holding the id (as legacy; not an object key)
+                  or v.data -> 'projects' @> jsonb_build_array($1::text)
                   or exists (select 1 from project_external_views e
                              where e.project_id = $1 and e.view_id = v.view_id))
              and ('public' = any (v.readers)

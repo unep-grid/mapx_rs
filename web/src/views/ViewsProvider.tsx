@@ -41,6 +41,7 @@ function devFixture(): (() => Promise<unknown>) | undefined {
  * stay on).
  */
 export function ViewsProvider({ children, load: given, loadProject = fetchProjectViews }: ViewsProviderProps) {
+  // Read once: the source of a fixed list does not change while mounted.
   const [load] = useState(() => given ?? devFixture());
   const [active] = useState(() => createActiveViews());
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
@@ -50,8 +51,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   // project, undefined keeps what is shown (the project store failed).
   const project = load ? null : projects.status === 'loading' ? null : projects.status === 'ready' ? (projects.current?.id ?? '') : undefined;
   // A list belongs to a project and a caller: another one is not shown, even for a moment.
-  // Waits for the session too, so the first list is not loaded twice.
-  const wanted = load ? FIXED : project && caller !== 'unknown' ? `${caller}|${project}` : null;
+  const wanted = load ? FIXED : project ? `${caller}|${project}` : null;
   const shownProject = useRef<string | null>(null);
 
   useEffect(() => {
@@ -89,8 +89,10 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     return () => abort.abort();
   }, [load, project, wanted, loadProject, active]);
 
+  // The project store failed: keep the list only if it is this caller's.
+  const kept = project === undefined && loaded.key?.startsWith(`${caller}|`);
   const shown: Pick<Loaded, 'views' | 'error'> =
-    project === '' ? NONE : project === undefined || loaded.key === wanted ? loaded : LOADING;
+    project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
   const value = useMemo<ViewsState>(() => ({ views: shown.views, error: shown.error, active }), [shown.views, shown.error, active]);
   return (
     <ViewsContext value={value}>
@@ -103,6 +105,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
 const FIXED = 'fixed';
 const NONE = { views: [], error: false } as const;
 const LOADING = { views: null, error: false } as const;
+const FAILED = { views: [], error: true } as const;
 
 /** Who calls the API: the views of a project differ by caller (grants by user id). */
 function useCallerKey(): string {
@@ -131,7 +134,11 @@ function ViewLayersSync({ views, active }: { views: readonly ViewItem[] | null; 
   }, [map]);
 
   useEffect(() => {
-    if (!views) return;
+    // No list (loading, another caller): nothing of the previous one stays on the map.
+    if (!views) {
+      layers.current?.sync([]);
+      return;
+    }
     const byId = new Map(views.map((v) => [v.id, v]));
     layers.current?.sync(ids.flatMap((id) => byId.get(id) ?? []));
   }, [map, views, ids]);

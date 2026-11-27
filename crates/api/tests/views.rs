@@ -177,8 +177,21 @@ async fn p_views(db: &PgPool, publisher: i64, granted: i64) {
     .await;
 }
 
-/// Views of Q: one shared into P, one external to P, one of Q only.
+/// Views of Q: one shared into P, one external to P, one of Q only, one
+/// naming P the wrong way.
 async fn q_views(db: &PgPool) {
+    // An object naming P as a key does not share the view (`?` would).
+    version(
+        db,
+        Version {
+            view: "V_OBJECT",
+            project: "Q",
+            readers: &["public"],
+            data: json!({ "projects": { "P": true } }),
+            ..Version::default()
+        },
+    )
+    .await;
     // From Q: shared into P by `data.projects`, or listed as external.
     version(
         db,

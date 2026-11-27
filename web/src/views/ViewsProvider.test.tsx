@@ -3,13 +3,22 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 
+import type { Session, SessionState } from '@/auth/session';
+import { SessionContext } from '@/auth/session';
+import { MapContext, type MaplibreMap } from '@/map/context';
 import { ProjectsContext } from '@/projects/store';
 import { project, projectStore } from '@/test/projects';
 
+import { viewLayerIds } from './map-layers';
 import { useViews } from './store';
 import { ViewsProvider } from './ViewsProvider';
 
-const row = (id: string) => ({ id, type: 'vt', data: { title: { en: id } }, readers: ['public'] });
+const row = (id: string) => ({
+  id,
+  type: 'vt',
+  data: { title: { en: id }, geometry: { extent: { lng1: 0, lat1: 0, lng2: 10, lat2: 10 } } },
+  readers: ['public'],
+});
 
 function Probe() {
   const { views, active, error } = useViews();
@@ -122,5 +131,112 @@ describe('ViewsProvider with the API', () => {
     );
     await waitFor(() => expect(text('views')).toBe(''));
     expect(api.loadProject).not.toHaveBeenCalled();
+  });
+});
+
+/** A session whose state the test sets. */
+function fakeSession(initial: SessionState) {
+  let state = initial;
+  const listeners = new Set<() => void>();
+  const session = {
+    subscribe(l: () => void) {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    getSnapshot: () => state,
+  } as unknown as Session;
+  return {
+    session,
+    set(next: SessionState) {
+      state = next;
+      for (const l of listeners) l();
+    },
+  };
+}
+
+function fakeMap() {
+  const layers = new Set<string>();
+  const sources = new Set<string>();
+  return {
+    layers,
+    getStyle: () => ({}),
+    addSource: (id: string) => sources.add(id),
+    getSource: (id: string) => (sources.has(id) ? {} : undefined),
+    removeSource: (id: string) => sources.delete(id),
+    addLayer: (spec: { id: string }) => layers.add(spec.id),
+    getLayer: (id: string) => (layers.has(id) ? {} : undefined),
+    removeLayer: (id: string) => layers.delete(id),
+    setPaintProperty: () => {},
+    once: () => {},
+    off: () => {},
+  };
+}
+
+const USER = { status: 'signed_in', user: { id: 7, email: 'u@mapx.test', isRoot: false } } as unknown as SessionState;
+
+describe('ViewsProvider and the caller', () => {
+  async function setupSigned() {
+    const store = await projectStore([project('P')], 'http://app.test/?project=P');
+    const api = deferredApi();
+    const s = fakeSession(USER);
+    const map = fakeMap();
+    render(
+      <SessionContext value={s.session}>
+        <ProjectsContext value={store}>
+          <MapContext value={map as unknown as MaplibreMap}>
+            <ViewsProvider loadProject={api.loadProject}>
+              <Probe />
+            </ViewsProvider>
+          </MapContext>
+        </ProjectsContext>
+      </SessionContext>,
+    );
+    await act(async () => call(api.calls, 0).resolve([row('V1'), row('SECRET')]));
+    act(() => screen.getByRole('button', { name: 'on V1' }).click());
+    expect(map.layers.has(viewLayerIds('V1')[0])).toBe(true);
+    return { store, s, map, ...api };
+  }
+
+  it('hides the list and its layers at once on sign-out, and drops the late answer of the previous caller', async () => {
+    const { store, s, map, calls } = await setupSigned();
+    act(() => s.set({ status: 'signed_out' }));
+    expect(text('views')).toBe('loading');
+    expect(map.layers.has(viewLayerIds('V1')[0])).toBe(false);
+    await act(() => store.refresh());
+    // The caller changed before the project reloaded: one request per caller and project.
+    const last = calls.at(-1);
+    if (!last) throw new Error('no call');
+    await act(async () => last.resolve([row('V1')]));
+    expect(text('views')).toBe('V1');
+    expect(map.layers.has(viewLayerIds('V1')[0])).toBe(true);
+    for (const c of calls.slice(0, -1)) await act(async () => c.resolve([row('V1'), row('SECRET')]));
+    expect(text('views')).toBe('V1');
+  });
+
+  it('shows no list of the previous caller when the project store then fails', async () => {
+    const { store, s } = await setupSigned();
+    vi.mocked(store.api.get).mockRejectedValue(new Error('HTTP 500'));
+    act(() => s.set({ status: 'signed_out' }));
+    await act(() => store.refresh());
+    expect(store.getSnapshot().status).toBe('error');
+    expect(text('views')).toBe('');
+    expect(text('error')).toBe('true');
+  });
+
+  it('loads even when the session never answered', async () => {
+    const store = await projectStore([project('P')], 'http://app.test/?project=P');
+    const api = deferredApi();
+    const s = fakeSession({ status: 'unknown' });
+    render(
+      <SessionContext value={s.session}>
+        <ProjectsContext value={store}>
+          <ViewsProvider loadProject={api.loadProject}>
+            <Probe />
+          </ViewsProvider>
+        </ProjectsContext>
+      </SessionContext>,
+    );
+    await act(async () => call(api.calls, 0).resolve([row('V1')]));
+    expect(text('views')).toBe('V1');
   });
 });

@@ -28,7 +28,7 @@ summary rows, left out as legacy MapX did). A project the caller may not see
 answers 404 `not_found`; answers are never cached (`no-store`).
 
 A view is shown in a project when it belongs to it (`project_id`), lists it
-in `data.projects`, or is one of its external views
+in the `data.projects` array, or is one of its external views
 (`project_external_views`). The caller reads it, as in legacy MapX
 (`getViewsByProject.sql`), when one of these holds:
 
