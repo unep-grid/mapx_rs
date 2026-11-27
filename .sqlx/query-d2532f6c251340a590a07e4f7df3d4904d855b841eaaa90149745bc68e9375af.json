@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update email_changes set attempts = attempts + 1 where user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d2532f6c251340a590a07e4f7df3d4904d855b841eaaa90149745bc68e9375af"
+}

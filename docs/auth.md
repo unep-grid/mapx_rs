@@ -68,6 +68,40 @@ The stack has dev accounts with roles (README "Dev accounts"):
 `npm run stack:seed` creates them and the projects `MX-DEV-PRIVATE` and
 `MX-DEV-PUBLIC`.
 
+## Account
+
+The signed-in user's own account (`crates/api/src/auth/account.rs`; in the
+app, the login dialog once signed in, `web/src/auth/AccountPanel.tsx`).
+Legacy MapX had a user status only; the rest is ours.
+
+| Route | Answer |
+|---|---|
+| `GET /auth/account` | `{user, memberships: [{projectId, title, role}]}` (active projects) |
+| `PUT /auth/account` `{language}` | `{language}`: the language of its mails (one of the ten, or null: the interface one); 422 `bad_language` |
+| `POST /auth/account/email/code` `{email}` | 202, a code mailed to the new address; 400 `email_invalid`, 409 `same_email` / `email_taken`, 429 (the sign-in limits, under their own keys) |
+| `POST /auth/account/email` `{email, code}` | `{user}` with the new address; 401 `code_invalid` (attempts and lifetime as sign-in codes), 409 `email_taken` (registered meanwhile) |
+| `DELETE /auth/account` `{confirm}` | 204, the session cookie cleared; 422 `confirm_mismatch` (the address, any case), 409 `root` / `last_admin` `{projects}` |
+
+Every route needs a session (401 `sign_in_required`) and answers
+`Cache-Control: no-store`.
+
+- **E-mail change.** The code is kept in `email_changes` (one pending
+  change per user), never with the sign-in codes: it opens no session and
+  creates no account for the new address. Its mail ("Confirm your new MapX
+  address") is English for now (no legacy text). The new address is the
+  spelling the code went to; the session stays.
+- **Deletion.** Refused for root (an id of the configuration: a new
+  account at the same address would not be root again) and for the only
+  admin of an active project (its ids are listed: another admin first).
+  Memberships, sessions, favourites, invitation acceptance and pending
+  changes go with the account; views, sources and projects stay, their
+  editor or creator set to none.
+- **Panel.** The address, the projects and roles, the language of the
+  mails, then two folded parts: "Change the e-mail address" (new address,
+  Send, then the code and Confirm) and "Delete my account" (what goes, the
+  address typed again, Delete enabled only then; a refusal says why). Log
+  out stays in the footer.
+
 ## Mail
 
 Subject and body come from the MapX dictionary (legacy data,

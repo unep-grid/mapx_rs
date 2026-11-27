@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into email_changes (user_id, email, sent_to, code_hash, expires_at)\n         values ($1, $2::text::citext, $2, $3, now() + $4 * interval '1 second')\n         on conflict (user_id) do update\n           set email = excluded.email, sent_to = excluded.sent_to, code_hash = excluded.code_hash,\n               expires_at = excluded.expires_at, attempts = 0, created_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Bytea",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c1726c4c96d1a41b2d888bd740fdea644cbe2d81541cff896132c4a07964650a"
+}

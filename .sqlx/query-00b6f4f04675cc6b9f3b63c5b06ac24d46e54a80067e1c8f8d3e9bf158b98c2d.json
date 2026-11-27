@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select sent_to, code_hash, attempts, expires_at > now() as \"fresh!\"\n               from email_changes where user_id = $1 and email = $2::text::citext for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sent_to",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "code_hash",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 2,
+        "name": "attempts",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "fresh!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "00b6f4f04675cc6b9f3b63c5b06ac24d46e54a80067e1c8f8d3e9bf158b98c2d"
+}

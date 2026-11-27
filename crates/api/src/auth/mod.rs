@@ -12,6 +12,7 @@
 //! - `GET /auth/session`: `{user}`, the signed-in user or null.
 //! - `DELETE /auth/session`: signs out.
 
+mod account;
 pub mod limit;
 pub mod mail;
 pub mod secret;
@@ -239,6 +240,14 @@ pub fn routes(auth: Option<Auth>) -> Router {
     Router::new()
         .route("/auth/code", post(request_code))
         .route("/auth/session", get(current).post(sign_in).delete(sign_out))
+        .route(
+            "/auth/account",
+            get(account::show)
+                .put(account::update)
+                .delete(account::delete),
+        )
+        .route("/auth/account/email/code", post(account::email_code))
+        .route("/auth/account/email", post(account::email_confirm))
         .with_state(auth)
 }
 

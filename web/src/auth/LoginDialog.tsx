@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Login by email code (docs/auth.md) in the MapX modal (board 04): title bar,
 // body, footer actions. Signed out: the email step, then the code step for
-// the address the code was sent to. Signed in: the user status with Log out.
+// the address the code was sent to. Signed in: the account (AccountPanel.tsx).
 // The trigger sits in the dialog root, so focus returns to it on close.
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 
+import { AccountPanel } from './AccountPanel';
 import { CODE_INPUT_LENGTH, formatCode } from './code';
 import { type LoginError, type Result, useSession } from './session';
 
@@ -47,7 +48,7 @@ export function LoginDialog({ open, onOpenChange, children, email }: LoginDialog
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {children && <DialogTrigger asChild>{children}</DialogTrigger>}
-      {open && (state.status === 'signed_in' ? <UserStatus email={state.user.email} onDone={close} /> : <SignIn onDone={close} initialEmail={email} />)}
+      {open && (state.status === 'signed_in' ? <AccountPanel email={state.user.email} onDone={close} /> : <SignIn onDone={close} initialEmail={email} />)}
     </Dialog>
   );
 }
@@ -209,41 +210,6 @@ function SignIn({ onDone, initialEmail = '' }: { onDone: () => void; initialEmai
           )}
         </DialogFooter>
       </form>
-    </DialogContent>
-  );
-}
-
-function UserStatus({ email, onDone }: { email: string; onDone: () => void }) {
-  const { t } = useI18n();
-  const session = useSession();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const errorId = useId();
-  const signOut = async () => {
-    setBusy(true);
-    setFailed(false);
-    const r = await session.signOut();
-    setBusy(false);
-    if (r.ok) onDone();
-    else setFailed(true);
-  };
-  return (
-    <DialogContent className="sm:max-w-md" aria-busy={busy || undefined}>
-      <DialogHeader>
-        <DialogTitle>{t('login_user_status')}</DialogTitle>
-      </DialogHeader>
-      <DialogBody>
-        <DialogDescription>{t('app_login_signed_in_as', { email })}</DialogDescription>
-        <ErrorLine id={errorId} error={failed ? 'signout' : null} />
-      </DialogBody>
-      <DialogFooter>
-        <Button type="button" onClick={onDone}>
-          {t('login_cancel')}
-        </Button>
-        <Button type="button" disabled={busy} onClick={() => void signOut()} aria-describedby={failed ? errorId : undefined}>
-          {t('login_out')}
-        </Button>
-      </DialogFooter>
     </DialogContent>
   );
 }

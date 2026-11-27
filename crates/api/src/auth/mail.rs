@@ -56,6 +56,22 @@ pub fn code_mail(to: &str, code: &str, lang: &str) -> Mail {
     }
 }
 
+/// The mail proving a new address of an account (docs/auth.md, "Account"):
+/// the code, and what it is for. English for now (no legacy text exists).
+#[must_use]
+pub fn email_change_mail(to: &str, code: &str) -> Mail {
+    // The code is capitals, digits and dashes: safe to place in HTML as is.
+    let html = format!(
+        "<div style='max-width:400px;padding:20px'>Hello,<br><br>To use this address for your MapX account, enter this code:<hr><span style='font-family:monospace;'>{code}</span><hr>It is valid once, for 20 minutes.<br>Best regards,<br><br>Your MapX team.<br><br><span style='opacity:0.5;font-size:0.8em'>If you did not ask for this change, ignore this mail: your address is not used.</span></div>"
+    );
+    Mail {
+        to: to.to_owned(),
+        subject: "Confirm your new MapX address".to_owned(),
+        text: text_of(&html),
+        html,
+    }
+}
+
 /// Plain-text alternative of the dictionary HTML: line breaks and rules kept,
 /// other tags dropped.
 #[must_use]
