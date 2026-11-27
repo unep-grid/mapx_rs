@@ -14,6 +14,7 @@ mod project_mail;
 pub mod project_settings;
 pub mod projects;
 pub mod s3;
+mod tiles;
 mod views;
 
 /// API configuration, read once at start-up.

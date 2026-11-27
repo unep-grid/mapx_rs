@@ -59,6 +59,33 @@ states) and the `includeAllPublic` option are not served yet.
 - an answer for a project left meanwhile is aborted and ignored;
 - a failed load: an empty list and "Views could not be loaded".
 
+## Tiles
+
+`GET /projects/{project}/views/{view}/tiles/{z}/{x}/{y}` (an extension such
+as `.mvt` after `y` is accepted) answers the Mapbox vector tile of a vector
+view (`vt`), built by PostGIS with the SQL function `mapx_view_tile`
+(migration `20261127000008`): the features of `layers.<source id>`
+(`data.source.layerInfo.name`) in the tile, reprojected to Web Mercator
+(`ST_AsMVTGeom`, extent 4096, buffer 64), with only the attributes the view
+uses (`data.attribute.name` and `data.attribute.names`, as legacy; numbers
+and booleans as they are, other types as text) and `gid` as the feature id.
+The tile layer is named after the view, as legacy. Tables without SRID
+(legacy SRID 0) are read as WGS 84.
+
+| Answer | When |
+|---|---|
+| 200 `application/vnd.mapbox-vector-tile` | features in the tile |
+| 204 | none |
+| 400 | z above 22, x or y outside the zoom level |
+| 404 | the caller does not read the view in the project (rules of "API"), not a vector view, no source or no vector table |
+
+Answers are personal (`Cache-Control: private, max-age=300`). The app
+server compresses them with gzip, as the view lists (a world tile of a
+dense layer: 160 kB to 90 kB; the World view list: 488 kB to 124 kB).
+Identifiers reach SQL only as bound parameters; the function quotes them
+(`%I`) and refuses anything but a source id. Unlike legacy, there is no
+tile cache (Redis) and no mask source yet.
+
 ## Types and the schema
 
 `View` mirrors one row of `views_current` as JSON: column names in camelCase
@@ -238,6 +265,8 @@ follow the store.
 - `types.test.ts`: the type against docs/schema.md.
 - `map-layers.test.ts`: fake map; add, remove, order under labels, recolour,
   waiting for the style, dispose, no extent, ids that extend one another.
+- `crates/api/tests/tiles.rs`: attributes of the view only, features by
+  tile, empty tiles, bounds, read rules.
 - `crates/api/tests/views.rs`: the views each caller reads (guest, granted
   user, member, publisher, admin, root), shared and external views, the
   latest version only, the row shape, 404 and `no-store`.

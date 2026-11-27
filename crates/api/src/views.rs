@@ -29,7 +29,7 @@ use crate::projects::{ProjectsState, internal, personal, unavailable};
 /// bigint columns as decimal strings.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ViewRow {
+pub(crate) struct ViewRow {
     pub id: String,
     pub version_id: String,
     #[serde(rename = "type")]
@@ -44,11 +44,12 @@ pub struct ViewRow {
 }
 
 /// The views of `project` that a caller with `role` (and id `user`) reads.
-async fn readable(
+pub(crate) async fn readable(
     db: &PgPool,
     project: &str,
     user: Option<i64>,
     role: Role,
+    only: Option<&str>,
 ) -> sqlx::Result<Vec<ViewRow>> {
     let rows = sqlx::query!(
         r#"select v.view_id as "id!", v.id as "version_id!", v.type as "kind!",
@@ -72,12 +73,14 @@ async fn readable(
                   or ($3 and 'members' = any (v.readers))
                   or ($4 and ('publishers' = any (v.readers) or 'publishers' = any (v.editor_groups)))
                   or ($5 and ('admins' = any (v.readers) or 'admins' = any (v.editor_groups))))
+             and ($6::text is null or v.view_id = $6)
            order by v.view_id"#,
         project,
         user,
         role >= Role::Member,
         role >= Role::Publisher,
         role >= Role::Admin,
+        only,
     )
     .fetch_all(db)
     .await?;
@@ -118,7 +121,7 @@ pub(crate) async fn list(
         Ok(role) => role,
         Err(refusal) => return personal(refusal.into_response()),
     };
-    match readable(auth.db(), &id, user.as_ref().map(|u| u.id), role).await {
+    match readable(auth.db(), &id, user.as_ref().map(|u| u.id), role, None).await {
         Ok(views) => personal(Json(json!({ "views": views })).into_response()),
         Err(e) => internal(&e),
     }
