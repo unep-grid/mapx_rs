@@ -27,8 +27,8 @@ const MAX_FEATURES: i32 = 50_000;
 /// Tiles built at once (the pool has ten connections).
 const CONCURRENT: usize = 4;
 /// Longest build of one tile.
-const TIMEOUT: &str = "15s";
-static BUILDS: std::sync::LazyLock<tokio::sync::Semaphore> =
+pub(crate) const TIMEOUT: &str = "15s";
+pub(crate) static BUILDS: std::sync::LazyLock<tokio::sync::Semaphore> =
     std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(CONCURRENT));
 
 /// Deepest zoom served (MapLibre overzooms beyond it).
@@ -58,7 +58,7 @@ fn not_found() -> Response {
 }
 
 /// The view `view` as the caller reads it in `project` (the rules of the view list), or the refusal.
-async fn readable_view(
+pub(crate) async fn readable_view(
     auth: &crate::auth::Auth,
     headers: &HeaderMap,
     project: &str,

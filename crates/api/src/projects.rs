@@ -75,6 +75,10 @@ pub fn routes(
             get(crate::tiles::summary),
         )
         .route(
+            "/projects/{id}/views/{view}/table",
+            get(crate::view_table::table),
+        )
+        .route(
             "/projects/{id}/views/{view}/tiles/{z}/{x}/{y}",
             get(crate::tiles::tile),
         )
