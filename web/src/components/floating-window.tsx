@@ -8,10 +8,11 @@
  *
  * Keyboard and single pointer (WCAG 2.1.1, 2.5.7): the title bar and the
  * grip are buttons that move or resize with the arrow keys (Shift: 50 px);
- * "Maximize" toggles the full map area; Escape closes; focus goes into the
+ * a click on either (without dragging) shows four step buttons doing the
+ * same; "Maximize" toggles the full map area; Escape closes; focus goes into the
  * window on open and back to the opener on close.
  */
-import { Maximize2, Minimize2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, Minimize2, X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 
@@ -66,7 +67,11 @@ export function FloatingWindow({
   });
   /** The size before "Maximize", to restore. */
   const [restore, setRestore] = useState<WindowRect | null>(null);
-  const drag = useRef<{ kind: 'move' | 'resize'; x: number; y: number; start: WindowRect } | null>(null);
+  /** The drag in progress: one pointer only, the one that started it. */
+  const drag = useRef<{ kind: 'move' | 'resize'; pointer: number; x: number; y: number; start: WindowRect; moved: boolean } | null>(null);
+  /** A click without dragging on a handle: its step buttons (single pointer). */
+  const [steps, setSteps] = useState<'move' | 'resize' | null>(null);
+  const dragged = useRef(false);
 
   const fit = (r: WindowRect) => {
     const { vw, vh } = viewport();
@@ -92,20 +97,36 @@ export function FloatingWindow({
   }, [minWidth, minHeight]);
 
   const begin = (kind: 'move' | 'resize', e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || drag.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { kind, x: e.clientX, y: e.clientY, start: rect };
-    setRestore(null);
+    drag.current = { kind, pointer: e.pointerId, x: e.clientX, y: e.clientY, start: rect, moved: false };
+    dragged.current = false;
   };
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || e.pointerId !== d.pointer) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+    d.moved = true;
+    dragged.current = true;
+    setRestore(null);
     setRect(fit(d.kind === 'move' ? { ...d.start, x: d.start.x + dx, y: d.start.y + dy } : { ...d.start, width: d.start.width + dx, height: d.start.height + dy }));
   };
-  const end = () => {
-    drag.current = null;
+  const end = (e: React.PointerEvent<HTMLElement>) => {
+    if (drag.current?.pointer === e.pointerId) drag.current = null;
+  };
+  /** A click (pointer without dragging, Enter, Space) toggles the step buttons. */
+  const onHandleClick = (kind: 'move' | 'resize') => {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    setSteps((s) => (s === kind ? null : kind));
+  };
+  const step = (kind: 'move' | 'resize', dx: number, dy: number) => {
+    setRestore(null);
+    setRect((r) => fit(kind === 'move' ? { ...r, x: r.x + dx, y: r.y + dy } : { ...r, width: r.width + dx, height: r.height + dy }));
   };
   const nudge = (kind: 'move' | 'resize', e: React.KeyboardEvent) => {
     const step = e.shiftKey ? BIG_STEP : STEP;
@@ -160,7 +181,10 @@ export function FloatingWindow({
           onPointerMove={onPointerMove}
           onPointerUp={end}
           onPointerCancel={end}
+          onLostPointerCapture={end}
           onKeyDown={(e) => nudge('move', e)}
+          onClick={() => onHandleClick('move')}
+          aria-expanded={steps === 'move'}
           className="absolute inset-0 cursor-move touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         />
         <h2 id={titleId} className="pointer-events-none relative m-0 min-w-0 flex-1 truncate text-center text-body">
@@ -176,6 +200,23 @@ export function FloatingWindow({
           <span className="sr-only">{t('btn_close')}</span>
         </button>
       </div>
+      {steps && (
+        <div role="group" aria-label={t(steps === 'move' ? 'app_window_move' : 'app_window_resize')} data-slot="window-steps" className="flex justify-center gap-1 border-b border-input py-1">
+          {(
+            [
+              ['left', -STEP, 0, ArrowLeft],
+              ['right', STEP, 0, ArrowRight],
+              ['up', 0, -STEP, ArrowUp],
+              ['down', 0, STEP, ArrowDown],
+            ] as const
+          ).map(([dir, dx, dy, Icon]) => (
+            <button key={dir} type="button" onClick={() => step(steps, dx, dy)} className={iconButton}>
+              <Icon aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">{t(`app_window_${dir}`)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       <div className="relative flex min-h-10 items-center gap-2 border-t border-input px-2 py-1.5 pe-8">
         {footer}
@@ -188,7 +229,10 @@ export function FloatingWindow({
           onPointerMove={onPointerMove}
           onPointerUp={end}
           onPointerCancel={end}
+          onLostPointerCapture={end}
           onKeyDown={(e) => nudge('resize', e)}
+          onClick={() => onHandleClick('resize')}
+          aria-expanded={steps === 'resize'}
           data-slot="window-grip"
           className="absolute end-0 bottom-0 size-6 cursor-nwse-resize touch-none rounded-ee-lg text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rtl:cursor-nesw-resize"
         >

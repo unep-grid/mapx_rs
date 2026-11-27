@@ -433,3 +433,39 @@ async fn a_view_summary_gives_ranges_values_and_time(db: PgPool) {
         StatusCode::NOT_FOUND
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_masked_multipoint_keeps_only_its_points_in_the_mask(db: PgPool) {
+    project(&db, "P", true).await;
+    // Fixture DDL with fixed names (test code only): one feature, a point in
+    // the mask (6, 46) and one far out (-60, -30), in the same z0 tile.
+    sqlx::raw_sql(
+        "create table layers.mx_src_multi (gid integer, name text, geom geometry(MultiPoint, 4326));
+         insert into layers.mx_src_multi values (1, 'Both', ST_GeomFromText('MULTIPOINT((6 46),(-60 -30))', 4326));
+         create table layers.mx_src_mmask (gid integer, geom geometry(Polygon, 4326));
+         insert into layers.mx_src_mmask values (1, ST_MakeEnvelope(0, 40, 20, 50, 4326));",
+    )
+    .execute(&db)
+    .await
+    .expect("layers");
+    view(
+        &db,
+        "V_MULTI",
+        "P",
+        &["public"],
+        json!({ "source": { "layerInfo": { "name": "mx_src_multi", "maskName": "mx_src_mmask" } }, "attribute": { "name": "name" } }),
+    )
+    .await;
+    let app = app(db);
+    let (status, _, tile) = fetch(&app, "/projects/P/views/V_MULTI/tiles/0/0/0", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(has(&tile, "Both"));
+    // Its geometry is one point: two MVT coordinates would be a MoveTo with count 2.
+    // The tile at z1 over (-60, -30) has nothing.
+    assert_eq!(
+        fetch(&app, "/projects/P/views/V_MULTI/tiles/1/0/1", None)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+}

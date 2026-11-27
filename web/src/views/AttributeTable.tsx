@@ -6,7 +6,7 @@
 // loading pages from the API as it goes (`GET /projects/{p}/views/{v}/table`,
 // sorted by the API), with row numbers and wrapped text, as legacy.
 // Loaded on demand: Tabulator stays out of the first bundle.
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { AjaxModule, FormatModule, PageModule, ResizeColumnsModule, SortModule, Tabulator, type Options } from 'tabulator-tables';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 
@@ -62,22 +62,25 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
   const state = states.get(view.id) ?? NO_FILTER;
   const host = useRef<HTMLDivElement>(null);
   const grid = useRef<Tabulator | null>(null);
-  /** Built: data may be reloaded. */
-  const ready = useRef(false);
-  // Read by the request function: the latest filters.
-  const latest = useRef({ state, project });
-  useLayoutEffect(() => {
-    latest.current = { state, project };
-  });
+  // A grid per filter state: a change builds a new one, so no answer of the
+  // old filters can land in it (opacity is no filter).
+  const filterKey = JSON.stringify([state.legend, state.values, state.numeric, state.time]);
   const [total, setTotal] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const gridName = useId();
 
   useEffect(() => {
-    const root = host.current;
-    if (!root) return;
+    const box = host.current;
+    if (!box) return;
+    // An element per grid: a grid still finishing its build never meets the next one.
+    const root = document.createElement('div');
+    root.className = 'mx-attribute-table h-full';
+    box.appendChild(root);
     const abort = new AbortController();
     let g: Tabulator | null = null;
+    /** Bumped by a sort: answers of an earlier sort are dropped. */
+    let sorting = 0;
+    const filterState = state;
     /** The total of the current filters: later blocks do not count again. */
     const counted = { key: '', total: 0 };
     const options: Options = {
@@ -87,8 +90,10 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
       placeholder: t('search_results_empty'),
       ajaxURL: 'table',
       ajaxRequestFunc: async (_url: string, _config: unknown, params: { page?: number; size?: number; sort?: { field: string; dir: string }[] }) => {
-        const { state: s, project: p } = latest.current;
+        const s = filterState;
+        const p = project;
         if (!p || abort.signal.aborted) return { last_page: 1, data: [] };
+        const asked = sorting;
         const size = params.size ?? BLOCK;
         const page = params.page ?? 1;
         const sort = params.sort?.[0];
@@ -106,8 +111,9 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
         } catch {
           body = null;
         }
-        // Closed, or another grid since: the answer is not this grid's.
-        if (abort.signal.aborted || grid.current !== g) return { last_page: 1, data: [] };
+        // Closed, another grid, or sorted again since: not this view of the
+        // data. Never answered (Tabulator would apply it): left pending.
+        if (abort.signal.aborted || grid.current !== g || asked !== sorting) return new Promise<never>(() => {});
         if (!body) {
           setFailed(true);
           return { last_page: 1, data: [] };
@@ -148,11 +154,22 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
     // Built a tick later: a mount torn down at once (StrictMode) builds
     // nothing, so no load of a destroyed grid is left running.
     let built: Tabulator | null = null;
+    /** Tabulator builds on its own timer: torn down before, destroy once built. */
+    let isBuilt = false;
+    let disposed = false;
     const timer = setTimeout(() => {
-      built = g = new Tabulator(root, options);
-      grid.current = g;
-      g.on('tableBuilt', () => {
-        ready.current = true;
+      const instance = new Tabulator(root, options);
+      built = g = instance;
+      grid.current = instance;
+      instance.on('dataSorting', () => {
+        sorting += 1;
+      });
+      instance.on('tableBuilt', () => {
+        isBuilt = true;
+        if (disposed) {
+          instance.destroy();
+          return;
+        }
         roles();
       });
     }, 0);
@@ -171,22 +188,16 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
     return () => {
       clearTimeout(timer);
       abort.abort();
-      ready.current = false;
+      disposed = true;
       if (built) {
         if (grid.current === built) grid.current = null;
-        built.destroy();
+        if (isBuilt) built.destroy();
       }
+      root.remove();
     };
-    // One grid per window (keyed by view); filters reload the data (below).
+    // One grid per window (keyed by view) and filter state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // The filters of the view changed: reload from the top.
-  useEffect(() => {
-    const g = grid.current;
-    if (!g || !ready.current) return;
-    void g.setData().catch(() => setFailed(true));
-  }, [state]);
+  }, [filterKey]);
 
   const title = resolveText(view.title, language).text || view.id;
   const vw = typeof window === 'undefined' ? 1600 : window.innerWidth;
@@ -222,7 +233,7 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
       )}
       <div className="relative min-h-0 flex-1">
         {/* A definite box: Tabulator sizes itself to 100% of it. */}
-        <div ref={host} data-slot="attribute-table-grid" className="mx-attribute-table absolute inset-0" />
+        <div ref={host} data-slot="attribute-table-grid" className="absolute inset-0" />
       </div>
     </FloatingWindow>
   );

@@ -283,9 +283,11 @@ values are never markup. Column titles are the attribute
 names; aliases from the source metadata come with "Metadata and source
 summary". Export CSV shows, unavailable until downloads (M5). ARIA:
 Tabulator makes its root the grid around a focusable scroll box; the scroll
-box becomes the grid (owning the header row). The grid is built a tick
-after mount (a StrictMode remount builds nothing), so no load of a
-destroyed grid is left running.
+box becomes the grid (owning the header row). A filter change builds a new
+grid (an answer of the old filters never lands in it); an answer of an
+earlier sort is dropped; the grid is built a tick after mount (a StrictMode
+remount builds nothing) and, torn down during its own build, destroyed
+once built.
 
 `GET /projects/{p}/views/{v}/table` (`crates/api/src/view_table.rs`,
 `mapx_view_table`): `offset`, `limit` (at most 500), `sort`, `desc=1`,
