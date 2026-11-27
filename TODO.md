@@ -79,9 +79,7 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Projects: list, search, switch** — GET /projects (visibility from the roles), one project, favourites, default project (MAPX_PROJECT_DEFAULT); project from ?project= or the default, title in the header, "email – role" in the login row; "List of projects" browser rebuilt from legacy (search, scope, role, themes, sort, favourites, featured, archived); races, history and sign-out handled; anonymised dump imported into the dev stack (bf12982). Not yet: logos, featured curation, join.
 - [x] **Project views from the API** — GET /projects/{id}/views with the legacy read rules (roles, groups, grants, shared and external views); the panel follows the project and the caller, nothing of a previous caller shown; seeded dev views per reader group; placeholder layers until M4 (0f0c489).
 - [x] **Project configuration** — GET/PUT /projects/{id}/settings for admins and root with the legacy validation (titles and alias unique, editor language required, default project public), version check (409), one save at a time; settings dialog from the Toolbox "Projects" tools (info, appearance, map settings, access); seeded e2e admin (3aa3105). Not ported: profanity check, logo, local drafts.
-- [ ] **Project map settings on open** — position (fit, max bounds),
-  projection, boundary type, theme and highlighted countries applied when a
-  project opens, as legacy.
+- [x] **Project map settings on open** — project items carry their map settings; position (whole camera, legacy defaults, fit or jump), panning limit (normalised extent), projection and globe button, boundary type and highlighted countries applied on open; URL position wins for the first project; cleared when no project is left; theme waits for the theme manager (2b59ba5).
 - [ ] **Members and invitations** — add by email, change role, remove;
   invitation mail.
 - [ ] **Project creation** — allowed to the legacy Helm `projectCreators`
