@@ -31,6 +31,10 @@ impl ProjectsState {
     pub(crate) fn auth(&self) -> Option<&Auth> {
         self.auth.as_ref()
     }
+
+    pub(crate) fn default_project(&self) -> Option<&str> {
+        self.default_project.as_deref()
+    }
 }
 
 /// Routes under `/projects`; without the auth service every request answers 503.
@@ -45,6 +49,10 @@ pub fn routes(auth: Option<Auth>, default_project: Option<String>) -> Router {
         .route("/projects/{id}", get(one))
         .route("/projects/{id}/role", get(role))
         .route("/projects/{id}/views", get(crate::views::list))
+        .route(
+            "/projects/{id}/settings",
+            get(crate::project_settings::get).put(crate::project_settings::put),
+        )
         .route(
             "/projects/{id}/favorite",
             put(favorite_set).delete(favorite_clear),

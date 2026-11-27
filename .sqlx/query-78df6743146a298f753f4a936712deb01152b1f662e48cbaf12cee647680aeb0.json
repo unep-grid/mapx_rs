@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects set alias = 'used' where id = 'OTHER'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "78df6743146a298f753f4a936712deb01152b1f662e48cbaf12cee647680aeb0"
+}

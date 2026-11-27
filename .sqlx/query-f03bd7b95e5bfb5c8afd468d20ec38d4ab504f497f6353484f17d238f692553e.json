@@ -1,0 +1,118 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, title, description, topics, alias, org_name, org_contact_name,\n                  org_contact_email, terms_of_use, theme_ref, countries, map_position,\n                  map_projection, map_boundary_type, is_public, allow_join,\n                  to_json(modified_at) #>> '{}' as modified_at\n           from projects where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "topics",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "alias",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "org_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "org_contact_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "org_contact_email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "terms_of_use",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "theme_ref",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "countries",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 11,
+        "name": "map_position",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 12,
+        "name": "map_projection",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 13,
+        "name": "map_boundary_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "is_public",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 15,
+        "name": "allow_join",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 16,
+        "name": "modified_at",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "f03bd7b95e5bfb5c8afd468d20ec38d4ab504f497f6353484f17d238f692553e"
+}
