@@ -64,13 +64,20 @@ states) and the `includeAllPublic` option are not served yet.
 `GET /projects/{project}/views/{view}/tiles/{z}/{x}/{y}` (an extension such
 as `.mvt` after `y` is accepted) answers the Mapbox vector tile of a vector
 view (`vt`), built by PostGIS with the SQL function `mapx_view_tile`
-(migration `20261127000008`): the features of `layers.<source id>`
+(migrations `20261127000008`, `…09`): the features of `layers.<source id>`
 (`data.source.layerInfo.name`) in the tile, reprojected to Web Mercator
 (`ST_AsMVTGeom`, extent 4096, buffer 64), with only the attributes the view
 uses (`data.attribute.name` and `data.attribute.names`, as legacy; numbers
 and booleans as they are, other types as text) and `gid` as the feature id.
-The tile layer is named after the view, as legacy. Tables without SRID
-(legacy SRID 0) are read as WGS 84.
+The tile layer is named after the view, as legacy. The search envelope
+carries the encoder buffer (features across an edge are kept), is brought
+to the SRID of the table (its index is used; SRID 0 is read as WGS 84),
+and lines and polygons are simplified to the tile resolution. `gid` is the
+feature id when it is an integer column. A legacy mask source
+(`layerInfo.maskName`) keeps the points inside it and clips lines and
+polygons to it. A tile holds at most 50 000 features, takes at most 15 s
+(`statement_timeout` of its transaction), and at most four are built at
+once, so tiles never take the whole connection pool.
 
 | Answer | When |
 |---|---|
@@ -79,12 +86,14 @@ The tile layer is named after the view, as legacy. Tables without SRID
 | 400 | z above 22, x or y outside the zoom level |
 | 404 | the caller does not read the view in the project (rules of "API"), not a vector view, no source or no vector table |
 
-Answers are personal (`Cache-Control: private, max-age=300`). The app
+Answers are personal and never cached (`Cache-Control: no-store`): a
+cached tile would outlive a sign-out. The app
 server compresses them with gzip, as the view lists (a world tile of a
 dense layer: 160 kB to 90 kB; the World view list: 488 kB to 124 kB).
 Identifiers reach SQL only as bound parameters; the function quotes them
-(`%I`) and refuses anything but a source id. Unlike legacy, there is no
-tile cache (Redis) and no mask source yet.
+(`%I`) and refuses anything but a source id; dynamic SQL inside a database
+function is the one way to read a table named by data, the API itself
+builds no SQL. Unlike legacy, there is no tile cache (Redis).
 
 ## Types and the schema
 

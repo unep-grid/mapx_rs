@@ -67,6 +67,9 @@ async fn fetch(
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
+    if status.is_success() {
+        assert_eq!(res.headers()[header::CACHE_CONTROL], "no-store", "{path}");
+    }
     let bytes = res
         .into_body()
         .collect()
@@ -169,4 +172,88 @@ async fn tiles_follow_the_read_rules_of_the_view(db: PgPool) {
         .0,
         StatusCode::NOT_FOUND
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_view_of_another_project_is_tiled_only_where_it_is_shown(db: PgPool) {
+    project(&db, "P", true).await;
+    project(&db, "Q", true).await;
+    layer(&db).await;
+    let data = json!({ "source": { "layerInfo": { "name": "mx_src_pts" } }, "attribute": { "name": "pop" } });
+    view(&db, "V_Q", "Q", &["public"], data).await;
+    let app = app(db.clone());
+    assert_eq!(
+        fetch(&app, "/projects/Q/views/V_Q/tiles/0/0/0", None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        fetch(&app, "/projects/P/views/V_Q/tiles/0/0/0", None)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    sqlx::query!(
+        "insert into project_external_views (project_id, view_id, position) values ('P', 'V_Q', 0)"
+    )
+    .execute(&db)
+    .await
+    .expect("external");
+    assert_eq!(
+        fetch(&app, "/projects/P/views/V_Q/tiles/0/0/0", None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn masks_projections_ids_and_tile_edges(db: PgPool) {
+    project(&db, "P", true).await;
+    // Fixture DDL with fixed names (test code only).
+    sqlx::raw_sql(
+        "create table layers.mx_src_merc (gid text, name text, geom geometry(Point, 3857));
+         insert into layers.mx_src_merc values ('a', 'Merc', ST_Transform(ST_SetSRID(ST_MakePoint(6.14, 46.2), 4326), 3857));
+         create table layers.mx_src_zero (gid integer, name text, geom geometry);
+         insert into layers.mx_src_zero values (1, 'Zero', ST_MakePoint(6.14, 46.2));
+         create table layers.mx_src_edge (gid integer, name text, geom geometry(Point, 4326));
+         insert into layers.mx_src_edge values (1, 'Edge', ST_SetSRID(ST_MakePoint(-0.5, 46), 4326));
+         create table layers.mx_src_area (gid integer, name text, geom geometry(Polygon, 4326));
+         insert into layers.mx_src_area values
+           (1, 'Inside', ST_MakeEnvelope(6, 46, 7, 47, 4326)),
+           (2, 'Outside', ST_MakeEnvelope(-60, -30, -59, -29, 4326));
+         create table layers.mx_src_mask (gid integer, geom geometry(Polygon, 4326));
+         insert into layers.mx_src_mask values (1, ST_MakeEnvelope(0, 40, 20, 50, 4326));",
+    )
+    .execute(&db)
+    .await
+    .expect("layers");
+    let src = |id: &str| json!({ "source": { "layerInfo": { "name": id } }, "attribute": { "name": "name", "names": ["gid"] } });
+    view(&db, "V_MERC", "P", &["public"], src("mx_src_merc")).await;
+    view(&db, "V_ZERO", "P", &["public"], src("mx_src_zero")).await;
+    view(&db, "V_EDGE", "P", &["public"], src("mx_src_edge")).await;
+    view(
+        &db,
+        "V_MASKED",
+        "P",
+        &["public"],
+        json!({ "source": { "layerInfo": { "name": "mx_src_area", "maskName": "mx_src_mask" } }, "attribute": { "name": "name" } }),
+    )
+    .await;
+    let app = app(db);
+    // The same place in 3857 and in SRID 0, at zoom 4; a text gid stays a plain attribute.
+    for (v, name) in [("V_MERC", "Merc"), ("V_ZERO", "Zero")] {
+        let (status, _, tile) =
+            fetch(&app, &format!("/projects/P/views/{v}/tiles/4/8/5"), None).await;
+        assert_eq!(status, StatusCode::OK, "{v}");
+        assert!(has(&tile, name), "{v}");
+    }
+    // Just west of the meridian: in the buffer of the tile east of it.
+    let (status, _, tile) = fetch(&app, "/projects/P/views/V_EDGE/tiles/1/1/0", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(has(&tile, "Edge"));
+    // The mask keeps what it covers.
+    let (_, _, tile) = fetch(&app, "/projects/P/views/V_MASKED/tiles/0/0/0", None).await;
+    assert!(has(&tile, "Inside") && !has(&tile, "Outside"));
 }

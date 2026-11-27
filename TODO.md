@@ -128,7 +128,7 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 - Rust crate notices for the API binary at the first release build.
 - Production import needs a dedicated read-only legacy role (D-13).
 - Views list size: the World project sends about 0.5 MB of JSON to a guest (124 kB gzipped since the vector tiles item). Serve a list shape (title, abstract, collections, extent, rights) with the full document on demand.
-- Vector tiles: legacy masks (`layerInfo.maskName`) and a tile cache are not served yet.
+- Vector tiles: no tile cache (legacy Redis); the browser refetches tiles (`no-store`). Measure on the prod-scale rehearsal (M7).
 - Sessions across tabs: a sign-out or sign-in in another tab is not seen by this one (project, views) until it reloads; broadcast session changes (BroadcastChannel) and refresh.
 - Project routes read the caller's role and then the data in two statements; a role revoked between them applies to that one answer. Read both in one repeatable-read transaction when edits arrive.
 - Views: legacy user-made categories (project view states) and the "all public views" option of the list are not served yet.

@@ -6,7 +6,11 @@
 //! and `attribute.names`, as legacy) and `gid` as the feature id. The view
 //! must be one the caller reads in that project (the rules of the view
 //! list); otherwise 404. The tile layer is named after the view, as legacy.
-//! Answers are personal: cached by the browser only, for a few minutes.
+//! Answers are personal and never cached (`no-store`): a cached tile would
+//! outlive a sign-out. A legacy mask source (`layerInfo.maskName`) clips the
+//! features. A tile holds at most `MAX_FEATURES` features, takes at most
+//! `TIMEOUT`, and at most `CONCURRENT` tiles are built at once, so tiles
+//! never take the whole connection pool.
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -16,6 +20,15 @@ use serde_json::Value;
 use crate::authz::{self, Role};
 use crate::projects::{ProjectsState, internal, personal, unavailable};
 use crate::views::readable;
+
+/// Features in one tile at most.
+const MAX_FEATURES: i32 = 50_000;
+/// Tiles built at once (the pool has ten connections).
+const CONCURRENT: usize = 4;
+/// Longest build of one tile.
+const TIMEOUT: &str = "15s";
+static BUILDS: std::sync::LazyLock<tokio::sync::Semaphore> =
+    std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(CONCURRENT));
 
 /// Deepest zoom served (MapLibre overzooms beyond it).
 const MAX_ZOOM: u32 = 22;
@@ -98,32 +111,51 @@ pub(crate) async fn tile(
         return not_found();
     };
     let attributes = attributes(&row.data);
+    let mask = row.data["source"]["layerInfo"]["maskName"]
+        .as_str()
+        .filter(|m| !m.is_empty())
+        .map(str::to_owned);
     let (Ok(zi), Ok(xi), Ok(yi)) = (i32::try_from(z), i32::try_from(x), i32::try_from(y)) else {
         return personal(StatusCode::BAD_REQUEST.into_response());
     };
-    let built = sqlx::query_scalar!(
-        "select mapx_view_tile($1, $2, $3, $4, $5, $6)",
-        source,
-        &attributes,
-        zi,
-        xi,
-        yi,
-        view,
-    )
-    .fetch_one(auth.db())
+    let Ok(_permit) = BUILDS.acquire().await else {
+        return unavailable();
+    };
+    let built = async {
+        let mut tx = auth.db().begin().await?;
+        // The timeout ends with the transaction.
+        sqlx::query_scalar!("select set_config('statement_timeout', $1, true)", TIMEOUT)
+            .fetch_one(&mut *tx)
+            .await?;
+        let tile = sqlx::query_scalar!(
+            "select mapx_view_tile($1, $2, $3, $4, $5, $6, $7, $8)",
+            source,
+            &attributes,
+            zi,
+            xi,
+            yi,
+            view,
+            mask,
+            MAX_FEATURES,
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok::<_, sqlx::Error>(tile)
+    }
     .await;
     match built {
         // Not a vector table (yet): nothing to draw.
         Ok(None) => not_found(),
         Ok(Some(bytes)) if bytes.is_empty() => (
             StatusCode::NO_CONTENT,
-            [(header::CACHE_CONTROL, "private, max-age=300")],
+            [(header::CACHE_CONTROL, "no-store")],
         )
             .into_response(),
         Ok(Some(bytes)) => (
             [
                 (header::CONTENT_TYPE, MVT),
-                (header::CACHE_CONTROL, "private, max-age=300"),
+                (header::CACHE_CONTROL, "no-store"),
             ],
             bytes,
         )
