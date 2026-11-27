@@ -46,7 +46,47 @@ fn config(s3_base: Result<String, VarError>) -> std::io::Result<mapx_api::Config
     if s3.is_none() {
         tracing::warn!("MAPX_S3_PROXY_BASE_URL unset: /s3 answers 503");
     }
-    Ok(mapx_api::Config { s3 })
+    Ok(mapx_api::Config { s3, auth: None })
+}
+
+/// A non-empty, trimmed environment variable.
+fn var(name: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+}
+
+fn invalid(e: impl std::fmt::Display) -> Error {
+    Error::new(ErrorKind::InvalidInput, e.to_string())
+}
+
+/// Login and sessions need `MAPX_DATABASE_URL` and `MAPX_SMTP_URL`; without
+/// them `/auth` answers 503. Migrations run here, before serving.
+async fn auth_from_env() -> std::io::Result<Option<mapx_api::auth::Auth>> {
+    let (Some(db_url), Some(smtp_url)) = (var("MAPX_DATABASE_URL"), var("MAPX_SMTP_URL")) else {
+        tracing::warn!("MAPX_DATABASE_URL or MAPX_SMTP_URL unset: /auth answers 503");
+        return Ok(None);
+    };
+    let from = var("MAPX_MAIL_FROM").unwrap_or_else(|| "MapX <noreply@mapx.rs>".into());
+    let mailer = mapx_api::auth::mail::Mailer::smtp(&smtp_url, &from).map_err(invalid)?;
+    let db = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(10)
+        .acquire_timeout(std::time::Duration::from_secs(10))
+        .connect(&db_url)
+        .await
+        .map_err(|e| Error::other(format!("database: {e}")))?;
+    mapx_core::db::migrator()
+        .run(&db)
+        .await
+        .map_err(|e| Error::other(format!("migrations: {e}")))?;
+    let secure = var("MAPX_COOKIE_SECURE").is_some_and(|v| v == "1");
+    Ok(Some(mapx_api::auth::Auth::new(
+        db,
+        mailer,
+        mapx_api::auth::Limits::default(),
+        secure,
+    )))
 }
 
 #[tokio::main]
@@ -58,7 +98,8 @@ async fn main() -> std::io::Result<()> {
         tokio::net::TcpListener::bind(listen_addr(std::env::var("MAPX_API_ADDR"))?).await?;
     let addr = listener.local_addr()?;
     tracing::info!(%addr, product = %mapx_core::product(), "listening");
-    let config = config(std::env::var("MAPX_S3_PROXY_BASE_URL"))?;
+    let mut config = config(std::env::var("MAPX_S3_PROXY_BASE_URL"))?;
+    config.auth = auth_from_env().await?;
     axum::serve(listener, mapx_api::router(config))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

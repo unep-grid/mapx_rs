@@ -4,6 +4,7 @@
 use axum::{Json, Router, routing::get};
 use serde_json::{Value, json};
 
+pub mod auth;
 pub mod s3;
 
 /// API configuration, read once at start-up.
@@ -11,6 +12,8 @@ pub mod s3;
 pub struct Config {
     /// Proxy to the MapX asset store; `None` answers 503 on `/s3`.
     pub s3: Option<s3::S3Proxy>,
+    /// Login and sessions; `None` answers 503 on `/auth`.
+    pub auth: Option<auth::Auth>,
 }
 
 /// Build the API router.
@@ -18,6 +21,7 @@ pub fn router(config: Config) -> Router {
     Router::new()
         .route("/health", get(health))
         .merge(s3::routes(config.s3))
+        .merge(auth::routes(config.auth))
 }
 
 async fn health() -> Json<Value> {

@@ -150,7 +150,14 @@ async fn stores() -> (String, Store, Store) {
 async fn api_with_limit(limit: usize, deadline: Duration) -> (Router, Store, Store) {
     let (base, main, other) = stores().await;
     let proxy = S3Proxy::with_limits(&base, limit, deadline).expect("proxy");
-    (router(Config { s3: Some(proxy) }), main, other)
+    (
+        router(Config {
+            s3: Some(proxy),
+            auth: None,
+        }),
+        main,
+        other,
+    )
 }
 
 async fn api() -> (Router, Store, Store) {

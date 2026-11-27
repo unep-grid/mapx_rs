@@ -103,6 +103,15 @@ services:
       RUST_LOG: ${MAPX_RUST_LOG:-info}
       # Read-only asset proxy /s3 to the MapX store (D-14); empty disables it.
       MAPX_S3_PROXY_BASE_URL: ${MAPX_S3_PROXY_BASE_URL-https://mapx.unepgrid.s3.unige.ch/mapx}
+      # Login and sessions (docs/auth.md): the stack db and Mailpit.
+      MAPX_DATABASE_URL: postgres://${MAPX_DB_USER:-mapx}:${MAPX_DB_PASSWORD:-mapx_dev_only}@db:5432/${MAPX_DB_NAME:-mapx}
+      MAPX_SMTP_URL: ${MAPX_SMTP_URL:-smtp://mail:1025}
+      MAPX_MAIL_FROM: ${MAPX_MAIL_FROM:-MapX <noreply@mapx.rs>}
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_started
     healthcheck:
       # The runtime image has no HTTP client; bash /dev/tcp is enough.
       test:

@@ -68,8 +68,35 @@ with the boards named.
 
 ## M3 — Auth & projects
 
-- [ ] Email OTP login, sessions, roles, projects, members (items to be
-      written from the feature inventory when M3 starts).
+Items from [docs/feature-inventory.md](docs/feature-inventory.md) (M3 rows).
+The app calls the API on its own origin under `/api` (nginx and Vite proxy),
+so the session is an HttpOnly cookie and no cross-site CORS is needed.
+
+- [ ] **Login by email code** — boards 04 (modal), 05 (login row), 08 (logged-in row)
+  - Migration: `auth_codes` (email, SHA-256 of a 6-digit code, expiry 10 min,
+    attempts ≤ 5) and `sessions` (SHA-256 of a 256-bit token, user, expiry,
+    last seen); typed sqlx queries only.
+  - API: `POST /auth/code` (email, language → mail via SMTP; same answer for
+    known and new emails), `POST /auth/session` (email + code → user created
+    on first login, cookie `mapx_session` HttpOnly, SameSite=Lax),
+    `GET /auth/me`, `DELETE /auth/session`. Rate limits per email and per
+    client on code requests and attempts. Mail text from the legacy
+    dictionary strings, in the user language.
+  - UI: Login opens the MapX modal (title bar, body, footer): email, then
+    code; errors in the interface voice; logged in, the row shows the email
+    and the role, with Log out.
+  - Checks: Rust tests on a test database; e2e through Mailpit (request,
+    read the mail, sign in, reload keeps the session, log out); axe.
+- [ ] **Roles and authorization** — project roles (member, publisher, admin)
+  plus root; one extractor giving the caller and their role in a project;
+  guards tested per role.
+- [ ] **Projects: list, search, switch** — board 05 header (title, folder
+  button); project from the URL; public and member projects; favourites.
+- [ ] **Project configuration** — info, appearance (theme), map settings,
+  access; admins only.
+- [ ] **Members and invitations** — add by email, change role, remove;
+  invitation mail.
+- [ ] **Staged project deletion** — request, confirm by mail, purge.
 
 ## M4 – M7
 

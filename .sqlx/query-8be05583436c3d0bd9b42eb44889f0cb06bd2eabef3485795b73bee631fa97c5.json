@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into users (email, is_validated, validated_at, last_visit_at, language)\n           values ($1::text::citext, true, now(), now(), $2)\n           on conflict (email) do update\n             set is_validated = true,\n                 validated_at = coalesce(users.validated_at, now()),\n                 last_visit_at = now()\n           returning id, email::text as \"email!\", language",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "email!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "language",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "8be05583436c3d0bd9b42eb44889f0cb06bd2eabef3485795b73bee631fa97c5"
+}

@@ -1,0 +1,42 @@
+{
+  "en": {
+    "subject": "Single use password request",
+    "html": "<div style='max-width:400px;padding:20px'>Hello,  <br><br> Here is the requested password:  <hr>  <span style='font-family:monospace;'>{{password}}</span>  <hr> This secure password is valid only once, for the current MapX session and will be invalidated after 20 minutes.<br>Best regards,<br><br>Your MapX team.<br><br>  <span style='opacity:0.5;font-size:0.8em'>If you did not make this request, one of our user probably entered your email address by mistake.</span></div>"
+  },
+  "fr": {
+    "subject": "Demande de mot de passe à usage unique",
+    "html": "<div style='max-width:400px;padding:20px'>Bonjour,  <br><br>Voici le mot de passe demandé:  <hr>  <span style='font-family:monospace;'>{{password}}</span>  <hr> Ce mot de passe sécurisé ne sera vablable qu'une fois, pour la session MapX en cours et sera invalidé dans tous les cas après 20 minutes.<br>Meilleures salutations,<br><br>Votre équipe MapX.<br><br>  <span style='opacity:0.5;font-size:0.8em'>Si vous n'avez pas fait de demande, il s'agit probablement d'un utilisateur ayant entré votre adresse email par erreur</span></div>"
+  },
+  "es": {
+    "subject": "Solicitud de contraseña de un solo uso",
+    "html": "<div style='max-width:400px;padding:20px'>Hola, <br><br> Aquí está la contraseña solicitada:  <hr>  <span style='font-family:monospace;'>{{password}}</span>  <hr> Esta contraseña segura es válida solo una vez, para la sesión actual de MapX y se invalidará después de 20 minutos.<br>Saludos cordiales,<br><br>Su equipo de MapX.<br><br>  <span style='opacity:0.5;font-size:0.8em'>Si no realizó esta solicitud, uno de nuestros usuarios probablemente ingresó su dirección de correo electrónico por error.</span></div>"
+  },
+  "ru": {
+    "subject": "Запрос одноразового пароля",
+    "html": "<div style=\"max-width:400px;padding:20px\">Привет,<br><br> Вот запрошенный пароль:<hr><span style=\"font-family:monospace;\"> {{password}}</span><hr> Этот безопасный пароль действителен только один раз для текущего сеанса MapX и будет аннулирован через 20 минут.<br> С наилучшими пожеланиями,<br><br> Ваша команда MapX.<br><br> <span style=\"opacity:0.5;font-size:0.8em\">Если вы не отправляли этот запрос, возможно, один из наших пользователей по ошибке ввел ваш адрес электронной почты.</span></div>"
+  },
+  "zh": {
+    "subject": "一次性密码要求",
+    "html": "<div style='max-width:400px;padding:20px'>你好，  <br><br> 这是你请求的密码：  <hr>  <span style='font-family:monospace;'>{{password}}</span>  <hr> 此密码为一次性密码, 仅对当前MapX会话有效，20分钟后将失效。<br>此致，<br>敬礼！<br><br>MapX Team<br><br>  <span style='opacity:0.5;font-size:0.8em'>如果你没有提出此请求，可能是我们的用户错误地输入了你的邮箱。</span></div>"
+  },
+  "ar": {
+    "subject": "طلب كلمة مرور للاستخدام الفردي",
+    "html": "<div style=\"max-width:400px;padding:20px;text-align:right;direction:rtl\">مرحبا،<br><br> هذه هي كلمة المرور المطلوبة:<hr><span style=\"font-family:monospace;\"> {{password}}</span><hr> كلمة المرور الآمنة هذه صالحة مرة واحدة فقط لجلسة MapX الحالية وسيتم إبطالها بعد 20 دقيقة.<br> تحياتي الحارة،<br><br> فريق MapX الخاص بك.<br><br> <span style=\"opacity:0.5;font-size:0.8em\">إذا لم تقدم هذا الطلب ، فمن المحتمل أن أحد مستخدمينا قد أدخل عنوان بريدك الإلكتروني عن طريق الخطأ.</span></div>"
+  },
+  "de": {
+    "subject": "Einmalige Passwortanfrage",
+    "html": "<div style=\"max-width:400px;padding:20px\">Hallo,<br><br> Hier ist das angeforderte Passwort:<hr><span style=\"font-family:monospace;\"> {{password}}</span><hr> Dieses sichere Kennwort ist für die aktuelle MapX-Sitzung nur einmal gültig und wird nach 20 Minuten ungültig.<br> Freundliche Grüße,<br><br> Ihr MapX-Team.<br><br> <span style=\"opacity:0.5;font-size:0.8em\">Wenn Sie diese Anfrage nicht gestellt haben, hat wahrscheinlich einer unserer Benutzer versehentlich Ihre E-Mail-Adresse eingegeben.</span></div>"
+  },
+  "bn": {
+    "subject": "একক ব্যবহার পাসওয়ার্ড অনুরোধ",
+    "html": "<div style=\"max-width:400px;padding:20px\">হ্যালো,<br><br> অনুরোধ করা পাসওয়ার্ডটি এখানে:<hr><span style=\"font-family:monospace;\"> {{password}}</span><hr> এই সুরক্ষিত পাসওয়ার্ডটি কেবলমাত্র বর্তমান মানচিত্রের সেশনের জন্য একবারেই বৈধ এবং 20 মিনিটের পরে অবৈধ হয়ে যাবে।<br> শুভেচ্ছান্তে,<br><br> আপনার ম্যাপএক্স টিম।<br><br> <span style=\"opacity:0.5;font-size:0.8em\">আপনি যদি এই অনুরোধটি না করেন তবে আমাদের একজন ব্যবহারকারী সম্ভবত ভুলক্রমে আপনার ইমেল ঠিকানাটি প্রবেশ করেছেন।</span></div>"
+  },
+  "fa": {
+    "subject": "درخواست رمز عبور یکبار مصرف",
+    "html": "<div style=\"max-width:400px;padding:20px;text-align:right;direction:rtl\">سلام،<br><br> در اینجا رمز ورود درخواست شده است:<hr><span style=\"font-family:monospace;\"> {{password}}</span><hr> این گذرواژه امن برای جلسه MapX فقط یک بار معتبر است و پس از 20 دقیقه باطل می شود.<br> با احترام،<br><br> تیم MapX شما.<br><br> <span style=\"opacity:0.5;font-size:0.8em\">اگر این درخواست را نکردید ، یکی از کاربران ما به اشتباه آدرس ایمیل شما را وارد کرده است.</span></div>"
+  },
+  "ps": {
+    "subject": "د استعمال یوزر شفر غوښتنه",
+    "html": "<div style=\"max-width:400px;padding:20px;text-align:right;direction:rtl\">سلام،<br><br> دلته غوښتل شوی رمز دی:<hr><span style=\"font-family:monospace;\"> {{password}}</span><hr> دا خوندي رمز یوازې د یو ځل لپاره د اعتبار وړ دی ، د موجوده میپ ایکس غونډې لپاره او له 20 دقیقو وروسته به باطله شي.<br> په ډیر درنښت،<br><br> ستاسو د MapX ټیم.<br><br> <span style=\"opacity:0.5;font-size:0.8em\">که تاسو دا غوښتنه نه وي کړې ، نو زموږ یو کارن ممکن په غلطۍ سره ستاسو د بریښنالیک پته دننه کړي.</span></div>"
+  }
+}

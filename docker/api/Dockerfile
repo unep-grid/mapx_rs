@@ -4,6 +4,9 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock clippy.toml ./
 COPY crates ./crates
 COPY migrations ./migrations
+# Queries are checked against the committed cache, offline (docs/schema.md).
+COPY .sqlx ./.sqlx
+ENV SQLX_OFFLINE=true
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked -p mapx-api \
  && cp target/release/mapx-api /mapx-api

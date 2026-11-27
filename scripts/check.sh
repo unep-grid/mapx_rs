@@ -54,6 +54,19 @@ else
   MAPX_SKIP_FIXTURE=1
   export MAPX_SKIP_FIXTURE
 fi
+# Database tests (sqlx::test, docs/auth.md) create and drop their own
+# databases on the server named by DATABASE_URL; default: the dev stack db.
+if [ -z "${DATABASE_URL:-}" ]; then
+  db_port=$(docker compose -p mapx-rs -f docker/compose.yml port db 5432 2>/dev/null | sed 's/.*://')
+  db_user=$(docker compose -p mapx-rs -f docker/compose.yml exec -T db printenv POSTGRES_USER 2>/dev/null)
+  db_pw=$(docker compose -p mapx-rs -f docker/compose.yml exec -T db printenv POSTGRES_PASSWORD 2>/dev/null)
+  if [ -n "$db_port" ] && [ -n "$db_user" ]; then
+    DATABASE_URL="postgres://$db_user:$db_pw@127.0.0.1:$db_port/postgres"
+    export DATABASE_URL
+  else
+    echo "note dev stack db not running: database tests will fail (npm run stack:up)"
+  fi
+fi
 step "cargo test" cargo test --workspace --locked
 # Licences, RustSec advisories, sources (deny.toml).
 step "cargo deny" cargo deny --locked check

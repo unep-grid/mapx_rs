@@ -10,6 +10,17 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
+  // The API on the app origin, as nginx does in the stack (docs/auth.md).
+  // MAPX_API_PROXY: where the dev server sends /api (default: the stack API).
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.MAPX_API_PROXY ?? 'http://api.mapx.rs',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/api/, ''),
+      },
+    },
+  },
   build: {
     // The lazy map chunk is MapLibre itself (~1.1 MB, ~300 kB gzip); the
     // entry chunk stays far below this.
