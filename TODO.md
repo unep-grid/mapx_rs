@@ -98,8 +98,7 @@ reference for behaviour, never for code.
 - [x] **Filters** — view card with everything inline (legend class filter, description, action bar per type as legacy, settings: values, numeric and time ranges, transparency); source summary API in the mask; list of cards instead of a tree (d10c584).
 - [x] **Attribute table (read)** — Tabulator in a floating window (move, resize), continuous scroll from the API, row numbers, follows the view filters; table API in the mask, no spatial column (cedc0df).
 - [x] **Metadata and source summary** — metadata window from the badge: view record, source and join parts, attributes, values of the styled attribute; metadata API (visible projects only, no e-mails, external metadata sources only) (094fc95).
-- [ ] **Search** — Meilisearch index of public views and sources, indexing
-  job, the Catalog tab.
+- [x] **Search** — Meilisearch index per language (public views of public projects, built aside, swapped as one), search route with hits confirmed in the database, Catalog tab (board 08) (6d29f47).
 
 ## M5 – M7
 
