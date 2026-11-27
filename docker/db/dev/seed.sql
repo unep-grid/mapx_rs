@@ -7,12 +7,13 @@
 -- transaction that stops at the first error (package.json), and the API
 -- tests run it as is (crates/api/tests/roles.rs).
 
-insert into users (email, is_validated, validated_at, is_root) values
-    ('admin@mapx.test', true, now(), true),
-    ('publisher@mapx.test', true, now(), false),
-    ('member@mapx.test', true, now(), false),
-    ('visitor@mapx.test', true, now(), false)
-on conflict (email) do update set is_root = excluded.is_root;
+-- admin@ is root through the stack's MAPX_ROOT_EMAILS (docker/compose.yml).
+insert into users (email, is_validated, validated_at) values
+    ('admin@mapx.test', true, now()),
+    ('publisher@mapx.test', true, now()),
+    ('member@mapx.test', true, now()),
+    ('visitor@mapx.test', true, now())
+on conflict (email) do nothing;
 
 insert into projects (id, title, description, is_public, map_boundary_type) values
     ('MX-DEV-PRIVATE', '{"en": "Dev private project", "fr": "Projet privé de dev"}',
@@ -41,9 +42,9 @@ join users u on u.email = r.email
 cross join (values ('MX-DEV-PRIVATE'), ('MX-DEV-PUBLIC')) as p (id);
 
 
-select u.email, u.is_root, coalesce(string_agg(m.project_id || ':' || m.role, ', ' order by m.project_id), '-') as roles
+select u.email, coalesce(string_agg(m.project_id || ':' || m.role, ', ' order by m.project_id), '-') as roles
 from users u
 left join project_members m on m.user_id = u.id
 where u.email::text like '%@mapx.test' and u.email::text not like 'e2e-%' and u.email::text not like 'shot-%'
-group by u.email, u.is_root
+group by u.email
 order by u.email;

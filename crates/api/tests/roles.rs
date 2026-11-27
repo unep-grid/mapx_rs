@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Roles and authorization (docs/auth.md, "Roles"), against a fresh migrated
 //! database per test. Sessions are opened directly in the database (the login
-//! flow has its own tests in auth.rs).
+//! flow has its own tests in auth.rs). Root comes from the configuration
+//! (`MAPX_ROOT_EMAILS`): here `Root@mapx.test`, matched without case.
 
 use axum::Router;
 use axum::body::Body;
@@ -15,8 +16,14 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 
 fn app(db: PgPool) -> Router {
+    app_with_roots(db, &["Root@mapx.test"])
+}
+
+fn app_with_roots(db: PgPool, roots: &[&str]) -> Router {
     let (mailer, _) = Mailer::outbox();
-    let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false).expect("auth");
+    let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false)
+        .expect("auth")
+        .with_roots(roots.iter().map(|s| (*s).to_owned()));
     router(Config {
         s3: None,
         auth: Some(auth),
@@ -41,11 +48,10 @@ async fn get(app: &Router, path: &str, cookie: Option<&str>) -> (StatusCode, Val
     )
 }
 
-async fn user(db: &PgPool, email: &str, is_root: bool) -> i64 {
+async fn user(db: &PgPool, email: &str) -> i64 {
     sqlx::query_scalar!(
-        "insert into users (email, is_root) values ($1::text::citext, $2) returning id",
-        email,
-        is_root
+        "insert into users (email) values ($1::text::citext) returning id",
+        email
     )
     .fetch_one(db)
     .await
@@ -101,11 +107,11 @@ struct World {
 async fn world(db: &PgPool) -> World {
     project(db, "P", false).await;
     project(db, "Q", true).await;
-    let root = user(db, "root@mapx.test", true).await;
-    let admin = user(db, "admin@mapx.test", false).await;
-    let publisher = user(db, "publisher@mapx.test", false).await;
-    let member_id = user(db, "member@mapx.test", false).await;
-    let outsider = user(db, "visitor@mapx.test", false).await;
+    let root = user(db, "root@mapx.test").await;
+    let admin = user(db, "admin@mapx.test").await;
+    let publisher = user(db, "publisher@mapx.test").await;
+    let member_id = user(db, "member@mapx.test").await;
+    let outsider = user(db, "visitor@mapx.test").await;
     member(db, "P", admin, "admin").await;
     member(db, "P", publisher, "publisher").await;
     member(db, "P", member_id, "member").await;
@@ -244,7 +250,7 @@ async fn the_dev_seed_reruns_without_touching_other_members(db: PgPool) {
     // dev accounts, who must survive.
     let seed = include_str!("../../../docker/db/dev/seed.sql");
     sqlx::raw_sql(seed).execute(&db).await.expect("seed once");
-    let other = user(&db, "someone@example.org", false).await;
+    let other = user(&db, "someone@example.org").await;
     member(&db, "MX-DEV-PRIVATE", other, "member").await;
     sqlx::raw_sql(seed).execute(&db).await.expect("seed again");
     let rows = sqlx::query_scalar!(
@@ -258,9 +264,24 @@ async fn the_dev_seed_reruns_without_touching_other_members(db: PgPool) {
         Some(5),
         "publisher and member in both projects, and the other member"
     );
-    let root = sqlx::query_scalar!("select is_root from users where email = 'admin@mapx.test'")
-        .fetch_one(&db)
-        .await
-        .expect("admin");
-    assert!(root);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn removing_a_root_from_the_configuration_takes_effect_on_open_sessions(db: PgPool) {
+    let w = world(&db).await;
+    let before = app(db.clone());
+    assert_eq!(
+        get(&before, "/projects/P/role", Some(&w.root)).await.1["role"],
+        "admin"
+    );
+    // The API restarted without that address in MAPX_ROOT_EMAILS: same session.
+    let after = app_with_roots(db, &[]);
+    assert_eq!(
+        get(&after, "/projects/P/role", Some(&w.root)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        get(&after, "/auth/session", Some(&w.root)).await.1["user"]["isRoot"],
+        false
+    );
 }

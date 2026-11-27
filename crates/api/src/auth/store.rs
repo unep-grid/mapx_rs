@@ -11,7 +11,8 @@ pub struct User {
     pub id: i64,
     pub email: String,
     pub language: Option<String>,
-    /// Administers every project (docs/auth.md, "Roles").
+    /// Administers every project: set from the configuration by `Auth`,
+    /// never stored (docs/auth.md, "Roles").
     #[serde(rename = "isRoot")]
     pub is_root: bool,
 }
@@ -136,7 +137,7 @@ pub async fn sign_in(db: &PgPool, a: Attempt<'_>) -> sqlx::Result<SignIn> {
            -- The code proves only the mailbox it went to: an account registered
            -- meanwhile under another spelling is not signed in.
            where users.email::text = excluded.email::text
-           returning id, email::text as "email!", language, is_root"#,
+           returning id, email::text as "email!", language, false as "is_root!""#,
         row.sent_to,
         a.language,
     )
@@ -172,7 +173,7 @@ pub async fn session_user(db: &PgPool, digest: &[u8]) -> sqlx::Result<Option<Use
         r#"update sessions s set last_seen_at = now()
            from users u
            where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
-           returning u.id, u.email::text as "email!", u.language, u.is_root"#,
+           returning u.id, u.email::text as "email!", u.language, false as "is_root!""#,
         digest,
     )
     .fetch_optional(db)

@@ -61,7 +61,8 @@ impl std::fmt::Display for KeyTooShort {
 
 impl std::error::Error for KeyTooShort {}
 
-/// Auth service: database, server key, mailer, rate limits, cookie policy.
+/// Auth service: database, server key, mailer, rate limits, cookie policy,
+/// and the root addresses from the configuration (`MAPX_ROOT_EMAILS`).
 #[derive(Clone)]
 pub struct Auth {
     db: PgPool,
@@ -69,6 +70,8 @@ pub struct Auth {
     mailer: Mailer,
     limits: Arc<Limits>,
     secure_cookie: bool,
+    /// Root addresses, lower case (docs/auth.md, "Roles").
+    roots: Arc<[String]>,
 }
 
 impl std::fmt::Debug for Auth {
@@ -76,6 +79,7 @@ impl std::fmt::Debug for Auth {
         f.debug_struct("Auth")
             .field("mailer", &self.mailer)
             .field("secure_cookie", &self.secure_cookie)
+            .field("roots", &self.roots.len())
             .finish_non_exhaustive()
     }
 }
@@ -118,7 +122,26 @@ impl Auth {
             mailer,
             limits: Arc::new(limits),
             secure_cookie,
+            roots: Arc::from([]),
         })
+    }
+
+    /// The root addresses (`MAPX_ROOT_EMAILS`), compared without case; blank
+    /// entries are ignored.
+    #[must_use]
+    pub fn with_roots(mut self, emails: impl IntoIterator<Item = String>) -> Self {
+        self.roots = emails
+            .into_iter()
+            .map(|e| e.trim().to_lowercase())
+            .filter(|e| !e.is_empty())
+            .collect();
+        self
+    }
+
+    /// `user` with its root flag from the configuration.
+    fn with_root_flag(&self, mut user: User) -> User {
+        user.is_root = self.roots.iter().any(|r| *r == user.email.to_lowercase());
+        user
     }
 
     fn cookie_name(&self) -> &'static str {
@@ -161,7 +184,9 @@ impl Auth {
     pub async fn user(&self, headers: &HeaderMap) -> sqlx::Result<Option<User>> {
         match self.token(headers) {
             None => Ok(None),
-            Some(token) => store::session_user(&self.db, &secret::token_digest(token)).await,
+            Some(token) => Ok(store::session_user(&self.db, &secret::token_digest(token))
+                .await?
+                .map(|u| self.with_root_flag(u))),
         }
     }
 
@@ -286,7 +311,7 @@ async fn sign_in(State(auth): State<Option<Auth>>, Json(req): Json<SignInRequest
         Ok(SignIn::Refused) => return error(StatusCode::UNAUTHORIZED, "code_invalid"),
         Err(e) => return internal(&e),
     };
-    let mut res = Json(user).into_response();
+    let mut res = Json(auth.with_root_flag(user)).into_response();
     res.headers_mut().insert(
         header::SET_COOKIE,
         auth.cookie(&token, SESSION_TTL.as_secs()),

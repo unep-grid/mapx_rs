@@ -231,7 +231,7 @@ metaphors. Every UI change is checked by a screenshot against the boards.
 **Consequences.** Less freedom for new visual ideas; details can improve on
 legacy, the grammar cannot drift.
 
-## D-16 — Roles as in legacy MapX; root in the database; hidden private projects
+## D-16 — Roles as in legacy MapX; root from the configuration; hidden private projects
 
 Accepted 2026-11-27.
 
@@ -239,8 +239,12 @@ Accepted 2026-11-27.
 server settings) is admin of every project; admin includes publisher,
 publisher includes member; a non-member of a public project is a guest.
 
-**Decision.** The same rules (`crates/api/src/authz.rs`), with root stored
-as `users.is_root`, granted only in the database (no API sets it). One
+**Decision.** The same rules (`crates/api/src/authz.rs`). Root comes from
+the configuration, as in legacy: `MAPX_ROOT_EMAILS` (addresses, comma
+separated, compared without case), set by the Kubernetes / Helm values, so
+an operator removes a root with a config change and a restart, without
+touching the database (user's choice, 2026-11-27). Addresses rather than ids:
+readable in the values and the same in every environment. One
 function gives the caller's role in a project and one guard (`require`)
 checks it on every project route. Without a role the project does not
 exist for the caller: 404 `not_found`, the same answer as a missing
@@ -248,7 +252,10 @@ project, so private projects are not revealed; a visible project with too
 low a role answers 401 `sign_in_required` (anonymous) or 403 `forbidden`.
 Inactive projects are visible to root only.
 
-**Consequences.** Granting root is a database operation, audited with the
-data. The legacy root list (settings) is not imported: production needs the
-root ids set once at migration. Project creator and developer (legacy
+**Consequences.** The role is computed per request, so removing an address
+takes effect on open sessions as soon as the API restarts. Nothing about
+root is stored; an account renamed to a root address becomes root, so root
+addresses must be mailboxes the operators control. The legacy root list
+(user ids in the settings) maps to the addresses of those users in the
+production values. Project creator and developer (legacy
 global groups) wait for the items that use them.

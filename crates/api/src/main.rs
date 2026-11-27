@@ -88,8 +88,17 @@ async fn auth_from_env() -> std::io::Result<Option<mapx_api::auth::Auth>> {
         .map_err(|e| Error::other(format!("migrations: {e}")))?;
     let secure = var("MAPX_COOKIE_SECURE").is_some_and(|v| v == "1");
     let limits = mapx_api::auth::Limits::default();
-    let auth =
-        mapx_api::auth::Auth::new(db, key.as_bytes(), mailer, limits, secure).map_err(invalid)?;
+    // Root addresses, comma separated (Kubernetes / Helm config, D-16).
+    let roots: Vec<String> = var("MAPX_ROOT_EMAILS")
+        .map(|v| v.split(',').map(str::to_owned).collect())
+        .unwrap_or_default();
+    tracing::info!(
+        roots = roots.iter().filter(|r| !r.trim().is_empty()).count(),
+        "auth: root addresses"
+    );
+    let auth = mapx_api::auth::Auth::new(db, key.as_bytes(), mailer, limits, secure)
+        .map_err(invalid)?
+        .with_roots(roots);
     Ok(Some(auth))
 }
 

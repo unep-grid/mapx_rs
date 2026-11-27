@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into users (email, is_root) values ($1::text::citext, $2) returning id",
+  "query": "insert into users (email) values ($1::text::citext) returning id",
   "describe": {
     "columns": [
       {
@@ -11,13 +11,12 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Bool"
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "96bb8e3399f677f272577bbec11b8f4477f59b8a6983fc446522db0ca0193d44"
+  "hash": "1ef1c27fb107bea959b44f37eb1979b97c9013b2be5ff1bd4cc77a4e115c9088"
 }
