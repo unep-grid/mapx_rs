@@ -16,6 +16,7 @@ import { SessionContext } from '@/auth/session';
 import { useI18n } from '@/i18n/context';
 import { useOverflows } from '@/lib/overflow';
 import { cardClass, cardPadding } from '@/lib/surface';
+import { htmlToText } from '@/lib/html-text';
 import { cn } from '@/lib/utils';
 
 import { resolveText } from './model';
@@ -44,6 +45,8 @@ export interface ViewCardProps {
   onToggle: () => void;
   onReset: () => void;
   onTable: () => void;
+  /** Opens the metadata window of the view. */
+  onMetadata: () => void;
   tools: ToolsState;
   /** The toggle as the list's roving tab stop (tabIndex, focus, keys). */
   toggleProps: React.ComponentProps<'button'> & { 'data-nav': string };
@@ -94,7 +97,7 @@ export function ViewCard(p: ViewCardProps) {
           badges={p.badges}
           labels={p.badgeLabels}
           id={badgesId}
-          onBadge={issues ? { issue: () => p.tools.showIssues(view) } : undefined}
+          onBadge={{ metadata: p.onMetadata, ...(issues ? { issue: () => p.tools.showIssues(view) } : {}) }}
         />
       </div>
       {on && (
@@ -125,7 +128,7 @@ export function ViewCard(p: ViewCardProps) {
               </button>
             </ViewSection>
           )}
-          {abstract?.text && <ViewDescription lang={abstract.lang ?? undefined}>{abstract.text}</ViewDescription>}
+          {abstract?.text && <ViewDescription lang={abstract.lang ?? undefined}>{htmlToText(abstract.text)}</ViewDescription>}
           <ViewActionBar label={t('app_view_tools', { title: p.title })} actions={actionsOf(p, settingsId, t, signedIn)} />
           {p.settingsOpen && <ViewSettingsSection view={view} id={settingsId} />}
         </div>

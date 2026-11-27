@@ -300,6 +300,31 @@ has, never a spatial column (geometry, geography; nor in tiles), in the
 mask of the view; values are bound, never spliced. A page scans
 the source, bounded as tile builds are (four at a time, 15 s).
 
+## Metadata
+
+The metadata badge of a view card (a button) opens its metadata
+(`web/src/views/ViewMetadata.tsx`, legacy `viewToMetaModal`) in a floating
+window: the view (title, id, type, description, first and last dates, its
+project, the other projects it is shown in, reader and editor groups, the
+metadata link of a raster), the summary of its source and of each joined
+source (title, id, description, notes, attribution, citation, keywords,
+geographic, GEMET and topic keywords, languages, contacts, licences,
+homepage, download and annex links, periodicity, dates, temporal range),
+the description of its attributes, and, for a vector view, the values of
+its styled attribute (the source summary: most frequent values and their
+counts, or the range, and the time range).
+
+Metadata is free JSON written by editors: decoded as untrusted
+(`metadata.ts`), links kept only when http(s), opened in a new tab without
+referrer; legacy HTML in texts is shown as plain text (`lib/html-text.ts`,
+an inert parser: no script, nothing loaded), as are view descriptions in the
+card.
+
+`GET /projects/{p}/views/{v}/metadata` (`crates/api/src/view_meta.rs`)
+answers `{view, sources: [{id, meta}]}`, for a view the caller reads.
+Projects are named only when the caller may see them. Legacy also listed
+the editors of a view and their e-mails: not served (personal data).
+
 ## Badges
 
 A view row shows its badges in legacy order (`web/src/views/badges.ts`,

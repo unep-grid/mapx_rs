@@ -78,6 +78,8 @@ export interface ViewsState {
   filters: ViewFilters;
   /** The open attribute table. */
   table: OpenTable;
+  /** The open metadata window. */
+  metadata: OpenTable;
   /** The project the list belongs to; null for a fixed list. */
   project: string | null;
 }

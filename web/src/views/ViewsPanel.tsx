@@ -56,7 +56,7 @@ export function ViewsPanel() {
     metadata: t('btn_opt_meta'),
     stats: t('btn_opt_stats'),
   };
-  const { views, active, error, project, filters, table } = useViews();
+  const { views, active, error, project, filters, table, metadata } = useViews();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
@@ -284,6 +284,7 @@ export function ViewsPanel() {
           }}
           onReset={() => filters.reset(view.id)}
           onTable={() => table.open(view.id)}
+          onMetadata={() => metadata.open(view.id)}
           tools={tools}
           toggleProps={navProps(row, item)}
         />

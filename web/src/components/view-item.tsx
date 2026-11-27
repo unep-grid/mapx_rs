@@ -196,7 +196,7 @@ export function ViewDescription({ children, lang }: { children: React.ReactNode;
       lang={lang}
       dir="auto"
       tabIndex={overflows ? 0 : undefined}
-      className="max-h-[220px] overflow-y-auto border-y border-border p-2.5 text-body break-words focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="max-h-[220px] overflow-y-auto border-y border-border p-2.5 text-body break-words whitespace-pre-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       {children}
     </p>

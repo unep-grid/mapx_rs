@@ -47,6 +47,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const [active] = useState(() => createActiveViews());
   const [filters] = useState(() => createViewFilters());
   const [table] = useState(() => createOpenTable());
+  const [metadata] = useState(() => createOpenTable());
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
   const projects = useOptionalProjects();
   const caller = useCallerKey();
@@ -100,8 +101,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
   const shownProjectId = load ? null : project === undefined ? listProject : project || null;
   const value = useMemo<ViewsState>(
-    () => ({ views: shown.views, error: shown.error, active, filters, table, project: shownProjectId }),
-    [shown.views, shown.error, active, filters, table, shownProjectId],
+    () => ({ views: shown.views, error: shown.error, active, filters, table, metadata, project: shownProjectId }),
+    [shown.views, shown.error, active, filters, table, metadata, shownProjectId],
   );
   return (
     <ViewsContext value={value}>

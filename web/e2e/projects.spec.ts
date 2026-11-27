@@ -226,6 +226,25 @@ test('the attribute table shows values and names as text, never as markup', asyn
   expect(errors).toEqual([]);
 });
 
+test('the metadata of a view: a window from its badge, with the view, its source, its attributes and their values', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto(`/?project=${PUBLIC.id}`);
+  const card = viewCard(page, /Dev public view/);
+  await card.getByRole('button', { name: 'Display metadata' }).click();
+  const win = page.getByRole('dialog', { name: /Metadata of the view Dev public view/ });
+  await expect(win.getByRole('heading', { name: 'Summary of the view' })).toBeVisible();
+  await expect(win.getByRole('row', { name: /View id MX-DEV-V-PUBLIC/ })).toBeVisible();
+  await expect(win.getByRole('heading', { name: 'Summary of the source' })).toBeVisible();
+  await expect(win.getByRole('link', { name: /data@mapx.test|Data/ }).or(win.getByText('data@mapx.test'))).toHaveCount(1);
+  await expect(win.getByRole('row', { name: /kind Kind of place/ })).toBeVisible();
+  // The values of the styled attribute (the source summary).
+  await expect(win.getByRole('heading', { name: 'Values of the styled attribute' })).toBeVisible();
+  expect((await axeBuilder(page).include('[data-slot="view-metadata"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(win).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('a raster view draws its tiles and shows its legend image, full size on a click', async ({ page }) => {
   test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
   const errors = appErrors(page);

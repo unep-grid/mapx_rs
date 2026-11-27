@@ -38,7 +38,7 @@ function setup() {
   const active = createActiveViews();
   const wrap = (children: ReactNode) => (
     <MapContext value={f.map as unknown as MaplibreMap}>
-      <ViewsContext value={{ views: VIEWS, error: false, project: null, filters: createViewFilters(), table: createOpenTable(), active }}>{children}</ViewsContext>
+      <ViewsContext value={{ views: VIEWS, error: false, project: null, filters: createViewFilters(), table: createOpenTable(), metadata: createOpenTable(), active }}>{children}</ViewsContext>
     </MapContext>
   );
   const view = render(wrap(<FeatureInfo />));

@@ -27,6 +27,7 @@ import { ViewsProvider } from '@/views/ViewsProvider';
 import { FeatureInfo } from './FeatureInfo';
 
 const AttributeTable = lazy(() => import('@/views/AttributeTable'));
+const ViewMetadataWindow = lazy(() => import('@/views/ViewMetadata').then((m) => ({ default: m.ViewMetadataWindow })));
 import { browserStorage, clampWidth, DEFAULT_LAYOUT, type Layout, readLayout, writeLayout } from './layout';
 import { MainPanel } from './MainPanel';
 import { MapControls } from './MapControls';
@@ -179,6 +180,7 @@ export function Shell() {
             {/* The attribute table of a view: a floating window (docs/views.md). */}
             <Suspense fallback={null}>
               <AttributeTable />
+              <ViewMetadataWindow />
             </Suspense>
 
             {/* 5 · feature popup, above the attribution line */}
