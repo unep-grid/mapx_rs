@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Map layers of active views (docs/views.md): a vector view with a source
-// draws its tiles with its legacy style (vector-style.ts) when the project
-// gives a tile URL; the other views draw a placeholder, one GeoJSON source
+// Map layers of active views (docs/views.md): in a project, a vector view
+// draws its tiles with its legacy style (map/vector-style.ts) and a raster
+// view its raster tiles (map/raster.ts); the other types draw nothing yet.
+// Without a project (the dev fixture) every view draws a placeholder, one GeoJSON source
 // and a fill plus outline layer from the view extent in a MapX view colour
 // (a view without a valid extent draws nothing), recoloured in place on a
 // theme switch, like the basemap.
@@ -12,6 +13,7 @@ import { VIEW_COLORS } from '../theme/view-colors';
 import type { ViewItem } from './types';
 import type { LayerSpecification } from 'maplibre-gl';
 
+import { rasterLayer, rasterSource } from '../map/raster';
 import { vectorLayers } from '../map/vector-style';
 
 /**
@@ -174,8 +176,11 @@ export class ViewLayers {
   }
 
   private add(view: ViewItem): void {
-    if (view.vector && this.tiles) {
-      this.addVector(view, this.tiles);
+    if (this.tiles) {
+      // A project: vector and raster views draw their data; the other types
+      // (story maps, custom code) and views without data draw nothing.
+      if (view.vector) this.addVector(view, this.tiles);
+      else if (view.raster) this.addRaster(view);
       return;
     }
     const feature = placeholderFeature(view);
@@ -269,6 +274,14 @@ export class ViewLayers {
       if (this.map.getLayer(layer.id)) added.push(layer.id);
     }
     return added;
+  }
+
+  private addRaster(view: ViewItem): void {
+    if (!view.raster) return;
+    const source = viewSourceId(view.id);
+    const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
+    if (!this.map.getSource(source)) this.map.addSource(source, rasterSource(view.raster));
+    this.shown.set(view.id, this.addLayers([rasterLayer(`mx-view:${view.id}:raster`, source)], before));
   }
 
   private remove(id: string): void {

@@ -7,6 +7,7 @@ const v = (id: string, type: ViewItem['type'], isPublic: boolean): ViewItem => (
   versionId: '1',
   type,
   vector: null,
+  raster: null,
   title: { en: id },
   collections: [],
   extent: null,

@@ -138,6 +138,24 @@ types still draw placeholders.
 Not yet: label symbols (`showSymbolLabel`), the legacy source summary
 (numeric bounds from the data), legend filters (item "Filters").
 
+## Raster views
+
+A raster view (`rt`) draws its own tile URLs (`data.source.tiles`: XYZ, or
+WMS with `{bbox-epsg-3857}`) as a MapLibre raster source at
+`data.source.tileSize` (256 or 512), under the basemap labels
+(`web/src/map/raster.ts`). Only http(s) URLs are kept. When on, its row
+shows the legend image (`data.source.legend`, at most 120 px tall, under
+`legendTitles` in the interface language) as the row description; an image
+that does not load is dropped. The tiles come from the view's own servers:
+they need CORS, as MapLibre fetches them. Legacy routed some sources
+through a mirror proxy (`useMirror`, 14 views of the dump): not served
+(PLAN, open question), so those may not draw.
+
+Story map (`sm`) and custom code (`cc`) views are listed with their type;
+turning one on says that they open in a later version (M6) and draws
+nothing. In a project no view draws a placeholder any more; the dev fixture
+(no project) still does.
+
 ## Types and the schema
 
 `View` mirrors one row of `views_current` as JSON: column names in camelCase
@@ -317,6 +335,9 @@ follow the store.
 - `types.test.ts`: the type against docs/schema.md.
 - `map-layers.test.ts`: fake map; add, remove, order under labels, recolour,
   waiting for the style, dispose, no extent, ids that extend one another.
+- `web/src/map/raster.test.ts`: decoding of raster sources.
+- `web/e2e/projects.spec.ts`: the seeded raster view `MX-DEV-V-RASTER`
+  requests its tiles and shows its legend image (both answered by the spec).
 - `web/src/map/vector-style.test.ts`: decoding, classes and bounds,
   categories, nulls, order, icons and patterns, zoom sizes, custom style,
   outlines; every layer checked against the MapLibre style spec.

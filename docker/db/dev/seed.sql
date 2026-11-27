@@ -7,6 +7,9 @@
 -- transaction that stops at the first error (package.json), and the API
 -- tests run it as is (crates/api/tests/roles.rs).
 
+-- Reruns create nothing new: no "already exists" notices.
+set client_min_messages = warning;
+
 -- Fixed ids: the stack names its root by id (MAPX_ROOT_IDS=[910001] in
 -- docker/compose.yml: admin@). 9100xx: clear of legacy ids and of the
 -- fixture's test profiles (900001-900005, *@fixture.mapx.test). A dev account
@@ -166,6 +169,20 @@ update view_versions set data = data || '{
     ]}
 }'::jsonb
 where view_id = 'MX-DEV-V-PUBLIC';
+
+-- A raster view of MX-DEV-OPEN (docs/views.md, "Raster views"): tiles and
+-- legend from a host the e2e specs answer themselves (tiles.mapx.test).
+insert into views (id, type) values ('MX-DEV-V-RASTER', 'rt') on conflict (id) do nothing;
+delete from view_versions where view_id = 'MX-DEV-V-RASTER';
+insert into view_versions (view_id, type, project_id, readers, data)
+values ('MX-DEV-V-RASTER', 'rt', 'MX-DEV-OPEN', '{public}', '{
+    "title": {"en": "Dev raster view"},
+    "collections": ["Dev"],
+    "source": {"type": "raster", "tileSize": 256,
+               "tiles": ["https://tiles.mapx.test/{z}/{x}/{y}.png"],
+               "legend": "https://tiles.mapx.test/legend.png",
+               "legendTitles": {"en": "Dev raster legend"}}
+}');
 
 
 select u.email, coalesce(string_agg(m.project_id || ':' || m.role, ', ' order by m.project_id), '-') as roles

@@ -125,3 +125,25 @@ test('a vector view draws its tiles with its style, and shows its legend', async
     .toBe(false);
   expect(errors).toEqual([]);
 });
+
+test('a raster view draws its tiles and shows its legend image', async ({ page }) => {
+  test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
+  const errors = appErrors(page);
+  // The seeded raster view reads tiles.mapx.test: answered here with a 1×1 PNG.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+  let tiles = 0;
+  await page.route('https://tiles.mapx.test/**', (route) => {
+    if (!route.request().url().endsWith('legend.png')) tiles += 1;
+    return route.fulfill({ status: 200, headers: { 'content-type': 'image/png', 'access-control-allow-origin': '*' }, body: png });
+  });
+  await page.goto(`/?project=${OPEN.id}#map=3/40/0`);
+  await waitForMap(page);
+  const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev raster view/ });
+  await item.click();
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await expect(item).toHaveAccessibleDescription(/Dev raster legend/);
+  await expect(item.locator('[data-slot="view-legend-image"] img')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__mapx_map?.getLayer('mx-view:MX-DEV-V-RASTER:raster') !== undefined)).toBe(true);
+  await expect.poll(() => tiles).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

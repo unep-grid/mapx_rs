@@ -10,10 +10,11 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore
 import type * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import { type LegendEntry, type ViewBadge, ViewItem, ViewLegendRows, ViewSection } from '@/components/view-item';
+import { type LegendEntry, type ViewBadge, ViewItem, ViewLegendImage, ViewLegendRows, ViewSection } from '@/components/view-item';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
@@ -32,6 +33,10 @@ const LEGEND_HEAD = 36;
 function legendHeight(n: number): number {
   return n === 0 ? 0 : LEGEND_HEAD + n * LEGEND_ROW;
 }
+
+/** Legend image of an active raster view: at most this tall, a caption above. */
+const LEGEND_IMAGE = 120;
+const LEGEND_IMAGE_ROW = LEGEND_HEAD + 24 + LEGEND_IMAGE;
 
 const NO_BADGE_LABELS: Record<ViewBadge, string> = {
   public: '',
@@ -97,6 +102,9 @@ export function ViewsPanel() {
   const focusIndex = found >= 0 ? found : 0;
   const dir = isRtl(language) ? 'rtl' : 'ltr';
 
+  // Legend images that did not load (a source down, a URL gone): not shown.
+  const [brokenLegends, setBrokenLegends] = useState<ReadonlySet<string>>(new Set());
+
   // Legends of the active vector views, in the interface language.
   const legends = useMemo(() => {
     const out = new Map<string, LegendEntry[]>();
@@ -120,7 +128,9 @@ export function ViewsPanel() {
     estimateSize: (i) => {
       const row = rows[i];
       if (row?.kind !== 'view') return GROUP_ROW;
-      return VIEW_ROW + legendHeight(legends.get(row.entry.view.id)?.length ?? 0);
+      const v = row.entry.view;
+      if (on.has(v.id) && v.raster?.legend && !brokenLegends.has(v.raster.legend)) return VIEW_ROW + LEGEND_IMAGE_ROW;
+      return VIEW_ROW + legendHeight(legends.get(v.id)?.length ?? 0);
     },
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 6,
@@ -140,7 +150,7 @@ export function ViewsPanel() {
   // Rows grow and shrink with the legends of the views turned on and off.
   useLayoutEffect(() => {
     virtualizer.measure();
-  }, [legends, virtualizer]);
+  }, [legends, on, brokenLegends, virtualizer]);
 
   const rowElement = (index: number) => treeRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`) ?? null;
 
@@ -180,6 +190,9 @@ export function ViewsPanel() {
    */
   const toggleView = (id: string) => {
     const leaving = activeOnly && on.has(id);
+    // Story maps and custom code views read in a later version (M6): said, not drawn.
+    const kind = allEntries.find((e) => e.view.id === id)?.view.type;
+    if (!on.has(id) && (kind === 'sm' || kind === 'cc')) toast({ title: t(kind === 'sm' ? 'app_view_story_later' : 'app_view_code_later') });
     active.toggle(id);
     if (!leaving) return;
     const index = rows.findIndex((r) => r.kind === 'view' && r.entry.view.id === id);
@@ -271,6 +284,9 @@ export function ViewsPanel() {
   const renderView = (row: ViewRow, item: VirtualItem) => {
     const checked = on.has(row.entry.view.id);
     const legend = legends.get(row.entry.view.id);
+    const raster = checked ? row.entry.view.raster : null;
+    const rasterLegend = raster?.legend && !brokenLegends.has(raster.legend) ? raster : null;
+    const legendTitle = rasterLegend ? resolveText(rasterLegend.legendTitle, language).text : '';
     const legendId = `${baseId}-legend-${item.index}`;
     const state = checked ? 'checked' : 'unchecked';
     const title = (
@@ -284,7 +300,7 @@ export function ViewsPanel() {
           <div
             {...rowProps(row, item)}
             aria-checked={checked}
-            aria-describedby={legend ? legendId : undefined}
+            aria-describedby={legend || rasterLegend?.legend ? legendId : undefined}
             data-view-id={row.entry.view.id}
             data-group={row.group}
             data-slot="views-item"
@@ -299,13 +315,27 @@ export function ViewsPanel() {
               titleLang={row.entry.titleLang ?? undefined}
               titleClassName="line-clamp-2"
               badgeLabels={NO_BADGE_LABELS}
-              className={cn('h-full', legend ? 'justify-start' : 'justify-center')}
+              className={cn('h-full', legend || rasterLegend?.legend ? 'justify-start' : 'justify-center')}
             >
               {/* Outside the row name: the row describes itself with it (aria-describedby). */}
               {legend && (
                 <div aria-hidden="true">
                   <ViewSection label={t('fold_view_legend')}>
                     <ViewLegendRows id={legendId} entries={legend} />
+                  </ViewSection>
+                </div>
+              )}
+              {rasterLegend?.legend && (
+                <div aria-hidden="true">
+                  <ViewSection label={t('fold_view_legend')}>
+                    <ViewLegendImage
+                      id={legendId}
+                      src={rasterLegend.legend}
+                      alt={legendTitle || t('fold_view_legend')}
+                      title={legendTitle || undefined}
+                      height={LEGEND_IMAGE}
+                      onFail={() => setBrokenLegends((b) => new Set(b).add(rasterLegend.legend ?? ''))}
+                    />
                   </ViewSection>
                 </div>
               )}

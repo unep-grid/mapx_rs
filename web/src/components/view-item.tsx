@@ -236,3 +236,42 @@ export function ViewLegendRows({ id, entries }: { id: string; entries: readonly 
     </ul>
   );
 }
+
+/**
+ * The legend image of a raster view inside its list row (an image served by
+ * the view's source), at most `height` pixels tall; when it fails, `onFail`.
+ */
+export function ViewLegendImage({
+  id,
+  src,
+  alt,
+  title,
+  height,
+  onFail,
+}: {
+  id: string;
+  src: string;
+  alt: string;
+  title?: string;
+  height: number;
+  /** The image did not load: the list drops the legend. */
+  onFail?: () => void;
+}) {
+  return (
+    <figure id={id} aria-hidden="true" data-slot="view-legend-image" className="flex flex-col gap-1">
+      {title && <figcaption className="text-small text-muted-foreground">{title}</figcaption>}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className="max-w-full object-contain object-left"
+        style={{ maxHeight: height }}
+        onError={(e) => {
+          e.currentTarget.hidden = true;
+          onFail?.();
+        }}
+      />
+    </figure>
+  );
+}

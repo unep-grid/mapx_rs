@@ -9,14 +9,15 @@ import { MapContext, type MaplibreMap } from '@/map/context';
 import { ProjectsContext } from '@/projects/store';
 import { project, projectStore } from '@/test/projects';
 
-import { viewLayerIds } from './map-layers';
+/** The one layer of a vector view without rules (map/vector-style.ts). */
+const V1_LAYER = 'mx-view:V1:all:circle';
 import { useViews } from './store';
 import { ViewsProvider } from './ViewsProvider';
 
 const row = (id: string) => ({
   id,
   type: 'vt',
-  data: { title: { en: id }, geometry: { extent: { lng1: 0, lat1: 0, lng2: 10, lat2: 10 } } },
+  data: { title: { en: id }, source: { layerInfo: { name: 'mx_src' } }, geometry: { extent: { lng1: 0, lat1: 0, lng2: 10, lat2: 10 } } },
   readers: ['public'],
 });
 
@@ -193,7 +194,7 @@ describe('ViewsProvider and the caller', () => {
     );
     await act(async () => call(api.calls, 0).resolve([row('V1'), row('SECRET')]));
     act(() => screen.getByRole('button', { name: 'on V1' }).click());
-    expect(map.layers.has(viewLayerIds('V1')[0])).toBe(true);
+    expect(map.layers.has(V1_LAYER)).toBe(true);
     return { store, s, map, ...api };
   }
 
@@ -201,14 +202,14 @@ describe('ViewsProvider and the caller', () => {
     const { store, s, map, calls } = await setupSigned();
     act(() => s.set({ status: 'signed_out' }));
     expect(text('views')).toBe('loading');
-    expect(map.layers.has(viewLayerIds('V1')[0])).toBe(false);
+    expect(map.layers.has(V1_LAYER)).toBe(false);
     await act(() => store.refresh());
     // The caller changed before the project reloaded: one request per caller and project.
     const last = calls.at(-1);
     if (!last) throw new Error('no call');
     await act(async () => last.resolve([row('V1')]));
     expect(text('views')).toBe('V1');
-    expect(map.layers.has(viewLayerIds('V1')[0])).toBe(true);
+    expect(map.layers.has(V1_LAYER)).toBe(true);
     for (const c of calls.slice(0, -1)) await act(async () => c.resolve([row('V1'), row('SECRET')]));
     expect(text('views')).toBe('V1');
   });

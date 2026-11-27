@@ -9,6 +9,7 @@ const view = (id: string, title: ViewItem['title'], collections: string[] = ['Wa
   versionId: '1',
   type,
   vector: null,
+  raster: null,
   title,
   collections,
   extent: null,

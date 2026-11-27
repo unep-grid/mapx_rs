@@ -18,7 +18,7 @@ const row = (data: unknown, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const empty = { title: {}, collections: [], extent: null, isPublic: false, vector: null };
+const empty = { title: {}, collections: [], extent: null, isPublic: false, vector: null, raster: null };
 
 describe('decodeView: importer outputs', () => {
   it('view_data(null) gives {}: no title, no collection, no extent', () => {

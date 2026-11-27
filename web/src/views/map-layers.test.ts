@@ -222,7 +222,7 @@ describe('ViewLayers with tiles', () => {
     { id: 'R1', type: 'rt', data: { geometry: { extent: { lng1: 0, lat1: 0, lng2: 1, lat2: 1 } } } },
   ]);
 
-  it('draws a vector view from the tiles of the project, and the others as placeholders', () => {
+  it('draws a vector view from the tiles of the project, and no placeholder', () => {
     const map = new FakeMap();
     Object.assign(map, { hasImage: (id: string) => id === 'maki-marker-15', getImage: () => ({ data: { width: 20 } }) });
     const layers = new ViewLayers(map, VIEW_PALETTE);
@@ -236,7 +236,8 @@ describe('ViewLayers with tiles', () => {
     });
     const ids = map.layers.map((l) => l.id);
     expect(ids).toContain('mx-view:V1:r0:icon');
-    expect(ids).toContain(viewLayerIds('R1')[0]);
+    // A raster view without tiles, in a project, draws nothing (no placeholder).
+    expect(ids).not.toContain(viewLayerIds('R1')[0]);
     // Under the basemap labels.
     expect(ids.indexOf('mx-view:V1:r0:icon')).toBeLessThan(ids.indexOf('mxlayers'));
     // Without a project (fixture), placeholders; the vector layers go.
@@ -291,5 +292,20 @@ describe('ViewLayers recovery', () => {
     expect(ids).toContain('mx-view:C:r0:icon');
     const icon = map.layers.find((l) => l.id === 'mx-view:C:r0:icon')?.spec as { layout: Record<string, unknown> };
     expect(icon.layout['icon-size']).toBe(1);
+  });
+});
+
+describe('ViewLayers raster views', () => {
+  it('draws the raster tiles of a raster view', () => {
+    const map = new FakeMap();
+    const [rt] = decodeViews([{ id: 'R', type: 'rt', data: { source: { type: 'raster', tiles: ['https://t.example/{z}/{x}/{y}.png'], tileSize: 256 } } }]);
+    if (!rt) throw new Error('view');
+    const layers = new ViewLayers(map, VIEW_PALETTE);
+    layers.setTiles(tileUrl('P', 'http://app.test'));
+    layers.sync([rt]);
+    expect(map.sources.get(viewSourceId('R'))).toEqual({ type: 'raster', tiles: ['https://t.example/{z}/{x}/{y}.png'], tileSize: 256 });
+    expect(map.layers.map((l) => l.id)).toEqual(['background', 'mx-view:R:raster', 'mxlayers']);
+    layers.sync([]);
+    expect(map.sources.size).toBe(0);
   });
 });
