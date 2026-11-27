@@ -263,6 +263,13 @@ async fn masks_projections_ids_and_tile_edges(db: PgPool) {
             .1,
         json!({ "extent": [6.0, 46.0, 7.0, 47.0] })
     );
+    // Its summary: the values in the mask only.
+    assert_eq!(
+        common::get(&app, "/projects/P/views/V_MASKED/summary", None)
+            .await
+            .1,
+        json!({ "attribute": { "name": "name", "kind": "text", "values": [{ "value": "Inside", "count": 1 }], "truncated": false }, "time": null })
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -333,6 +340,66 @@ async fn a_view_extent_is_stored_or_read_from_its_source(db: PgPool) {
     );
     assert_eq!(
         common::get(&app, "/projects/P/views/V_HIDDEN/extent", None)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_view_summary_gives_ranges_values_and_time(db: PgPool) {
+    project(&db, "P", true).await;
+    project(&db, "Q", false).await;
+    // Fixture DDL with fixed names (test code only).
+    sqlx::raw_sql(
+        "create table layers.mx_src_sum (gid serial, pop double precision, kind text, tags text[],
+                                         mx_t0 integer, mx_t1 integer, geom geometry(Point, 4326));
+         insert into layers.mx_src_sum (pop, kind, tags, mx_t0, mx_t1, geom) values
+           (10, 'lake', '{a,b}', 100, 200, ST_MakePoint(6, 46)),
+           (-999, 'lake', null, 150, 300, ST_MakePoint(6, 46)),
+           (30, 'river', '{a,b}', null, null, ST_MakePoint(6, 46)),
+           (null, ' ', null, 50, null, ST_MakePoint(6, 46)),
+           (20, 'unknown', null, null, null, ST_MakePoint(6, 46));",
+    )
+    .execute(&db)
+    .await
+    .expect("layer");
+    let with = |attr: &str, nulls: &str| {
+        json!({ "source": { "layerInfo": { "name": "mx_src_sum" } },
+                "attribute": { "name": attr },
+                "style": { "nulls": [{ "value": nulls }] } })
+    };
+    view(&db, "V_NUM", "P", &["public"], with("pop", "-999")).await;
+    view(&db, "V_TXT", "P", &["public"], with("kind", "unknown")).await;
+    view(&db, "V_ARR", "P", &["public"], with("tags", "")).await;
+    view(&db, "V_HIDDEN", "Q", &["members"], with("pop", "")).await;
+    let app = app(db);
+    let time = json!({ "min": 50, "max": 300, "t0": true, "t1": true });
+    let cases = [
+        (
+            "V_NUM",
+            json!({ "name": "pop", "kind": "number", "min": 10, "max": 30 }),
+        ),
+        (
+            "V_TXT",
+            json!({ "name": "kind", "kind": "text", "truncated": false,
+                         "values": [{ "value": "lake", "count": 2 }, { "value": "river", "count": 1 }] }),
+        ),
+        (
+            "V_ARR",
+            json!({ "name": "tags", "kind": "text", "truncated": false,
+                         "values": [{ "value": "[\"a\", \"b\"]", "count": 2 }] }),
+        ),
+    ];
+    for (v, attribute) in cases {
+        let (status, body) =
+            common::get(&app, &format!("/projects/P/views/{v}/summary"), None).await;
+        assert_eq!(status, StatusCode::OK, "{v}");
+        assert_eq!(body, json!({ "attribute": attribute, "time": time }), "{v}");
+    }
+    // A view the caller does not read: 404.
+    assert_eq!(
+        common::get(&app, "/projects/Q/views/V_HIDDEN/summary", None)
             .await
             .0,
         StatusCode::NOT_FOUND

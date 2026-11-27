@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_view_summary($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_view_summary",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9741b816f76ac8e4439df20dce155df85285b948968921ed5c498a4ed7dde2c7"
+}

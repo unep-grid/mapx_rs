@@ -195,6 +195,79 @@ pub(crate) async fn extent(
     personal((StatusCode::NOT_FOUND, Json(json!({ "error": "no_extent" }))).into_response())
 }
 
+/// Most values listed in a text summary (legacy `maxRowsCount` was a million).
+const MAX_VALUES: i32 = 1000;
+
+/// `{attribute, time}`: the summary of the source of a vector view for its
+/// filters (`mapx_view_summary`, docs/views.md "Filters"), in its mask; a
+/// whole-table scan, bounded as tile builds are. 404 `no_summary` for a view
+/// without a vector source.
+pub(crate) async fn summary(
+    State(state): State<ProjectsState>,
+    Path((project, view)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = state.auth() else {
+        return unavailable();
+    };
+    let row = match readable_view(auth, &headers, &project, &view).await {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let text = |v: &Value| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned);
+    let source = text(&row.data["source"]["layerInfo"]["name"]).filter(|_| row.kind == "vt");
+    let Some(source) = source else {
+        return personal(
+            (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "error": "no_summary" })),
+            )
+                .into_response(),
+        );
+    };
+    let mask = text(&row.data["source"]["layerInfo"]["maskName"]);
+    let attribute = text(&row.data["attribute"]["name"]).unwrap_or_default();
+    // The null value of the view (its null rule): left out of ranges and values.
+    let null_value = match &row.data["style"]["nulls"][0]["value"] {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    };
+    let Ok(_permit) = BUILDS.acquire().await else {
+        return internal(&"summary builds closed");
+    };
+    let found: sqlx::Result<Option<Value>> = async {
+        let mut tx = auth.db().begin().await?;
+        sqlx::query_scalar!("select set_config('statement_timeout', $1, true)", TIMEOUT)
+            .fetch_one(&mut *tx)
+            .await?;
+        let found = sqlx::query_scalar!(
+            "select mapx_view_summary($1, $2, $3, $4, $5)",
+            source,
+            attribute,
+            null_value,
+            mask,
+            MAX_VALUES
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(found)
+    }
+    .await;
+    match found {
+        Ok(Some(summary)) => personal(Json(summary).into_response()),
+        Ok(None) => personal(
+            (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "error": "no_summary" })),
+            )
+                .into_response(),
+        ),
+        Err(e) => internal(&e),
+    }
+}
+
 pub(crate) async fn tile(
     State(state): State<ProjectsState>,
     Path((project, view, z, x, y)): Path<(String, String, u32, u32, String)>,
