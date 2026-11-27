@@ -74,14 +74,7 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 
 - [x] **Login by email code** — MapX modal, single-use code XXX-XXX-XXX-XXX-XXX (75 bits, HMAC, 5 attempts, bound to the mailed address), atomic sign-in, HttpOnly session on the app origin, rate limits, mail from the dictionary in 10 languages, e2e through Mailpit (55c7027)
 - [x] **MapX panel grammar** — legacy look from the MapX CSS: raised tabs with curved joins, underlined title, filter field and bar, 60 px cards, legend, description and faded view actions in the gallery, blurred backdrop; kept as legacy against review: no tab underline, advanced filter as a coming-soon toast, handle not inverted when open (69339b0)
-- [ ] **Views filter bar** — one row (user mockup, variations 1–4): rounded
-  search field with its icon; "activated views only" toggle (filled when on);
-  "Filters shown / total" button with an active dot, opening a panel of
-  facets with counts: Types (vt, rt, sm, cc) and Rights (public, restricted),
-  OR within a facet, AND across facets, counts faceted on the other filters
-  and the search; Clear all. Features (custom style, time slider) wait for the
-  M4 view data. Narrow panel (≤ 469 px, the MapX tab threshold): icon and
-  count only, tabs stacked. Labels from the legacy dictionary where they exist.
+- [x] **Views filter bar** — one row: rounded search, activated-views toggle, Filters popover (View type, Rights) with faceted counts and Clear all; icon and count on a panel ≤ 469 px; Features wait for M4 (4cfef68)
 - [ ] **Roles and authorization** — project roles (member, publisher, admin)
   plus root; one extractor giving the caller and their role in a project;
   guards tested per role; the README dev accounts seeded with their roles in
