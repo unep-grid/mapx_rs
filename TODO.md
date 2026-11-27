@@ -85,7 +85,34 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Project creation** — root and `MAPX_PROJECT_CREATOR_IDS` (legacy Helm `projectCreators`, user ids) create a private project from an English name (3–50, free in every language); legacy ids; creator admin and contact; opened at once (fe769c6).
 - [x] **Project deletion** — archived projects, by root and creators who see them: analysis (what goes, what blocks), typed name, one transaction with data tables dropped; nothing of another project removed (9bcc5bb).
 
-## M4 – M7
+## M4 — Read features
+
+From the feature inventory (docs/feature-inventory.md); legacy is the
+reference for behaviour, never for code.
+
+- [ ] **Vector tiles** — MVT of a vector view from PostGIS
+  (`GET /views/{id}/tiles/{z}/{x}/{y}`), only the attributes the view uses,
+  read rules of the view list, cache headers; tests on generated layers.
+- [ ] **Vector view layers and legends** — the legacy style (rules, nulls,
+  sprites, custom style) drawn by MapLibre from the tiles; legend in the view
+  item; order of layers; replaces the placeholders.
+- [ ] **Raster and other views** — raster views (tile URL, legend image),
+  story map and custom code views listed with their badge (reading story maps
+  is M6; custom code: question).
+- [ ] **View extent and tools** — bbox of a view, "zoom to view" and the read
+  tools of the view action bar (metadata, zoom).
+- [ ] **View badges** — public, shared, edited, validated metadata,
+  restricted, from the API fields.
+- [ ] **Filters** — legend filter, numeric and time sliders, text search
+  within a view, as legacy.
+- [ ] **Attribute table (read)** — Tabulator over the source of a view, paged
+  from the API, synced with the filters.
+- [ ] **Metadata and source summary** — metadata panel of a view and its
+  source; summary statistics of an attribute.
+- [ ] **Search** — Meilisearch index of public views and sources, indexing
+  job, the Catalog tab.
+
+## M5 – M7
 
 Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
