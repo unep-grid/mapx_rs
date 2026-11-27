@@ -6,7 +6,7 @@
 //!   emails: an account is created at its first sign-in.
 //! - `POST /auth/session` `{email, code, language?}`: signs in; sets the
 //!   `mapx_session` cookie (`HttpOnly`, `SameSite=Lax`).
-//! - `GET /auth/me`: the signed-in user, or 401.
+//! - `GET /auth/session`: `{user}`, the signed-in user or null.
 //! - `DELETE /auth/session`: signs out.
 
 pub mod limit;
@@ -89,8 +89,7 @@ impl Auth {
 pub fn routes(auth: Option<Auth>) -> Router {
     Router::new()
         .route("/auth/code", post(request_code))
-        .route("/auth/session", post(sign_in).delete(sign_out))
-        .route("/auth/me", get(me))
+        .route("/auth/session", get(current).post(sign_in).delete(sign_out))
         .with_state(auth)
 }
 
@@ -225,18 +224,23 @@ async fn sign_in(State(auth): State<Option<Auth>>, Json(req): Json<SignIn>) -> R
     res
 }
 
-async fn me(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Response {
+/// Being signed out is a normal state, not an error: `{"user": null}`.
+async fn current(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Response {
     let Some(auth) = auth else {
         return unavailable();
     };
-    let Some(token) = token(&headers) else {
-        return error(StatusCode::UNAUTHORIZED, "signed_out");
+    let user = match token(&headers) {
+        None => None,
+        Some(token) => match store::session_user(&auth.db, &secret::token_digest(token)).await {
+            Ok(user) => user,
+            Err(e) => return internal(&e),
+        },
     };
-    match store::session_user(&auth.db, &secret::token_digest(token)).await {
-        Ok(Some(user)) => ([(header::CACHE_CONTROL, "no-store")], Json(user)).into_response(),
-        Ok(None) => error(StatusCode::UNAUTHORIZED, "signed_out"),
-        Err(e) => internal(&e),
-    }
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({ "user": user })),
+    )
+        .into_response()
 }
 
 async fn sign_out(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Response {

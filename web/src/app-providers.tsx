@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Direction } from 'radix-ui';
 import type * as React from 'react';
+import { useEffect, useState } from 'react';
 
+import { createSession, type Session, SessionContext } from '@/auth/session';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
@@ -10,15 +12,22 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 /**
  * App-wide context for components: theme, reading direction of the active
  * language (Radix keyboard navigation follows it: ArrowLeft moves forward in
- * Arabic, Persian, Pashto), and the shared tooltip delays.
+ * Arabic, Persian, Pashto), the shared tooltip delays, and the session (read
+ * once at start; `session` lets tests pass their own).
  */
-export function AppProviders({ children }: { children: React.ReactNode }) {
+export function AppProviders({ children, session: given }: { children: React.ReactNode; session?: Session }) {
   const { language } = useI18n();
+  const [session] = useState(() => given ?? createSession());
+  useEffect(() => {
+    if (session.getSnapshot().status === 'unknown') void session.refresh();
+  }, [session]);
   return (
-    <ThemeProvider>
-      <Direction.Provider dir={isRtl(language) ? 'rtl' : 'ltr'}>
-        <TooltipProvider>{children}</TooltipProvider>
-      </Direction.Provider>
-    </ThemeProvider>
+    <SessionContext value={session}>
+      <ThemeProvider>
+        <Direction.Provider dir={isRtl(language) ? 'rtl' : 'ltr'}>
+          <TooltipProvider>{children}</TooltipProvider>
+        </Direction.Provider>
+      </ThemeProvider>
+    </SessionContext>
   );
 }

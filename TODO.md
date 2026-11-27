@@ -79,12 +79,12 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
   - API: `POST /auth/code` (email, language → mail via SMTP; same answer for
     known and new emails), `POST /auth/session` (email + code → user created
     on first login, cookie `mapx_session` HttpOnly, SameSite=Lax),
-    `GET /auth/me`, `DELETE /auth/session`. Rate limits per email and per
+    `GET /auth/session` (`{user}` or null), `DELETE /auth/session`. Rate limits per email and per
     client on code requests and attempts. Mail text from the legacy
     dictionary strings, in the user language.
   - UI: Login opens the MapX modal (title bar, body, footer): email, then
     code; errors in the interface voice; logged in, the row shows the email
-    and the role, with Log out.
+    and Log out (the role comes with the roles item).
   - Checks: Rust tests on a test database; e2e through Mailpit (request,
     read the mail, sign in, reload keeps the session, log out); axe.
 - [ ] **Roles and authorization** — project roles (member, publisher, admin)

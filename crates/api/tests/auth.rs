@@ -108,6 +108,14 @@ impl App {
             .to_owned()
     }
 
+    /// `GET /auth/session`: always 200; the signed-in user or null.
+    async fn current(&self, cookie: Option<&str>) -> Value {
+        let r = self.call("GET", "/auth/session", None, cookie).await;
+        assert_eq!(r.status, StatusCode::OK);
+        assert_eq!(r.headers[header::CACHE_CONTROL], "no-store");
+        r.json["user"].clone()
+    }
+
     fn mails(&self) -> usize {
         self.outbox.lock().expect("lock").len()
     }
@@ -150,7 +158,10 @@ async fn code_mail_sign_in_me_and_sign_out(db: PgPool) {
 
     let r = app.sign_in("ada@example.org", &code).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.json);
-    assert_eq!(r.json["email"], "ada@example.org", "a new account takes the address as typed at sign-in");
+    assert_eq!(
+        r.json["email"], "ada@example.org",
+        "a new account takes the address as typed at sign-in"
+    );
     let set = r.headers[header::SET_COOKIE]
         .to_str()
         .expect("ascii")
@@ -169,10 +180,7 @@ async fn code_mail_sign_in_me_and_sign_out(db: PgPool) {
     assert!(validated);
     assert_eq!(language.as_deref(), Some("en"), "sign-in language");
 
-    let me = app.call("GET", "/auth/me", None, Some(&cookie)).await;
-    assert_eq!(me.status, StatusCode::OK);
-    assert_eq!(me.json["email"], "ada@example.org");
-    assert_eq!(me.headers[header::CACHE_CONTROL], "no-store");
+    assert_eq!(app.current(Some(&cookie)).await["email"], "ada@example.org");
 
     let out = app
         .call("DELETE", "/auth/session", None, Some(&cookie))
@@ -184,12 +192,7 @@ async fn code_mail_sign_in_me_and_sign_out(db: PgPool) {
             .expect("ascii")
             .contains("Max-Age=0")
     );
-    assert_eq!(
-        app.call("GET", "/auth/me", None, Some(&cookie))
-            .await
-            .status,
-        StatusCode::UNAUTHORIZED
-    );
+    assert_eq!(app.current(Some(&cookie)).await, Value::Null);
     let left: i64 = sqlx::query_scalar("select count(*) from sessions")
         .fetch_one(&db)
         .await
@@ -289,12 +292,7 @@ async fn expired_codes_and_sessions_are_refused(db: PgPool) {
         .execute(&db)
         .await
         .expect("expire");
-    assert_eq!(
-        app.call("GET", "/auth/me", None, Some(&cookie))
-            .await
-            .status,
-        StatusCode::UNAUTHORIZED
-    );
+    assert_eq!(app.current(Some(&cookie)).await, Value::Null);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -346,28 +344,18 @@ async fn an_existing_account_keeps_its_id_and_language(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn me_without_or_with_a_forged_cookie_is_401(db: PgPool) {
+async fn no_or_forged_cookie_reads_as_signed_out(db: PgPool) {
     let app = app(db);
-    assert_eq!(
-        app.call("GET", "/auth/me", None, None).await.status,
-        StatusCode::UNAUTHORIZED
-    );
-    let forged = app
-        .call(
-            "GET",
-            "/auth/me",
-            None,
-            Some("mapx_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
-        )
-        .await;
-    assert_eq!(forged.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(app.current(None).await, Value::Null);
+    let forged = Some("mapx_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    assert_eq!(app.current(forged).await, Value::Null);
 }
 
 #[tokio::test]
 async fn unconfigured_auth_answers_503() {
     let r = router(Config::default())
         .oneshot(
-            Request::get("/auth/me")
+            Request::get("/auth/session")
                 .body(Body::empty())
                 .expect("request"),
         )

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The signed-in user (docs/auth.md): a small store outside React, read with
+// useSyncExternalStore. The API is on the app origin under /api; the session
+// is an HttpOnly cookie the page never sees.
+import { createContext, useContext } from 'react';
+
+export interface User {
+  id: number;
+  email: string;
+  language: string | null;
+}
+
+export type SessionState = { status: 'unknown' } | { status: 'signed_out' } | { status: 'signed_in'; user: User };
+
+/** What the login dialog can tell the user went wrong. */
+export type LoginError =
+  | 'email_invalid'
+  | 'too_many_requests'
+  | 'mail_failed'
+  | 'code_invalid'
+  | 'code_expired'
+  | 'code_locked'
+  | 'unavailable';
+
+export type Result = { ok: true } | { ok: false; error: LoginError };
+
+const KNOWN: readonly LoginError[] = ['email_invalid', 'too_many_requests', 'mail_failed', 'code_invalid', 'code_expired', 'code_locked'];
+
+export interface Session {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): SessionState;
+  refresh(): Promise<void>;
+  requestCode(email: string, language: string): Promise<Result>;
+  signIn(email: string, code: string, language: string): Promise<Result>;
+  signOut(): Promise<void>;
+}
+
+export const API_BASE = '/api';
+
+async function errorOf(res: Response): Promise<LoginError> {
+  try {
+    const body: unknown = await res.json();
+    const code = typeof body === 'object' && body !== null && 'error' in body ? body.error : null;
+    return KNOWN.find((k) => k === code) ?? 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+function isUser(v: unknown): v is User {
+  return typeof v === 'object' && v !== null && 'id' in v && typeof v.id === 'number' && 'email' in v && typeof v.email === 'string';
+}
+
+export function createSession(fetchFn: typeof fetch = (...a) => fetch(...a)): Session {
+  let state: SessionState = { status: 'unknown' };
+  const listeners = new Set<() => void>();
+  const set = (next: SessionState) => {
+    state = next;
+    for (const l of listeners) l();
+  };
+  const call = (path: string, init: RequestInit = {}) =>
+    fetchFn(`${API_BASE}${path}`, {
+      ...init,
+      credentials: 'same-origin',
+      headers: init.body ? { 'content-type': 'application/json' } : undefined,
+    });
+  const post = async (path: string, body: object): Promise<Response | null> => {
+    try {
+      return await call(path, { method: 'POST', body: JSON.stringify(body) });
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => state,
+    async refresh() {
+      try {
+        const res = await call('/auth/session');
+        const body: unknown = res.ok ? await res.json() : null;
+        const user = typeof body === 'object' && body !== null && 'user' in body ? body.user : null;
+        set(isUser(user) ? { status: 'signed_in', user } : { status: 'signed_out' });
+      } catch {
+        set({ status: 'signed_out' });
+      }
+    },
+    async requestCode(email, language) {
+      const res = await post('/auth/code', { email: email.trim(), language });
+      if (!res) return { ok: false, error: 'unavailable' };
+      return res.ok ? { ok: true } : { ok: false, error: await errorOf(res) };
+    },
+    async signIn(email, code, language) {
+      const res = await post('/auth/session', { email: email.trim(), code: code.trim(), language });
+      if (!res) return { ok: false, error: 'unavailable' };
+      if (!res.ok) return { ok: false, error: await errorOf(res) };
+      const body: unknown = await res.json().catch(() => null);
+      if (!isUser(body)) return { ok: false, error: 'unavailable' };
+      set({ status: 'signed_in', user: body });
+      return { ok: true };
+    },
+    async signOut() {
+      try {
+        await call('/auth/session', { method: 'DELETE' });
+      } finally {
+        set({ status: 'signed_out' });
+      }
+    },
+  };
+}
+
+export const SessionContext = createContext<Session | null>(null);
+
+export function useSession(): Session {
+  const s = useContext(SessionContext);
+  if (!s) throw new Error('useSession outside SessionContext');
+  return s;
+}

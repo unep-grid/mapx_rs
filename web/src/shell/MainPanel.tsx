@@ -4,6 +4,7 @@
 // Toolbox, Catalog. User-resizable on desktop; a full sheet on narrow screens.
 import { useId } from 'react';
 
+import { LoginButton } from '@/auth/LoginButton';
 import { panelIcons } from '@/components/icons';
 import { Splitter } from '@/components/splitter';
 import { Input } from '@/components/ui/input';
@@ -45,7 +46,6 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
   const later = () => toast({ title: t('app_coming_soon') });
   const ProjectsIcon = panelIcons.projects;
   const HomeIcon = panelIcons.home;
-  const LoginIcon = panelIcons.login;
   const ViewsIcon = panelIcons.views;
   const ToolsIcon = panelIcons.toolbox;
   const CatalogIcon = panelIcons.catalog;
@@ -70,10 +70,7 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
         </button>
       </header>
       <div className="grid grid-cols-2 items-center justify-items-center gap-2 px-2 py-1.5">
-        <button type="button" className={rowButton} onClick={later}>
-          <LoginIcon aria-hidden="true" className="size-4" />
-          {t('login_label')}
-        </button>
+        <LoginButton className={rowButton} />
         <LanguageSwitcher />
       </div>
       <Tabs defaultValue="views" className="flex min-h-0 flex-1 flex-col gap-0">

@@ -4,9 +4,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect } from 'react';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { AppProviders } from '@/app-providers';
+import { createSession } from '@/auth/session';
 import { axeViolations } from '@/test/axe';
-import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import { DEFAULT_LAYOUT, LAYOUT_KEY } from './layout';
 import { Shell } from './Shell';
@@ -56,6 +56,9 @@ vi.mock('@/map/MapView', () => ({
   },
 }));
 
+/** A session the API reports as signed out. */
+const signedOut = () => createSession(() => Promise.resolve(Response.json({ user: null })));
+
 function setNarrow(narrow: boolean) {
   window.matchMedia = ((query: string) => ({
     matches: narrow && query.includes('max-width'),
@@ -67,11 +70,9 @@ function setNarrow(narrow: boolean) {
 
 const renderShell = async () => {
   const view = render(
-    <ThemeProvider>
-      <TooltipProvider>
-        <Shell />
-      </TooltipProvider>
-    </ThemeProvider>,
+    <AppProviders session={signedOut()}>
+      <Shell />
+    </AppProviders>,
   );
   // The lazy map chunk resolves.
   await waitFor(() => expect(document.querySelector('[data-slot="map"]')).not.toBeNull());
@@ -132,11 +133,9 @@ describe('Shell on wide screens', () => {
     expect(stored()).toMatchObject({ version: 2, panel: { open: false }, controls: { open: false } });
     unmount();
     render(
-      <ThemeProvider>
-        <TooltipProvider>
-          <Shell />
-        </TooltipProvider>
-      </ThemeProvider>,
+      <AppProviders session={signedOut()}>
+        <Shell />
+    </AppProviders>,
     );
     expect(panel()).toBeNull();
     expect(screen.queryByRole('group', { name: 'Map controls' })).toBeNull();

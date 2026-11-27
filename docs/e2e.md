@@ -31,6 +31,7 @@ npm run e2e -- --headed                             # watch the browser
 | `MAPX_E2E_BASE_URL` | unset                 | App under test; unset starts the Vite dev server |
 | `MAPX_E2E_PORT`     | `4180`                | Port of that dev server (never reused)          |
 | `MAPX_MAILPIT_URL`  | `http://mail.mapx.rs` | Mailpit API                                     |
+| `MAPX_API_PROXY`    | `http://api.mapx.rs`  | Where the dev server sends `/api` (docs/auth.md) |
 
 Without `MAPX_E2E_BASE_URL`, Playwright starts the Vite dev server of the
 current checkout on its own port and stops it afterwards, so a worktree tests
