@@ -256,6 +256,13 @@ async fn masks_projections_ids_and_tile_edges(db: PgPool) {
     // The mask keeps what it covers.
     let (_, _, tile) = fetch(&app, "/projects/P/views/V_MASKED/tiles/0/0/0", None).await;
     assert!(has(&tile, "Inside") && !has(&tile, "Outside"));
+    // Its extent: the features in the mask only.
+    assert_eq!(
+        common::get(&app, "/projects/P/views/V_MASKED/extent", None)
+            .await
+            .1,
+        json!({ "extent": [6.0, 46.0, 7.0, 47.0] })
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -279,6 +286,29 @@ async fn a_view_extent_is_stored_or_read_from_its_source(db: PgPool) {
     )
     .await;
     view(&db, "V_NONE", "P", &["public"], json!({})).await;
+    // A raster view whose source metadata has a box.
+    sqlx::query!("insert into sources (id, type) values ('mx_meta', 'external')")
+        .execute(&db)
+        .await
+        .expect("source");
+    sqlx::query!(
+        r#"insert into source_versions (source_id, type, data)
+           values ('mx_meta', 'external', '{"meta": {"spatial": {"bbox": {"lng_min": -10, "lat_min": 35, "lng_max": 30, "lat_max": 60}}}}')"#
+    )
+    .execute(&db)
+    .await
+    .expect("meta");
+    sqlx::query!("insert into views (id, type) values ('V_RASTER', 'rt')")
+        .execute(&db)
+        .await
+        .expect("view");
+    sqlx::query!(
+        r#"insert into view_versions (view_id, type, project_id, readers, data)
+           values ('V_RASTER', 'rt', 'P', '{public}', '{"source": {"metadataId": "mx_meta"}}')"#
+    )
+    .execute(&db)
+    .await
+    .expect("raster");
     view(&db, "V_HIDDEN", "P", &["members"], json!({})).await;
     let app = app(db);
     let (status, stored) = common::get(&app, "/projects/P/views/V_STORED/extent", None).await;
@@ -291,6 +321,12 @@ async fn a_view_extent_is_stored_or_read_from_its_source(db: PgPool) {
     for (g, want) in got.iter().zip([-120.0, -40.0, 6.14, 46.2]) {
         assert!((g - want).abs() < 1e-6, "the two points: {got:?}");
     }
+    assert_eq!(
+        common::get(&app, "/projects/P/views/V_RASTER/extent", None)
+            .await
+            .1,
+        json!({ "extent": [-10.0, 35.0, 30.0, 60.0] })
+    );
     assert_eq!(
         common::get(&app, "/projects/P/views/V_NONE/extent", None).await,
         (StatusCode::NOT_FOUND, json!({ "error": "no_extent" }))

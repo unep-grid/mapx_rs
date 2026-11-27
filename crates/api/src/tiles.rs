@@ -98,9 +98,61 @@ fn stored_extent(data: &Value) -> Option<[f64; 4]> {
     ok.then_some([w, s, east, n])
 }
 
+/// The metadata bounding box of a source (`meta.spatial.bbox`), or None.
+async fn metadata_extent(db: &sqlx::PgPool, source: &str) -> sqlx::Result<Option<[f64; 4]>> {
+    let bbox = sqlx::query_scalar!(
+        "select data #> '{meta,spatial,bbox}' from sources_current where source_id = $1",
+        source
+    )
+    .fetch_optional(db)
+    .await?
+    .flatten();
+    let Some(meta) = bbox else { return Ok(None) };
+    let get = |k: &str| meta[k].as_f64();
+    let (Some(west), Some(south), Some(east), Some(north)) = (
+        get("lng_min"),
+        get("lat_min"),
+        get("lng_max"),
+        get("lat_max"),
+    ) else {
+        return Ok(None);
+    };
+    let ok = (-180.0..=180.0).contains(&west)
+        && (-180.0..=180.0).contains(&east)
+        && (-90.0..=90.0).contains(&south)
+        && (-90.0..=90.0).contains(&north)
+        && west <= east
+        && south <= north;
+    Ok(ok.then_some([west, south, east, north]))
+}
+
+/// The extent of the features of a source (in a mask), read from its table:
+/// a whole-table scan, so bounded as tile builds are (time, concurrency).
+async fn table_extent(
+    db: &sqlx::PgPool,
+    source: &str,
+    mask: Option<&str>,
+) -> sqlx::Result<Option<[f64; 4]>> {
+    let Ok(_permit) = BUILDS.acquire().await else {
+        return Ok(None);
+    };
+    let mut tx = db.begin().await?;
+    sqlx::query_scalar!("select set_config('statement_timeout', $1, true)", TIMEOUT)
+        .fetch_one(&mut *tx)
+        .await?;
+    let found = sqlx::query_scalar!("select mapx_source_extent($1, $2)", source, mask)
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(found
+        .filter(|v| v.len() == 4)
+        .map(|v| [v[0], v[1], v[2], v[3]]))
+}
+
 /// `GET /projects/{project}/views/{view}/extent`: `{extent: [west, south, east,
-/// north]}`, the stored extent of the view, else (vector views) the extent of
-/// its source table; 404 `no_extent` without one.
+/// north]}`: the stored extent of the view, else the metadata box of its
+/// source (vector: its table; raster: `metadataId`), else (vector views) the
+/// extent of its features, inside its mask; 404 `no_extent` without one.
 pub(crate) async fn extent(
     State(state): State<ProjectsState>,
     Path((project, view)): Path<(String, String)>,
@@ -117,16 +169,26 @@ pub(crate) async fn extent(
     if let Some(e) = stored_extent(&row.data) {
         return answer(e);
     }
-    let source = row.data["source"]["layerInfo"]["name"]
-        .as_str()
-        .filter(|s| !s.is_empty());
-    if let ("vt", Some(source)) = (row.kind.as_str(), source) {
-        let found = sqlx::query_scalar!("select mapx_source_extent($1)", source)
-            .fetch_one(auth.db())
-            .await;
-        match found {
-            Ok(Some(v)) if v.len() == 4 => return answer([v[0], v[1], v[2], v[3]]),
-            Ok(_) => {}
+    let text = |v: &Value| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned);
+    let layer = text(&row.data["source"]["layerInfo"]["name"]);
+    let mask = text(&row.data["source"]["layerInfo"]["maskName"]);
+    let metadata = if row.kind == "vt" {
+        layer.clone()
+    } else {
+        text(&row.data["source"]["metadataId"])
+    };
+    // A masked view: the metadata box of its source would reveal what the mask hides.
+    if let (Some(source), None) = (&metadata, &mask) {
+        match metadata_extent(auth.db(), source).await {
+            Ok(Some(e)) => return answer(e),
+            Ok(None) => {}
+            Err(e) => return internal(&e),
+        }
+    }
+    if let (true, Some(source)) = (row.kind == "vt", layer) {
+        match table_extent(auth.db(), &source, mask.as_deref()).await {
+            Ok(Some(e)) => return answer(e),
+            Ok(None) => {}
             Err(e) => return internal(&e),
         }
     }

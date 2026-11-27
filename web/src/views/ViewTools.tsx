@@ -59,11 +59,11 @@ export function ViewToolIcons({ view, tools }: { view: ViewItem; tools: ToolsSta
   return (
     // Reading the tools does not toggle the view.
     <div aria-hidden="true" className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-      <button type="button" tabIndex={-1} title={t('btn_opt_zoom_all')} className={icon} onClick={() => void tools.zoom(view)}>
+      <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} title={t('btn_opt_zoom_all')} className={icon} onClick={() => void tools.zoom(view)}>
         <I.zoomAll className="size-4" />
       </button>
       {view.raster?.legend && (
-        <button type="button" tabIndex={-1} title={t('app_view_legend_full')} className={icon} onClick={() => tools.showLegend(view)}>
+        <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} title={t('app_view_legend_full')} className={icon} onClick={() => tools.showLegend(view)}>
           <I.legendFull className="size-4" />
         </button>
       )}

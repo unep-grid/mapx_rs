@@ -158,11 +158,18 @@ test('the tools of a view: Shift+F10 opens them, zoom moves the map to the view'
   await waitForMap(page);
   const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev public view/ });
   await item.focus();
+  const checked = await item.getAttribute('aria-checked');
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu', { name: /Tools of Dev public view/ });
   await expect(menu).toBeVisible();
   expect((await axeBuilder(page).include('[role="menu"]').analyze()).violations.map((v) => v.id)).toEqual([]);
-  await menu.getByRole('menuitem', { name: 'Zoom to all features' }).click();
+  // Keys of the menu stay in the menu: they neither move in the tree nor toggle the view.
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Zoom to all features' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(item).toHaveAttribute('aria-checked', checked ?? 'false');
+  await expect(item).toBeFocused();
   // The seeded extent: Switzerland.
   await expect
     .poll(() => page.evaluate(() => {

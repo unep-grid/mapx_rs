@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into sources (id, type) values ('mx_meta', 'external')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "5df1e5113364a95c993c2136b727b4269be39129d69c93c8e864c9ef0751a183"
+}

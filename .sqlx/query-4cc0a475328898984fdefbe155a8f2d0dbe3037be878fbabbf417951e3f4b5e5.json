@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select mapx_source_extent($1)",
+  "query": "select mapx_source_extent($1, $2)",
   "describe": {
     "columns": [
       {
@@ -11,6 +11,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -18,5 +19,5 @@
       null
     ]
   },
-  "hash": "63d7bdd249d605bc9ec177dfcb84c6b0f3a2991af053b0fa622f630562d208a4"
+  "hash": "4cc0a475328898984fdefbe155a8f2d0dbe3037be878fbabbf417951e3f4b5e5"
 }

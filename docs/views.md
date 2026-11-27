@@ -172,12 +172,21 @@ has them), and a click on them does not toggle the view.
 
 | Tool | Does |
 |---|---|
-| Zoom to all features | fits the map to the view: its stored extent (`data.geometry.extent`), else the bounds of its raster source, else `GET /projects/{p}/views/{v}/extent` (vector views: the extent of the source table, `mapx_source_extent`); padding 40 px, zoom 16 at most; no extent: said |
+| Zoom to all features | fits the map to the view: its stored extent (`data.geometry.extent`), else the bounds of its raster source, else `GET /projects/{p}/views/{v}/extent`; padding 40 px, zoom 16 at most; no extent: said |
 | Legend, full size | raster views with a legend image: the image in a dialog |
 | Display metadata, Attribute table, Share | shown, disabled: their items |
 
 `GET /projects/{project}/views/{view}/extent` answers `{extent: [west,
 south, east, north]}` for a view the caller reads, or 404 `no_extent`.
+
+The API takes, in order: the stored extent; the bounding box of the
+source metadata (`spatial.bbox`: the layer source of a vector view, the
+`metadataId` source of a raster view), skipped for a masked view; for a
+vector view, the extent of its features (`mapx_source_extent`): each
+geometry brought to WGS 84 before the box is taken, so projected sources
+keep their extremes; with a mask, only the parts inside the mask, so the
+extent tells nothing of what the mask hides. That scan shares the limits
+of tile builds: four at a time, 15 s at most.
 
 ## Types and the schema
 

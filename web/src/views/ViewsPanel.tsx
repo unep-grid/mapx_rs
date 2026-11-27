@@ -217,6 +217,8 @@ export function ViewsPanel() {
   };
 
   const onTreeKeyDown = (e: React.KeyboardEvent) => {
+    // Keys of the tools menu (a portal) bubble here through React: not the tree's.
+    if (e.defaultPrevented || !(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
     const at = (e.target as HTMLElement).closest<HTMLElement>('[data-index]');
     const index = at ? Number(at.dataset.index) : focusIndex;
     // The tools of a view (its context menu): the context menu key or

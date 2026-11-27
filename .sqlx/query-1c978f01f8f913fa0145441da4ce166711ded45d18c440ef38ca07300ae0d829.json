@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into source_versions (source_id, type, data)\n           values ('mx_meta', 'external', '{\"meta\": {\"spatial\": {\"bbox\": {\"lng_min\": -10, \"lat_min\": 35, \"lng_max\": 30, \"lat_max\": 60}}}}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1c978f01f8f913fa0145441da4ce166711ded45d18c440ef38ca07300ae0d829"
+}

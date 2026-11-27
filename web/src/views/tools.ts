@@ -11,7 +11,8 @@ export type Extent = [number, number, number, number];
 export async function viewExtent(view: ViewItem, project: string | null, fetchFn: typeof fetch = (...a) => fetch(...a)): Promise<Extent | null> {
   if (view.extent) return [view.extent.lng1, view.extent.lat1, view.extent.lng2, view.extent.lat2];
   if (view.raster?.bounds) return view.raster.bounds;
-  if (!project || view.type !== 'vt') return null;
+  // The API: the metadata box of the source, or (vector) the extent of its features.
+  if (!project || (view.type !== 'vt' && view.type !== 'rt')) return null;
   try {
     const res = await fetchFn(`/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view.id)}/extent`, { credentials: 'same-origin' });
     if (!res.ok) return null;

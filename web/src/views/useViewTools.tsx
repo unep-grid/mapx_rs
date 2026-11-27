@@ -22,7 +22,7 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
   const { t } = useI18n();
   const map = useMap();
   const { current } = useOptionalProjects();
-  const [legend, setLegend] = useState<{ src: string; title: string } | null>(null);
+  const [legend, setLegend] = useState<{ src: string; title: string; view: string } | null>(null);
   const tools: ToolsState = {
     async zoom(view) {
       const extent = await viewExtent(view, current?.id ?? null);
@@ -33,12 +33,23 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
       if (map) zoomToExtent(map, extent);
     },
     showLegend(view) {
-      if (view.raster?.legend) setLegend({ src: view.raster.legend, title: t('fold_view_legend') });
+      if (view.raster?.legend) setLegend({ src: view.raster.legend, title: t('fold_view_legend'), view: view.id });
     },
   };
   const dialog = (
     <Dialog open={legend !== null} onOpenChange={(open) => !open && setLegend(null)}>
-      <DialogContent className="sm:max-w-3xl" aria-describedby={undefined}>
+      <DialogContent
+        className="sm:max-w-3xl"
+        aria-describedby={undefined}
+        // Back to the row of the view: the dialog has no trigger of its own.
+        onCloseAutoFocus={(e) => {
+          const row = legend && document.querySelector<HTMLElement>(`[role="treeitem"][data-view-id="${CSS.escape(legend.view)}"]`);
+          if (row) {
+            e.preventDefault();
+            row.focus();
+          }
+        }}
+      >
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{legend?.title}</DialogTitle>
         </DialogHeader>
