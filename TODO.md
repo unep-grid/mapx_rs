@@ -94,8 +94,7 @@ reference for behaviour, never for code.
 - [x] **Vector view layers and legends** — legacy styles (classes, categories, nulls, sprites and patterns, borders, zoom sizes, custom layers) drawn from the tiles; legend under active views, read as the row description; placeholders for the other types (c4150f3). Not yet: symbol labels, bounds from source statistics.
 - [x] **Raster and other views** — raster views from their tiles with the legacy source options and their legend image; mirrored views not drawn (said); story map and code views listed, said for later; no placeholders in a project (9d8dbd4).
 - [x] **View extent and tools** — context menu of a view row (zoom to all features: stored extent, metadata box, masked table extent; full-size raster legend), icons on the active card (7fa3b30).
-- [ ] **View badges** — public, shared, edited, validated metadata,
-  restricted, from the API fields.
+- [x] **View badges** — public, metadata issue (legacy checks, joins included, dialog of failed tests), shared, editable or locked, metadata, stats; `editable` and `metadataCheck` from the API (7d40a8f).
 - [ ] **Filters** — legend filter, numeric and time sliders, text search
   within a view, as legacy.
 - [ ] **Attribute table (read)** — Tabulator over the source of a view, paged
@@ -127,7 +126,6 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 - Views: legacy user-made categories (project view states) and the "all public views" option of the list are not served yet.
 
 - Placeholder view layers: colour by view type (as MapX) instead of a hashed palette slot (M4, with real view layers).
-- View badges (public, shared, metadata issue, …) need access and metadata fields from the API (M4).
 - Emails change often (students, new jobs): every relation is keyed by `users.id`; the email is only the login attribute (unique, editable in one update). Audit of 2026-11-27: memberships, contacts, grants, authorship, sessions and root use ids; `auth_codes` and the rate limits key pending logins by address only. To build: "change my email" (a code mailed to the new address, then one update of `users.email`), and account merge for duplicates.
 - Invitations: list and cancel pending ones.
 - Project theme (`theme_ref`): applied when the theme manager lands; until then the theme choice of the user stays.
