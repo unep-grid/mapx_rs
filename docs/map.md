@@ -76,8 +76,9 @@ The MapX 2.0 API serves `GET`/`HEAD /s3/{prefix}/{key}` from the store at
   502. Content, range, validator and `Vary` headers pass back. The store
   `no-store` is replaced: `public, max-age=3600` for content and 304,
   `max-age=60` for 404, `no-store` for 412 and 416.
-- At most 256 transfers in flight (more answer 503); each has a 5-minute
-  deadline and a 30-second read timeout.
+- At most 256 transfers in flight (more answer 503). Each has a 5-minute
+  deadline, kept even when the client stops reading, and a 30-second read
+  timeout; a cut transfer ends with an error, never as a short body.
 - CORS: any origin may read (public data, no credentials); preflight allows
   the range and conditional headers. The basemap
 is never stored in the app, in git, or in the user-data store (D-10).

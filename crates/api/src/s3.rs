@@ -13,14 +13,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use futures_util::StreamExt;
 use reqwest::Url;
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 
 /// Header the HCP store needs for anonymous reads of public objects.
 const PUBLIC_AUTHORIZATION: &str = "AWS all_users:";
@@ -72,7 +72,9 @@ const CACHE_NONE: &str = "no-store";
 /// Default cap on transfers in flight; above it requests answer 503.
 pub const MAX_TRANSFERS: usize = 256;
 /// Deadline of one transfer, body included (a full 100 MB object at ~1 MB/s).
-const TRANSFER_DEADLINE: Duration = Duration::from_secs(300);
+pub const TRANSFER_DEADLINE: Duration = Duration::from_secs(300);
+/// Chunks buffered between the store and a slow client.
+const CHANNEL_CHUNKS: usize = 4;
 const EXPOSE_HEADERS: &str = "content-length, content-range, accept-ranges, etag, last-modified";
 
 /// Why a request was refused before reaching the store.
@@ -113,6 +115,8 @@ pub enum ConfigError {
     /// The base URL is not an absolute http(s) URL without credentials,
     /// query or fragment. Carries the rule broken, never the URL.
     BaseUrl(&'static str),
+    /// The transfer cap is zero or above what a semaphore holds.
+    Limit,
     /// The HTTP client could not be built.
     Client(reqwest::Error),
 }
@@ -121,6 +125,7 @@ impl std::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::BaseUrl(rule) => write!(f, "invalid S3 proxy base URL: {rule}"),
+            Self::Limit => write!(f, "invalid S3 proxy transfer limit"),
             Self::Client(e) => write!(f, "S3 proxy client: {e}"),
         }
     }
@@ -134,6 +139,7 @@ pub struct S3Proxy {
     base: Arc<Url>,
     client: reqwest::Client,
     transfers: Arc<Semaphore>,
+    deadline: Duration,
 }
 
 impl S3Proxy {
@@ -142,14 +148,18 @@ impl S3Proxy {
     /// # Errors
     /// [`ConfigError`] when the URL is not usable or the client fails to build.
     pub fn new(base: &str) -> Result<Self, ConfigError> {
-        Self::with_limit(base, MAX_TRANSFERS)
+        Self::with_limits(base, MAX_TRANSFERS, TRANSFER_DEADLINE)
     }
 
-    /// Proxy to `base` with at most `limit` transfers in flight.
+    /// Proxy to `base` with at most `limit` transfers in flight, each ended
+    /// after `deadline` whether or not the client keeps reading.
     ///
     /// # Errors
     /// [`ConfigError`] when the URL is not usable or the client fails to build.
-    pub fn with_limit(base: &str, limit: usize) -> Result<Self, ConfigError> {
+    pub fn with_limits(base: &str, limit: usize, deadline: Duration) -> Result<Self, ConfigError> {
+        if limit == 0 || limit > Semaphore::MAX_PERMITS {
+            return Err(ConfigError::Limit);
+        }
         let url = Url::parse(base).map_err(|_| ConfigError::BaseUrl("not a URL"))?;
         if !matches!(url.scheme(), "http" | "https")
             || url.host_str().is_none()
@@ -167,7 +177,7 @@ impl S3Proxy {
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_secs(30))
-            .timeout(TRANSFER_DEADLINE)
+            .timeout(deadline)
             .user_agent(concat!("mapx-api/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(ConfigError::Client)?;
@@ -175,6 +185,7 @@ impl S3Proxy {
             base: Arc::new(url),
             client,
             transfers: Arc::new(Semaphore::new(limit)),
+            deadline,
         })
     }
 
@@ -209,7 +220,8 @@ async fn object(
         Err(PathError::Invalid) => return refusal(StatusCode::BAD_REQUEST),
         Err(PathError::NotAllowed) => return refusal(StatusCode::FORBIDDEN),
     };
-    // Held until the response body is finished or dropped.
+    // Held by the transfer task (below) until the object is sent, the client
+    // goes away, or the deadline passes.
     let Ok(permit) = proxy.transfers.clone().try_acquire_owned() else {
         return refusal(StatusCode::SERVICE_UNAVAILABLE);
     };
@@ -236,8 +248,8 @@ async fn object(
     }
     let mut out = HeaderMap::new();
     for name in &FORWARD_RESPONSE {
-        if let Some(v) = upstream.headers().get(name) {
-            out.insert(name, v.clone());
+        for v in upstream.headers().get_all(name) {
+            out.append(name, v.clone());
         }
     }
     let cache = match status {
@@ -253,11 +265,50 @@ async fn object(
     cors(&mut out);
     // A stream body has no size hint, so the store's Content-Length stands,
     // HEAD included (axum sends no body for HEAD).
-    let body = Body::from_stream(upstream.bytes_stream().map(move |chunk| {
-        let _held = &permit;
-        chunk
-    }));
+    let body = Body::from_stream(transfer(upstream, permit, proxy.deadline));
     (status, out, body).into_response()
+}
+
+/// Copy the store body into a small channel from a task that owns the
+/// transfer permit. The task ends at the deadline even when the client has
+/// stopped reading (a stalled stream is never polled, so a deadline inside it
+/// would never fire). The task sends `None` once the whole object is copied;
+/// a channel that closes without it (deadline, store error) ends the body
+/// with an error, so the client never takes a short body for a whole one.
+fn transfer(
+    upstream: reqwest::Response,
+    permit: OwnedSemaphorePermit,
+    deadline: Duration,
+) -> impl futures_util::Stream<Item = Result<Bytes, std::io::Error>> {
+    let (tx, rx) = mpsc::channel::<Option<Result<Bytes, std::io::Error>>>(CHANNEL_CHUNKS);
+    tokio::spawn(async move {
+        let _permit = permit;
+        let copy = async {
+            let mut chunks = upstream.bytes_stream();
+            while let Some(chunk) = chunks.next().await {
+                let chunk = chunk.map_err(std::io::Error::other);
+                let failed = chunk.is_err();
+                if tx.send(Some(chunk)).await.is_err() || failed {
+                    return;
+                }
+            }
+            let _ = tx.send(None).await;
+        };
+        if tokio::time::timeout(deadline, copy).await.is_err() {
+            tracing::warn!("s3 proxy: transfer deadline reached");
+        }
+    });
+    futures_util::stream::unfold(Some(rx), |rx| async move {
+        let mut rx = rx?;
+        match rx.recv().await {
+            Some(Some(chunk)) => Some((chunk, Some(rx))),
+            Some(None) => None,
+            None => Some((
+                Err(std::io::Error::from(std::io::ErrorKind::TimedOut)),
+                None,
+            )),
+        }
+    })
 }
 
 /// Answer to CORS preflight: the map fetches byte ranges cross-origin.
@@ -271,7 +322,7 @@ async fn preflight() -> Response {
     out.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
         HeaderValue::from_static(
-            "range, if-match, if-none-match, if-modified-since, if-unmodified-since, if-range",
+            "accept, range, if-match, if-none-match, if-modified-since, if-unmodified-since, if-range",
         ),
     );
     out.insert(
@@ -352,6 +403,14 @@ mod tests {
             let err = S3Proxy::new(b).expect_err(b).to_string();
             assert!(!err.contains("s3cret"), "{err}");
         }
+    }
+
+    #[test]
+    fn transfer_limit_must_fit_a_semaphore() {
+        let ok = |n| S3Proxy::with_limits("https://h/x", n, TRANSFER_DEADLINE).is_ok();
+        assert!(!ok(0));
+        assert!(!ok(Semaphore::MAX_PERMITS + 1));
+        assert!(ok(1));
     }
 
     #[test]

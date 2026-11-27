@@ -2,6 +2,7 @@
 //! `/s3` proxy against local stand-ins for the MapX store.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
@@ -95,6 +96,24 @@ async fn store(State(store): State<Store>, req: Request) -> Response {
             [(header::LOCATION, store.redirect_to.as_str())],
         )
             .into_response(),
+        // Larger than the channel: a client that stops reading stalls the copy.
+        ("/mapx/layers/big", _) => Body::from_stream(futures_util::stream::iter(
+            (0..512).map(|_| Ok::<_, std::io::Error>(vec![0u8; 16 * 1024])),
+        ))
+        .into_response(),
+        // Never ends: holds its transfer until the deadline.
+        ("/mapx/layers/endless", _) => {
+            Body::from_stream(futures_util::stream::pending::<Result<&str, std::io::Error>>())
+                .into_response()
+        }
+        ("/mapx/layers/vary", _) => {
+            let mut res = OBJECT.into_response();
+            res.headers_mut()
+                .append(header::VARY, "origin".parse().expect("value"));
+            res.headers_mut()
+                .append(header::VARY, "accept".parse().expect("value"));
+            res
+        }
         // Length unknown to the store: no Content-Length, on HEAD too.
         ("/mapx/layers/streamed", _) => {
             Body::from_stream(futures_util::stream::iter([Ok::<_, std::io::Error>(
@@ -128,14 +147,14 @@ async fn stores() -> (String, Store, Store) {
     (format!("{url}/mapx"), main, other)
 }
 
-async fn api_with_limit(limit: usize) -> (Router, Store, Store) {
+async fn api_with_limit(limit: usize, deadline: Duration) -> (Router, Store, Store) {
     let (base, main, other) = stores().await;
-    let proxy = S3Proxy::with_limit(&base, limit).expect("proxy");
+    let proxy = S3Proxy::with_limits(&base, limit, deadline).expect("proxy");
     (router(Config { s3: Some(proxy) }), main, other)
 }
 
 async fn api() -> (Router, Store, Store) {
-    api_with_limit(16).await
+    api_with_limit(16, Duration::from_secs(30)).await
 }
 
 fn get(path: &str) -> axum::http::request::Builder {
@@ -293,26 +312,52 @@ async fn paths_outside_the_published_prefixes_never_reach_the_store() {
 }
 
 #[tokio::test]
-async fn transfers_above_the_cap_are_refused_until_one_ends() {
-    let (app, _, _) = api_with_limit(1).await;
-    let req = || {
-        get("/s3/layers/a.pmtiles")
-            .body(Body::empty())
-            .expect("request")
-    };
-    let first = app.clone().oneshot(req()).await.expect("first");
-    assert_eq!(first.status(), StatusCode::OK);
-    let refused = app.clone().oneshot(req()).await.expect("second");
+async fn transfers_above_the_cap_are_refused_until_the_deadline_frees_one() {
+    let (app, _, _) = api_with_limit(1, Duration::from_millis(300)).await;
+    let req = |p: &str| get(p).body(Body::empty()).expect("request");
+    let stalled = app
+        .clone()
+        .oneshot(req("/s3/layers/big"))
+        .await
+        .expect("first");
+    assert_eq!(stalled.status(), StatusCode::OK);
+    // Let the transfer task start, so a slot freed by it would show.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let refused = app
+        .clone()
+        .oneshot(req("/s3/layers/a.pmtiles"))
+        .await
+        .expect("second");
     assert_eq!(
         refused.status(),
         StatusCode::SERVICE_UNAVAILABLE,
-        "body of the first still open"
+        "the only slot is taken"
     );
-    drop(first);
-    assert_eq!(
-        app.clone().oneshot(req()).await.expect("third").status(),
-        StatusCode::OK
-    );
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    // The first body is still alive and unread: the deadline freed its slot.
+    let after = app
+        .clone()
+        .oneshot(req("/s3/layers/a.pmtiles"))
+        .await
+        .expect("third");
+    assert_eq!(after.status(), StatusCode::OK);
+    stalled
+        .into_body()
+        .collect()
+        .await
+        .expect_err("a stalled transfer ends with an error, not a short body");
+}
+
+#[tokio::test]
+async fn every_vary_line_passes_back() {
+    let (app, _, _) = api().await;
+    let (_, headers, _) = send(&app, get("/s3/layers/vary")).await;
+    let vary: Vec<_> = headers
+        .get_all(header::VARY)
+        .iter()
+        .map(|v| v.to_str().expect("ascii"))
+        .collect();
+    assert_eq!(vary, ["origin", "accept"]);
 }
 
 #[tokio::test]
@@ -323,7 +368,7 @@ async fn preflight_allows_range_reads_from_any_origin() {
         axum::http::Request::options("/s3/layers/a.pmtiles")
             .header(header::ORIGIN, "http://app.mapx.rs")
             .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
-            .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "range"),
+            .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "range, accept"),
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
@@ -333,6 +378,12 @@ async fn preflight_allows_range_reads_from_any_origin() {
             .to_str()
             .expect("ascii")
             .contains("range")
+    );
+    assert!(
+        headers[header::ACCESS_CONTROL_ALLOW_HEADERS]
+            .to_str()
+            .expect("ascii")
+            .contains("accept")
     );
     assert!(main.requests().is_empty());
 }
