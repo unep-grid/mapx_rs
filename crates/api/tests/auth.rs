@@ -8,6 +8,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use http_body_util::BodyExt;
+use mapx_api::auth::limit::Limiter;
 use mapx_api::auth::mail::{Mail, Mailer};
 use mapx_api::auth::{Auth, Limits};
 use mapx_api::{Config, router};
@@ -21,8 +22,12 @@ struct App {
 }
 
 fn app(db: PgPool) -> App {
+    app_with(db, Limits::default())
+}
+
+fn app_with(db: PgPool, limits: Limits) -> App {
     let (mailer, outbox) = Mailer::outbox();
-    let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false).expect("auth");
+    let auth = Auth::new(db, &[7u8; 32], mailer, limits, false).expect("auth");
     App {
         router: router(Config {
             s3: None,
@@ -159,8 +164,8 @@ async fn code_mail_sign_in_me_and_sign_out(db: PgPool) {
     let r = app.sign_in("ada@example.org", &code).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.json);
     assert_eq!(
-        r.json["email"], "ada@example.org",
-        "a new account takes the address as typed at sign-in"
+        r.json["email"], "Ada@Example.org",
+        "a new account takes the address the code was mailed to"
     );
     let set = r.headers[header::SET_COOKIE]
         .to_str()
@@ -180,7 +185,7 @@ async fn code_mail_sign_in_me_and_sign_out(db: PgPool) {
     assert!(validated);
     assert_eq!(language.as_deref(), Some("en"), "sign-in language");
 
-    assert_eq!(app.current(Some(&cookie)).await["email"], "ada@example.org");
+    assert_eq!(app.current(Some(&cookie)).await["email"], "Ada@Example.org");
 
     let out = app
         .call("DELETE", "/auth/session", None, Some(&cookie))
@@ -376,6 +381,59 @@ async fn a_code_signs_in_once_under_concurrent_submissions(db: PgPool) {
         .await
         .expect("count");
     assert_eq!(sessions, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_account_created_meanwhile_under_another_spelling_is_not_signed_in(db: PgPool) {
+    let app = app(db.clone());
+    app.request_code("a@x.org", "en").await;
+    let code = app.code_for("a@x.org");
+    sqlx::query("insert into users (email) values ('A@x.org')")
+        .execute(&db)
+        .await
+        .expect("user");
+    let r = app.sign_in("a@x.org", &code).await;
+    assert_eq!(
+        (r.status, r.json["error"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("code_invalid"))
+    );
+    let sessions: i64 = sqlx::query_scalar("select count(*) from sessions")
+        .fetch_one(&db)
+        .await
+        .expect("count");
+    assert_eq!(sessions, 0);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_limited_address_spends_none_of_the_total(db: PgPool) {
+    let per = std::time::Duration::from_secs(600);
+    let app = app_with(
+        db,
+        Limits {
+            per_email: Limiter::new(1, per),
+            total: Limiter::new(2, per),
+        },
+    );
+    assert_eq!(
+        app.request_code("a@x.org", "en").await.status,
+        StatusCode::ACCEPTED
+    );
+    for _ in 0..5 {
+        assert_eq!(
+            app.request_code("a@x.org", "en").await.status,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+    assert_eq!(
+        app.request_code("b@x.org", "en").await.status,
+        StatusCode::ACCEPTED,
+        "b still has room"
+    );
+    assert_eq!(
+        app.request_code("c@x.org", "en").await.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "total used up"
+    );
 }
 
 #[tokio::test]

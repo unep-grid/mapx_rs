@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { createSession } from './session';
 
-type Handler = (url: string, init: RequestInit | undefined) => { status: number; body?: unknown } | Promise<never>;
+interface Reply {
+  status: number;
+  body?: unknown;
+}
+type Handler = (url: string, init: RequestInit | undefined) => Reply | Promise<Reply>;
 
 function fakeFetch(handler: Handler) {
   const calls: { url: string; init: RequestInit | undefined }[] = [];
@@ -26,16 +30,40 @@ describe('session', () => {
     expect(f.calls[0]?.init?.credentials).toBe('same-origin');
   });
 
-  it('is signed out without a user, on errors, and when the API cannot be reached', async () => {
+  it('is signed out only when the API says so', async () => {
     const none = createSession(fakeFetch(() => ({ status: 200, body: { user: null } })).fn);
     await none.refresh();
     expect(none.getSnapshot().status).toBe('signed_out');
-    const s = createSession(fakeFetch(() => ({ status: 503, body: { error: 'unavailable' } })).fn);
+    for (const handler of [
+      () => ({ status: 503, body: { error: 'unavailable' } }),
+      () => ({ status: 200, body: { user: { id: 'x' } } }),
+      () => Promise.reject(new TypeError('offline')),
+    ] as Handler[]) {
+      const s = createSession(fakeFetch(handler).fn);
+      await s.refresh();
+      expect(s.getSnapshot().status).toBe('unknown');
+    }
+  });
+
+  it('keeps a signed-in state when a refresh fails', async () => {
+    let up = true;
+    const s = createSession(fakeFetch(() => (up ? { status: 200, body: { user: ADA } } : Promise.reject(new TypeError('offline')))).fn);
     await s.refresh();
-    expect(s.getSnapshot().status).toBe('signed_out');
-    const down = createSession(fakeFetch(() => Promise.reject(new TypeError('offline'))).fn);
-    await down.refresh();
-    expect(down.getSnapshot().status).toBe('signed_out');
+    up = false;
+    await s.refresh();
+    expect(s.getSnapshot()).toEqual({ status: 'signed_in', user: ADA });
+  });
+
+  it('drops a refresh overtaken by a sign-in', async () => {
+    let answer: (r: Reply) => void = () => {};
+    const s = createSession(
+      fakeFetch((_url, init) => (init?.method === 'POST' ? { status: 200, body: ADA } : new Promise<Reply>((r) => (answer = r)))).fn,
+    );
+    const pending = s.refresh();
+    await s.signIn('ada@example.org', '012345', 'fr');
+    answer({ status: 200, body: { user: null } });
+    await pending;
+    expect(s.getSnapshot()).toEqual({ status: 'signed_in', user: ADA });
   });
 
   it('requests a code with the email and the interface language', async () => {
@@ -88,7 +116,7 @@ describe('session', () => {
   });
 
   it('keeps the session state on a refused code', async () => {
-    const s = createSession(fakeFetch(() => ({ status: 401, body: { error: 'code_invalid' } })).fn);
+    const s = createSession(fakeFetch((_url, init) => (init?.method === 'POST' ? { status: 401, body: { error: 'code_invalid' } } : { status: 200, body: { user: null } })).fn);
     await s.refresh();
     expect(await s.signIn('a@x.org', '000000', 'en')).toEqual({ ok: false, error: 'code_invalid' });
     expect(s.getSnapshot().status).toBe('signed_out');

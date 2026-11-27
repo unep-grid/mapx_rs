@@ -75,6 +75,28 @@ impl Limiter {
         true
     }
 
+    /// Whether a hit for `key` would be allowed now, counting nothing.
+    pub fn would_allow_at(&self, key: &str, now: Instant) -> bool {
+        let s = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match s.hits.get(key) {
+            Some(q) => {
+                q.iter()
+                    .filter(|t| now.duration_since(**t) < self.per)
+                    .count()
+                    < self.max
+            }
+            // A new key is under its own limit; capacity is `allow_at`'s call.
+            None => true,
+        }
+    }
+
+    pub fn would_allow(&self, key: &str) -> bool {
+        self.would_allow_at(key, Instant::now())
+    }
+
     pub fn allow(&self, key: &str) -> bool {
         self.allow_at(key, Instant::now())
     }
@@ -93,6 +115,21 @@ mod tests {
         assert!(!l.allow_at("a", t0 + Duration::from_secs(1)));
         assert!(l.allow_at("b", t0), "keys are independent");
         assert!(l.allow_at("a", t0 + Duration::from_secs(60)), "window slid");
+    }
+
+    #[test]
+    fn would_allow_counts_nothing() {
+        let l = Limiter::new(1, Duration::from_secs(60));
+        let t0 = Instant::now();
+        assert!(l.would_allow_at("a", t0));
+        assert!(l.would_allow_at("a", t0), "nothing counted");
+        assert!(
+            l.state.lock().expect("lock").hits.is_empty(),
+            "no key added"
+        );
+        assert!(l.allow_at("a", t0));
+        assert!(!l.would_allow_at("a", t0));
+        assert!(l.would_allow_at("a", t0 + Duration::from_secs(60)));
     }
 
     #[test]

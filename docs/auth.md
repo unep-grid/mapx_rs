@@ -10,11 +10,14 @@ passwords. An account is created at its first successful sign-in.
    of the database (`MAPX_AUTH_SECRET`: a plain digest of a million values
    would be reversible). The code is valid 20 minutes and mailed in the
    interface language. A known account is mailed at its registered address
-   only, whatever spelling was typed. The answer is `202` for any valid
+   only, whatever spelling was typed; the exact address mailed is kept with
+   the code (`sent_to`). The answer is `202` for any valid
    email, known or not.
 2. **Session.** `POST /auth/session` `{email, code, language?}` checks the
    code. A right code is consumed, the user created (or validated) and the
-   session opened in one transaction. The 256-bit session token goes to an
+   session opened in one transaction. The code proves only the mailbox it
+   went to: a new account takes that exact address, and an account created
+   meanwhile under another spelling is not signed in. The 256-bit session token goes to an
    `HttpOnly`, `SameSite=Lax`, `Path=/` cookie for 30 days: `mapx_session`
    on plain HTTP, `__Host-mapx_session` with `Secure` when
    `MAPX_COOKIE_SECURE=1` (no other host of the domain can set it). Several
@@ -31,7 +34,8 @@ passwords. An account is created at its first successful sign-in.
 | Database or SMTP not configured | 503 | `unavailable` |
 
 One refusal for every code failure: telling them apart would show whether an
-address has a login in progress. Rate limits are in memory (one API
+address has a login in progress. A limited address spends none of the total
+allowance. Rate limits are in memory (one API
 instance), at most 10 000 tracked addresses. Per-client limits wait for a
 trusted proxy setting (the API sits behind nginx and Traefik).
 

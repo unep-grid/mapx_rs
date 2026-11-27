@@ -194,8 +194,14 @@ async fn request_code(State(auth): State<Option<Auth>>, Json(req): Json<CodeRequ
     if !valid_email(email) {
         return error(StatusCode::BAD_REQUEST, "email_invalid");
     }
-    // The total first: a refused request then adds no per-email key.
-    if !auth.limits.total.allow("") || !auth.limits.per_email.allow(&email.to_lowercase()) {
+    let key = email.to_lowercase();
+    // A limited address spends none of the total, and the total adds no
+    // per-email key when it refuses.
+    let limits = &auth.limits;
+    if !limits.per_email.would_allow(&key)
+        || !limits.total.allow("")
+        || !limits.per_email.allow(&key)
+    {
         return error(StatusCode::TOO_MANY_REQUESTS, "too_many_requests");
     }
     let to = match store::account_email(&auth.db, email).await {

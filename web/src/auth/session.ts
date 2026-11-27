@@ -52,6 +52,8 @@ function isUser(v: unknown): v is User {
 
 export function createSession(fetchFn: typeof fetch = (...a) => fetch(...a)): Session {
   let state: SessionState = { status: 'unknown' };
+  /** Sign-ins and sign-outs so far: a refresh started before one is stale. */
+  let changes = 0;
   const listeners = new Set<() => void>();
   const set = (next: SessionState) => {
     state = next;
@@ -77,15 +79,23 @@ export function createSession(fetchFn: typeof fetch = (...a) => fetch(...a)): Se
       return () => listeners.delete(listener);
     },
     getSnapshot: () => state,
+    // Only a valid answer changes the state: on failure the last confirmed
+    // state stays (`unknown` at start; the login entry still works). An
+    // answer overtaken by a sign-in or sign-out is dropped.
     async refresh() {
+      const at = changes;
+      let next: SessionState | null = null;
       try {
         const res = await call('/auth/session');
         const body: unknown = res.ok ? await res.json() : null;
-        const user = typeof body === 'object' && body !== null && 'user' in body ? body.user : null;
-        set(isUser(user) ? { status: 'signed_in', user } : { status: 'signed_out' });
+        if (typeof body === 'object' && body !== null && 'user' in body) {
+          if (body.user === null) next = { status: 'signed_out' };
+          else if (isUser(body.user)) next = { status: 'signed_in', user: body.user };
+        }
       } catch {
-        set({ status: 'signed_out' });
+        // Unreachable: keep the state.
       }
+      if (next && at === changes) set(next);
     },
     async requestCode(email, language) {
       const res = await post('/auth/code', { email: email.trim(), language });
@@ -98,6 +108,7 @@ export function createSession(fetchFn: typeof fetch = (...a) => fetch(...a)): Se
       if (!res.ok) return { ok: false, error: await errorOf(res) };
       const body: unknown = await res.json().catch(() => null);
       if (!isUser(body)) return { ok: false, error: 'unavailable' };
+      changes += 1;
       set({ status: 'signed_in', user: body });
       return { ok: true };
     },
@@ -108,6 +119,7 @@ export function createSession(fetchFn: typeof fetch = (...a) => fetch(...a)): Se
       } catch {
         return { ok: false, error: 'unavailable' };
       }
+      changes += 1;
       set({ status: 'signed_out' });
       return { ok: true };
     },

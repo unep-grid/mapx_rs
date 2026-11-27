@@ -49,21 +49,27 @@ pub async fn account_email(db: &PgPool, email: &str) -> sqlx::Result<Option<Stri
     .await
 }
 
-/// Store a new code for `email`, replacing a pending one; drop expired codes.
+/// Store a new code mailed to `sent_to` (that exact spelling), replacing a
+/// pending one for the same email; drop expired codes.
 ///
 /// # Errors
 /// Database errors.
-pub async fn put_code(db: &PgPool, email: &str, digest: &[u8], ttl_secs: f64) -> sqlx::Result<()> {
+pub async fn put_code(
+    db: &PgPool,
+    sent_to: &str,
+    digest: &[u8],
+    ttl_secs: f64,
+) -> sqlx::Result<()> {
     sqlx::query!("delete from auth_codes where expires_at < now()")
         .execute(db)
         .await?;
     sqlx::query!(
-        "insert into auth_codes (email, code_hash, expires_at)
-         values ($1::text::citext, $2, now() + $3 * interval '1 second')
+        "insert into auth_codes (email, sent_to, code_hash, expires_at)
+         values ($1::text::citext, $1, $2, now() + $3 * interval '1 second')
          on conflict (email) do update
-           set code_hash = excluded.code_hash, expires_at = excluded.expires_at,
-               attempts = 0, created_at = now()",
-        email,
+           set sent_to = excluded.sent_to, code_hash = excluded.code_hash,
+               expires_at = excluded.expires_at, attempts = 0, created_at = now()",
+        sent_to,
         digest,
         ttl_secs,
     )
@@ -81,7 +87,7 @@ pub async fn put_code(db: &PgPool, email: &str, digest: &[u8], ttl_secs: f64) ->
 pub async fn sign_in(db: &PgPool, a: Attempt<'_>) -> sqlx::Result<SignIn> {
     let mut tx = db.begin().await?;
     let row = sqlx::query!(
-        r#"select code_hash, expires_at > now() as "fresh!", attempts
+        r#"select code_hash, sent_to, expires_at > now() as "fresh!", attempts
            from auth_codes where email = $1::text::citext for update"#,
         a.email,
     )
@@ -90,7 +96,7 @@ pub async fn sign_in(db: &PgPool, a: Attempt<'_>) -> sqlx::Result<SignIn> {
     let Some(row) = row else {
         return Ok(SignIn::Refused);
     };
-    let right = row.fresh && secret::code_matches(a.key, a.email, a.code, &row.code_hash);
+    let right = row.fresh && secret::code_matches(a.key, &row.sent_to, a.code, &row.code_hash);
     if !right {
         if !row.fresh || row.attempts + 1 >= a.max_attempts {
             sqlx::query!(
@@ -124,12 +130,19 @@ pub async fn sign_in(db: &PgPool, a: Attempt<'_>) -> sqlx::Result<SignIn> {
              set is_validated = true,
                  validated_at = coalesce(users.validated_at, now()),
                  last_visit_at = now()
+           -- The code proves only the mailbox it went to: an account registered
+           -- meanwhile under another spelling is not signed in.
+           where users.email::text = excluded.email::text
            returning id, email::text as "email!", language"#,
-        a.email,
+        row.sent_to,
         a.language,
     )
-    .fetch_one(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await?;
+    let Some(user) = user else {
+        tx.rollback().await?;
+        return Ok(SignIn::Refused);
+    };
     sqlx::query!("delete from sessions where expires_at < now()")
         .execute(&mut *tx)
         .await?;

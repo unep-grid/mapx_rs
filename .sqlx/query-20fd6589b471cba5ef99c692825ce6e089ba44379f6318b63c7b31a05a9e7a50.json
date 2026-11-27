@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select code_hash, expires_at > now() as \"fresh!\", attempts\n           from auth_codes where email = $1::text::citext for update",
+  "query": "select code_hash, sent_to, expires_at > now() as \"fresh!\", attempts\n           from auth_codes where email = $1::text::citext for update",
   "describe": {
     "columns": [
       {
@@ -10,11 +10,16 @@
       },
       {
         "ordinal": 1,
+        "name": "sent_to",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
         "name": "fresh!",
         "type_info": "Bool"
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "attempts",
         "type_info": "Int4"
       }
@@ -26,9 +31,10 @@
     },
     "nullable": [
       false,
+      false,
       null,
       false
     ]
   },
-  "hash": "0f02603ed4296df8fefb675e84d863d9daa605864a5ab241f6f49b6b23185841"
+  "hash": "20fd6589b471cba5ef99c692825ce6e089ba44379f6318b63c7b31a05a9e7a50"
 }
