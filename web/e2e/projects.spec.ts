@@ -186,6 +186,27 @@ test('the settings of a view, inline in its card, filter its features by value f
   expect(errors).toEqual([]);
 });
 
+test('the attribute table of a view: docked under the map, paged by the API, following the legend filter', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto(`/?project=${PUBLIC.id}`);
+  await viewToggle(page, /Dev public view/).click();
+  const card = viewCard(page, /Dev public view/);
+  await card.getByRole('button', { name: 'Attribute table' }).click();
+  const table = page.getByRole('region', { name: 'Attribute table of Dev public view' });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('status')).toHaveText('3 rows');
+  await expect(table.getByText('Geneva')).toBeVisible();
+  // The legend filter of the card reaches the table.
+  await card.getByRole('button', { name: 'Glacier' }).click();
+  await expect(table.getByRole('status')).toHaveText('1 rows');
+  await expect(table.getByText('Aletsch')).toBeVisible();
+  await expect(table.getByText('Geneva')).toHaveCount(0);
+  expect((await axeBuilder(page).include('[data-slot="attribute-table"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  await table.getByRole('button', { name: 'Close' }).click();
+  await expect(table).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('a raster view draws its tiles and shows its legend image, full size on a click', async ({ page }) => {
   test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
   const errors = appErrors(page);

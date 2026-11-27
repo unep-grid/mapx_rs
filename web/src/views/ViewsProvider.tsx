@@ -10,7 +10,7 @@ import { decodeViews } from './decode';
 import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
 import { fetchProjectViews, loadFixture, viewsFixture } from './source';
 import { createViewFilters, type ViewFilters } from './filter-store';
-import { type ActiveViews, createActiveViews, ViewsContext, type ViewsState } from './store';
+import { type ActiveViews, createActiveViews, createOpenTable, ViewsContext, type ViewsState } from './store';
 import type { ViewItem } from './types';
 
 export interface ViewsProviderProps {
@@ -46,6 +46,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const [load] = useState(() => given ?? devFixture());
   const [active] = useState(() => createActiveViews());
   const [filters] = useState(() => createViewFilters());
+  const [table] = useState(() => createOpenTable());
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
   const projects = useOptionalProjects();
   const caller = useCallerKey();
@@ -99,8 +100,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
   const shownProjectId = load ? null : project === undefined ? listProject : project || null;
   const value = useMemo<ViewsState>(
-    () => ({ views: shown.views, error: shown.error, active, filters, project: shownProjectId }),
-    [shown.views, shown.error, active, filters, shownProjectId],
+    () => ({ views: shown.views, error: shown.error, active, filters, table, project: shownProjectId }),
+    [shown.views, shown.error, active, filters, table, shownProjectId],
   );
   return (
     <ViewsContext value={value}>

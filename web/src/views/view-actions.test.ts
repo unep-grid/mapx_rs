@@ -16,7 +16,7 @@ const view = (row: Record<string, unknown>): ViewItem => {
   return v;
 };
 const ids = (v: ViewItem, signedIn = false, project = 'P') =>
-  actionsOf({ view: v, project, settingsOpen: false, onSettings: () => {}, onReset: () => {}, tools }, 'S', t, signedIn).map((a) => a.id);
+  actionsOf({ view: v, project, settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, tools }, 'S', t, signedIn).map((a) => a.id);
 
 const vt = { source: { layerInfo: { name: 'mx_src' } }, attribute: { name: 'kind' }, geometry: { type: 'polygon' } };
 
@@ -52,7 +52,7 @@ describe('actionsOf, as legacy view_controls.js', () => {
   });
 
   it('unavailable actions say why', () => {
-    const table = actionsOf({ view: view({ type: 'vt', data: vt }), project: 'P', settingsOpen: false, onSettings: () => {}, onReset: () => {}, tools }, 'S', t, false).find((a) => a.id === 'table');
-    expect(table).toMatchObject({ disabled: true, hint: 'Not available yet' });
+    const code = actionsOf({ view: view({ type: 'vt', data: vt }), project: 'P', settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, tools }, 'S', t, false).find((a) => a.id === 'code');
+    expect(code).toMatchObject({ disabled: true, hint: 'Not available yet' });
   });
 });

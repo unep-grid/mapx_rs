@@ -263,6 +263,31 @@ the features touching the mask count. A whole-table scan, bounded as tile
 builds are (four at a time, 15 s). Not cached yet (legacy kept summaries in
 Redis): TODO follow-up.
 
+## Attribute table
+
+The "Attribute table" action of a vector view with an attribute opens its
+table (`web/src/views/AttributeTable.tsx`, legacy
+`viewToTableAttributeModal`), docked at the foot of the map beside the side
+panel: the map and the card stay usable, one table at a time. Tabulator
+(D-8, MIT) shows the pages the API answers, 100 rows a page, sorted by the
+API; `gid` is hidden, as legacy. The table follows the filters of the view
+(a change reloads it from the first page): legend classes (categories as
+values, numeric classes as ranges with the upper bound included, the null
+class), values, the numeric range (rows without a value stay, as the null
+class on the map) and the time range. Column titles are the attribute
+names; aliases from the source metadata come with "Metadata and source
+summary". ARIA: Tabulator makes its root the grid around a focusable scroll
+box; the scroll box becomes the grid (owning the header row), and the pager
+sits in the table footer, outside the grid.
+
+`GET /projects/{p}/views/{v}/table` (`crates/api/src/view_table.rs`,
+`mapx_view_table`): `offset`, `limit` (at most 500), `sort`, `desc=1`,
+and the filters `v`, `lv`, `lr=from,to`, `ln=1`, `min`/`max`,
+`tfrom`/`tto`. It answers `{columns: [{name, type}], rows, total}`: the
+view's columns (`attribute.names`, the attribute, `gid`) that the source
+has, in the mask of the view; values are bound, never spliced. A page scans
+the source, bounded as tile builds are (four at a time, 15 s).
+
 ## Badges
 
 A view row shows its badges in legacy order (`web/src/views/badges.ts`,

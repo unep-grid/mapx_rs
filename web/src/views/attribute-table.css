@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * Tabulator (D-8) in the MapX grammar: the theme tokens only, no colour of
+ * its own; one weight; rows of 27 px as the legend rows. Scoped to the
+ * attribute table, so Tabulator's defaults reach nothing else.
+ */
+.mx-attribute-table.tabulator {
+  border: 0;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+.mx-attribute-table .tabulator-header,
+.mx-attribute-table .tabulator-header .tabulator-col {
+  background-color: var(--color-surface-faded);
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+  font-weight: 400;
+}
+
+.mx-attribute-table .tabulator-header .tabulator-col:hover,
+.mx-attribute-table .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover {
+  background-color: var(--color-surface-contrast);
+}
+
+.mx-attribute-table .tabulator-col .tabulator-col-sorter .tabulator-arrow {
+  border-bottom-color: var(--color-muted-foreground);
+}
+
+.mx-attribute-table .tabulator-col[aria-sort='ascending'] .tabulator-col-sorter .tabulator-arrow {
+  border-bottom-color: var(--color-foreground);
+}
+
+.mx-attribute-table .tabulator-col[aria-sort='descending'] .tabulator-col-sorter .tabulator-arrow {
+  border-top-color: var(--color-foreground);
+}
+
+.mx-attribute-table .tabulator-tableholder {
+  background-color: var(--color-background);
+}
+
+.mx-attribute-table .tabulator-row,
+.mx-attribute-table .tabulator-row.tabulator-row-even {
+  min-height: 27px;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+}
+
+.mx-attribute-table .tabulator-row.tabulator-row-even {
+  background-color: var(--color-surface-faded);
+}
+
+.mx-attribute-table .tabulator-row.tabulator-selectable:hover {
+  background-color: var(--color-surface-contrast);
+}
+
+.mx-attribute-table .tabulator-row .tabulator-cell {
+  border-color: var(--color-border);
+}
+
+.mx-attribute-table .tabulator-footer {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+  font-weight: 400;
+}
+
+.mx-attribute-table-pager .tabulator-page {
+  min-height: 24px;
+  min-width: 24px;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+  border-radius: 5px;
+}
+
+.mx-attribute-table-pager .tabulator-page.active {
+  color: var(--color-link);
+  border-color: var(--color-link);
+}
+
+.mx-attribute-table-pager .tabulator-page:not(:disabled):hover {
+  background-color: var(--color-surface-contrast);
+  color: var(--color-foreground);
+}
+
+.mx-attribute-table-pager .tabulator-page:focus-visible,
+.mx-attribute-table .tabulator-col:focus-visible,
+.mx-attribute-table .tabulator-tableholder:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+
+.mx-attribute-table .tabulator-placeholder .tabulator-placeholder-contents {
+  color: var(--color-muted-foreground);
+  font-weight: 400;
+}
+
+.mx-attribute-table-pager .tabulator-page {
+  margin-inline: 2px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  font-size: 13px;
+}
+
+.mx-attribute-table-pager .tabulator-page:disabled {
+  opacity: 0.4;
+}

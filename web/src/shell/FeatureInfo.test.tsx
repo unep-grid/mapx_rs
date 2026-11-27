@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { MapContext, type MaplibreMap } from '@/map/context';
 import { createActiveViews, ViewsContext } from '@/views/store';
 import { createViewFilters } from '@/views/filter-store';
+import { createOpenTable } from '@/views/store';
 import type { ViewItem } from '@/views/types';
 
 import { FeatureInfo } from './FeatureInfo';
@@ -37,7 +38,7 @@ function setup() {
   const active = createActiveViews();
   const wrap = (children: ReactNode) => (
     <MapContext value={f.map as unknown as MaplibreMap}>
-      <ViewsContext value={{ views: VIEWS, error: false, project: null, filters: createViewFilters(), active }}>{children}</ViewsContext>
+      <ViewsContext value={{ views: VIEWS, error: false, project: null, filters: createViewFilters(), table: createOpenTable(), active }}>{children}</ViewsContext>
     </MapContext>
   );
   const view = render(wrap(<FeatureInfo />));

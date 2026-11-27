@@ -41,6 +41,33 @@ export function createActiveViews(initial: readonly string[] = []): ActiveViews 
   };
 }
 
+/** The view whose attribute table is open (one at a time, as legacy), or null. */
+export interface OpenTable {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): string | null;
+  open(id: string): void;
+  close(): void;
+}
+
+export function createOpenTable(): OpenTable {
+  let id: string | null = null;
+  const listeners = new Set<() => void>();
+  const set = (next: string | null) => {
+    if (next === id) return;
+    id = next;
+    for (const l of listeners) l();
+  };
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => id,
+    open: (next) => set(next),
+    close: () => set(null),
+  };
+}
+
 export interface ViewsState {
   /** Null while the list loads. */
   views: readonly ViewItem[] | null;
@@ -49,6 +76,8 @@ export interface ViewsState {
   active: ActiveViews;
   /** Filters and opacity of the active views. */
   filters: ViewFilters;
+  /** The open attribute table. */
+  table: OpenTable;
   /** The project the list belongs to; null for a fixed list. */
   project: string | null;
 }

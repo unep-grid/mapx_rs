@@ -177,9 +177,9 @@ describe('ViewsPanel', () => {
     const bar = within(c).getByRole('group', { name: 'Tools of Lakes' });
     // Later actions show, disabled; the bar follows the type (a vector view with an attribute).
     // Unavailable, still focusable, saying why.
-    const table = within(bar).getByRole('button', { name: 'Attribute table' });
-    expect(table).toHaveAttribute('aria-disabled', 'true');
-    expect(table).toHaveAccessibleDescription('Not available yet');
+    const code = within(bar).getByRole('button', { name: 'Code template / boilerplate / other format' });
+    expect(code).toHaveAttribute('aria-disabled', 'true');
+    expect(code).toHaveAccessibleDescription('Not available yet');
     expect(within(bar).queryByRole('button', { name: 'Remove this view' })).toBeNull();
     fireEvent.click(within(bar).getByRole('button', { name: 'Zoom to all features' }));
     await waitFor(() => expect(map.fitBounds).toHaveBeenCalledTimes(1));

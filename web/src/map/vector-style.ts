@@ -237,7 +237,11 @@ export interface LegendItem {
   isNull: boolean;
   /** The features of this class (the legend filter, legacy `rule.filter`). */
   filter: FilterSpecification;
+  /** The same class for a table (the API filters rows): a value, a range, the null class, or every feature. */
+  match: LegendMatch;
 }
+
+export type LegendMatch = { value: string } | { range: [number, number | null] } | { nulls: true } | { all: true } | { none: true };
 
 export interface VectorLayers {
   /** Bottom to top. */
@@ -296,13 +300,14 @@ interface Classed {
   rule: StyleRule;
   index: number;
   filter: FilterSpecification;
+  match: LegendMatch;
 }
 
 /** The class filters of the rules (legacy order and bounds). */
 function ruleFilters(spec: VectorSpec, attribute: string, rules: readonly StyleRule[]): Classed[] {
   if (!spec.numeric) {
     // Categories compare as stored: 1, "1" and true are three classes.
-    return rules.map((rule, index) => ({ rule, index, filter: ['==', attr(attribute), rule.value] as FilterSpecification }));
+    return rules.map((rule, index) => ({ rule, index, filter: ['==', attr(attribute), rule.value] as FilterSpecification, match: { value: String(rule.value) } }));
   }
   const v = numberOf(attribute);
   const out: Classed[] = [];
@@ -323,7 +328,7 @@ function ruleFilters(spec: VectorSpec, attribute: string, rules: readonly StyleR
     else if (to === null) filter = [fromOp, v, from] as FilterSpecification;
     else filter = ['all', [fromOp, v, from], [toOp, v, to]] as FilterSpecification;
     lastUpper = to;
-    out.push({ rule, index, filter });
+    out.push({ rule, index, filter, match: { range: [from, to] } });
   });
   return out;
 }
@@ -378,9 +383,10 @@ function ruleLayers(spec: VectorSpec, ctx: LayerContext, rule: StyleRule, filter
   return out;
 }
 
-function legendItem(spec: VectorSpec, rule: StyleRule, isNull: boolean, filter: FilterSpecification): LegendItem {
+function legendItem(spec: VectorSpec, rule: StyleRule, isNull: boolean, filter: FilterSpecification, match: LegendMatch): LegendItem {
   return {
     filter,
+    match,
     label: rule.label,
     value: String(rule.value),
     color: rule.color,
@@ -404,15 +410,15 @@ export function vectorLegend(spec: VectorSpec): LegendItem[] {
   const all = spec.rules.find((r) => r.value === 'all');
   let items: LegendItem[];
   if (all) {
-    items = [legendItem(spec, all, false, withValue)];
+    items = [legendItem(spec, all, false, withValue, { all: true })];
   } else {
-    const classed = new Map(ruleFilters(spec, attribute, spec.rules).map((c) => [c.index, c.filter]));
+    const classed = new Map(ruleFilters(spec, attribute, spec.rules).map((c) => [c.index, c]));
     items = spec.rules.map((r, i) => {
-      const f = classed.get(i);
-      return legendItem(spec, r, false, f ? (['all', withValue, f] as FilterSpecification) : ['boolean', false]);
+      const c = classed.get(i);
+      return c ? legendItem(spec, r, false, ['all', withValue, c.filter] as FilterSpecification, c.match) : legendItem(spec, r, false, ['boolean', false], { none: true });
     });
   }
-  if (!spec.hideNulls && spec.nulls && Object.keys(spec.nulls.label).length > 0) items.push(legendItem(spec, spec.nulls, true, nullOnes));
+  if (!spec.hideNulls && spec.nulls && Object.keys(spec.nulls.label).length > 0) items.push(legendItem(spec, spec.nulls, true, nullOnes, { nulls: true }));
   return items;
 }
 

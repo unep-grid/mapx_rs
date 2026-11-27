@@ -25,6 +25,8 @@ import { resolveText } from '@/views/model';
 import { ViewsProvider } from '@/views/ViewsProvider';
 
 import { FeatureInfo } from './FeatureInfo';
+
+const AttributeTable = lazy(() => import('@/views/AttributeTable'));
 import { browserStorage, clampWidth, DEFAULT_LAYOUT, type Layout, readLayout, writeLayout } from './layout';
 import { MainPanel } from './MainPanel';
 import { MapControls } from './MapControls';
@@ -172,6 +174,18 @@ export function Shell() {
                   {t('app_notifications_empty')}
                 </section>
               )}
+            </div>
+
+            {/* The attribute table of a view, docked at the foot of the map (docs/views.md). */}
+            <div
+              data-slot="table-region"
+              className="pointer-events-none absolute bottom-[30px] end-[15px] h-[40%] min-h-48"
+              style={{ insetInlineStart: !narrow && panelOpen ? width + 30 : 15 }}
+              inert={covered}
+            >
+              <Suspense fallback={null}>
+                <AttributeTable />
+              </Suspense>
             </div>
 
             {/* 5 · feature popup, above the attribution line */}

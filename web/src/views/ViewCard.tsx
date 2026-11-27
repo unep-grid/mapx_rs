@@ -43,6 +43,7 @@ export interface ViewCardProps {
   onSettings: () => void;
   onToggle: () => void;
   onReset: () => void;
+  onTable: () => void;
   tools: ToolsState;
   /** The toggle as the list's roving tab stop (tabIndex, focus, keys). */
   toggleProps: React.ComponentProps<'button'> & { 'data-nav': string };

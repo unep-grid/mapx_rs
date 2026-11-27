@@ -15,6 +15,8 @@ export interface ActionsInput {
   settingsOpen: boolean;
   onSettings: () => void;
   onReset: () => void;
+  /** Opens the attribute table of the view. */
+  onTable: () => void;
   tools: ToolsState;
 }
 
@@ -48,7 +50,7 @@ export function actionsOf(p: ActionsInput, settingsId: string, t: T, signedIn: b
   }
   if (rt || cc || vtAttr) out.push(soon('download', I.download, t('btn_opt_download')));
   if (vtAttr) out.push(soon('code', I.code, t('btn_opt_code_integration')));
-  if (vtAttr) out.push(soon('table', I.table, t('btn_opt_attribute_table')));
+  if (vtAttr) out.push({ id: 'table', icon: I.table, label: t('btn_opt_attribute_table'), onSelect: p.onTable });
   if (edit && (vt || rt || cc || sm)) out.push(soon('edit', I.edit, t('btn_opt_edit_config')));
   if (edit && (vt || rt || cc)) out.push(soon('dashboard', I.dashboard, t('btn_opt_edit_dashboard')));
   if (edit && cc) out.push(soon('edit-code', I.editCode, t('btn_opt_edit_custom_code')));
