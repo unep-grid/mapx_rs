@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_source_extent($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_source_extent",
+        "type_info": "Float8Array"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "63d7bdd249d605bc9ec177dfcb84c6b0f3a2991af053b0fa622f630562d208a4"
+}

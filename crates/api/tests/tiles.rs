@@ -257,3 +257,48 @@ async fn masks_projections_ids_and_tile_edges(db: PgPool) {
     let (_, _, tile) = fetch(&app, "/projects/P/views/V_MASKED/tiles/0/0/0", None).await;
     assert!(has(&tile, "Inside") && !has(&tile, "Outside"));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_view_extent_is_stored_or_read_from_its_source(db: PgPool) {
+    project(&db, "P", true).await;
+    layer(&db).await;
+    view(
+        &db,
+        "V_STORED",
+        "P",
+        &["public"],
+        json!({ "geometry": { "extent": { "lng1": 5.9, "lat1": 45.8, "lng2": 10.5, "lat2": 47.8 } } }),
+    )
+    .await;
+    view(
+        &db,
+        "V_SOURCE",
+        "P",
+        &["public"],
+        json!({ "source": { "layerInfo": { "name": "mx_src_pts" } } }),
+    )
+    .await;
+    view(&db, "V_NONE", "P", &["public"], json!({})).await;
+    view(&db, "V_HIDDEN", "P", &["members"], json!({})).await;
+    let app = app(db);
+    let (status, stored) = common::get(&app, "/projects/P/views/V_STORED/extent", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stored, json!({ "extent": [5.9, 45.8, 10.5, 47.8] }));
+    let (status, source) = common::get(&app, "/projects/P/views/V_SOURCE/extent", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let e = source["extent"].as_array().expect("extent");
+    let got: Vec<f64> = e.iter().map(|v| v.as_f64().expect("number")).collect();
+    for (g, want) in got.iter().zip([-120.0, -40.0, 6.14, 46.2]) {
+        assert!((g - want).abs() < 1e-6, "the two points: {got:?}");
+    }
+    assert_eq!(
+        common::get(&app, "/projects/P/views/V_NONE/extent", None).await,
+        (StatusCode::NOT_FOUND, json!({ "error": "no_extent" }))
+    );
+    assert_eq!(
+        common::get(&app, "/projects/P/views/V_HIDDEN/extent", None)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+}

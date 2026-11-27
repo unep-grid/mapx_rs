@@ -12,10 +12,11 @@
 //! `TIMEOUT`, and at most `CONCURRENT` tiles are built at once, so tiles
 //! never take the whole connection pool.
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::authz::{self, Role};
 use crate::projects::{ProjectsState, internal, personal, unavailable};
@@ -56,6 +57,82 @@ fn not_found() -> Response {
     personal(authz::Refusal::NotFound.into_response())
 }
 
+/// The view `view` as the caller reads it in `project` (the rules of the view list), or the refusal.
+async fn readable_view(
+    auth: &crate::auth::Auth,
+    headers: &HeaderMap,
+    project: &str,
+    view: &str,
+) -> Result<crate::views::ViewRow, Response> {
+    let user = auth.user(headers).await.map_err(|e| internal(&e))?;
+    let role = authz::project_role(auth.db(), user.as_ref(), project)
+        .await
+        .map_err(|e| internal(&e))?;
+    let role = authz::require(user.as_ref(), role, Role::Guest)
+        .map_err(|refusal| personal(refusal.into_response()))?;
+    readable(
+        auth.db(),
+        project,
+        user.as_ref().map(|u| u.id),
+        role,
+        Some(view),
+    )
+    .await
+    .map_err(|e| internal(&e))?
+    .into_iter()
+    .next()
+    .ok_or_else(not_found)
+}
+
+/// A legacy extent `{lng1, lat1, lng2, lat2}` in range, or None.
+fn stored_extent(data: &Value) -> Option<[f64; 4]> {
+    let e = &data["geometry"]["extent"];
+    let [w, s, east, n] = ["lng1", "lat1", "lng2", "lat2"].map(|k| e[k].as_f64());
+    let (w, s, east, n) = (w?, s?, east?, n?);
+    let ok = (-180.0..=180.0).contains(&w)
+        && (-180.0..=180.0).contains(&east)
+        && (-90.0..=90.0).contains(&s)
+        && (-90.0..=90.0).contains(&n)
+        && w <= east
+        && s <= n;
+    ok.then_some([w, s, east, n])
+}
+
+/// `GET /projects/{project}/views/{view}/extent`: `{extent: [west, south, east,
+/// north]}`, the stored extent of the view, else (vector views) the extent of
+/// its source table; 404 `no_extent` without one.
+pub(crate) async fn extent(
+    State(state): State<ProjectsState>,
+    Path((project, view)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = state.auth() else {
+        return unavailable();
+    };
+    let row = match readable_view(auth, &headers, &project, &view).await {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let answer = |e: [f64; 4]| personal(Json(json!({ "extent": e })).into_response());
+    if let Some(e) = stored_extent(&row.data) {
+        return answer(e);
+    }
+    let source = row.data["source"]["layerInfo"]["name"]
+        .as_str()
+        .filter(|s| !s.is_empty());
+    if let ("vt", Some(source)) = (row.kind.as_str(), source) {
+        let found = sqlx::query_scalar!("select mapx_source_extent($1)", source)
+            .fetch_one(auth.db())
+            .await;
+        match found {
+            Ok(Some(v)) if v.len() == 4 => return answer([v[0], v[1], v[2], v[3]]),
+            Ok(_) => {}
+            Err(e) => return internal(&e),
+        }
+    }
+    personal((StatusCode::NOT_FOUND, Json(json!({ "error": "no_extent" }))).into_response())
+}
+
 pub(crate) async fn tile(
     State(state): State<ProjectsState>,
     Path((project, view, z, x, y)): Path<(String, String, u32, u32, String)>,
@@ -73,32 +150,9 @@ pub(crate) async fn tile(
     if z > MAX_ZOOM || u64::from(x) >= side || u64::from(y) >= side {
         return personal(StatusCode::BAD_REQUEST.into_response());
     }
-    let user = match auth.user(&headers).await {
-        Ok(u) => u,
-        Err(e) => return internal(&e),
-    };
-    let role = match authz::project_role(auth.db(), user.as_ref(), &project).await {
+    let row = match readable_view(auth, &headers, &project, &view).await {
         Ok(r) => r,
-        Err(e) => return internal(&e),
-    };
-    let role = match authz::require(user.as_ref(), role, Role::Guest) {
-        Ok(r) => r,
-        Err(refusal) => return personal(refusal.into_response()),
-    };
-    let rows = match readable(
-        auth.db(),
-        &project,
-        user.as_ref().map(|u| u.id),
-        role,
-        Some(&view),
-    )
-    .await
-    {
-        Ok(r) => r,
-        Err(e) => return internal(&e),
-    };
-    let Some(row) = rows.into_iter().next() else {
-        return not_found();
+        Err(res) => return res,
     };
     if row.kind != "vt" {
         return not_found();
