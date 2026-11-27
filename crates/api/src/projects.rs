@@ -4,6 +4,8 @@
 //! `authz` (docs/auth.md, "Roles"); a project the caller may not see answers
 //! 404, as a missing one. Every answer is personal: never cached.
 
+use std::sync::Arc;
+
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -17,17 +19,30 @@ use crate::auth::Auth;
 use crate::auth::store::User;
 use crate::authz::{self, Refusal, Role};
 
+/// State of the project routes.
+#[derive(Debug, Clone)]
+pub struct ProjectsState {
+    auth: Option<Auth>,
+    /// `MAPX_PROJECT_DEFAULT`.
+    default_project: Option<Arc<str>>,
+}
+
 /// Routes under `/projects`; without the auth service every request answers 503.
-pub fn routes(auth: Option<Auth>) -> Router {
+pub fn routes(auth: Option<Auth>, default_project: Option<String>) -> Router {
+    let state = ProjectsState {
+        auth,
+        default_project: default_project.map(Arc::from),
+    };
     Router::new()
         .route("/projects", get(list))
+        .route("/projects/default", get(default))
         .route("/projects/{id}", get(one))
         .route("/projects/{id}/role", get(role))
         .route(
             "/projects/{id}/favorite",
             put(favorite_set).delete(favorite_clear),
         )
-        .with_state(auth)
+        .with_state(state)
 }
 
 /// A project as the browser and the header show it. Texts are i18n objects
@@ -152,7 +167,10 @@ fn personal(res: Response) -> Response {
 }
 
 /// `{projects: [...]}`: every project the caller may see.
-async fn list(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Response {
+async fn list(
+    State(ProjectsState { auth, .. }): State<ProjectsState>,
+    headers: HeaderMap,
+) -> Response {
     let Some(auth) = auth else {
         return unavailable();
     };
@@ -166,9 +184,29 @@ async fn list(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Response 
     }
 }
 
+/// `{id}`: the configured default project when the caller may see it, else
+/// null (not configured, missing, or hidden from the caller). The app then
+/// opens no project.
+async fn default(State(state): State<ProjectsState>, headers: HeaderMap) -> Response {
+    let Some(auth) = state.auth else {
+        return unavailable();
+    };
+    let Some(id) = state.default_project else {
+        return personal(Json(json!({ "id": null })).into_response());
+    };
+    let user = match auth.user(&headers).await {
+        Ok(u) => u,
+        Err(e) => return internal(&e),
+    };
+    match authz::project_role(auth.db(), user.as_ref(), &id).await {
+        Ok(role) => personal(Json(json!({ "id": role.map(|_| id.as_ref()) })).into_response()),
+        Err(e) => internal(&e),
+    }
+}
+
 /// One project, as in the list, or 404.
 async fn one(
-    State(auth): State<Option<Auth>>,
+    State(ProjectsState { auth, .. }): State<ProjectsState>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
@@ -190,7 +228,7 @@ async fn one(
 
 /// `{project, role, root}`, or 404 when the project is not visible.
 async fn role(
-    State(auth): State<Option<Auth>>,
+    State(ProjectsState { auth, .. }): State<ProjectsState>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
@@ -229,7 +267,7 @@ async fn favorite_caller(auth: &Auth, headers: &HeaderMap, id: &str) -> Result<U
 /// Adds the project to the caller's favourites (kept, as in legacy MapX, in
 /// `preferences.favorite_projects`); idempotent.
 async fn favorite_set(
-    State(auth): State<Option<Auth>>,
+    State(ProjectsState { auth, .. }): State<ProjectsState>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
@@ -265,7 +303,7 @@ async fn favorite_set(
 
 /// Removes the project from the caller's favourites; idempotent.
 async fn favorite_clear(
-    State(auth): State<Option<Auth>>,
+    State(ProjectsState { auth, .. }): State<ProjectsState>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {

@@ -154,6 +154,7 @@ async fn api_with_limit(limit: usize, deadline: Duration) -> (Router, Store, Sto
         router(Config {
             s3: Some(proxy),
             auth: None,
+            default_project: None,
         }),
         main,
         other,

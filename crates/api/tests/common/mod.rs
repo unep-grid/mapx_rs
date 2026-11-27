@@ -23,6 +23,11 @@ pub fn app(db: PgPool) -> Router {
 }
 
 pub fn app_with_roots(db: PgPool, roots: &[i64]) -> Router {
+    app_with(db, roots, None)
+}
+
+/// The router with root ids and a default project (`MAPX_PROJECT_DEFAULT`).
+pub fn app_with(db: PgPool, roots: &[i64], default_project: Option<&str>) -> Router {
     let (mailer, _) = Mailer::outbox();
     let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false)
         .expect("auth")
@@ -30,6 +35,7 @@ pub fn app_with_roots(db: PgPool, roots: &[i64]) -> Router {
     router(Config {
         s3: None,
         auth: Some(auth),
+        default_project: default_project.map(str::to_owned),
     })
 }
 

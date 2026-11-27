@@ -46,7 +46,11 @@ fn config(s3_base: Result<String, VarError>) -> std::io::Result<mapx_api::Config
     if s3.is_none() {
         tracing::warn!("MAPX_S3_PROXY_BASE_URL unset: /s3 answers 503");
     }
-    Ok(mapx_api::Config { s3, auth: None })
+    Ok(mapx_api::Config {
+        s3,
+        auth: None,
+        default_project: var("MAPX_PROJECT_DEFAULT"),
+    })
 }
 
 /// A non-empty, trimmed environment variable.

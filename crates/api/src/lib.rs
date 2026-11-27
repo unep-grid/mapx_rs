@@ -16,6 +16,8 @@ pub struct Config {
     pub s3: Option<s3::S3Proxy>,
     /// Login, sessions and roles; `None` answers 503 on `/auth` and `/projects`.
     pub auth: Option<auth::Auth>,
+    /// Project opened when the URL names none (`MAPX_PROJECT_DEFAULT`).
+    pub default_project: Option<String>,
 }
 
 /// Build the API router.
@@ -23,7 +25,10 @@ pub fn router(config: Config) -> Router {
     Router::new()
         .route("/health", get(health))
         .merge(s3::routes(config.s3))
-        .merge(projects::routes(config.auth.clone()))
+        .merge(projects::routes(
+            config.auth.clone(),
+            config.default_project,
+        ))
         .merge(auth::routes(config.auth))
 }
 

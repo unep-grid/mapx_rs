@@ -6,8 +6,8 @@ mod common;
 
 use axum::http::StatusCode;
 use common::{
-    ProjectSpec, ROOT_ID, app, call, get, member, project_with, session, user, user_with_id,
-    view_in,
+    ProjectSpec, ROOT_ID, app, app_with, call, get, member, project_with, session, user,
+    user_with_id, view_in,
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -252,5 +252,34 @@ async fn a_favourite_keeps_the_other_preferences(db: PgPool) {
     assert_eq!(
         prefs,
         json!({ "language": "fr", "favorite_projects": ["OLD", "PUB"] })
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_default_project_is_given_when_the_caller_may_see_it(db: PgPool) {
+    let w = world(&db).await;
+    let app_pub = app_with(db.clone(), &[ROOT_ID], Some("PUB"));
+    let (status, body) = get(&app_pub, "/projects/default", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!({ "id": "PUB" }));
+    // A private default: given to its members only, null for the others.
+    let app_priv = app_with(db.clone(), &[ROOT_ID], Some("PRIV"));
+    assert_eq!(
+        get(&app_priv, "/projects/default", None).await.1,
+        json!({ "id": null })
+    );
+    assert_eq!(
+        get(&app_priv, "/projects/default", Some(&w.member)).await.1,
+        json!({ "id": "PRIV" })
+    );
+    // Not configured, or a project that does not exist: null.
+    assert_eq!(
+        get(&app(db.clone()), "/projects/default", None).await.1,
+        json!({ "id": null })
+    );
+    let app_none = app_with(db, &[ROOT_ID], Some("NOPE"));
+    assert_eq!(
+        get(&app_none, "/projects/default", None).await.1,
+        json!({ "id": null })
     );
 }
