@@ -104,11 +104,7 @@ reference for behaviour, never for code.
 
 - [x] **Toolbox complete** — every legacy tool listed in its group, unavailable ones tagged by the access they need (sign in, project, role) or soon; panel resize steps moved to its edge (594788d).
 - [x] **Views list order** — the project's list state (nested groups, order) served with its views; drag and drop over the whole list (animated), Alt+arrow moves, legacy list menu (groups, moves, sorts, undo, reset, groupless, folded by default); local copy per project; "Save views list state" for admins (fbd492d).
-- [ ] **Catalog as legacy** — the public Meilisearch endpoint for
-  aggregators (a search-only key, "Get search API key and configuration"
-  tool), the legacy filters (dates and years, keywords, GEMET, M49, types,
-  projects), a polished UI; "add to the project" for a temporary view (API:
-  a public view tiled in any project).
+- [x] **Catalog as legacy** — index in the legacy document shape for aggregators, public search host limited to searches with a search-only key and its toolbox tool; legacy filters (temporal range, keywords, GEMET, places, types) with counts; legacy result cards (direct link, metadata, clickable keywords, places, type, years); "Activate this view" as a temporary view (a catalog view reads in any project) (d2c3375, 4f47aa1).
 - [ ] **Users and projects lifecycle** — in the interface: account (profile,
   e-mail change, deletion), root user management, project archive and
   restore, deletion, creation (exists), members (exists).
