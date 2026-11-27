@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { Project, ProjectsApi } from './api';
+import { DEFAULT_PROJECT_MAP } from '@/projects/map-settings';
 import { createProjectStore } from './store';
 
 const p = (id: string, over: Partial<Project> = {}): Project => ({
@@ -20,6 +21,7 @@ const p = (id: string, over: Partial<Project> = {}): Project => ({
   isFavorite: false,
   viewCount: 0,
   memberCount: 0,
+  map: DEFAULT_PROJECT_MAP,
   ...over,
 });
 

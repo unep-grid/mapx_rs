@@ -164,9 +164,12 @@ test('the map position goes into the URL hash and is restored on reload', async 
   expect(restored?.lat).toBeCloseTo(46.204, 3);
   expect(restored?.lng).toBeCloseTo(6.143, 3);
   await page.goto('about:blank');
+  // A malformed hash is ignored: the map opens where the default project says (or the default view).
   await page.goto('/#map=99/x/1');
   await waitForMap(page);
-  expect((await center())?.zoom).toBe(2);
+  const fallback = await center();
+  expect(fallback?.zoom).toBeGreaterThanOrEqual(0);
+  expect(fallback?.zoom).toBeLessThan(9);
 });
 
 test('desktop: the side panel resizes by keyboard and by clicks, hides by its handle, and keeps all after a reload', async ({ page }) => {

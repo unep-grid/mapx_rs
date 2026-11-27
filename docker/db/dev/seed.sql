@@ -64,6 +64,15 @@ insert into projects (id, title, description, is_public, map_boundary_type) valu
 on conflict (id) do update
     set title = excluded.title, description = excluded.description, is_public = excluded.is_public;
 
+-- MX-DEV-OPEN opens on Spain, Spain highlighted, WMO boundaries: the e2e
+-- specs check that a project's map settings apply when it opens.
+update projects set
+    map_position = '{"z": 5, "lat": 40.2, "lng": -3.7, "pitch": 0, "bearing": 0, "fitToBounds": false, "useMaxBounds": false}',
+    map_projection = '{"name": "mercator", "disableGlobe": false}',
+    map_boundary_type = 'wmo',
+    countries = '{ESP}'
+where id = 'MX-DEV-OPEN';
+
 -- Roles per project. admin@ is root (admin everywhere) without a membership;
 -- visitor@ has none (a guest of the public project only).
 -- Only the dev accounts' rows: other members of the dev projects stay.

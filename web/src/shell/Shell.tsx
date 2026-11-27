@@ -14,9 +14,11 @@ import { panelIcons } from '@/components/icons';
 import { PanelHandle } from '@/components/panel-handle';
 import { useI18n } from '@/i18n/context';
 import { MapContext, type MaplibreMap, MapStyleContext, type MapxStyle } from '@/map/context';
+import { parseMapHash } from '@/map/hash';
 import { cardClass } from '@/lib/surface';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { ProjectMapSync } from '@/projects/ProjectMapSync';
 import { useProjects, useProjectStore } from '@/projects/store';
 import { resolveText } from '@/views/model';
 import { ViewsProvider } from '@/views/ViewsProvider';
@@ -56,6 +58,8 @@ export function Shell() {
   }, [projects.status, t]);
   const narrow = useMediaQuery(NARROW_QUERY);
   const viewport = useViewportWidth();
+  // A position in the URL (#map=) wins over the first project's own.
+  const [positionInUrl] = useState(() => parseMapHash(window.location.hash) !== null);
   const [map, setMap] = useState<MaplibreMap | null>(null);
   const [style, setStyle] = useState<MapxStyle | null>(null);
   const [layout, setLayout] = useState<Layout>(() => readLayout(browserStorage()));
@@ -87,6 +91,7 @@ export function Shell() {
   return (
     <MapContext value={map}>
       <MapStyleContext value={style}>
+        <ProjectMapSync positionInUrl={positionInUrl} />
         <ViewsProvider>
           <div data-slot="shell" className="relative h-svh w-full overflow-hidden bg-background">
             <main className="absolute inset-0" inert={covered}>

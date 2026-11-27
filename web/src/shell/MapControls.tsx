@@ -12,6 +12,8 @@ import { useMap, useMapStyle } from '@/map/context';
 import type { MapxStyle } from '@/mapx-style/MapxStyle';
 import { toast } from '@/lib/toast';
 import { ThemeToggleButtons } from '@/theme/ThemeToggle';
+import { DEFAULT_PROJECT_MAP, globeAllowed } from '@/projects/map-settings';
+import { useOptionalProjects } from '@/projects/store';
 
 const DOCS_URL = 'https://docs.mapx.org';
 const SOURCE_URL = 'https://github.com/unep-grid/mapx';
@@ -34,6 +36,7 @@ export function MapControls({ id, className }: { id: string; className?: string 
   const map = useMap();
   const style = useMapStyle();
   const state = useStyleState(style) ?? off;
+  const { current } = useOptionalProjects();
   const ready = map !== null;
   const later = () => toast({ title: t('app_coming_soon') });
   const open = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
@@ -81,7 +84,8 @@ export function MapControls({ id, className }: { id: string; className?: string 
         label={t('btn_globe')}
         icon={controlIcons.globe}
         pressed={state.globe}
-        disabled={!style}
+        // Off when the project turns it off or limits panning (legacy).
+        disabled={!style || !globeAllowed(current?.map ?? DEFAULT_PROJECT_MAP)}
         onClick={() => style?.setGlobe(!state.globe)}
       />
       <MapControlButton label={t('btn_map_composer')} icon={controlIcons.composer} onClick={later} />

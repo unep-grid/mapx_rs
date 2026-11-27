@@ -38,6 +38,10 @@ export type MapLike = Pick<
   | 'triggerRepaint'
 >;
 
+/** Mask layer of the highlighted countries; the world code highlights nothing. */
+const COUNTRY_MASK_LAYER = 'country-code';
+const WORLD_CODE = 'WLD';
+
 export const BOUNDARY_TYPES = ['un', 'wmo', 'osm', 'none'] as const;
 export type BoundaryType = (typeof BOUNDARY_TYPES)[number];
 
@@ -108,6 +112,8 @@ export class MapxStyle {
   private language: string;
   private boundary: BoundaryType;
   private maskEnabled: boolean;
+  /** Countries of the project to highlight (ISO 3166 alpha-3); empty: none. */
+  private highlighted: readonly string[] = [];
   private hillshade = true;
   private satellite = false;
   private terrain = false;
@@ -232,6 +238,7 @@ export class MapxStyle {
     this.theme = next;
     this.whenStyle(() => {
       this.applyLayers();
+      this.applyHighlight();
       this.applyRelief();
       this.applyBoundaries();
     });
@@ -307,6 +314,20 @@ export class MapxStyle {
     this.emit();
   }
 
+  // ── Highlighted countries ───────────────────────────────────────────────
+
+  /**
+   * Highlights a project's countries by masking every other one (layer
+   * `country-code`, the theme's mask colour), as legacy MapX: no code, or
+   * the world code `WLD`, masks nothing.
+   */
+  setCountryHighlight(codes: readonly string[]): void {
+    this.highlighted = [...new Set(codes.map((c) => c.toUpperCase()))];
+    this.whenStyle(() => this.applyHighlight());
+  }
+
+  getCountryHighlight = (): readonly string[] => this.highlighted;
+
   // ── Internals ───────────────────────────────────────────────────────────
 
   /** Runs `fn` now when the style has loaded; otherwise the load applies the whole state. */
@@ -319,6 +340,7 @@ export class MapxStyle {
 
   private applyAll(): void {
     this.applyLayers();
+    this.applyHighlight();
     this.applyRelief();
     this.applyLanguage();
     this.applyBoundaries();
@@ -390,6 +412,18 @@ export class MapxStyle {
       if (!map.getLayer(id)) continue;
       map.setLayoutProperty(id, 'visibility', shown.includes(id) ? this.boundaryVisibility(id) : 'none');
     }
+  }
+
+  private applyHighlight(): void {
+    const map = this.att?.map;
+    if (!map?.getLayer(COUNTRY_MASK_LAYER)) return;
+    const active = this.highlighted.length > 0 && !this.highlighted.includes(WORLD_CODE);
+    // The filter first, so the world is never masked for a frame.
+    if (active) {
+      const codes = [...this.highlighted];
+      map.setFilter(COUNTRY_MASK_LAYER, ['any', ['==', ['get', 'iso3code'], ''], ['!', ['in', ['get', 'iso3code'], ['literal', codes]]]]);
+    }
+    map.setLayoutProperty(COUNTRY_MASK_LAYER, 'visibility', active ? 'visible' : 'none');
   }
 
   private setVisibility(ids: readonly string[], on: boolean): void {

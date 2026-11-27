@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { decodeProject, decodeProjects } from './api';
+import { DEFAULT_PROJECT_MAP } from './map-settings';
 
 const RAW = {
   id: 'MX-A3M',
@@ -27,6 +28,7 @@ describe('decodeProject', () => {
       ...RAW,
       title: { en: 'UN Environment Afghanistan', fr: 'ONU Environnement Afghanistan' },
       topics: ['oceans', 'biota'],
+      map: DEFAULT_PROJECT_MAP,
     });
   });
 

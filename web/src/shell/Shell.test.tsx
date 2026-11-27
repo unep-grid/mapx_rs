@@ -28,12 +28,17 @@ const fake = vi.hoisted(() => {
     }),
     setSatellite: vi.fn(),
     setTerrain: vi.fn(),
+    setBoundaryType: vi.fn(),
+    setCountryHighlight: vi.fn(),
   };
   const map = {
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     resetNorthPitch: vi.fn(),
     easeTo: vi.fn(),
+    jumpTo: vi.fn(),
+    fitBounds: vi.fn(),
+    setMaxBounds: vi.fn(),
     getBearing: () => 10,
     getStyle: vi.fn(),
     getLayer: vi.fn(),

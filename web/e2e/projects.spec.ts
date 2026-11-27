@@ -4,6 +4,7 @@
 // from MX-DEV-PUBLIC to MX-DEV-OPEN, back and forward, and axe on the dialog;
 // the views list follows the project (the views of each caller: API tests).
 import { axeBuilder } from './lib/axe';
+import { waitForMap } from './lib/map';
 import { appErrors, expect, test } from './lib/test';
 
 const PUBLIC = { id: 'MX-DEV-PUBLIC', title: 'Dev public project' };
@@ -57,5 +58,39 @@ test('lists the views of the current project that the caller reads', async ({ pa
   // A new project starts with an empty map.
   await page.goBack();
   await expect(tree.getByRole('treeitem', { name: /Dev public view/ })).toHaveAttribute('aria-checked', 'false');
+  expect(errors).toEqual([]);
+});
+
+test('a project opens with its map settings', async ({ page }) => {
+  test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
+  const errors = appErrors(page);
+  // A position in the URL wins for the first project.
+  await page.goto(`/?project=${OPEN.id}#map=3/10/20`);
+  await waitForMap(page);
+  const read = () =>
+    page.evaluate(() => {
+      const map = window.__mapx_map;
+      const style = window.__mapx_style;
+      if (!map || !style) throw new Error('no map');
+      const c = map.getCenter();
+      return {
+        zoom: Math.round(map.getZoom()),
+        lat: Math.round(c.lat * 10) / 10,
+        lng: Math.round(c.lng * 10) / 10,
+        boundary: style.getState().boundary,
+        mask: map.getLayoutProperty('country-code', 'visibility'),
+        filter: JSON.stringify(map.getFilter('country-code')),
+      };
+    });
+  await expect.poll(read).toMatchObject({ zoom: 3, lat: 10, lng: 20, boundary: 'wmo', mask: 'visible' });
+  expect((await read()).filter).toContain('ESP');
+
+  // Another project, then back: the seeded position of MX-DEV-OPEN (Spain).
+  await page.getByRole('button', { name: 'List of projects' }).click();
+  const dialog = page.getByRole('dialog', { name: 'List of projects' });
+  await dialog.locator(`[data-project-id="${PUBLIC.id}"]`).getByRole('button', { name: PUBLIC.title }).click();
+  await expect.poll(read).toMatchObject({ boundary: 'un', mask: 'none' });
+  await page.goBack();
+  await expect.poll(read, { timeout: 10_000 }).toMatchObject({ zoom: 5, lat: 40.2, lng: -3.7, boundary: 'wmo', mask: 'visible' });
   expect(errors).toEqual([]);
 });

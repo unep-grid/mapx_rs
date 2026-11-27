@@ -3,6 +3,8 @@
 // boundary, like the views. Titles and descriptions stay i18n objects; the
 // interface picks the language.
 import { decodeI18n, decodeStrings } from '@/views/decode';
+
+import { decodeProjectMap, type ProjectMap } from './map-settings';
 import type { I18nText } from '@/views/types';
 
 export const PROJECT_ROLES = ['guest', 'member', 'publisher', 'admin'] as const;
@@ -28,6 +30,8 @@ export interface Project {
   isFavorite: boolean;
   viewCount: number;
   memberCount: number;
+  /** Applied to the map when the project opens. */
+  map: ProjectMap;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -58,6 +62,7 @@ export function decodeProject(raw: unknown): Project | null {
     isFavorite: raw.isFavorite === true,
     viewCount: int(raw.viewCount) ?? 0,
     memberCount: int(raw.memberCount) ?? 0,
+    map: decodeProjectMap(raw),
   };
 }
 

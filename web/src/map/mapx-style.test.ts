@@ -230,6 +230,23 @@ describe('MapxStyle', () => {
     expect(f.layout.get('wmo_borders_line/visibility')).toBe('none');
   });
 
+  it('masks every country but the highlighted ones, through theme changes', async () => {
+    const f = fakeMap(ALL_LAYERS);
+    const s = new MapxStyle({ base: BASE, mask: false });
+    s.setCountryHighlight(['che', 'FRA']);
+    await s.attachMap(f.map);
+    const filter = ['any', ['==', ['get', 'iso3code'], ''], ['!', ['in', ['get', 'iso3code'], ['literal', ['CHE', 'FRA']]]]];
+    expect(f.filters.get('country-code')).toEqual(filter);
+    expect(f.layout.get('country-code/visibility')).toBe('visible');
+    // The theme resolver sets the mask visibility; the highlight wins.
+    s.setTheme('color_dark');
+    expect(f.layout.get('country-code/visibility')).toBe('visible');
+    s.setCountryHighlight(['WLD']);
+    expect(f.layout.get('country-code/visibility')).toBe('none');
+    s.setCountryHighlight([]);
+    expect(f.layout.get('country-code/visibility')).toBe('none');
+  });
+
   it('toggles satellite against hillshade, terrain and globe', async () => {
     const f = fakeMap(ALL_LAYERS);
     const s = new MapxStyle({ base: BASE, mask: false });
