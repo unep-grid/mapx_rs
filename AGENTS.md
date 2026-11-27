@@ -27,6 +27,6 @@ move to the next item.
 - Legacy (`_mapx/`, `_mapx_doc/`) is reference only: never copy, wrap or run legacy code in the product.
 - The interface follows `_design_ref/` (D-15); the map follows the MapX style in `web/src/mapx-style/` (D-14). Never invent a palette, style or asset hosting.
 - SQL only through typed `sqlx` queries; never build SQL from strings.
-- `../mapx` is read-only (reading sources such as `submodules/mapx-style` is fine); never modify or run it, never touch the legacy stack (`*.mapx.localhost:8880`), secrets or env files; ask the user.
+- Read legacy code only from the local copy `_mapx/` (and docs from `_mapx_doc/`), never from `../mapx`; never modify or run either. The running legacy app (`*.mapx.localhost:8880`) may be looked at in a browser (screenshots, no changes); never touch its containers, secrets or env files; ask the user.
 - Ask before anything irreversible or outward: prod data, deleting data.
 - Context hygiene: never print dumps or large outputs; scripts output summaries; large data stays out of git.
