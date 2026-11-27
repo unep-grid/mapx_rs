@@ -46,8 +46,11 @@ pub fn router(config: Config) -> Router {
             config.default_project,
             config.app_url,
         ))
+        .merge(search::routes(
+            config.search,
+            config.auth.as_ref().map(|a| a.db().clone()),
+        ))
         .merge(auth::routes(config.auth))
-        .merge(search::routes(config.search))
 }
 
 async fn health() -> Json<Value> {

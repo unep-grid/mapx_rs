@@ -51,6 +51,12 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
   const projects = useOptionalProjects();
   const caller = useCallerKey();
+  // Another caller (sign-in, sign-out, another account): what the last one
+  // opened (a table, metadata) closes; their answers are not this caller's.
+  useEffect(() => {
+    table.close();
+    metadata.close();
+  }, [caller, table, metadata]);
   // What to show: null waits (the project store is loading), "" is no
   // project, undefined keeps what is shown (the project store failed).
   const project = load ? null : projects.status === 'loading' ? null : projects.status === 'ready' ? (projects.current?.id ?? '') : undefined;

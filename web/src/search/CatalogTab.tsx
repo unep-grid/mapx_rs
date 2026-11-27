@@ -47,12 +47,19 @@ export function CatalogTab() {
   const [types, setTypes] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<'idle' | 'loading' | 'failed'>('loading');
   const [more, setMore] = useState(false);
+  /** The query the shown results answer: "Show more" only extends those. */
+  const [shownKey, setShownKey] = useState('');
+  const moreAbort = useRef<AbortController | null>(null);
+  const key = JSON.stringify([query.trim(), type, language]);
   const latest = useRef(0);
 
   // As you type (a quarter of a second after the last key), from the first page.
   useEffect(() => {
     const call = ++latest.current;
     const abort = new AbortController();
+    // A page of the previous query still on its way: not for these results.
+    moreAbort.current?.abort();
+    const asked = JSON.stringify([query.trim(), type, language]);
     const timer = setTimeout(() => {
       void searchCatalog({ q: query.trim(), lang: language, type, offset: 0, limit: PAGE }, abort.signal).then((page) => {
         if (call !== latest.current) return;
@@ -62,6 +69,7 @@ export function CatalogTab() {
         }
         setHits(page.hits);
         setTotal(page.total);
+        setShownKey(asked);
         // Counts by type follow the query, not the type picked.
         if (!type) setTypes(page.types);
         setStatus('idle');
@@ -75,8 +83,12 @@ export function CatalogTab() {
 
   const showMore = () => {
     const call = latest.current;
+    const abort = new AbortController();
+    moreAbort.current?.abort();
+    moreAbort.current = abort;
     setMore(true);
-    void searchCatalog({ q: query.trim(), lang: language, type, offset: hits.length, limit: PAGE }).then((page) => {
+    void searchCatalog({ q: query.trim(), lang: language, type, offset: hits.length, limit: PAGE }, abort.signal).then((page) => {
+      if (abort.signal.aborted) return;
       setMore(false);
       if (call !== latest.current || !page) return;
       setHits((h) => [...h, ...page.hits]);
@@ -148,7 +160,7 @@ export function CatalogTab() {
           </li>
         ))}
       </ul>
-      {total !== null && hits.length < total && status === 'idle' && (
+      {total !== null && hits.length < total && status === 'idle' && shownKey === key && (
         <Button variant="secondary" size="sm" onClick={showMore} disabled={more} className="self-center">
           {t('app_catalog_more')}
         </Button>

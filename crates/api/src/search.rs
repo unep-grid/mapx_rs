@@ -213,7 +213,7 @@ async fn rows(db: &PgPool) -> sqlx::Result<Vec<Value>> {
                    'modified_at', coalesce(extract(epoch from v.modified_at)::bigint, 0),
                    'meta', (select s.data -> 'meta' from sources_current s
                             where s.source_id = case when v.type = 'vt' then v.data #>> '{source,layerInfo,name}'
-                                                     when v.type in ('rt', 'cc') then v.data #>> '{source,metadataId}' end))
+                                                     when v.type in ('rt', 'cc') and s.type = 'external' then v.data #>> '{source,metadataId}' end))
                   as "row!"
            from views_current v
            join projects p on p.id = v.project_id
@@ -241,7 +241,28 @@ fn settings() -> Value {
 ///
 /// The database or Meilisearch failing; the live indexes are left as they were.
 pub async fn index_all(db: &PgPool, search: &Search) -> Result<usize, String> {
+    // One rebuild at a time across API instances: they share the staging indexes.
+    let mut lock = db.acquire().await.map_err(|e| e.to_string())?;
+    let locked = sqlx::query_scalar!("select pg_try_advisory_lock(hashtext('mapx.search_index'))")
+        .fetch_one(&mut *lock)
+        .await
+        .map_err(|e| e.to_string())?
+        .unwrap_or(false);
+    if !locked {
+        return Err("another rebuild is running".into());
+    }
+    let built = stage_and_swap(db, search).await;
+    let _ = sqlx::query_scalar!("select pg_advisory_unlock(hashtext('mapx.search_index'))")
+        .fetch_one(&mut *lock)
+        .await;
+    built
+}
+
+/// Every language staged in `views_<lang>_next`, then all swapped in one
+/// request (all or none), then the old ones dropped.
+async fn stage_and_swap(db: &PgPool, search: &Search) -> Result<usize, String> {
     let rows = rows(db).await.map_err(|e| e.to_string())?;
+    let mut pairs = Vec::new();
     for lang in LANGUAGES {
         let live = format!("views_{lang}");
         let next = format!("views_{lang}_next");
@@ -294,18 +315,27 @@ pub async fn index_all(db: &PgPool, search: &Search) -> Result<usize, String> {
                 .await?;
             search.wait(&t).await?;
         }
-        let t = search
+        pairs.push(json!({ "indexes": [live, next] }));
+    }
+    let t = search
+        .send(
+            reqwest::Method::POST,
+            "swap-indexes",
+            Some(&Value::Array(pairs)),
+        )
+        .await?;
+    search.wait(&t).await?;
+    for lang in LANGUAGES {
+        if let Ok(t) = search
             .send(
-                reqwest::Method::POST,
-                "swap-indexes",
-                Some(&json!([{ "indexes": [live, next] }])),
+                reqwest::Method::DELETE,
+                &format!("indexes/views_{lang}_next"),
+                None,
             )
-            .await?;
-        search.wait(&t).await?;
-        let t = search
-            .send(reqwest::Method::DELETE, &format!("indexes/{next}"), None)
-            .await?;
-        search.wait(&t).await?;
+            .await
+        {
+            let _ = search.wait(&t).await;
+        }
     }
     Ok(rows.len())
 }
@@ -343,11 +373,45 @@ fn bad(code: &str) -> Response {
 /// `{hits: [{id, type, title, abstract, project: {id, title}}], total, types}`:
 /// `title` and `abstract` carry the highlight marks; `abstract` is cropped
 /// around the matches; `types` counts the matches by view type.
-async fn search_views(
-    State(search): State<Option<Search>>,
-    Query(q): Query<SearchQuery>,
-) -> Response {
-    let Some(search) = search else {
+/// The route state: Meilisearch, and the database that confirms each hit.
+#[derive(Clone)]
+struct SearchState {
+    search: Option<Search>,
+    db: Option<PgPool>,
+}
+
+/// The ids among `ids` still public now (view readers, project public and
+/// active): the index lags the database by up to one rebuild, a revoked
+/// view must not show meanwhile.
+async fn still_public(db: &PgPool, ids: &[String]) -> sqlx::Result<Vec<String>> {
+    sqlx::query_scalar!(
+        r#"select v.view_id as "id!" from views_current v
+           join projects p on p.id = v.project_id
+           where v.view_id = any ($1) and 'public' = any (v.readers) and p.is_public and p.is_active"#,
+        ids
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The Meilisearch query: marks as control characters, the description cropped.
+fn request(q: &str, offset: usize, limit: usize, filter: &Value) -> Value {
+    json!({
+        "q": q,
+        "offset": offset,
+        "limit": limit,
+        "filter": filter,
+        "facets": ["type"],
+        "attributesToHighlight": ["title", "abstract"],
+        "attributesToCrop": ["abstract"],
+        "cropLength": 40,
+        "highlightPreTag": MARK_START,
+        "highlightPostTag": MARK_END,
+    })
+}
+
+async fn search_views(State(state): State<SearchState>, Query(q): Query<SearchQuery>) -> Response {
+    let (Some(search), Some(db)) = (state.search, state.db) else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(json!({ "error": "search_unavailable" })),
@@ -374,18 +438,7 @@ async fn search_views(
     } else {
         return bad("bad_type");
     };
-    let body = json!({
-        "q": q.q,
-        "offset": q.offset,
-        "limit": limit,
-        "filter": filter,
-        "facets": ["type"],
-        "attributesToHighlight": ["title", "abstract"],
-        "attributesToCrop": ["abstract"],
-        "cropLength": 40,
-        "highlightPreTag": MARK_START,
-        "highlightPostTag": MARK_END,
-    });
+    let body = request(&q.q, q.offset, limit, &filter);
     let found = match search
         .send(
             reqwest::Method::POST,
@@ -404,10 +457,32 @@ async fn search_views(
                 .into_response();
         }
     };
+    let ids: Vec<String> = found["hits"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|h| h["id"].as_str().map(str::to_owned))
+        .collect();
+    let public = match still_public(&db, &ids).await {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::warn!(error = %e, "search");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "search_failed" })),
+            )
+                .into_response();
+        }
+    };
     let hits: Vec<Value> = found["hits"]
         .as_array()
         .into_iter()
         .flatten()
+        .filter(|h| {
+            h["id"]
+                .as_str()
+                .is_some_and(|id| public.iter().any(|p| p == id))
+        })
         .map(|h| {
             let f = &h["_formatted"];
             json!({
@@ -427,10 +502,11 @@ async fn search_views(
     .into_response()
 }
 
-pub fn routes(search: Option<Search>) -> Router {
+/// `db`: the database that confirms each hit (without it, `/search` answers 503).
+pub fn routes(search: Option<Search>, db: Option<PgPool>) -> Router {
     Router::new()
         .route("/search/views", get(search_views))
-        .with_state(search)
+        .with_state(SearchState { search, db })
 }
 
 /// Debug without the key.

@@ -125,9 +125,21 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
     view(&db, "V_PUB", "P", &["public"]).await;
     view(&db, "V_MEMBERS", "P", &["members"]).await;
     view(&db, "V_PRIVATE_PROJECT", "Q", &["public"]).await;
+    // A public raster view naming a data source (not a metadata one) as its metadata.
+    sqlx::raw_sql(
+        r#"insert into sources (id, type) values ('mx_secret', 'vector');
+           insert into source_versions (source_id, type, data)
+             values ('mx_secret', 'vector', '{"meta": {"text": {"title": {"en": "Secret"}}}}');
+           insert into views (id, type) values ('V_RT', 'rt');
+           insert into view_versions (view_id, type, project_id, readers, data)
+             values ('V_RT', 'rt', 'P', '{public}', '{"source": {"metadataId": "mx_secret"}}');"#,
+    )
+    .execute(&db)
+    .await
+    .expect("raster");
     let (url, fake) = fake_meili().await;
     let search = Search::new(&url, "key").expect("search");
-    assert_eq!(index_all(&db, &search).await.expect("index"), 1);
+    assert_eq!(index_all(&db, &search).await.expect("index"), 2);
     let calls = fake.calls();
     let docs = |lang: &str| {
         calls
@@ -137,24 +149,38 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
             .expect("documents")
     };
     let fr = docs("fr");
-    assert_eq!(fr.as_array().map(Vec::len), Some(1));
-    assert_eq!(fr[0]["id"], "V_PUB");
+    let ids: Vec<&str> = fr
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|d| d["id"].as_str())
+        .collect();
+    assert_eq!(ids, ["V_PUB", "V_RT"]);
     assert_eq!(fr[0]["title"], "Titre V_PUB");
     // English when the language has no text; HTML as plain text.
     assert_eq!(fr[0]["abstract"], "Alps");
-    // Built aside, then swapped with the live index.
-    assert!(calls.iter().any(|(m, p, b)| m == "POST"
-        && p == "swap-indexes"
-        && b == &json!([{ "indexes": ["views_en", "views_en_next"] }])));
+    // Every language built aside, then all swapped in one request.
+    let swaps: Vec<&Value> = calls
+        .iter()
+        .filter(|(_, p, _)| p == "swap-indexes")
+        .map(|(_, _, b)| b)
+        .collect();
+    assert_eq!(swaps.len(), 1);
+    assert_eq!(swaps[0].as_array().map(Vec::len), Some(10));
+    assert_eq!(
+        swaps[0][0],
+        json!({ "indexes": ["views_en", "views_en_next"] })
+    );
+    // A raster view naming a data source as its metadata: not indexed with it.
+    assert_eq!(docs("en")[1]["source_title"], "");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_search_is_bounded_and_marks_matches_without_markup(_db: PgPool) {
+async fn a_search_is_bounded_and_marks_matches_without_markup(db: PgPool) {
+    project(&db, "P", true).await;
+    view(&db, "V_PUB", "P", &["public"]).await;
     let (url, fake) = fake_meili().await;
-    let app = router(Config {
-        search: Some(Search::new(&url, "key").expect("search")),
-        ..Config::default()
-    });
+    let app = common::app_with_search(db.clone(), Search::new(&url, "key").expect("search"));
     let (status, body) = api_get(&app, "/search/views?q=lakes&lang=fr&type=vt&limit=5", None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
@@ -179,6 +205,13 @@ async fn a_search_is_bounded_and_marks_matches_without_markup(_db: PgPool) {
             "{bad}"
         );
     }
+    // Revoked since the last rebuild: the index still has it, the answer does not.
+    sqlx::query!("update projects set is_public = false where id = 'P'")
+        .execute(&db)
+        .await
+        .expect("revoke");
+    let (_, body) = api_get(&app, "/search/views?q=lakes", None).await;
+    assert_eq!(body["hits"], json!([]));
     // Without search configured: 503.
     let none = router(Config::default());
     assert_eq!(

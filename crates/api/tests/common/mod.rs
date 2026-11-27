@@ -249,3 +249,15 @@ pub async fn send(
         serde_json::from_slice(&bytes).unwrap_or(Value::Null),
     )
 }
+
+/// The router with search (a Meilisearch at `search`) and the database.
+#[allow(dead_code)]
+pub fn app_with_search(db: PgPool, search: mapx_api::search::Search) -> Router {
+    let (mailer, _) = Mailer::outbox();
+    let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false).expect("auth");
+    router(Config {
+        auth: Some(auth),
+        search: Some(search),
+        ..Config::default()
+    })
+}

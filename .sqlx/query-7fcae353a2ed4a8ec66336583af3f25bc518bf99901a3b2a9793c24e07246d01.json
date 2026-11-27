@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select jsonb_build_object(\n                   'id', v.view_id, 'type', v.type, 'data', v.data #- '{attribute,table}',\n                   'project_id', p.id, 'project_title', p.title,\n                   'modified_at', coalesce(extract(epoch from v.modified_at)::bigint, 0),\n                   'meta', (select s.data -> 'meta' from sources_current s\n                            where s.source_id = case when v.type = 'vt' then v.data #>> '{source,layerInfo,name}'\n                                                     when v.type in ('rt', 'cc') and s.type = 'external' then v.data #>> '{source,metadataId}' end))\n                  as \"row!\"\n           from views_current v\n           join projects p on p.id = v.project_id\n           where 'public' = any (v.readers) and p.is_public and p.is_active\n           order by v.view_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "row!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7fcae353a2ed4a8ec66336583af3f25bc518bf99901a3b2a9793c24e07246d01"
+}

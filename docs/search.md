@@ -15,10 +15,13 @@ plain text. Indexed: views readable by the public (`readers` holds
 `public`) whose project is public and active (legacy
 `getViewsPublicForSearchIndex`).
 
-Rebuilt by the API at start and every `MAPX_SEARCH_EVERY_MIN` minutes (15):
-into `views_<lang>_next`, then swapped with the live index (atomic), then
-the old one dropped; a failed run leaves the live index as it was and is
-logged. Searched (by weight): title, description, source title and
+Rebuilt by the API at start and every `MAPX_SEARCH_EVERY_MIN` minutes (15),
+one rebuild at a time across API instances (a PostgreSQL advisory lock):
+every language staged into `views_<lang>_next`, then all swapped with the
+live indexes in one request (all languages or none), then the old ones
+dropped; a failed run leaves the live indexes as they were and is logged.
+A raster or custom code view brings the metadata of its `metadataId` source
+only when that source is external (metadata only), as legacy. Searched (by weight): title, description, source title and
 description, keywords, project title, id; filtered by type and project;
 sorted by modification.
 
@@ -26,7 +29,10 @@ sorted by modification.
 
 `GET /api/search/views?q=&lang=&type=&offset=&limit=`: the API queries
 Meilisearch, so its key (`MAPX_SEARCH_KEY`) and address (`MAPX_SEARCH_URL`)
-stay private. `lang` one of the ten (default `en`), `type` one of `vt rt cc
+stay private. Each hit is confirmed in the database before it is answered
+(the view still public, its project public and active): the index lags the
+database by up to one rebuild, a revoked view never shows meanwhile (the
+total and type counts may lag that long). `lang` one of the ten (default `en`), `type` one of `vt rt cc
 sm gj` (no filter syntax from the caller), `limit` 1 to 50 (20), `offset` at
 most 10000, `q` at most 200 characters. Answers `{hits: [{id, type, title,
 abstract, project: {id, title}}], total, types}`: matches in `title` and
@@ -42,7 +48,9 @@ the count of results (a status), and one card per result: its title and
 description with matches underlined (`<mark>` elements built from the marks,
 never HTML), its project, and its actions: "Display metadata" (the metadata
 window, the view read in its own project) and "Open its project". "Show
-more results" loads the next 20.
+more results" loads the next 20 of the results shown (never of a query
+changed meanwhile). A session change (sign-in, sign-out) closes the windows
+the previous caller opened (metadata, table).
 
 ## Tests
 
