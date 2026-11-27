@@ -80,8 +80,8 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
   facets with counts: Types (vt, rt, sm, cc) and Rights (public, restricted),
   OR within a facet, AND across facets, counts faceted on the other filters
   and the search; Clear all. Features (custom style, time slider) wait for the
-  M4 view data. Narrow (≤ 640 px): icon buttons, count as a badge, the panel
-  full width. Labels from the legacy dictionary where they exist.
+  M4 view data. Narrow panel (≤ 469 px, the MapX tab threshold): icon and
+  count only, tabs stacked. Labels from the legacy dictionary where they exist.
 - [ ] **Roles and authorization** — project roles (member, publisher, admin)
   plus root; one extractor giving the caller and their role in a project;
   guards tested per role; the README dev accounts seeded with their roles in

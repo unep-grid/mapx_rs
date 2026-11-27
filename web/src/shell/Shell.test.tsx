@@ -212,6 +212,15 @@ describe('Shell sheet and Escape', () => {
     expect(panel()).toBeNull();
     expect(handle).toHaveFocus();
   });
+  it('leaves the sheet open when Escape closes a popover inside it', async () => {
+    setNarrow(true);
+    await renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Main panel' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
+    const filters = await screen.findByRole('dialog', { name: 'Filters' });
+    fireEvent.keyDown(within(filters).getAllByRole('checkbox')[0] as HTMLElement, { key: 'Escape' });
+    expect(panel()).not.toBeNull();
+  });
 });
 
 describe('Shell sheet covering the map', () => {

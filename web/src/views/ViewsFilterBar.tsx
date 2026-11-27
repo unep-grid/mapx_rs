@@ -4,7 +4,7 @@
 // many views are shown, with a dot when facets are picked, and opens the
 // facets with their counts (facets.ts). On a narrow panel the buttons keep
 // their icon and the count only.
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import type * as React from 'react';
 
 import { filterIcons } from '@/components/icons';
@@ -55,6 +55,8 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
   const FiltersIcon = filterIcons.filters;
   const OpenIcon = filterIcons.open;
   const picked = activeFacetCount(facets);
+  /** Facets in the popover: focus moves to the first one when Clear all disables itself. */
+  const facetsRef = useRef<HTMLDivElement>(null);
 
   return (
     <div data-slot="views-filter-bar" className="flex items-center gap-2">
@@ -95,7 +97,7 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
             className={cn(barButton, 'group/filters px-3 data-active:border-ring data-active:border-2')}
           >
             <FiltersIcon aria-hidden="true" className="size-4" />
-            <span className="@max-[469px]:sr-only">{t('app_filters')}</span>{' '}
+            <span className="@max-[470px]:sr-only">{t('app_filters')}</span>{' '}
             <span className="text-muted-foreground tabular-nums" dir="ltr">
               {shown} / {total}
             </span>
@@ -105,14 +107,15 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
                 <span className="sr-only">{t('app_filter_active')}</span>
               </>
             )}
-            <OpenIcon aria-hidden="true" className="size-4 transition-transform group-data-[state=open]/filters:rotate-180 @max-[469px]:hidden" />
+            <OpenIcon aria-hidden="true" className="size-4 transition-transform group-data-[state=open]/filters:rotate-180 @max-[470px]:hidden" />
           </button>
         </PopoverTrigger>
         <PopoverContent
           align="end"
           aria-label={t('app_filters')}
-          className="flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 rounded-lg p-3"
+          className="flex max-h-(--radix-popover-content-available-height) w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg p-3"
         >
+          <div ref={facetsRef} className="flex flex-col gap-3">
           <FacetGroup legend={t('search_view_type')}>
             {VIEW_TYPES.map((type: ViewType) => (
               <FacetOption
@@ -124,7 +127,7 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
               />
             ))}
           </FacetGroup>
-          <FacetGroup legend={t('app_filter_rights')}>
+          <FacetGroup legend={t('vf_group_rights')}>
             {ACCESS.map((access) => (
               <FacetOption
                 key={access}
@@ -135,11 +138,15 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
               />
             ))}
           </FacetGroup>
+          </div>
           <div className="flex justify-end">
             <button
               type="button"
               disabled={picked === 0}
-              onClick={() => onFacetsChange(NO_FACETS)}
+              onClick={() => {
+                onFacetsChange(NO_FACETS);
+                facetsRef.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
+              }}
               className={cn('rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast disabled:opacity-50', focusRing)}
             >
               {t('btn_clear_all')}

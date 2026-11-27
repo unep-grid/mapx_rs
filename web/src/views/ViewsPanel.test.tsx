@@ -369,6 +369,18 @@ describe('ViewsPanel with "Filter activated views"', () => {
     expect(await axeViolations(panel)).toEqual([]);
   });
 
+  it('moves focus to the first facet when Clear all is used', async () => {
+    await renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filters' });
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /^Raster/ }));
+    const clear = within(panel).getByRole('button', { name: 'Clear all' });
+    act(() => clear.focus());
+    fireEvent.click(clear);
+    expect(clear).toBeDisabled();
+    expect(within(panel).getAllByRole('checkbox')[0]).toHaveFocus();
+  });
+
   it('keeps the activated-views toggle apart from the filters, with its own pressed state', async () => {
     await renderPanel();
     const toggle = screen.getByRole('button', { name: 'Filter activated views' });

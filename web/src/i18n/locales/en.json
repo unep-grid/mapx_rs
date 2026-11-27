@@ -5,7 +5,6 @@
   "app_feature_info": "Feature information",
   "app_filter_active": "Filters on",
   "app_filter_restricted": "Restricted",
-  "app_filter_rights": "Rights",
   "app_filters": "Filters",
   "app_get_started": "Get started",
   "app_login_code_invalid": "This code is not valid, or it has expired. Check the last mail, or send a new code.",
@@ -99,6 +98,7 @@
   "tool_mirror_toolbox_btn": "URL Mirror helper",
   "ui_language": "Language of the interface",
   "ui_project": "Select project",
+  "vf_group_rights": "Rights",
   "view_filter_input": "Filter views within current project...",
   "vt": "Vector"
 }

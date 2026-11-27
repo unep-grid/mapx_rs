@@ -33,7 +33,7 @@ export interface MainPanelProps {
 }
 
 /** Tabs: icon and label side by side; stacked on a panel of 469 px or less (as MapX), smaller below 24 rem, long words broken. */
-const tabClass = 'text-center whitespace-normal [overflow-wrap:anywhere] @max-[469px]:flex-col @max-[469px]:gap-0.5 @max-sm:text-small';
+const tabClass = 'text-center whitespace-normal [overflow-wrap:anywhere] @max-[470px]:flex-col @max-[470px]:gap-0.5 @max-sm:text-small';
 
 /** Header button (mx_panel.less): rounded 10, contrast on hover. */
 const rowButton = cn(

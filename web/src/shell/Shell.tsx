@@ -83,7 +83,9 @@ export function Shell() {
             <div
               data-slot="panel-region"
               onKeyDown={(e) => {
-                if (narrow && sheetOpen && e.key === 'Escape') {
+                // A floating surface in the sheet (popover, menu, dialog) closes first.
+                const floating = e.target instanceof Element && e.target.closest('[data-radix-popper-content-wrapper], [role="dialog"]');
+                if (narrow && sheetOpen && e.key === 'Escape' && !floating) {
                   setSheetOpen(false);
                   panelHandle.current?.focus();
                 }
