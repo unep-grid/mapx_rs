@@ -127,6 +127,7 @@ services:
       MAPX_SEARCH_URL: http://search:7700
       MAPX_SEARCH_KEY: ${MAPX_MEILI_MASTER_KEY:-mapx_dev_only_master_key}
       MAPX_SEARCH_EVERY_MIN: ${MAPX_SEARCH_EVERY_MIN-15}
+      MAPX_SEARCH_PUBLIC_URL: ${MAPX_SEARCH_PUBLIC_URL:-http://search.mapx.rs}
     depends_on:
       db:
         condition: service_healthy

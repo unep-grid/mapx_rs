@@ -56,14 +56,19 @@ fn config(s3_base: Result<String, VarError>) -> std::io::Result<mapx_api::Config
 }
 
 /// Search needs `MAPX_SEARCH_URL` and `MAPX_SEARCH_KEY`; without them `/search` answers 503.
+/// `MAPX_SEARCH_PUBLIC_URL`: the public search address given by `/search/config`.
 fn search_from_env() -> std::io::Result<Option<mapx_api::search::Search>> {
     let (Some(url), Some(key)) = (var("MAPX_SEARCH_URL"), var("MAPX_SEARCH_KEY")) else {
         tracing::warn!("MAPX_SEARCH_URL or MAPX_SEARCH_KEY unset: /search answers 503");
         return Ok(None);
     };
-    mapx_api::search::Search::new(&url, &key)
-        .map(Some)
-        .map_err(|e| Error::new(ErrorKind::InvalidInput, e))
+    let search = mapx_api::search::Search::new(&url, &key)
+        .map_err(|e| Error::new(ErrorKind::InvalidInput, e))?;
+    // The address aggregators use with the search-only key (docs/search.md).
+    Ok(Some(match var("MAPX_SEARCH_PUBLIC_URL") {
+        Some(public) => search.with_public_url(&public),
+        None => search,
+    }))
 }
 
 /// A non-empty, trimmed environment variable.

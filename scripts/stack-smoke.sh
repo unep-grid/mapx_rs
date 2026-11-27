@@ -65,6 +65,9 @@ check "app /api/projects list" "http://app.mapx.rs:$port/api/projects" 200 '"pro
 check "app /api/projects" "http://app.mapx.rs:$port/api/projects/MX-SMOKE-NONE/role" 404 '"error":"not_found"'
 check "app /api other"  "http://app.mapx.rs:$port/api/health"     404 '404'
 check "search.mapx.rs"  "http://search.mapx.rs:$port/health"      200 '"available"'
+# Public search (docs/search.md): searches only, never keys or documents.
+check "search keys hidden" "http://search.mapx.rs:$port/keys"     404 '404'
+check "search config"   "http://app.mapx.rs:$port/api/search/config" 200 '"index":"views_{language}"'
 check "mail.mapx.rs"    "http://mail.mapx.rs:$port/api/v1/info"   200 '"Version"'
 check "traefik.mapx.rs" "http://traefik.mapx.rs:$port/api/version" 200 '"Version"'
 check "unknown host"    "http://nope.mapx.rs:$port/"              404 '404' \

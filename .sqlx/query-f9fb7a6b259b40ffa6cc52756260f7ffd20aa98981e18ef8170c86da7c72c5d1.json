@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select d as \"row!\" from mapx_search_documents() d",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "row!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f9fb7a6b259b40ffa6cc52756260f7ffd20aa98981e18ef8170c86da7c72c5d1"
+}

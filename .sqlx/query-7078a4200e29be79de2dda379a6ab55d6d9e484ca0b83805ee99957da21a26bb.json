@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select v.view_id as \"id!\" from views_current v\n           where v.view_id = any ($1) and 'public' = any (v.readers)\n             and cardinality(mapx_view_public_projects(v.view_id, v.project_id, v.data)) > 0",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "7078a4200e29be79de2dda379a6ab55d6d9e484ca0b83805ee99957da21a26bb"
+}

@@ -39,6 +39,22 @@ async fn fake_meili() -> (String, Fake) {
     let fake = Fake::default();
     let app = Router::new()
         .route("/tasks/{id}", get(|| async { Json(json!({ "status": "succeeded" })) }))
+        // Keys: an admin key only, until the API adds the search-only one.
+        .route(
+            "/keys",
+            get(|State(f): State<Fake>| async move {
+                let made = f.calls().iter().any(|(m, p, _)| m == "POST" && p == "keys");
+                let mut results = vec![json!({ "name": "Default Admin API Key", "key": "admin-secret", "actions": ["*"], "indexes": ["*"] })];
+                if made {
+                    results.push(json!({ "name": "mapx-public-search", "key": "search-only", "actions": ["search"], "indexes": ["views_*"] }));
+                }
+                Json(json!({ "results": results }))
+            })
+            .post(|State(f): State<Fake>, Json(b): Json<Value>| async move {
+                f.record("POST", "keys", b);
+                (StatusCode::CREATED, Json(json!({ "key": "search-only" })))
+            }),
+        )
         .route(
             "/indexes/{uid}",
             any(|State(f): State<Fake>, Path(uid): Path<String>, method: axum::http::Method| async move {
@@ -83,11 +99,19 @@ async fn fake_meili() -> (String, Fake) {
             post(|State(f): State<Fake>, Path(uid): Path<String>, Json(b): Json<Value>| async move {
                 f.record("POST", &format!("indexes/{uid}/search"), b);
                 Json(json!({
-                    "hits": [{ "id": "V_PUB", "type": "vt", "title": "Lakes", "abstract": "Alps",
+                    "hits": [{ "view_id": "V_PUB", "view_type": "vt", "view_title": "Lakes", "view_abstract": "Alps",
                                "project_id": "P", "project_title": "World",
-                               "_formatted": { "title": "\u{2}Lakes\u{3}", "abstract": "Alps" } }],
+                               "source_keywords": ["water"], "source_keywords_gemet_label": ["lake"],
+                               "source_keywords_m49": ["CHE", "m49_150"],
+                               "range_start_at_year": 2010, "range_end_at_year": 2022,
+                               "_formatted": { "view_title": "\u{2}Lakes\u{3}", "view_abstract": "Alps" } }],
                     "estimatedTotalHits": 1,
-                    "facetDistribution": { "type": { "vt": 1 } }
+                    "facetDistribution": {
+                        "view_type": { "vt": 1 },
+                        "source_keywords": { "water": 1 },
+                        "source_keywords_gemet_label": { "lake": 1 },
+                        "source_keywords_m49": { "CHE": 1, "m49_150": 1 }
+                    }
                 }))
             }),
         )
@@ -125,6 +149,12 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
     view(&db, "V_PUB", "P", &["public"]).await;
     view(&db, "V_MEMBERS", "P", &["members"]).await;
     view(&db, "V_PRIVATE_PROJECT", "Q", &["public"]).await;
+    // Public, from a private project, shared into a public one (legacy `data.projects`): listed there.
+    view(&db, "V_SHARED", "Q", &["public"]).await;
+    sqlx::query!("update view_versions set data = data || '{\"projects\": [\"P\"]}' where view_id = 'V_SHARED'")
+        .execute(&db)
+        .await
+        .expect("shared");
     // A public raster view naming a data source (not a metadata one) as its metadata.
     sqlx::raw_sql(
         r#"insert into sources (id, type) values ('mx_secret', 'vector');
@@ -139,7 +169,7 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
     .expect("raster");
     let (url, fake) = fake_meili().await;
     let search = Search::new(&url, "key").expect("search");
-    assert_eq!(index_all(&db, &search).await.expect("index"), 2);
+    assert_eq!(index_all(&db, &search).await.expect("index"), 3);
     let calls = fake.calls();
     let docs = |lang: &str| {
         calls
@@ -153,12 +183,44 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|d| d["id"].as_str())
+        .filter_map(|d| d["view_id"].as_str())
         .collect();
-    assert_eq!(ids, ["V_PUB", "V_RT"]);
-    assert_eq!(fr[0]["title"], "Titre V_PUB");
+    assert_eq!(ids, ["V_PUB", "V_RT", "V_SHARED"]);
+    // The legacy document fields, texts in the language of the index.
+    assert_eq!(fr[0]["view_title"], "Titre V_PUB");
     // English when the language has no text; HTML as plain text.
-    assert_eq!(fr[0]["abstract"], "Alps");
+    assert_eq!(fr[0]["view_abstract"], "Alps");
+    assert_eq!(fr[0]["projects_id"], json!(["P"]));
+    assert_eq!(fr[2]["projects_id"], json!(["P"]));
+    assert!(fr[0].get("meta_multilingual").is_none());
+    // Legacy settings: primary key, filters for the facets and the years.
+    let created = calls
+        .iter()
+        .find(|(_, p, b)| p == "indexes" && b["uid"] == "views_fr_next")
+        .expect("created");
+    assert_eq!(created.2["primaryKey"], "view_id");
+    let settings = calls
+        .iter()
+        .find(|(_, p, _)| p == "indexes/views_fr_next/settings")
+        .map(|(_, _, b)| b.clone())
+        .expect("settings");
+    for key in [
+        "view_type",
+        "source_keywords",
+        "source_keywords_gemet_label",
+        "source_keywords_m49",
+        "range_start_at_year",
+        "range_end_at_year",
+        "projects_id",
+    ] {
+        assert!(
+            settings["filterableAttributes"]
+                .as_array()
+                .expect("filterable")
+                .contains(&json!(key)),
+            "{key}"
+        );
+    }
     // Every language built aside, then all swapped in one request.
     let swaps: Vec<&Value> = calls
         .iter()
@@ -179,15 +241,31 @@ async fn the_index_holds_public_views_of_public_projects_built_aside_then_swappe
 async fn a_search_is_bounded_and_marks_matches_without_markup(db: PgPool) {
     project(&db, "P", true).await;
     view(&db, "V_PUB", "P", &["public"]).await;
+    sqlx::raw_sql("insert into translations (id, language, value) values ('CHE', 'en', 'Switzerland'), ('CHE', 'fr', 'Suisse'), ('m49_150', 'en', 'Europe')")
+        .execute(&db)
+        .await
+        .expect("names");
     let (url, fake) = fake_meili().await;
     let app = common::app_with_search(db.clone(), Search::new(&url, "key").expect("search"));
-    let (status, body) = api_get(&app, "/search/views?q=lakes&lang=fr&type=vt&limit=5", None).await;
+    let (status, body) = api_get(
+        &app,
+        "/search/views?q=lakes&lang=fr&type=vt&type=rt&keyword=water&keyword=a%22b%5C&gemet=lake&place=CHE&from=2000&to=2015&limit=5",
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body,
-        json!({ "hits": [{ "id": "V_PUB", "type": "vt", "title": "\u{2}Lakes\u{3}", "abstract": "Alps", "project": { "id": "P", "title": "World" } }],
-                "total": 1, "types": { "vt": 1 } })
+        body["hits"],
+        json!([{ "id": "V_PUB", "type": "vt", "title": "\u{2}Lakes\u{3}", "abstract": "Alps", "project": { "id": "P", "title": "World" },
+                 "keywords": ["water"], "gemet": ["lake"], "places": ["CHE", "m49_150"], "years": [2010, 2022] }])
     );
+    assert_eq!(body["total"], 1);
+    assert_eq!(
+        body["facets"],
+        json!({ "types": { "vt": 1 }, "keywords": { "water": 1 }, "gemet": { "lake": 1 }, "places": { "CHE": 1, "m49_150": 1 } })
+    );
+    // Names of the places, in the language (the dictionary).
+    assert_eq!(body["places"]["CHE"], "Suisse");
     let (_, path, sent) = fake
         .calls()
         .into_iter()
@@ -196,9 +274,38 @@ async fn a_search_is_bounded_and_marks_matches_without_markup(db: PgPool) {
     assert_eq!(path, "indexes/views_fr/search");
     assert_eq!(sent["q"], "lakes");
     assert_eq!(sent["limit"], 5);
-    assert_eq!(sent["filter"], "type = 'vt'");
-    // Only known types and languages, bounded pages.
-    for bad in ["type=x%27%20OR%201%3D1", "lang=xx", "limit=500", "limit=0"] {
+    // Values quoted and escaped (legacy), facets with AND, types with OR, years overlapping.
+    assert_eq!(
+        sent["filter"],
+        json!([
+            ["view_type = \"vt\"", "view_type = \"rt\""],
+            "source_keywords = \"water\"",
+            "source_keywords = \"a\\\"b\\\\\"",
+            "source_keywords_gemet_label = \"lake\"",
+            "source_keywords_m49 = \"CHE\"",
+            "range_start_at_year <= 2015",
+            "range_end_at_year >= 2000"
+        ])
+    );
+    assert_eq!(
+        sent["facets"],
+        json!([
+            "view_type",
+            "source_keywords",
+            "source_keywords_gemet_label",
+            "source_keywords_m49"
+        ])
+    );
+    // Only known types and languages, bounded pages and values.
+    for bad in [
+        "type=x%27%20OR%201%3D1",
+        "lang=xx",
+        "limit=500",
+        "limit=0",
+        "from=abc",
+        "place=not%20a%20code",
+        "keyword=%01",
+    ] {
         assert_eq!(
             api_get(&app, &format!("/search/views?{bad}"), None).await.0,
             StatusCode::BAD_REQUEST,
@@ -216,6 +323,46 @@ async fn a_search_is_bounded_and_marks_matches_without_markup(db: PgPool) {
     let none = router(Config::default());
     assert_eq!(
         api_get(&none, "/search/views?q=x", None).await.0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_public_search_key_is_search_only_and_given_with_its_configuration(db: PgPool) {
+    let (url, fake) = fake_meili().await;
+    let search = Search::new(&url, "key")
+        .expect("search")
+        .with_public_url("http://search.example");
+    let app = common::app_with_search(db.clone(), search);
+    let (status, body) = api_get(&app, "/search/config", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["url"], "http://search.example");
+    assert_eq!(body["key"], "search-only");
+    assert_eq!(body["index"], "views_{language}");
+    assert_eq!(body["languages"].as_array().map(Vec::len), Some(10));
+    // Created once, for search only, on the view indexes only; never the admin key.
+    let made: Vec<Value> = fake
+        .calls()
+        .into_iter()
+        .filter(|(m, p, _)| m == "POST" && p == "keys")
+        .map(|(_, _, b)| b)
+        .collect();
+    assert_eq!(made.len(), 1);
+    assert_eq!(made[0]["actions"], json!(["search"]));
+    assert_eq!(made[0]["indexes"], json!(["views_*"]));
+    assert!(!body.to_string().contains("admin-secret"));
+    let _ = api_get(&app, "/search/config", None).await;
+    assert_eq!(
+        fake.calls()
+            .iter()
+            .filter(|(m, p, _)| m == "POST" && p == "keys")
+            .count(),
+        1
+    );
+    // Without a public address: no configuration to give.
+    let app = common::app_with_search(db, Search::new(&url, "key").expect("search"));
+    assert_eq!(
+        api_get(&app, "/search/config", None).await.0,
         StatusCode::SERVICE_UNAVAILABLE
     );
 }

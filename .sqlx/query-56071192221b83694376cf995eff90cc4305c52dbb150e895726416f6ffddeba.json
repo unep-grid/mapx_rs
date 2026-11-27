@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select code as \"code!\", name as \"name!\" from mapx_m49_names($1)\n           where $2::text[] is null or code = any ($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "56071192221b83694376cf995eff90cc4305c52dbb150e895726416f6ffddeba"
+}

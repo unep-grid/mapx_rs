@@ -10,8 +10,10 @@ http:
       rule: Host(`api.mapx.rs`)
       entryPoints: [web]
       service: api
+    # Public search for aggregators (docs/search.md): searches and health
+    # only; keys, settings and documents are never reachable from outside.
     search:
-      rule: Host(`search.mapx.rs`)
+      rule: Host(`search.mapx.rs`) && (Path(`/health`) || Path(`/multi-search`) || PathRegexp(`^/indexes/views_[a-z]{2}/search$`))
       entryPoints: [web]
       service: search
     mail:
