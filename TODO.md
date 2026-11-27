@@ -76,10 +76,7 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **MapX panel grammar** — legacy look from the MapX CSS: raised tabs with curved joins, underlined title, filter field and bar, 60 px cards, legend, description and faded view actions in the gallery, blurred backdrop; kept as legacy against review: no tab underline, advanced filter as a coming-soon toast, handle not inverted when open (69339b0)
 - [x] **Views filter bar** — one row: rounded search, activated-views toggle, Filters popover (View type, Rights) with faceted counts and Clear all; icon and count on a panel ≤ 469 px; Features wait for M4 (4cfef68); icon-only Filters with a fixed-width count, toggle greyed out while no view is on, MapX empty list (8450724)
 - [x] **Roles and authorization** — legacy rules (root ⊃ admin ⊃ publisher ⊃ member, guest on public projects), root from MAPX_ROOT_IDS (user ids, legacy Helm rootModeMembers), hidden private and inactive projects (404), one guard for project routes, GET /projects/{id}/role, dev accounts seeded with their roles (npm run stack:seed) (3fa995e)
-- [ ] **Projects: list, search, switch** — board 05 header (title, folder
-  button); project from the URL, else the default project (legacy Helm
-  `projectDefault`, e.g. staging `MX-YBJ-YYF-08R-UUR-QW6`: `MAPX_PROJECT_DEFAULT`);
-  public and member projects; favourites.
+- [x] **Projects: list, search, switch** — GET /projects (visibility from the roles), one project, favourites, default project (MAPX_PROJECT_DEFAULT); project from ?project= or the default, title in the header, "email – role" in the login row; "List of projects" browser rebuilt from legacy (search, scope, role, themes, sort, favourites, featured, archived); races, history and sign-out handled; anonymised dump imported into the dev stack (bf12982). Not yet: logos, featured curation, join.
 - [ ] **Project configuration** — info, appearance (theme), map settings,
   access; admins only.
 - [ ] **Members and invitations** — add by email, change role, remove;
