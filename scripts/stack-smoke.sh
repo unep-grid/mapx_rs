@@ -61,6 +61,7 @@ check "app spa route"   "http://app.mapx.rs:$port/some/route"     200 '<div id="
 check "api.mapx.rs"     "http://api.mapx.rs:$port/health"         200 '"status":"ok"'
 # The app origin proxies the login and roles API only (docs/auth.md, Origin).
 check "app /api/auth"   "http://app.mapx.rs:$port/api/auth/session" 200 '"user"'
+check "app /api/projects list" "http://app.mapx.rs:$port/api/projects" 200 '"projects"'
 check "app /api/projects" "http://app.mapx.rs:$port/api/projects/MX-SMOKE-NONE/role" 404 '"error":"not_found"'
 check "app /api other"  "http://app.mapx.rs:$port/api/health"     404 '404'
 check "search.mapx.rs"  "http://search.mapx.rs:$port/health"      200 '"available"'

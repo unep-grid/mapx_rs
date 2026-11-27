@@ -14,12 +14,14 @@ export default defineConfig({
   // (docs/auth.md): /api/auth and /api/projects only. MAPX_API_PROXY: the API
   // it reaches (default: the stack API).
   server: {
-    proxy: Object.fromEntries(
-      ['/api/auth/', '/api/projects/'].map((prefix) => [
-        prefix,
-        { target: process.env.MAPX_API_PROXY ?? 'http://api.mapx.rs', changeOrigin: true, rewrite: (p: string) => p.replace(/^\/api/, '') },
-      ]),
-    ),
+    proxy: {
+      // A key starting with ^ is a regular expression (Vite).
+      '^/api/(auth|projects)(/|$)': {
+        target: process.env.MAPX_API_PROXY ?? 'http://api.mapx.rs',
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/api/, ''),
+      },
+    },
   },
   build: {
     // The lazy map chunk is MapLibre itself (~1.1 MB, ~300 kB gzip); the
