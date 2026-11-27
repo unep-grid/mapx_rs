@@ -350,6 +350,9 @@ describe('ViewsPanel with "Filter activated views"', () => {
     expect(shown).toHaveLength(counts.type.rt);
     for (const v of shown) expect(all.find((x) => x.id === v.dataset.viewId)?.type).toBe('rt');
     expect(filters).toHaveAttribute('data-active', 'true');
+    // Same 1 px border as at rest, in the accent colour: no size change.
+    expect(filters.className).toContain('data-active:border-ring');
+    expect(filters.className).not.toMatch(/data-active:border-\d/);
     expect(filters).toHaveTextContent(`${counts.type.rt} / ${all.length}`);
     // Rights are counted among raster views only.
     const rasterPublic = all.filter((x) => x.type === 'rt' && x.isPublic).length;

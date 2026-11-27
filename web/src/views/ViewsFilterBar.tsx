@@ -97,7 +97,7 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
           <button
             type="button"
             data-active={picked > 0 || undefined}
-            className={cn(barButton, 'group/filters px-3 data-active:border-ring data-active:border-2')}
+            className={cn(barButton, 'group/filters px-3 data-active:border-ring')}
           >
             <FiltersIcon aria-hidden="true" className="size-4" />
             {/* An icon is enough; the name stays for screen readers. */}
