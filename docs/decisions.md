@@ -240,12 +240,13 @@ server settings) is admin of every project; admin includes publisher,
 publisher includes member; a non-member of a public project is a guest.
 
 **Decision.** The same rules (`crates/api/src/authz.rs`). Root comes from
-the configuration, as in legacy: `MAPX_ROOT_EMAILS` (addresses, comma
-separated; local part exact, domain without case), set by the Kubernetes /
-Helm values, so
-an operator removes a root with a config change and a restart, without
-touching the database (user's choice, 2026-11-27). Addresses rather than ids:
-readable in the values and the same in every environment. One
+the configuration, as in legacy: `MAPX_ROOT_IDS`, user ids as the legacy
+Helm value `rootModeMembers` gives them (`[1,17,55]`, or `1,17,55`), so an
+operator removes a root with a config change and a restart, without
+touching the database (user's choice, 2026-11-27). Ids, not addresses: an
+id never changes, an address can (user's choice). The importer keeps the
+legacy user ids, so the legacy values carry over. A malformed value stops
+the API at start. One
 function gives the caller's role in a project and one guard (`require`)
 checks it on every project route. Without a role the project does not
 exist for the caller: 404 `not_found`, the same answer as a missing
@@ -253,12 +254,13 @@ project, so private projects are not revealed; a visible project with too
 low a role answers 401 `sign_in_required` (anonymous) or 403 `forbidden`.
 Inactive projects are visible to root only.
 
-**Consequences.** The role is computed per request, so removing an address
-takes effect on open sessions as soon as the API restarts. Nothing about
-root is stored; an account renamed to a root address becomes root, so root
-addresses must be mailboxes the operators control. The legacy root list
-(user ids in the settings) maps to the addresses of those users in the
-production values. The `users.is_root` column of migration 20261127000003,
-dropped by 20261127000004, was never released: no running API reads it.
-Project creator and developer (legacy
-global groups) wait for the items that use them.
+**Consequences.** The role is computed per request, so removing an id
+takes effect on open sessions as soon as the API restarts; a root keeps
+the role through an address change. Nothing about root is stored. The dev
+stack seeds its accounts with fixed ids (900001–900004) so its
+configuration can name the dev root. The `users.is_root` column of migration 20261127000003,
+dropped by 20261127000004, was never released: no running API reads it. (The
+comment of 20261127000004 names `MAPX_ROOT_EMAILS`, the first form of this
+setting; applied migrations are not edited.)
+Project creators (`projectCreators`) and developers (`devMembers`), the
+other legacy global groups, come the same way with the items that use them.

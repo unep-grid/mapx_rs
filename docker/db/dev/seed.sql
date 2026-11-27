@@ -7,13 +7,24 @@
 -- transaction that stops at the first error (package.json), and the API
 -- tests run it as is (crates/api/tests/roles.rs).
 
--- admin@ is root through the stack's MAPX_ROOT_EMAILS (docker/compose.yml).
-insert into users (email, is_validated, validated_at) values
-    ('admin@mapx.test', true, now()),
-    ('publisher@mapx.test', true, now()),
-    ('member@mapx.test', true, now()),
-    ('visitor@mapx.test', true, now())
-on conflict (email) do nothing;
+-- Fixed ids: the stack names its root by id (MAPX_ROOT_IDS=[900001] in
+-- docker/compose.yml: admin@). A dev account created earlier under another
+-- id is replaced, with its sessions and memberships.
+delete from users u
+using (values
+    ('admin@mapx.test', 900001),
+    ('publisher@mapx.test', 900002),
+    ('member@mapx.test', 900003),
+    ('visitor@mapx.test', 900004)
+) as d (email, id)
+where u.email = d.email and u.id <> d.id;
+
+insert into users (id, email, is_validated, validated_at) values
+    (900001, 'admin@mapx.test', true, now()),
+    (900002, 'publisher@mapx.test', true, now()),
+    (900003, 'member@mapx.test', true, now()),
+    (900004, 'visitor@mapx.test', true, now())
+on conflict (id) do update set email = excluded.email;
 
 insert into projects (id, title, description, is_public, map_boundary_type) values
     ('MX-DEV-PRIVATE', '{"en": "Dev private project", "fr": "Projet privé de dev"}',

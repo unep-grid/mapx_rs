@@ -111,8 +111,9 @@ services:
       MAPX_AUTH_SECRET: ${MAPX_AUTH_SECRET:-dev-only-mapx-auth-key-change-me-0001}
       # 1 on HTTPS: __Host- cookie with Secure (docs/auth.md).
       MAPX_COOKIE_SECURE: ${MAPX_COOKIE_SECURE:-0}
-      # Root addresses, comma separated (docs/auth.md, Roles); the dev root.
-      MAPX_ROOT_EMAILS: ${MAPX_ROOT_EMAILS-admin@mapx.test}
+      # Root user ids (docs/auth.md, Roles): the dev root, admin@mapx.test
+      # (docker/db/dev/seed.sql).
+      MAPX_ROOT_IDS: ${MAPX_ROOT_IDS-[900001]}
     depends_on:
       db:
         condition: service_healthy

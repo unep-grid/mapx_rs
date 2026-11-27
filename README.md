@@ -57,7 +57,7 @@ Use the reserved `.test` domain:
 
 `npm run stack:seed` creates the accounts above and two projects,
 `MX-DEV-PRIVATE` and `MX-DEV-PUBLIC`, where publisher@ and member@ have
-their roles; admin@ is root (the stack's `MAPX_ROOT_EMAILS`), visitor@ is
+their roles; admin@ (id 900001) is root (the stack's `MAPX_ROOT_IDS`), visitor@ is
 a guest of the public one only.
 Stack only, never production. Any other address gets an account at its first
 sign-in. Details: [docs/auth.md](docs/auth.md) ("Roles").

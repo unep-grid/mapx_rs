@@ -62,7 +62,7 @@ impl std::fmt::Display for KeyTooShort {
 impl std::error::Error for KeyTooShort {}
 
 /// Auth service: database, server key, mailer, rate limits, cookie policy,
-/// and the root addresses from the configuration (`MAPX_ROOT_EMAILS`).
+/// and the root user ids from the configuration (`MAPX_ROOT_IDS`).
 #[derive(Clone)]
 pub struct Auth {
     db: PgPool,
@@ -70,8 +70,8 @@ pub struct Auth {
     mailer: Mailer,
     limits: Arc<Limits>,
     secure_cookie: bool,
-    /// Root addresses, domain in lower case (docs/auth.md, "Roles").
-    roots: Arc<[String]>,
+    /// Root user ids (docs/auth.md, "Roles").
+    roots: Arc<[i64]>,
 }
 
 impl std::fmt::Debug for Auth {
@@ -126,24 +126,17 @@ impl Auth {
         })
     }
 
-    /// The root addresses (`MAPX_ROOT_EMAILS`); blank entries are ignored.
-    /// An address matches the account's stored one (the spelling its login
-    /// code proved) with the local part exact and the domain without case:
-    /// a mail server may tell `Admin@` from `admin@`.
+    /// The root user ids (`MAPX_ROOT_IDS`, see [`parse_root_ids`]). Ids,
+    /// not addresses: an id never changes.
     #[must_use]
-    pub fn with_roots(mut self, emails: impl IntoIterator<Item = String>) -> Self {
-        self.roots = emails
-            .into_iter()
-            .map(|e| root_key(e.trim()))
-            .filter(|e| !e.is_empty())
-            .collect();
+    pub fn with_roots(mut self, ids: impl IntoIterator<Item = i64>) -> Self {
+        self.roots = ids.into_iter().collect();
         self
     }
 
     /// `user` with its root flag from the configuration.
     fn with_root_flag(&self, mut user: User) -> User {
-        let key = root_key(&user.email);
-        user.is_root = self.roots.contains(&key);
+        user.is_root = self.roots.contains(&user.id);
         user
     }
 
@@ -200,12 +193,27 @@ impl Auth {
     }
 }
 
-/// An address as root addresses compare: local part as is, domain lower case.
-fn root_key(email: &str) -> String {
-    match email.rsplit_once('@') {
-        Some((local, domain)) => format!("{local}@{}", domain.to_lowercase()),
-        None => email.to_owned(),
-    }
+/// Root user ids as configured: a JSON-like list (`[1,17,55]`, the Helm
+/// value of legacy MapX) or a comma-separated one (`1,17,55`); blank means
+/// none.
+///
+/// # Errors
+/// The first entry that is not a positive integer.
+pub fn parse_root_ids(value: &str) -> Result<Vec<i64>, String> {
+    let inner = value.trim();
+    let inner = inner
+        .strip_prefix('[')
+        .and_then(|v| v.strip_suffix(']'))
+        .unwrap_or(inner);
+    inner
+        .split(',')
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(|v| match v.parse::<i64>() {
+            Ok(id) if id > 0 => Ok(id),
+            _ => Err(format!("not a user id: {v:?}")),
+        })
+        .collect()
 }
 
 /// Routes under `/auth`; without an auth service every request answers 503.
@@ -366,6 +374,17 @@ async fn sign_out(State(auth): State<Option<Auth>>, headers: HeaderMap) -> Respo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn root_ids_read_the_helm_list_or_a_comma_list() {
+        assert_eq!(parse_root_ids("[1,17,55]"), Ok(vec![1, 17, 55]));
+        assert_eq!(parse_root_ids(" 1, 17 ,55 "), Ok(vec![1, 17, 55]));
+        assert_eq!(parse_root_ids("[]"), Ok(vec![]));
+        assert_eq!(parse_root_ids(""), Ok(vec![]));
+        for bad in ["[1,x]", "admin@mapx.test", "0", "-3", "[1;2]"] {
+            assert!(parse_root_ids(bad).is_err(), "{bad}");
+        }
+    }
 
     fn auth(secure: bool) -> Auth {
         let db = sqlx::postgres::PgPoolOptions::new()

@@ -75,13 +75,17 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Login by email code** — MapX modal, single-use code XXX-XXX-XXX-XXX-XXX (75 bits, HMAC, 5 attempts, bound to the mailed address), atomic sign-in, HttpOnly session on the app origin, rate limits, mail from the dictionary in 10 languages, e2e through Mailpit (55c7027)
 - [x] **MapX panel grammar** — legacy look from the MapX CSS: raised tabs with curved joins, underlined title, filter field and bar, 60 px cards, legend, description and faded view actions in the gallery, blurred backdrop; kept as legacy against review: no tab underline, advanced filter as a coming-soon toast, handle not inverted when open (69339b0)
 - [x] **Views filter bar** — one row: rounded search, activated-views toggle, Filters popover (View type, Rights) with faceted counts and Clear all; icon and count on a panel ≤ 469 px; Features wait for M4 (4cfef68); icon-only Filters with a fixed-width count, toggle greyed out while no view is on, MapX empty list (8450724)
-- [x] **Roles and authorization** — legacy rules (root ⊃ admin ⊃ publisher ⊃ member, guest on public projects), root from MAPX_ROOT_EMAILS (Kubernetes / Helm; local part exact), hidden private and inactive projects (404), one guard for project routes, GET /projects/{id}/role, dev accounts seeded with their roles (npm run stack:seed) (3fa995e)
+- [x] **Roles and authorization** — legacy rules (root ⊃ admin ⊃ publisher ⊃ member, guest on public projects), root from MAPX_ROOT_IDS (user ids, legacy Helm rootModeMembers), hidden private and inactive projects (404), one guard for project routes, GET /projects/{id}/role, dev accounts seeded with their roles (npm run stack:seed) (3fa995e)
 - [ ] **Projects: list, search, switch** — board 05 header (title, folder
-  button); project from the URL; public and member projects; favourites.
+  button); project from the URL, else the default project (legacy Helm
+  `projectDefault`, e.g. staging `MX-YBJ-YYF-08R-UUR-QW6`: `MAPX_PROJECT_DEFAULT`);
+  public and member projects; favourites.
 - [ ] **Project configuration** — info, appearance (theme), map settings,
   access; admins only.
 - [ ] **Members and invitations** — add by email, change role, remove;
   invitation mail.
+- [ ] **Project creation** — allowed to the legacy Helm `projectCreators`
+  (user ids, like `MAPX_ROOT_IDS`) and root.
 - [ ] **Staged project deletion** — request, confirm by mail, purge.
 
 ## M4 – M7

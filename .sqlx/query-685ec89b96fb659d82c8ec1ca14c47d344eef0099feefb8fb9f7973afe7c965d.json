@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update users set email = 'renamed@mapx.test' where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "685ec89b96fb659d82c8ec1ca14c47d344eef0099feefb8fb9f7973afe7c965d"
+}

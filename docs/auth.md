@@ -47,7 +47,7 @@ Rules of legacy MapX (D-16, `crates/api/src/authz.rs`):
 
 | Caller | Role in a project |
 |---|---|
-| address in `MAPX_ROOT_EMAILS` (root) | admin of every project, inactive ones included |
+| user id in `MAPX_ROOT_IDS` (root) | admin of every project, inactive ones included |
 | anyone else, inactive project | none: the project answers 404 |
 | `project_members` row, active project | its role: `admin` ⊃ `publisher` ⊃ `member` |
 | anyone else, active public project | `guest` |
@@ -59,10 +59,10 @@ Rows are read in order; the first that applies wins.
 `not_found` (missing and hidden projects alike). Routes that need more than
 the caller has answer 401 `sign_in_required` (anonymous) or 403
 `forbidden`. `GET /auth/session` gives `user.isRoot`. Root is configuration
-only (D-16): `MAPX_ROOT_EMAILS`, comma separated. An address matches the
-account's (the spelling its login code proved) with the local part exact and
-the domain without case; removing an
-address and restarting the API drops the role, open sessions included.
+only (D-16): `MAPX_ROOT_IDS`, user ids as `[1,17,55]` (the legacy Helm
+value `rootModeMembers`) or `1,17,55`; a malformed value stops the API at
+start. Removing an
+id and restarting the API drops the role, open sessions included.
 
 The stack has dev accounts with roles (README "Dev accounts"):
 `npm run stack:seed` creates them and the projects `MX-DEV-PRIVATE` and
@@ -92,7 +92,7 @@ the app origin; other `/api/` paths answer 404.
 | `MAPX_MAIL_FROM` | Sender, default `MapX <noreply@mapx.rs>` |
 | `MAPX_AUTH_SECRET` | Key of the code MACs, at least 32 random bytes |
 | `MAPX_COOKIE_SECURE` | `1` on HTTPS: `__Host-` cookie with `Secure` |
-| `MAPX_ROOT_EMAILS` | Root addresses, comma separated (stack: `admin@mapx.test`) |
+| `MAPX_ROOT_IDS` | Root user ids, `[1,17,55]` or `1,17,55` (stack: `[900001]`, admin@mapx.test) |
 
 Without the database, SMTP URL or key, `/auth` answers 503. The stack sets
 them to its `db`, Mailpit (`mail`) and a development key.

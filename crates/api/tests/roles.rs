@@ -2,8 +2,7 @@
 //! Roles and authorization (docs/auth.md, "Roles"), against a fresh migrated
 //! database per test. Sessions are opened directly in the database (the login
 //! flow has its own tests in auth.rs). Root comes from the configuration
-//! (`MAPX_ROOT_EMAILS`): here `root@MAPX.test`; the domain matches without
-//! case, the local part exactly.
+//! (`MAPX_ROOT_IDS`): here the user id `ROOT_ID`.
 
 use axum::Router;
 use axum::body::Body;
@@ -16,15 +15,18 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
+/// Id of the root user of `world`.
+const ROOT_ID: i64 = 42;
+
 fn app(db: PgPool) -> Router {
-    app_with_roots(db, &["root@MAPX.test"])
+    app_with_roots(db, &[ROOT_ID])
 }
 
-fn app_with_roots(db: PgPool, roots: &[&str]) -> Router {
+fn app_with_roots(db: PgPool, roots: &[i64]) -> Router {
     let (mailer, _) = Mailer::outbox();
     let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false)
         .expect("auth")
-        .with_roots(roots.iter().map(|s| (*s).to_owned()));
+        .with_roots(roots.iter().copied());
     router(Config {
         s3: None,
         auth: Some(auth),
@@ -52,6 +54,18 @@ async fn get(app: &Router, path: &str, cookie: Option<&str>) -> (StatusCode, Val
 async fn user(db: &PgPool, email: &str) -> i64 {
     sqlx::query_scalar!(
         "insert into users (email) values ($1::text::citext) returning id",
+        email
+    )
+    .fetch_one(db)
+    .await
+    .expect("user")
+}
+
+/// A user with a given id (legacy ids are kept by the importer).
+async fn user_with_id(db: &PgPool, id: i64, email: &str) -> i64 {
+    sqlx::query_scalar!(
+        "insert into users (id, email) values ($1, $2::text::citext) returning id",
+        id,
         email
     )
     .fetch_one(db)
@@ -108,7 +122,7 @@ struct World {
 async fn world(db: &PgPool) -> World {
     project(db, "P", false).await;
     project(db, "Q", true).await;
-    let root = user(db, "root@mapx.test").await;
+    let root = user_with_id(db, ROOT_ID, "root@mapx.test").await;
     let admin = user(db, "admin@mapx.test").await;
     let publisher = user(db, "publisher@mapx.test").await;
     let member_id = user(db, "member@mapx.test").await;
@@ -275,7 +289,7 @@ async fn removing_a_root_from_the_configuration_takes_effect_on_open_sessions(db
         get(&before, "/projects/P/role", Some(&w.root)).await.1["role"],
         "admin"
     );
-    // The API restarted without that address in MAPX_ROOT_EMAILS: same session.
+    // The API restarted without that id in MAPX_ROOT_IDS: same session.
     let after = app_with_roots(db, &[]);
     assert_eq!(
         get(&after, "/projects/P/role", Some(&w.root)).await.0,
@@ -288,16 +302,33 @@ async fn removing_a_root_from_the_configuration_takes_effect_on_open_sessions(db
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_root_address_matches_its_local_part_exactly(db: PgPool) {
+async fn root_follows_the_user_id_not_the_address(db: PgPool) {
     let w = world(&db).await;
-    // root@mapx.test proved that exact mailbox; Root@ may be another one.
-    let app = app_with_roots(db, &["Root@mapx.test"]);
+    sqlx::query!(
+        "update users set email = 'renamed@mapx.test' where id = $1",
+        ROOT_ID
+    )
+    .execute(&db)
+    .await
+    .expect("rename");
+    // Another account under the old address is not root.
+    let other = user(&db, "root@mapx.test").await;
+    let other = session(&db, other).await;
+    let app = app(db);
     assert_eq!(
-        get(&app, "/projects/P/role", Some(&w.root)).await.0,
-        StatusCode::NOT_FOUND
+        get(&app, "/projects/P/role", Some(&w.root)).await.1["role"],
+        "admin"
     );
     assert_eq!(
         get(&app, "/auth/session", Some(&w.root)).await.1["user"]["isRoot"],
+        true
+    );
+    assert_eq!(
+        get(&app, "/projects/P/role", Some(&other)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        get(&app, "/auth/session", Some(&other)).await.1["user"]["isRoot"],
         false
     );
 }
