@@ -166,22 +166,30 @@ describe('Toolbox project tools', () => {
     );
   }
 
-  it('are hidden from anonymous visitors', async () => {
+  it('are listed for anonymous visitors, unavailable, saying to sign in', async () => {
     await toolbox({ status: 'signed_out' }, 'guest');
-    expect(screen.queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument();
+    const settings = within(screen.getByRole('region', { name: 'Projects' })).getByRole('button', { name: 'Project configuration' });
+    expect(settings).toHaveAttribute('aria-disabled', 'true');
+    expect(settings).toHaveAccessibleDescription('Sign in');
   });
 
   it('follow the role: settings for admins only', async () => {
     await toolbox(USER, 'publisher');
     const group = screen.getByRole('region', { name: 'Projects' });
-    expect(within(group).getByRole('button', { name: 'Manage external views' })).toBeDisabled();
-    expect(within(group).queryByRole('button', { name: 'Project configuration' })).not.toBeInTheDocument();
+    // Allowed but not built yet: soon.
+    expect(within(group).getByRole('button', { name: 'Manage external views' })).toHaveAccessibleDescription('Soon');
+    // Not allowed: the role it needs.
+    const settings = within(group).getByRole('button', { name: 'Project configuration' });
+    expect(settings).toHaveAttribute('aria-disabled', 'true');
+    expect(settings).toHaveAccessibleDescription('Admins');
+    fireEvent.click(settings);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('open the settings for an admin', async () => {
     await toolbox(USER, 'admin');
     const button = screen.getByRole('button', { name: 'Project configuration' });
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled');
     fireEvent.click(button);
     expect(await screen.findByRole('dialog', { name: 'Project settings' })).toBeInTheDocument();
   });

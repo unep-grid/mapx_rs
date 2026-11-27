@@ -3,6 +3,7 @@
  * List button (Toolbox, board 04): a full-width row with its label at the
  * start and its icon at the end, stacked in grouped lists.
  */
+import { useId } from 'react';
 import type * as React from 'react';
 
 import { focusRing } from '@/lib/focus';
@@ -12,18 +13,43 @@ import type { LucideIcon } from './icons';
 
 export interface ListButtonProps extends React.ComponentProps<'button'> {
   icon?: LucideIcon;
+  /**
+   * Why the tool is not available here ("Soon", "Admins"…): shown as a tag,
+   * the button stays focusable (aria-disabled) and is described by it, so
+   * everyone learns where the tool lives and who may use it.
+   */
+  reason?: string;
 }
 
 const listButtonClass = cn(
   'flex h-7 w-full items-center justify-between gap-2 rounded-sm border border-input bg-background px-2 text-start text-small text-foreground transition-colors',
   'hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+  'aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-background',
   focusRing,
 );
 
-export function ListButton({ icon: Icon, className, children, type = 'button', ...props }: ListButtonProps) {
+export function ListButton({ icon: Icon, className, children, type = 'button', reason, onClick, ...props }: ListButtonProps) {
+  const id = useId();
   return (
-    <button type={type} data-slot="list-button" className={cn(listButtonClass, className)} {...props}>
-      <span className="min-w-0 truncate">{children}</span>
+    <button
+      type={type}
+      data-slot="list-button"
+      aria-disabled={reason ? true : undefined}
+      // Named by its label; the reason describes it.
+      aria-labelledby={reason ? `${id}-label` : undefined}
+      aria-describedby={reason ? `${id}-reason` : undefined}
+      onClick={reason ? undefined : onClick}
+      className={cn(listButtonClass, className)}
+      {...props}
+    >
+      <span id={`${id}-label`} className="min-w-0 flex-1 truncate">
+        {children}
+      </span>
+      {reason && (
+        <span id={`${id}-reason`} data-slot="list-button-reason" className="shrink-0 rounded-full border border-border px-1.5 text-meta">
+          {reason}
+        </span>
+      )}
       {Icon && <Icon aria-hidden="true" className="size-3.5 shrink-0" />}
     </button>
   );

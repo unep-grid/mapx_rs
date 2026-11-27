@@ -95,10 +95,22 @@ UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
 | Map control button, control group | `web/src/components/map-control.tsx` | 03, 05: 40 px circle, filled = active toggle; 2 columns, 120 px, padding 10, gap 5 |
 | Panel handle | `web/src/components/panel-handle.tsx` | 05: 40 × 40, radius 10, `aria-expanded` / `aria-controls`, optional counter; `attached`: merged with its open panel (below) |
 | View item, ring toggle, badges, action bar | `web/src/components/view-item.tsx` | 03, 04: ring in the view type colour (3 px, 5 px when on or hovered), muted badges |
-| List button, list group | `web/src/components/list-button.tsx` | 04: Toolbox rows, label first, icon last |
+| List button, list group | `web/src/components/list-button.tsx` | 04: Toolbox rows, label first, icon last; `reason`: unavailable but focusable (aria-disabled), the reason as a tag ("Soon", "Admins", "Sign in"…) that describes it |
 | Floating window | `web/src/components/floating-window.tsx` | legacy mx-window, board 04 modal grammar: not modal, moved by its title bar and resized by its corner grip (pointer drag, one pointer at a time; arrow keys on both; a click on either shows four step buttons, the single-pointer way, WCAG 2.5.7), maximize / restore, kept inside even a viewport smaller than its minimum, kept 15 px inside the viewport, Escape closes, focus back to the opener; content clipped with `clip-path` (Chromium paints long composited scrollers past `overflow: hidden`). For tables, metadata and other readings beside the map |
 | Feature popup | `web/src/components/feature-popup.tsx` | 04, 05: one block per view, `[ No value ]` |
 | Theme toggles | `web/src/theme/ThemeToggle.tsx` | 06: dark / vegetation / water as map controls |
+
+#### Toolbox
+
+The Toolbox lists every tool of a full legacy project, in its groups
+(Spotlight configuration, Views, Sources, Projects, Utilities, Theme
+configuration; `web/src/shell/ToolboxTab.tsx`), whoever looks: a tool is
+active, or unavailable with its reason as a tag, the access it needs first
+("Sign in", "Project creators", "Publishers", "Admins", "Root"), then
+"Soon" for a later milestone. Everyone sees where a tool lives and who may
+use it. No gadgets: the side panel resizes from its edge (drag, arrow keys,
+or a click that shows narrower / wider buttons, WCAG 2.5.7), not from the
+Toolbox.
 
 #### Attached panel (reference pattern)
 

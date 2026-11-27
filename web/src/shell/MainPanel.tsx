@@ -103,20 +103,7 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
           <ViewsPanel />
         </TabsContent>
         <TabsContent value="tools" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
-          <ToolboxTab
-            onResetLayout={onResetLayout}
-            resize={
-              sheet
-                ? undefined
-                : {
-                    controls: id,
-                    value: width,
-                    min: PANEL_MIN,
-                    max: maxWidth,
-                    onValueChange: onWidthChange,
-                  }
-            }
-          />
+          <ToolboxTab onResetLayout={onResetLayout} />
         </TabsContent>
         <TabsContent value="catalog" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
           <CatalogTab />
@@ -132,6 +119,7 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
           max={maxWidth}
           onValueChange={onWidthChange}
           side="start"
+          steps={{ narrower: t('app_panel_narrower', { panel: t('btn_panel_main') }), wider: t('app_panel_wider', { panel: t('btn_panel_main') }) }}
           className="pointer-events-auto absolute inset-y-0 -end-3"
         />
       )}

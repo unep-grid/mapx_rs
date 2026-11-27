@@ -52,7 +52,9 @@ describe('Add a new project', () => {
 
   it('is disabled for those who may not create', async () => {
     await toolbox(false);
-    expect(screen.getByRole('button', { name: 'Add a new project ( disabled )' })).toBeDisabled();
+    const add = screen.getByRole('button', { name: 'Add a new project' });
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(add).toHaveAccessibleDescription('Project creators');
   });
 
   it('opens the dialog for a creator', async () => {

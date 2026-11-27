@@ -12,6 +12,7 @@ import {
   Star,
   Users,
   BookOpen,
+  Crop,
   Layers,
   Menu,
   ChevronDown,
@@ -57,6 +58,7 @@ import {
   Plane,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   RotateCw,
   Scan,
@@ -67,6 +69,7 @@ import {
   SquareStack,
   SquareTerminal,
   Table,
+  Upload,
   Trash2,
   TreePine,
   TriangleAlert,
@@ -164,6 +167,18 @@ export const panelIcons = {
   inviteMember: UserPlus,
   projectSettings: Settings,
   viewsStates: ListTree,
+} satisfies Record<string, LucideIcon>;
+
+/** Views and sources tools of the toolbox (legacy `tools_project_sources_views.R`). */
+export const toolIcons = {
+  add: Plus,
+  overlap: Crop,
+  settings: Settings,
+  metadata: BookOpen,
+  table: Table,
+  upload: Upload,
+  rebuild: RefreshCw,
+  restyle: Paintbrush,
 } satisfies Record<string, LucideIcon>;
 
 /** View action bar (board 03, from the docs). */

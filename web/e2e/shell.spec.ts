@@ -180,8 +180,8 @@ test('desktop: the side panel resizes by keyboard and by clicks, hides by its ha
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(splitter).toHaveAttribute('aria-valuenow', '502');
-  // Single-pointer alternative (WCAG 2.5.7), in the Toolbox.
-  await page.getByRole('tab', { name: 'Toolbox' }).click();
+  // Single-pointer alternative (WCAG 2.5.7): a click on the splitter shows step buttons.
+  await splitter.click();
   await page.getByRole('button', { name: /narrower/ }).click();
   await expect(splitter).toHaveAttribute('aria-valuenow', '438');
   expect((await box(page, '[data-slot="main-panel"]')).w).toBe(438);

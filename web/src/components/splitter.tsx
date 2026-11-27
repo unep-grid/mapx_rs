@@ -24,12 +24,18 @@ export interface SplitterProps
   side: 'start' | 'end';
   /** Pixels per arrow key; Shift moves four steps. */
   step?: number;
+  /**
+   * Labels of the step buttons a click (without dragging) shows beside the
+   * splitter: the single-pointer alternative to dragging (WCAG 2.5.7).
+   */
+  steps?: { narrower: string; wider: string };
 }
 
 /**
  * Vertical window splitter (WAI-ARIA separator pattern): drag it, or focus it
  * and use the arrow keys (Home and End for the smallest and largest size).
- * The hit area is 24 px wide; the visible grip is a thin bar.
+ * The hit area is 24 px wide; the visible grip is a thin bar. With `steps`,
+ * a click without dragging shows narrower / wider buttons beside it.
  */
 export function Splitter({
   controls,
@@ -39,9 +45,12 @@ export function Splitter({
   onValueChange,
   side,
   step = 16,
+  steps,
   className,
   ...props
 }: SplitterProps) {
+  const [open, setOpen] = useState(false);
+  const moved = useRef(false);
   const dir = Direction.useDirection();
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; value: number } | null>(null);
@@ -68,20 +77,25 @@ export function Splitter({
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     drag.current = { x: e.clientX, value };
+    moved.current = false;
     setDragging(true);
     e.preventDefault();
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (drag.current) set(drag.current.value + sign * (e.clientX - drag.current.x));
+    if (!drag.current) return;
+    if (Math.abs(e.clientX - drag.current.x) >= 3) moved.current = true;
+    if (moved.current) set(drag.current.value + sign * (e.clientX - drag.current.x));
   };
   const end = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
     drag.current = null;
     setDragging(false);
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    // A click, not a drag: the step buttons.
+    if (steps && e.type === 'pointerup' && !moved.current) setOpen((o) => !o);
   };
 
-  return (
+  const separator = (
     <div
       data-slot="splitter"
       role="separator"
@@ -105,10 +119,22 @@ export function Splitter({
         'active:before:border-ring active:before:bg-ring data-[dragging]:before:border-ring data-[dragging]:before:bg-ring',
         'focus-visible:before:border-ring',
         focusRing,
-        className,
+        // With step buttons, the wrapper takes the placement.
+        steps ? 'h-full' : className,
       )}
       {...props}
     />
+  );
+  if (!steps) return separator;
+  return (
+    <div className={cn('flex', className)}>
+      {separator}
+      {open && (
+        <div data-slot="splitter-steps" className="absolute start-full top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg bg-background p-1 shadow-sm">
+          <SplitterButtons controls={controls} value={value} min={min} max={max} onValueChange={onValueChange} narrowerLabel={steps.narrower} widerLabel={steps.wider} />
+        </div>
+      )}
+    </div>
   );
 }
 
