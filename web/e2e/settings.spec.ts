@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import { axeBuilder } from './lib/axe';
 import { latestMailFor, mailpitReachable, mailpitUrl } from './lib/mailpit';
-import { codeOf, signIn } from './lib/signin';
+import { CODE_SUBJECT, codeOf, signIn } from './lib/signin';
 import { appErrors, expect, test } from './lib/test';
 
 const ADMIN = 'e2e-admin@mapx.test';
@@ -79,7 +79,7 @@ test('an admin adds a member, changes the roles, and the member is mailed', asyn
   await publisher.click();
   await dialog.getByRole('button', { name: 'Save changes (1)' }).click();
   await expect(dialog.getByRole('button', { name: 'Save changes (0)' })).toBeDisabled();
-  const mail = await latestMailFor(VISITOR, { timeoutMs: 15_000, since });
+  const mail = await latestMailFor(VISITOR, { timeoutMs: 15_000, since, subject: 'Roles updated in project Dev settings project' });
   expect(mail.subject).toBe('Roles updated in project Dev settings project');
   expect(mail.text).toContain('Publisher');
 
@@ -119,7 +119,7 @@ test('an invited address signs in from the mailed link and joins', async ({ page
   await expect(login.getByLabel('Email')).toHaveValue(guest);
   const since = Date.now() - 1_000;
   await login.getByRole('button', { name: 'Send' }).click();
-  const code = await latestMailFor(guest, { timeoutMs: 15_000, since });
+  const code = await latestMailFor(guest, { timeoutMs: 15_000, since, subject: CODE_SUBJECT });
   await login.getByLabel('Insert the single usage password').fill(codeOf(code.text));
   await login.getByRole('button', { name: 'Log in' }).click();
   await gate.getByRole('button', { name: 'Accept invitation to the project Dev settings project' }).click();

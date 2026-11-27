@@ -25,6 +25,8 @@ export interface WaitOptions {
   baseUrl?: string;
   /** Only mails received at or after this time (epoch ms): a fixed address keeps older mails. */
   since?: number;
+  /** Only mails with this subject (a fixed address also gets other mails). */
+  subject?: string;
 }
 
 interface Address {
@@ -39,6 +41,7 @@ interface Summary {
   Bcc: Address[] | null;
   /** ISO 8601, when Mailpit received it. */
   Created: string;
+  Subject: string;
 }
 
 interface SearchPage {
@@ -122,6 +125,7 @@ async function findLatest(
   pageSize: number,
   deadline: number,
   since?: number,
+  subject?: string,
 ): Promise<Summary | undefined> {
   // `addressed:` covers To, Cc, Bcc (and From); it is not exact, so filter here.
   for (let start = 0; ; ) {
@@ -131,7 +135,7 @@ async function findLatest(
       limit: String(pageSize),
     });
     const page = await getJson<SearchPage>(baseUrl, `/api/v1/search?${query.toString()}`, deadline);
-    const hit = page.messages.find((m) => addressed(m, address) && (since === undefined || Date.parse(m.Created) >= since));
+    const hit = page.messages.find((m) => addressed(m, address) && (since === undefined || Date.parse(m.Created) >= since) && (subject === undefined || m.Subject === subject));
     if (hit) return hit;
     start += page.messages.length;
     if (page.messages.length === 0 || start >= page.messages_count) return undefined;
@@ -145,11 +149,11 @@ const list = (a: Address[] | null) => (a ?? []).map((x) => x.Address);
  * polling until one arrives or `timeoutMs` (all requests included) expires.
  */
 export async function latestMailFor(address: string, options: WaitOptions = {}): Promise<Mail> {
-  const { timeoutMs = 10_000, intervalMs = 200, pageSize = 50, baseUrl = mailpitUrl(), since } = options;
+  const { timeoutMs = 10_000, intervalMs = 200, pageSize = 50, baseUrl = mailpitUrl(), since, subject } = options;
   const deadline = Date.now() + timeoutMs;
   try {
     for (;;) {
-      const hit = await findLatest(baseUrl, address, pageSize, deadline, since);
+      const hit = await findLatest(baseUrl, address, pageSize, deadline, since, subject);
       if (hit) {
         const path = `/api/v1/message/${encodeURIComponent(hit.ID)}`;
         const m = await getJson<Message>(baseUrl, path, deadline);
