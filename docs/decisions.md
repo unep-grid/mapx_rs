@@ -285,3 +285,22 @@ in by itself.
 credential in mailboxes or browser histories; a forwarded invitation is
 useless to another address. Invitations are a table
 (`project_invitations`), so pending ones can be listed and cancelled later.
+
+## D-18 — The public search keeps the legacy index for aggregators
+
+**Context.** MapX users and aggregators query the catalog straight from
+Meilisearch (legacy search host and search-only key, "Get search API key
+and configuration"). Our first index had our own field names and was
+reachable only through the API.
+
+**Decision.** The indexes keep the legacy names (`views_<lang>`) and the
+legacy document fields (`view_id`, `view_title`, `source_keywords_m49`,
+`range_start_at_year`…); a search-only key on `views_*` is created by the
+API and given with the host by `GET /api/search/config`; the public host
+lets through searches and health only. The catalog tab still goes through
+`GET /api/search/views`, which confirms every hit in the database.
+
+**Consequences.** Aggregators keep working with a new host and key. Field
+names follow legacy, not our schema; adding fields is safe, renaming them
+breaks clients. Keys, settings and documents stay private behind Traefik,
+on top of Meilisearch's own key permissions.

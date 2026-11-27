@@ -4,11 +4,11 @@
 // many views are shown, with a dot when facets are picked, and opens the
 // facets with their counts (facets.ts). On a narrow panel the buttons keep
 // their icon and the count only.
-import { useId, useRef } from 'react';
+import { useRef } from 'react';
 import type * as React from 'react';
 
 import { filterIcons } from '@/components/icons';
-import { Checkbox } from '@/components/ui/checkbox';
+import { FacetGroup, FacetOption } from '@/components/facets';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -168,22 +168,3 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
   );
 }
 
-function FacetGroup({ legend, children }: { legend: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="flex min-w-0 flex-col">
-      <legend className="mb-1 w-full border-b border-border pb-0.5 text-small text-muted-foreground">{legend}</legend>
-      <div className="grid grid-cols-1 gap-x-4 min-[22rem]:grid-cols-2">{children}</div>
-    </fieldset>
-  );
-}
-
-function FacetOption({ label, count, checked, onToggle }: { label: string; count: number; checked: boolean; onToggle: () => void }) {
-  const id = useId();
-  return (
-    <label htmlFor={id} className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-1 text-body hover:bg-surface-contrast">
-      <Checkbox id={id} checked={checked} onCheckedChange={onToggle} />
-      <span className="min-w-0 flex-1 break-words">{label}</span>{' '}
-      <span className={cn('tabular-nums', count === 0 ? 'text-muted-foreground' : 'text-foreground')}>{count}</span>
-    </label>
-  );
-}

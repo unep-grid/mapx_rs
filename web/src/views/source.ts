@@ -46,3 +46,9 @@ export async function saveViewsState(id: string, state: ListState, fetchFn: type
   });
   return res.ok;
 }
+
+/** Views to put on the map once the project is shown (legacy `viewsOpen`, a direct link): ids, comma separated. */
+export function viewsOpenParam(search: string): string[] {
+  const raw = new URLSearchParams(search).get('viewsOpen') ?? '';
+  return [...new Set(raw.split(',').map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_-]{1,64}$/.test(s)))].slice(0, 50);
+}

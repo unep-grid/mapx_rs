@@ -8,7 +8,7 @@ import { useOptionalProjects } from '@/projects/store';
 
 import { decodeViews } from './decode';
 import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
-import { fetchProjectViews, loadFixture, viewsFixture } from './source';
+import { fetchProjectViews, loadFixture, viewsFixture, viewsOpenParam } from './source';
 import { createViewFilters, type ViewFilters } from './filter-store';
 import { createListStore } from './list-store';
 import { type ActiveViews, createActiveViews, createOpenTable, ViewsContext, type ViewsState } from './store';
@@ -65,6 +65,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   // A list belongs to a project and a caller: another one is not shown, even for a moment.
   const wanted = load ? FIXED : project ? `${caller}|${project}` : null;
   const shownProject = useRef<string | null>(null);
+  /** The views of a direct link (`viewsOpen`), put on the map with the first project shown. */
+  const toOpen = useRef<string[] | null>(typeof window === 'undefined' ? null : viewsOpenParam(window.location.search));
 
   useEffect(() => {
     if (!load) return;
@@ -100,6 +102,9 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
         const views = decodeViews(raw);
         list.load(project, state, views.map((v) => v.id));
         active.retain(new Set(views.map((v) => v.id)));
+        const open = toOpen.current;
+        toOpen.current = null;
+        for (const id of open ?? []) if (views.some((v) => v.id === id)) active.set(id, true);
         setLoaded({ key: wanted, views, error: false });
       },
       () => {

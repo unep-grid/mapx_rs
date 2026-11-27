@@ -18,6 +18,7 @@ import { MembersDialog } from '@/projects/MembersDialog';
 import { ProjectSettingsDialog } from '@/projects/ProjectSettingsDialog';
 import { useOptionalProjects, useOptionalProjectStore } from '@/projects/store';
 import { isPreference } from '@/theme/controller';
+import { SearchApiDialog } from '@/search/SearchApiDialog';
 import { useTheme } from '@/theme/useTheme';
 import { SaveListStateDialog } from '@/views/SaveListStateDialog';
 
@@ -62,6 +63,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
   const { t, language } = useI18n();
   const { preference, setPreference } = useTheme();
   const { may, inProject } = useAccess();
+  const [apiOpen, setApiOpen] = useState(false);
   /**
    * The reason a tool is unavailable, or undefined: first the access it
    * needs, then whether it is built (`ready`).
@@ -139,9 +141,10 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         <ListButton icon={panelIcons.resetPanels} onClick={onResetLayout}>
           {t('btn_reset_panel_size')}
         </ListButton>
-        <ListButton icon={panelIcons.apiKey} reason={reason('anyone')}>
+        <ListButton icon={panelIcons.apiKey} onClick={() => setApiOpen(true)}>
           {t('search_show_api_config')}
         </ListButton>
+        <SearchApiDialog open={apiOpen} onOpenChange={setApiOpen} />
       </ListGroup>
       <section aria-labelledby="mx-toolbox-theme" className="flex flex-col gap-1">
         <h3 id="mx-toolbox-theme" className="text-body">

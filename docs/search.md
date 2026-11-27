@@ -8,62 +8,143 @@ The Catalog tab searches the public views of every public project
 
 `crates/api/src/search.rs`, Meilisearch (the `search` service of the stack,
 `getmeili/meilisearch`). One index per interface language, `views_<lang>`
-(en fr es ru zh ar de bn fa ps), documents `{id, type, title, abstract,
-source_title, source_abstract, keywords, project_id, project_title,
-modified_at}`: texts in the language, else English, else any; legacy HTML as
-plain text. Indexed: views readable by the public (`readers` holds
-`public`) whose project is public and active (legacy
-`getViewsPublicForSearchIndex`).
+(en fr es ru zh ar de bn fa ps), primary key `view_id`.
+
+**Documents keep the legacy shape** (legacy `getViewsPublicForSearchIndex`
+and `processDocuments`): aggregators query the public index with these
+field names. `mapx_search_documents()` (migration 0022) builds one row per
+view, multilingual; the API resolves each text in the language of the
+index (else English, else any) and drops the multilingual objects:
+
+- the view: `view_id`, `view_type`, `view_title`, `view_abstract` (plain
+  text), `view_extent`, `view_created_at` (its first version),
+  `view_modified_at`;
+- its projects: `project_id` (its own), `projects_id`, `projects_title`,
+  `projects_description` (the public and active projects showing it, in
+  the same order), `project_title`;
+- its source metadata: `source_title`, `source_abstract`, `source_notes`,
+  `source_keywords` (trimmed, lower case), `source_keywords_gemet` (ids)
+  and `source_keywords_gemet_label`, `source_keywords_m49` (ISO3 and
+  `m49_` codes) and `source_keywords_m49_label`, `source_keywords_topic`,
+  attribution, citation, languages, contacts, licences, homepage, URLs,
+  annexes, periodicity, timeless flag, `source_bbox`;
+- dates as seconds since the epoch: `source_start_at`, `source_end_at`,
+  `source_released_at`, `source_modified_at` (a date before the year 1000
+  counts as none, legacy `0001-01-01` included); `range_start_at` and
+  `range_end_at` the earliest and latest of all dates, their years
+  `range_start_at_year`, `range_end_at_year`, and `range_years`.
+
+Not kept from legacy: `source_tiles` (built from the legacy API address)
+and `source_estimated_bbox`.
+
+Indexed: views readable by the public (`readers` holds `public`) shown in
+at least one public and active project: their own, a project importing them
+(external views) or one they are shared to (`data.projects`), as legacy.
+GEMET labels come from `gemet_terms`, place names from `translations`
+(`mapx_m49_names`), which also gives the synonyms of each language (a code
+and its name, both ways, legacy `generateLocaleSynonyms`). Settings as
+legacy `config.js`: searched (by weight) titles, descriptions, keywords,
+place and GEMET labels, notes, project titles, ids; filterable: type,
+keywords, places, GEMET labels, projects, years and dates; ranking rules
+with `view_modified_at:asc` last.
 
 Rebuilt by the API at start and every `MAPX_SEARCH_EVERY_MIN` minutes (15),
 one rebuild at a time across API instances (a PostgreSQL advisory lock):
 every language staged into `views_<lang>_next`, then all swapped with the
 live indexes in one request (all languages or none), then the old ones
 dropped; a failed run leaves the live indexes as they were and is logged.
-A raster or custom code view brings the metadata of its `metadataId` source
-only when that source is external (metadata only), as legacy. Searched (by weight): title, description, source title and
-description, keywords, project title, id; filtered by type and project;
-sorted by modification.
+A raster or custom code view brings the metadata of its `metadataId`
+source only when that source is external (metadata only), as legacy.
+
+## Public search (aggregators)
+
+Legacy MapX exposed Meilisearch with a search-only key; aggregators use it,
+so it stays:
+
+- `search.mapx.rs` (Traefik) reaches Meilisearch for `/health`,
+  `/multi-search` and `/indexes/views_<lang>/search` only; keys, settings,
+  tasks and documents answer 404 from outside (`scripts/stack-smoke.sh`).
+- The API ensures a key named `mapx-public-search`, actions `search` on
+  `views_*` only (created when missing; never the key the API holds).
+- `GET /api/search/config` (anyone, legacy "Get search API key and
+  configuration", a toolbox tool): `{url, key, index: "views_{language}",
+  languages, primaryKey}`; `url` is `MAPX_SEARCH_PUBLIC_URL`; 503 without
+  it or without search.
 
 ## API
 
-`GET /api/search/views?q=&lang=&type=&offset=&limit=`: the API queries
-Meilisearch, so its key (`MAPX_SEARCH_KEY`) and address (`MAPX_SEARCH_URL`)
-stay private. Each hit is confirmed in the database before it is answered
-(the view still public, its project public and active): the index lags the
-database by up to one rebuild, a revoked view never shows meanwhile (the
-total and type counts may lag that long). `lang` one of the ten (default `en`), `type` one of `vt rt cc
-sm gj` (no filter syntax from the caller), `limit` 1 to 50 (20), `offset` at
-most 10000, `q` at most 200 characters. Answers `{hits: [{id, type, title,
-abstract, project: {id, title}}], total, types}`: matches in `title` and
-`abstract` between U+0002 and U+0003 (never markup), `abstract` cropped
-around them, `types` the matches by type. 503 without search configured,
-502 when Meilisearch fails.
+`GET /api/search/views?q=&lang=&offset=&limit=` and the filters, repeated
+keys: `type` (one of `vt rt cc sm gj`; any of them), `keyword`, `gemet`
+(labels) and `place` (ISO3 or `m49_000` codes), each one required (legacy
+facets combine with AND), `from` and `to` (years the view's range
+overlaps: `range_start_at_year <= to AND range_end_at_year >= from`, the
+legacy slider). Values: at most 20 per kind, 100 characters, no control
+characters; quoted and escaped as legacy (`attr = "value"`), never filter
+syntax from the caller. The API queries Meilisearch with its own key. Each
+hit is confirmed in the database before it is answered (still public,
+still shown in a public and active project): the index lags the database by
+up to one rebuild (the total and counts may lag that long). `lang` one of
+the ten (default `en`), `limit` 1 to 50 (20), `offset` at most 10000, `q`
+at most 200 characters.
+
+Answers `{hits: [{id, type, title, abstract, project: {id, title}, keywords,
+gemet, places, years}], total, facets: {types, keywords, gemet, places},
+places: {code: name}}`: matches in `title` and `abstract` between U+0002
+and U+0003 (never markup), `abstract` cropped around them; `project` its
+own when public, else the first public project showing it; `years` the
+first and last year or null; `facets` the matches by value given the query
+and filters; `places` the names, in the language, of the places in hits
+and facets. 503 without search configured, 502 when Meilisearch fails.
 
 ## Catalog tab
 
-`web/src/search/CatalogTab.tsx`: a search box (as you type, a quarter of a
-second after the last key), the types with their counts (toggle buttons),
-the count of results (a status), and one card per result: its title and
-description with matches underlined (`<mark>` elements built from the marks,
-never HTML), its project, and its actions: "Display metadata" (the metadata
-window, the view read in its own project) and "Open its project". "Show
-more results" loads the next 20 of the results shown (never of a query
-changed meanwhile). A session change (sign-in, sign-out) closes the windows
-the previous caller opened (metadata, table).
+`web/src/search/CatalogTab.tsx` (board 08 "Catalog search", legacy search
+tool): a search box (as you type, a quarter of a second after the last
+change), the **advanced filters** button (the count of filters on, a dot),
+and **Clear** (query and filters).
+
+- **Advanced filters**, inline under the search box (no floating panel):
+  the temporal range (a two-thumb slider, 1950 to this year, legacy), then
+  disclosures with the values and their counts, picked values kept even
+  without a match: Keywords (open), Keywords GEMET, Geographic keywords
+  (regions, the world included, apart from countries), View type. The
+  facet options are the views Filters ones (`components/facets.tsx`).
+- **Results**: a card per view, as legacy: its title and description with
+  matches underlined (`<mark>` elements built from the marks, never HTML),
+  its project, its actions (**Direct link**: `?project=&viewsOpen=` in a new
+  tab, the view put on the map once its project is shown; **Metadata**: the
+  metadata window, the view read in its project; **Open its project**), its
+  keywords and GEMET terms (eight, then "n more"), places and type, and its
+  first and last year. A click on any of these filters by it (pressed and
+  underlined), again removes it.
+- "Show more results" loads the next 20 of the results shown (never of a
+  query changed meanwhile). A session change (sign-in, sign-out) closes the
+  windows the previous caller opened (metadata, table).
+
+The toolbox "Get search API key and configuration" (`SearchApiDialog.tsx`)
+shows the public host, the search-only key, the index pattern and a request
+example, each with a copy button.
 
 ## Tests
 
-- `crates/api/src/search.rs`: plain text of legacy HTML, documents by language.
-- `crates/api/tests/search.rs`, against a fake Meilisearch: only public views
-  of public projects indexed, built aside then swapped; the search route
-  bounded (type, language, limit), marks passed through, 503 without search.
-- `web/src/search/catalog.test.ts`: marks, decoding, the route.
-- `web/e2e/catalog.spec.ts`: the seeded public view found, marked, filtered
-  by type, its metadata and its project (axe).
+- `crates/api/src/search.rs`: plain text of legacy HTML, a document in a
+  language (legacy fields, labels, lower-case keywords).
+- `crates/api/tests/search.rs`, against a fake Meilisearch: what is indexed
+  (a public view shared into a public project included), legacy settings,
+  built aside then swapped; the search route bounded and escaped (types OR,
+  facets AND, years), marks passed through, place names, revocation, 503;
+  the search-only key created once and given with its configuration.
+- `web/src/search/catalog.test.ts`, `CatalogTab.test.tsx`,
+  `SearchApiDialog.test.tsx`: decoding, the route with repeated keys, the
+  card (actions, chips, years), filters from chips and the panel, axe.
+- `web/e2e/catalog.spec.ts`: the seeded public view found, marked,
+  filtered by its type chip and in the panel, its metadata and its project
+  (axe).
+- `scripts/stack-smoke.sh`: the public search host hides keys; the
+  configuration is served.
 
 ## Later
 
-Legacy also offered facets by keyword and year, a direct link, and
-"activate this view" in the current project (a temporary external view):
-TODO follow-ups.
+"Activate this view" (a public view added for the session to the current
+project's list, legacy temporary views) comes next (TODO, "Catalog as
+legacy").

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { fetchProjectViews, saveViewsState, viewsFixture } from './source';
+import { fetchProjectViews, saveViewsState, viewsFixture, viewsOpenParam } from './source';
 import { createActiveViews } from './store';
 
 describe('createActiveViews', () => {
@@ -47,6 +47,13 @@ describe('viewsFixture', () => {
     expect(viewsFixture('?views=fixture', false)).toBeNull();
     expect(viewsFixture('', true)).toBeNull();
     for (const bad of ['abc', '0', '1e9']) expect(viewsFixture(`?views=${bad}`, true)).toBeNull();
+  });
+});
+
+describe('viewsOpenParam', () => {
+  it('reads the views of a direct link, ids only', () => {
+    expect(viewsOpenParam('?project=P&viewsOpen=MX-A,MX-B,MX-A,bad%20id')).toEqual(['MX-A', 'MX-B']);
+    expect(viewsOpenParam('?project=P')).toEqual([]);
   });
 });
 
