@@ -97,8 +97,7 @@ reference for behaviour, never for code.
 - [x] **View badges** — public, metadata issue (legacy checks, joins included, dialog of failed tests), shared, editable or locked, metadata, stats; `editable` and `metadataCheck` from the API (7d40a8f).
 - [x] **Filters** — view card with everything inline (legend class filter, description, action bar per type as legacy, settings: values, numeric and time ranges, transparency); source summary API in the mask; list of cards instead of a tree (d10c584).
 - [x] **Attribute table (read)** — Tabulator in a floating window (move, resize), continuous scroll from the API, row numbers, follows the view filters; table API in the mask, no spatial column (cedc0df).
-- [ ] **Metadata and source summary** — metadata panel of a view and its
-  source; summary statistics of an attribute.
+- [x] **Metadata and source summary** — metadata window from the badge: view record, source and join parts, attributes, values of the styled attribute; metadata API (visible projects only, no e-mails, external metadata sources only) (094fc95).
 - [ ] **Search** — Meilisearch index of public views and sources, indexing
   job, the Catalog tab.
 
