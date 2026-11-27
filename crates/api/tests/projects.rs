@@ -153,6 +153,13 @@ async fn a_list_item_carries_what_the_browser_shows(db: PgPool) {
     assert_eq!(find(&body, "OLD")["role"], "guest");
     let (_, root) = get(&app, "/projects", Some(&w.root)).await;
     assert_eq!(find(&root, "PRIV")["role"], "admin");
+    assert_eq!(
+        find(&root, "PRIV")["isMember"],
+        false,
+        "root without a membership"
+    );
+    assert_eq!(find(&body, "PRIV")["isMember"], true);
+    assert_eq!(find(&body, "OLD")["isMember"], false);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

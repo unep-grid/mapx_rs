@@ -69,6 +69,8 @@ pub struct ProjectItem {
     /// ISO 8601.
     pub modified_at: Option<String>,
     pub role: Role,
+    /// A membership row exists (root is admin everywhere without one).
+    pub is_member: bool,
     pub is_favorite: bool,
     pub view_count: i64,
     pub member_count: i64,
@@ -135,6 +137,7 @@ async fn visible(
                 created_at: r.created_at,
                 modified_at: r.modified_at,
                 role,
+                is_member: r.membership.is_some(),
                 is_favorite: r.is_favorite,
                 view_count: r.view_count,
                 member_count: r.member_count,
