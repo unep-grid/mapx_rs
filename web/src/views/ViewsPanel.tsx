@@ -322,7 +322,7 @@ export function ViewsPanel() {
     );
     return (
       <Tooltip key={row.key} open={tip === row.key} onOpenChange={(open) => setTip(open && clipped(item.index) ? row.key : null)}>
-        <ViewMenu view={row.entry.view} title={row.entry.title} tools={tools}>
+        <ViewMenu view={row.entry.view} title={row.entry.title} active={checked} tools={tools}>
         <TooltipTrigger asChild>
           <div
             {...rowProps(row, item)}

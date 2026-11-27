@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Actions of the view tools (ViewTools.tsx) and the dialog they open: the
 // full-size legend of a raster, the issues of the metadata check.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,6 +12,7 @@ import { useMap } from '@/map/context';
 import { useOptionalProjects } from '@/projects/store';
 
 import { resolveText } from './model';
+import { useViews } from './store';
 import { viewExtent, zoomToExtent } from './tools';
 import { ViewSettings } from './ViewSettings';
 import type { MetadataIssue, ViewItem } from './types';
@@ -31,6 +32,15 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
   const { t, language } = useI18n();
   const map = useMap();
   const [settings, setSettings] = useState<ViewItem | null>(null);
+  const { active } = useViews();
+  // The settings of a view close when it is switched off (it forgets its filters).
+  const settingsId = settings?.id ?? null;
+  useEffect(() => {
+    if (!settingsId) return;
+    return active.subscribe(() => {
+      if (!active.getSnapshot().includes(settingsId)) setSettings(null);
+    });
+  }, [active, settingsId]);
   const { current } = useOptionalProjects();
   const [shown, setShown] = useState<Shown | null>(null);
   // The view of the last dialog: `shown` is already null when focus returns.

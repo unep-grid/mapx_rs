@@ -221,6 +221,14 @@ describe('ViewsPanel', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // Still on: the settings do not toggle the view.
     expect(row).toHaveAttribute('aria-checked', 'true');
+    // Switched off: its settings close; off, a view offers none.
+    fireEvent.contextMenu(row);
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Settings' }));
+    await screen.findByRole('dialog', { name: 'Settings' });
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull());
+    fireEvent.contextMenu(row);
+    expect(within(await screen.findByRole('menu')).queryByRole('menuitem', { name: 'Settings' })).toBeNull();
   });
 
   it('toggles a view by click and by keyboard, and adds its placeholder layer to the map', async () => {

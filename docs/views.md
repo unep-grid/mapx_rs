@@ -221,12 +221,15 @@ focus to the row). It offers, as legacy (`elViewListFilters`):
 | Tool | Shown for | Filter added to every layer of the view |
 | --- | --- | --- |
 | Legend | a vector view with a legend | the classes checked (none: all); the card legend dims the others |
-| Filter by values | `attribute.type` `string`, `array`, `character varying`, `boolean` | the values checked, compared as text |
+| Filter by values | `attribute.type` `string`, `array`, `character varying`, `boolean` | the values checked, compared as text (as tiles carry them: an array as `{a,b}`) |
 | Filter by numeric value | `attribute.type` `number`, `double precision`, `integer`, `bigint` | the range; features whose value is not a number, and the null class, stay |
 | Filter date | `attribute.names` holds `mx_t0` | with `mx_t1`: periods overlapping the range; else starts within it; text times stay |
 | Transparency | every view | the layer opacities scaled |
 
-"Reset the view" clears them; a view switched off forgets them
+Settings are offered for views on the map; switched off, a view closes its
+settings. Changes reach the map once a frame. Transparency scales a numeric
+opacity and keeps one that is an expression (a custom style). "Reset the
+view" clears them; a view switched off forgets them
 (`filter-store.ts`). Expressions: `filters.ts`; applied by `ViewLayers`
 (`map-layers.ts`) on top of each layer's own filter.
 

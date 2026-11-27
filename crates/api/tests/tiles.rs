@@ -359,7 +359,13 @@ async fn a_view_summary_gives_ranges_values_and_time(db: PgPool) {
            (-999, 'lake', null, 150, 300, ST_MakePoint(6, 46)),
            (30, 'river', '{a,b}', null, null, ST_MakePoint(6, 46)),
            (null, ' ', null, 50, null, ST_MakePoint(6, 46)),
-           (20, 'unknown', null, null, null, ST_MakePoint(6, 46));",
+           (20, 'unknown', null, null, null, ST_MakePoint(6, 46));
+         create table layers.mx_src_dec (gid serial, rate numeric, geom geometry(Point, 4326));
+         insert into layers.mx_src_dec (rate, geom) values (2.5, ST_SetSRID(ST_MakePoint(6, 46), 4326));
+         create table layers.mx_src_zero0 (gid serial, name text, geom geometry);
+         insert into layers.mx_src_zero0 (name, geom) values ('In', ST_MakePoint(6, 46)), ('Out', ST_MakePoint(-60, -30));
+         create table layers.mx_src_mask3857 (gid serial, geom geometry(Polygon, 3857));
+         insert into layers.mx_src_mask3857 (geom) values (ST_Transform(ST_MakeEnvelope(0, 40, 20, 50, 4326), 3857));",
     )
     .execute(&db)
     .await
@@ -373,6 +379,15 @@ async fn a_view_summary_gives_ranges_values_and_time(db: PgPool) {
     view(&db, "V_TXT", "P", &["public"], with("kind", "unknown")).await;
     view(&db, "V_ARR", "P", &["public"], with("tags", "")).await;
     view(&db, "V_HIDDEN", "Q", &["members"], with("pop", "")).await;
+    view(&db, "V_DEC", "P", &["public"], json!({ "source": { "layerInfo": { "name": "mx_src_dec" } }, "attribute": { "name": "rate" } })).await;
+    view(
+        &db,
+        "V_ZERO_MASK",
+        "P",
+        &["public"],
+        json!({ "source": { "layerInfo": { "name": "mx_src_zero0", "maskName": "mx_src_mask3857" } }, "attribute": { "name": "name" } }),
+    )
+    .await;
     let app = app(db);
     let time = json!({ "min": 50, "max": 300, "t0": true, "t1": true });
     let cases = [
@@ -388,7 +403,7 @@ async fn a_view_summary_gives_ranges_values_and_time(db: PgPool) {
         (
             "V_ARR",
             json!({ "name": "tags", "kind": "text", "truncated": false,
-                         "values": [{ "value": "[\"a\", \"b\"]", "count": 2 }] }),
+                         "values": [{ "value": "{a,b}", "count": 2 }] }),
         ),
     ];
     for (v, attribute) in cases {
@@ -397,6 +412,19 @@ async fn a_view_summary_gives_ranges_values_and_time(db: PgPool) {
         assert_eq!(status, StatusCode::OK, "{v}");
         assert_eq!(body, json!({ "attribute": attribute, "time": time }), "{v}");
     }
+    // An array value is the text tiles carry, so a value filter matches it.
+    let (_, _, tile) = fetch(&app, "/projects/P/views/V_ARR/tiles/0/0/0", None).await;
+    assert!(has(&tile, "{a,b}"));
+    // A numeric column is a number in tiles (numeric filters compare it).
+    let (_, _, tile) = fetch(&app, "/projects/P/views/V_DEC/tiles/0/0/0", None).await;
+    assert!(!has(&tile, "2.5"), "a double, not the text 2.5");
+    // A source in SRID 0 with a mask in another SRID.
+    let (status, body) = common::get(&app, "/projects/P/views/V_ZERO_MASK/summary", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body["attribute"]["values"],
+        json!([{ "value": "In", "count": 1 }])
+    );
     // A view the caller does not read: 404.
     assert_eq!(
         common::get(&app, "/projects/Q/views/V_HIDDEN/summary", None)

@@ -171,8 +171,10 @@ function ViewLayersSync({
     filters.retain(new Set(ids));
   }, [filters, ids]);
 
+  // Once a frame: a slider moves many times a frame (legacy debounced too).
   useEffect(() => {
-    layers.current?.setFilters(filtered);
+    const frame = requestAnimationFrame(() => layers.current?.setFilters(filtered));
+    return () => cancelAnimationFrame(frame);
   }, [map, filtered]);
 
   return null;

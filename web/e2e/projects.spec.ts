@@ -208,6 +208,8 @@ test('the tools of a view: Shift+F10 opens them, zoom moves the map to the view'
   await page.goto(`/?project=${PUBLIC.id}#map=2/0/-100`);
   await waitForMap(page);
   const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev public view/ });
+  // On: its settings are in the menu too.
+  await item.click();
   await item.focus();
   const checked = await item.getAttribute('aria-checked');
   await page.keyboard.press('Shift+F10');

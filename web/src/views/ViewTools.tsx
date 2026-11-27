@@ -13,7 +13,20 @@ import type { ViewItem } from './types';
 import type { ToolsState } from './useViewTools';
 
 /** The context menu of a view row; `children` is the row (the trigger). */
-export function ViewMenu({ view, title, tools, children }: { view: ViewItem; title: string; tools: ToolsState; children: React.ReactElement }) {
+export function ViewMenu({
+  view,
+  title,
+  active,
+  tools,
+  children,
+}: {
+  view: ViewItem;
+  title: string;
+  /** On the map: its settings apply. */
+  active: boolean;
+  tools: ToolsState;
+  children: React.ReactElement;
+}) {
   const { t } = useI18n();
   const I = viewActionIcons;
   const later = t('app_coming_soon');
@@ -32,7 +45,7 @@ export function ViewMenu({ view, title, tools, children }: { view: ViewItem; tit
             {t('app_view_legend_full')}
           </ContextMenuItem>
         )}
-        {(view.vector || view.raster) && (
+        {active && (view.vector || view.raster) && (
           <ContextMenuItem onSelect={() => tools.showSettings(view)}>
             <I.settings aria-hidden="true" />
             {t('btn_opt_settings')}

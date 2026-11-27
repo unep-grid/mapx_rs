@@ -55,6 +55,8 @@ const OPACITY: Partial<Record<string, string>> = {
   circle: 'circle-opacity',
   symbol: 'icon-opacity',
   raster: 'raster-opacity',
+  'fill-extrusion': 'fill-extrusion-opacity',
+  heatmap: 'heatmap-opacity',
 };
 
 /** Views go under the basemap labels, at the MapX style anchor layer (web/src/mapx-style/style.ts). */
@@ -168,9 +170,10 @@ export class ViewLayers {
         const own = base.filter ? [base.filter] : [];
         this.map.setFilter(id, extra.length === 0 ? base.filter : (['all', ...own, ...extra] as FilterSpecification));
       }
-      if (base.opacity) {
+      // An opacity that is an expression (a custom style) is kept: it cannot be scaled as a whole.
+      if (base.opacity && (base.value === undefined || typeof base.value === 'number')) {
         const own = typeof base.value === 'number' ? base.value : 1;
-        this.map.setPaintProperty(id, base.opacity, state.opacity === 1 ? (base.value ?? 1) : own * state.opacity);
+        this.map.setPaintProperty(id, base.opacity, state.opacity === 1 ? own : own * state.opacity);
       }
     }
   }
