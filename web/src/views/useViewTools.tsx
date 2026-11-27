@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Actions of the view tools (ViewTools.tsx) and the dialog they open: the
-// full-size legend of a raster, the issues of the metadata check.
-import { useEffect, useRef, useState } from 'react';
+// Actions of the action bar of a view card (ViewCard.tsx) and the dialog
+// some open: the full-size legend of a raster, the issues of the metadata
+// check. Closing a dialog returns focus to the control that opened it.
+import { useRef, useState } from 'react';
 import type * as React from 'react';
 
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -11,42 +12,27 @@ import { toast } from '@/lib/toast';
 import { useMap } from '@/map/context';
 import { useOptionalProjects } from '@/projects/store';
 
-import { resolveText } from './model';
-import { useViews } from './store';
 import { viewExtent, zoomToExtent } from './tools';
-import { ViewSettings } from './ViewSettings';
 import type { MetadataIssue, ViewItem } from './types';
 
 export interface ToolsState {
   zoom: (view: ViewItem) => Promise<void>;
   showLegend: (view: ViewItem) => void;
   showIssues: (view: ViewItem) => void;
-  /** Filters and transparency (ViewSettings.tsx). */
-  showSettings: (view: ViewItem) => void;
 }
 
-type Shown = { kind: 'legend'; view: string; src: string } | { kind: 'issues'; view: string; issues: readonly MetadataIssue[] };
+type Shown = { kind: 'legend'; src: string } | { kind: 'issues'; issues: readonly MetadataIssue[] };
 
 /** The tool actions and the dialog they open. */
 export function useViewTools(): [ToolsState, React.ReactNode] {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const map = useMap();
-  const [settings, setSettings] = useState<ViewItem | null>(null);
-  const { active } = useViews();
-  // The settings of a view close when it is switched off (it forgets its filters).
-  const settingsId = settings?.id ?? null;
-  useEffect(() => {
-    if (!settingsId) return;
-    return active.subscribe(() => {
-      if (!active.getSnapshot().includes(settingsId)) setSettings(null);
-    });
-  }, [active, settingsId]);
   const { current } = useOptionalProjects();
   const [shown, setShown] = useState<Shown | null>(null);
-  // The view of the last dialog: `shown` is already null when focus returns.
-  const lastView = useRef<string | null>(null);
+  // The control that opened the dialog: focus goes back to it.
+  const opener = useRef<HTMLElement | null>(null);
   const show = (next: Shown) => {
-    lastView.current = next.view;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setShown(next);
   };
   const tools: ToolsState = {
@@ -59,13 +45,10 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
       if (map) zoomToExtent(map, extent);
     },
     showLegend(view) {
-      if (view.raster?.legend) show({ kind: 'legend', view: view.id, src: view.raster.legend });
-    },
-    showSettings(view) {
-      setSettings(view);
+      if (view.raster?.legend) show({ kind: 'legend', src: view.raster.legend });
     },
     showIssues(view) {
-      if (view.metadataCheck) show({ kind: 'issues', view: view.id, issues: view.metadataCheck.issues });
+      if (view.metadataCheck) show({ kind: 'issues', issues: view.metadataCheck.issues });
     },
   };
   const dialog = (
@@ -73,12 +56,11 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
       <DialogContent
         className="sm:max-w-3xl"
         aria-describedby={undefined}
-        // Back to the row of the view: the dialog has no trigger of its own.
         onCloseAutoFocus={(e) => {
-          const row = lastView.current && document.querySelector<HTMLElement>(`[role="treeitem"][data-view-id="${CSS.escape(lastView.current)}"]`);
-          if (row) {
+          const el = opener.current;
+          if (el?.isConnected) {
             e.preventDefault();
-            row.focus();
+            el.focus();
           }
         }}
       >
@@ -111,18 +93,5 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
       </DialogContent>
     </Dialog>
   );
-  const settingsPanel = (
-    <ViewSettings
-      view={settings}
-      title={settings ? resolveText(settings.title, language).text || settings.id : ''}
-      onClose={() => setSettings(null)}
-    />
-  );
-  return [
-    tools,
-    <>
-      {dialog}
-      {settingsPanel}
-    </>,
-  ];
+  return [tools, dialog];
 }

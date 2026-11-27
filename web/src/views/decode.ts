@@ -74,6 +74,7 @@ export function decodeView(raw: unknown): ViewItem | null {
     versionId: decodeBigint(versionId),
     type: type as ViewType,
     title: decodeI18n(data.title),
+    abstract: decodeI18n(data.abstract),
     collections: decodeStrings(data.collections),
     extent: decodeExtent(data.geometry),
     isPublic: Array.isArray(raw.readers) && raw.readers.includes('public'),

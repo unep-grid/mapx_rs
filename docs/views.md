@@ -17,7 +17,7 @@ style ("Vector layers"), the other types a placeholder until their item. Code: `
 | `store.ts`         | Active views (external store) and the `ViewsContext`                 |
 | `map-layers.ts`    | Placeholder source and layers per active view                        |
 | `ViewsProvider.tsx`| Loads the list of the current project, holds the store, keeps the map in step |
-| `ViewsPanel.tsx`   | Search box, count, virtualised tree                                  |
+| `ViewsPanel.tsx`   | Search box, count, virtualised list of view cards                    |
 
 ## API
 
@@ -182,21 +182,41 @@ turning one on says that they open in a later version (M6) and draws
 nothing. In a project no view draws a placeholder any more; the dev fixture
 (no project) still does.
 
-## View tools
+## View card
 
-A row of the list is a tree item: it holds no control (ARIA). The read
-tools of a view are its context menu (`web/src/views/ViewTools.tsx`): a
-right click, the context menu key or Shift+F10 on the row (the row
-announces it in its description; the list turns both keys into the menu,
-as not every browser does). An active view also shows a few icons in its
-card header for the pointer, hidden from assistive technology (the menu
-has them), and a click on them does not toggle the view.
+A view in the list is a card (`web/src/views/ViewCard.tsx`; boards 03, 04;
+legacy view item, user steer 2026-11-27): everything about the view is in
+the card, in legacy order, with no menu and no floating panel.
 
-| Tool | Does |
-|---|---|
-| Zoom to all features | fits the map to the view: its stored extent (`data.geometry.extent`), else the bounds of its raster source, else `GET /projects/{p}/views/{v}/extent`; padding 40 px, zoom 16 at most; no extent: said |
-| Legend, full size | raster views with a legend image: the image in a dialog |
-| Display metadata, Attribute table, Share | shown, disabled: their items |
+- Header: ring toggle and title (one button, `aria-pressed`, named by the
+  title and type, described by the badges), then the badges. The header
+  keeps its height open or closed: opening only adds below it.
+- On the map, below the header: the legend (vector: a class click filters
+  the map, see "Filters"; raster: the image, full size in a dialog on a
+  click), the description (`data.abstract`, scrolls when long), the action
+  bar, and the settings section its settings button shows.
+
+The list (`ViewsPanel.tsx`) is a list of cards, virtualised; rows are
+measured, so a card opening moves nothing above it. Keyboard: the group
+buttons and view toggles are one roving tab stop (arrows, Home, End; Left
+and Right fold groups); Tab from a toggle enters its open card, whose keys
+are its controls' own. (An ARIA tree cannot hold the controls of an open
+card: axe `aria-required-children`.)
+
+Action bar, as legacy `view_controls.js` per type and right (`actionsOf`);
+later ones show disabled, saying so:
+
+| Action | Shown for | Now |
+|---|---|---|
+| Zoom to all features | vector, raster | fits the map to the view: its stored extent (`data.geometry.extent`), else the bounds of its raster source, else `GET /projects/{p}/views/{v}/extent`; padding 40 px, zoom 16 at most; no extent: said |
+| Zoom on displayed features | vector | later |
+| Reset the view | all but story maps | clears its filters and transparency |
+| Settings | vector, raster | shows the settings section ("Filters") |
+| Download, code template, attribute table | vector with an attribute (download: raster, custom code too) | later (M4, M5) |
+| Edit, dashboard, edit code, style, remove | editors of the view, in its own project | later (M5) |
+| Share in another project | all | later |
+| Open original project | shared views | later |
+| Read / edit story map | story maps | later (M6) |
 
 `GET /projects/{project}/views/{view}/extent` answers `{extent: [west,
 south, east, north]}` for a view the caller reads, or 404 `no_extent`.
@@ -212,22 +232,20 @@ of tile builds: four at a time, 15 s at most.
 
 ## Filters
 
-The settings of an active vector or raster view (`web/src/views/ViewSettings.tsx`,
-legacy view settings) open from its tools menu ("Settings") or the sliders
-icon of its card: a panel over the map, not modal (the map stays usable, a
-click on it does not close the panel; Escape or its close button returns
-focus to the row). It offers, as legacy (`elViewListFilters`):
+The legend of an open vector card filters by class; the settings section
+(`web/src/views/ViewSettings.tsx`, shown by the settings button of the
+action bar, inside the card) holds the other filters and transparency, as
+legacy (`elViewListFilters`):
 
 | Tool | Shown for | Filter added to every layer of the view |
 | --- | --- | --- |
-| Legend | a vector view with a legend | the classes checked (none: all); the card legend dims the others |
+| Legend (the card legend) | a vector view with a legend | the classes pressed (none: all); the others are dimmed |
 | Filter by values | `attribute.type` `string`, `array`, `character varying`, `boolean` | the values checked, compared as text (as tiles carry them: an array as `{a,b}`) |
 | Filter by numeric value | `attribute.type` `number`, `double precision`, `integer`, `bigint` | the range; features whose value is not a number, and the null class, stay |
 | Filter date | `attribute.names` holds `mx_t0` | with `mx_t1`: periods overlapping the range; else starts within it; text times stay |
 | Transparency | every view | the layer opacities scaled |
 
-Settings are offered for views on the map; switched off, a view closes its
-settings. Changes reach the map once a frame. Transparency scales a numeric
+Switched off, a view closes its card and settings. Changes reach the map once a frame. Transparency scales a numeric
 opacity and keeps one that is an expression (a custom style). "Reset the
 view" clears them; a view switched off forgets them
 (`filter-store.ts`). Expressions: `filters.ts`; applied by `ViewLayers`
@@ -358,42 +376,38 @@ The fixture is its own chunk, loaded with a dynamic import.
   drops the facets. Features (custom style, time slider) come with the M4
   view data. On a panel of 469 px or less (as the MapX tabs) the button keeps
   its icon and count, and the tabs stack their icon over the label.
-- **Virtualised** with `@tanstack/react-virtual` (MIT): fixed rows (70 px: 60 px view
-  cards and a 10 px gap; 36 px group headers), only the visible rows plus a margin are in the
-  DOM. The list scrolls inside the Project's views tab, on the faded list
+- **Virtualised** with `@tanstack/react-virtual` (MIT): rows measured as
+  they render (estimated at 70 px for a closed card, 36 px for a group
+  header), only the visible rows plus a margin are in the DOM. The list scrolls inside the Project's views tab, on the faded list
   surface, under the search box.
 
 ### Accessibility
 
-A WAI-ARIA **tree** (`aria-multiselectable="true"`: several views can be on
-the map): group headers are `treeitem`s at `aria-level` 1 with
-`aria-expanded`, view rows at level 2 with `aria-checked` (on the map or
-not). Under each rendered header, its rendered views sit in a `role="group"`
-element that the header owns with `aria-owns`: the rows are absolutely
-positioned by the virtualiser, so the group follows the header in the DOM
-instead of nesting inside it, and `aria-owns` gives the accessibility tree the
-parent-child relation. The range extractor renders the header of every
-rendered view, so no view is ever without its parent. Since only some rows
-are rendered, each row also carries `aria-setsize` and `aria-posinset` for
-the whole list. Views are named by their text (title and type); headers by
-their label (name and count) through `aria-labelledby`, since the owned views
-would otherwise join their name. Both equal the visible text (WCAG 2.5.3).
+A **list** of cards (`role="list"`, one `listitem` per row, group headers
+included, with `aria-setsize` and `aria-posinset` for the whole list, since
+only some rows are rendered). A group header is a heading holding a button
+with `aria-expanded`, named by its label and count. A view card is an
+`article` named by its title; its header button is the toggle
+(`aria-pressed`: on the map or not), named by the title and type and
+described by the badges. Both names equal the visible text (WCAG 2.5.3).
 
-Why a tree: the list is grouped and folded (tree semantics), each view has a
-binary state (`aria-checked` on `treeitem`), and a single composite with a
-roving tab stop works under virtualisation. A list of native checkboxes would
-put hundreds of tab stops in the page and has no folding semantics; a grid
-adds columns the panel does not have.
+Why a list and not a tree (as before 2026-11-27): an open card holds
+controls (legend classes, actions, settings), which an ARIA tree may not
+contain. The group buttons and view toggles still form one roving tab stop,
+so hundreds of views do not mean hundreds of tab stops; Tab from a toggle
+enters its open card.
 
 | Key                          | Action                                                  |
 | ---------------------------- | ------------------------------------------------------- |
-| Tab                          | Search box, then the list (one tab stop: the last focused row) |
+| Tab                          | Search box, then the list (one tab stop: the last focused row), then the open card of that row |
 | ArrowDown in the search box  | Into the list                                           |
 | ArrowUp / ArrowDown          | Previous / next row                                     |
 | Home / End                   | First / last row                                        |
 | ArrowRight (ArrowLeft in RTL)| Unfold a group; on an unfolded group, its first view    |
 | ArrowLeft (ArrowRight in RTL)| Fold a group; on a view, its group                      |
 | Space / Enter                | View: on or off the map. Group: fold or unfold          |
+
+Arrow keys inside an open card belong to its controls (sliders, lists).
 
 The focused row is always rendered (custom `rangeExtractor`), so focus
 survives scrolling it out of view. A keyboard move focuses a rendered row at
@@ -437,9 +451,11 @@ follow the store.
 - `map-layers.test.ts`: fake map; add, remove, order under labels, recolour,
   waiting for the style, dispose, no extent, ids that extend one another.
 - `web/src/views/tools.test.ts`, `ViewsPanel.test.tsx`, `crates/api/tests/tiles.rs`:
-  extents (stored, raster bounds, source table), the context menu, zoom.
-- `web/e2e/projects.spec.ts`: Shift+F10 on the seeded view opens its tools
-  (axe), zoom moves the map to Switzerland.
+  extents (stored, raster bounds, source table), the view card (description,
+  action bar per type, legend filter, settings inline), zoom.
+- `web/e2e/projects.spec.ts`: the action bar of the seeded view zooms to
+  Switzerland; Tab enters the open card; inline settings filter by value
+  (axe); a legend class filters the drawn features.
 - `web/src/map/raster.test.ts`: decoding of raster sources.
 - `web/e2e/projects.spec.ts`: the seeded raster view `MX-DEV-V-RASTER`
   requests its tiles and shows its legend image (both answered by the spec).
@@ -447,8 +463,8 @@ follow the store.
   categories, nulls, order, icons and patterns, zoom sizes, custom style,
   outlines; every layer checked against the MapLibre style spec.
 - `web/e2e/projects.spec.ts`: the seeded `MX-DEV-V-PUBLIC` (source
-  `mx_dev_places`) draws its three places from the tiles; its legend is the
-  description of its row.
+  `mx_dev_places`) draws its three places from the tiles; its legend shows
+  in its card.
 - `crates/api/tests/tiles.rs`: attributes of the view only, features by
   tile, empty tiles, bounds, read rules.
 - `crates/api/tests/views.rs`: the views each caller reads (guest, granted

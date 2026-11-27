@@ -1,53 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The views list of the left panel (docs/views.md): search by title, groups
-// by category, a toggle per view. A WAI-ARIA tree, virtualised: only the rows
-// in view (plus the focused one and the headers of rendered views) are in the
-// DOM, so positions are given with aria-level / aria-setsize / aria-posinset,
-// and each group header owns (aria-owns) the `group` holding its rendered views.
+// by category, a card per view (ViewCard.tsx) holding its toggle and, on
+// the map, its legend, description, actions and settings. A list of cards,
+// virtualised: only the rows in view (plus the focused one) are in the DOM,
+// so positions are given with aria-setsize / aria-posinset. Rows are
+// measured, not estimated: a card opens without moving what is above.
+//
+// Keyboard: the group buttons and view toggles form one roving tab stop
+// (arrows, Home, End; Left and Right fold groups); Tab from a toggle enters
+// its open card.
 import { defaultRangeExtractor, useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { ChevronDown } from 'lucide-react';
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import { type LegendEntry, type ViewBadge, ViewItem, ViewLegendImage, ViewLegendRows, ViewSection } from '@/components/view-item';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import type { LegendEntry, ViewBadge } from '@/components/view-item';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
-import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
-import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, resolveText, type Row, searchViews, type ViewRow } from './model';
 import { vectorLegend } from '../map/vector-style';
 import { viewBadges } from './badges';
-import { useViewTools } from './useViewTools';
-import { ViewMenu, ViewToolIcons } from './ViewTools';
+import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
+import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, resolveText, type Row, searchViews, type ViewRow } from './model';
 import { useViews } from './store';
+import { useViewTools } from './useViewTools';
+import { ViewCard } from './ViewCard';
 import { ViewsFilterBar } from './ViewsFilterBar';
 
-/** Row heights in CSS pixels: a view card (60 px, as MapX, and a 10 px gap), a group header. */
+/** Estimated heights before a row is measured: a closed card (60 px and a 10 px gap), a group header. */
 const VIEW_ROW = 70;
 const GROUP_ROW = 36;
-/** Legend of an active vector view, inside its row: every class (rows of 27 px), a label and spacing above. */
-const LEGEND_ROW = 27;
-const LEGEND_HEAD = 36;
-
-function legendHeight(n: number): number {
-  return n === 0 ? 0 : LEGEND_HEAD + n * LEGEND_ROW;
-}
-
-/** Legend image of an active raster view: at most this tall, a caption above. */
-const LEGEND_IMAGE = 120;
-const LEGEND_IMAGE_ROW = LEGEND_HEAD + 24 + LEGEND_IMAGE;
-
-
-
-const rowClass = cn(
-  'absolute inset-x-0 top-0 flex cursor-pointer items-center gap-2 rounded-lg px-1 text-body select-none',
-  // Inset outline: the scroll container would clip an offset one.
-  'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-);
 
 type Collapsed = ReadonlySet<string>;
 
@@ -57,6 +42,8 @@ const toggled = (set: Collapsed, group: string, expanded: boolean): Collapsed =>
   else next.add(group);
   return next;
 };
+
+const navClass = 'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
 export function ViewsPanel() {
   const { t, language } = useI18n();
@@ -83,14 +70,17 @@ export function ViewsPanel() {
   const [collapsed, setCollapsed] = useState<Collapsed>(() => new Set());
   const [searchCollapsed, setSearchCollapsed] = useState<Collapsed>(() => new Set());
   const [focusKey, setFocusKey] = useState<string | null>(null);
-  /** View row whose clipped title shows in a tooltip. */
-  const [tip, setTip] = useState<string | null>(null);
+  /** Views whose settings section is open. */
+  const [settingsOpen, setSettingsOpen] = useState<ReadonlySet<string>>(() => new Set());
+  // Legend images that did not load (a source down, a URL gone): not shown.
+  const [brokenLegends, setBrokenLegends] = useState<ReadonlySet<string>>(new Set());
   const baseId = useId();
-  const treeId = `${baseId}-tree`;
+  const listId = `${baseId}-list`;
   const scrollRef = useRef<HTMLDivElement>(null);
-  const treeRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef(false);
   const filterRef = useRef<HTMLButtonElement>(null);
+  const [tools, toolsDialog] = useViewTools();
 
   const searching = query.trim() !== '';
   const folded = searching ? searchCollapsed : collapsed;
@@ -107,13 +97,7 @@ export function ViewsPanel() {
   const focusIndex = found >= 0 ? found : 0;
   const dir = isRtl(language) ? 'rtl' : 'ltr';
 
-  const [tools, toolsDialog] = useViewTools();
-  const hintId = `${useId()}-tools-hint`;
-
-  // Legend images that did not load (a source down, a URL gone): not shown.
-  const [brokenLegends, setBrokenLegends] = useState<ReadonlySet<string>>(new Set());
-
-  // Legends of the active vector views, in the interface language.
+  // Legends of the active vector views, in the interface language, with the classes left out.
   const legends = useMemo(() => {
     const out = new Map<string, LegendEntry[]>();
     for (const v of views ?? []) {
@@ -135,40 +119,24 @@ export function ViewsPanel() {
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (i) => {
-      const row = rows[i];
-      if (row?.kind !== 'view') return GROUP_ROW;
-      const v = row.entry.view;
-      if (on.has(v.id) && v.raster?.legend && !v.raster.mirror && !brokenLegends.has(v.raster.legend)) return VIEW_ROW + LEGEND_IMAGE_ROW;
-      return VIEW_ROW + legendHeight(legends.get(v.id)?.length ?? 0);
-    },
+    estimateSize: (i) => (rows[i]?.kind === 'view' ? VIEW_ROW : GROUP_ROW),
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 6,
-    // Also render the focused row, so focus survives scrolling it away, and
-    // the header of every rendered view, so each view has its parent.
+    // Also render the focused row, so focus survives scrolling it away.
     rangeExtractor: (range) => {
       const indexes = new Set(defaultRangeExtractor(range));
       if (focusIndex < range.count) indexes.add(focusIndex);
-      for (const i of [...indexes]) {
-        const row = rows[i];
-        if (row?.kind === 'view') indexes.add(row.parent);
-      }
       return [...indexes].sort((a, b) => a - b);
     },
   });
 
-  // Rows grow and shrink with the legends of the views turned on and off.
-  useLayoutEffect(() => {
-    virtualizer.measure();
-  }, [legends, on, brokenLegends, virtualizer]);
-
-  const rowElement = (index: number) => treeRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`) ?? null;
+  const navElement = (index: number) => listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"] [data-nav]`) ?? null;
 
   // A row that was not rendered yet gets focus once it is.
   useLayoutEffect(() => {
     if (!pendingFocus.current) return;
     pendingFocus.current = false;
-    rowElement(focusIndex)?.focus();
+    navElement(focusIndex)?.focus();
   });
 
   const run = (action: NavAction) => {
@@ -177,7 +145,7 @@ export function ViewsPanel() {
         const row = rows[action.index];
         if (!row) return;
         setFocusKey(row.key);
-        const el = rowElement(action.index);
+        const el = navElement(action.index);
         if (el) el.focus();
         else pendingFocus.current = true;
         virtualizer.scrollToIndex(action.index, { align: 'auto' });
@@ -194,22 +162,24 @@ export function ViewsPanel() {
   };
 
   /**
-   * Toggles a view. Under "Filter activated views" a view switched off leaves
-   * the list: focus moves to the next row (or the previous one at the end), or
+   * Toggles a view. Switched off, it forgets its filters and closes its
+   * settings. Under "Filter activated views" a view switched off leaves the
+   * list: focus moves to the next row (or the previous one at the end), or
    * to the filter button when the list empties.
    */
   const toggleView = (id: string) => {
-    const leaving = activeOnly && on.has(id);
+    const wasOn = on.has(id);
+    const leaving = activeOnly && wasOn;
     // Story maps and custom code views read in a later version (M6): said, not drawn.
     const view = allEntries.find((e) => e.view.id === id)?.view;
-    if (!on.has(id) && (view?.type === 'sm' || view?.type === 'cc')) toast({ title: t(view.type === 'sm' ? 'app_view_story_later' : 'app_view_code_later') });
-    if (!on.has(id) && view?.raster?.mirror) toast({ title: t('app_view_mirror_later') });
+    if (!wasOn && (view?.type === 'sm' || view?.type === 'cc')) toast({ title: t(view.type === 'sm' ? 'app_view_story_later' : 'app_view_code_later') });
+    if (!wasOn && view?.raster?.mirror) toast({ title: t('app_view_mirror_later') });
+    if (wasOn) setSettingsOpen((s) => withOut(s, id));
     active.toggle(id);
     if (!leaving) return;
     const index = rows.findIndex((r) => r.kind === 'view' && r.entry.view.id === id);
     const rest = rows.filter((r) => !(r.kind === 'view' && r.entry.view.id === id));
-    const views = rest.filter((r) => r.kind === 'view');
-    if (views.length === 0) {
+    if (!rest.some((r) => r.kind === 'view')) {
       setFocusKey(null);
       queueMicrotask(() => filterRef.current?.focus());
       return;
@@ -221,29 +191,17 @@ export function ViewsPanel() {
     }
   };
 
-  const onTreeKeyDown = (e: React.KeyboardEvent) => {
-    // Keys of the tools menu (a portal) bubble here through React: not the tree's.
-    if (e.defaultPrevented || !(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
-    const at = (e.target as HTMLElement).closest<HTMLElement>('[data-index]');
+  /** Arrow keys on the roving tab stops only: keys inside an open card are its controls'. */
+  const onListKeyDown = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented || !(e.target instanceof HTMLElement) || !e.target.hasAttribute('data-nav')) return;
+    const at = e.target.closest<HTMLElement>('[data-index]');
     const index = at ? Number(at.dataset.index) : focusIndex;
-    // The tools of a view (its context menu): the context menu key or
-    // Shift+F10, which not every browser turns into a contextmenu event.
-    if (at?.dataset.viewId && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
-      e.preventDefault();
-      const r = at.getBoundingClientRect();
-      at.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + r.height / 2 }));
-      return;
-    }
+    // Space and Enter are the buttons' own (a click).
+    if (e.key === ' ' || e.key === 'Enter') return;
     const action = navigate(rows, index, e.key, dir);
     if (!action) return;
     e.preventDefault();
     run(action);
-  };
-
-  const onRowClick = (row: Row) => {
-    setFocusKey(row.key);
-    if (row.kind === 'view') toggleView(row.entry.view.id);
-    else run({ type: 'expand', group: row.id, expanded: !row.expanded });
   };
 
   const onSearch = (value: string) => {
@@ -251,171 +209,82 @@ export function ViewsPanel() {
     setQuery(value);
   };
 
-  /** Whether the title of view row `index` is cut by its width. */
-  const clipped = (index: number): boolean => {
-    const title = rowElement(index)?.querySelector<HTMLElement>('[data-slot="view-title"]');
-    return title ? title.scrollWidth > title.clientWidth || title.scrollHeight > title.clientHeight : false;
+  const onLegendClass = (id: string, index: number) => {
+    const chosen = filters.get(id).legend;
+    filters.set(id, { legend: chosen.includes(index) ? chosen.filter((i) => i !== index) : [...chosen, index].sort((a, b) => a - b) });
   };
 
   const groupLabel = (id: string) => (id === OTHER ? t('app_views_other') : id);
 
-  const rowProps = (row: Row, item: VirtualItem) =>
-    ({
-      role: 'treeitem',
-      'data-index': item.index,
-      tabIndex: item.index === focusIndex ? 0 : -1,
-      'aria-level': row.level,
-      'aria-setsize': row.setsize,
-      'aria-posinset': row.posinset,
-      style: { height: item.size, transform: `translateY(${item.start}px)` },
-      onFocus: () => setFocusKey(row.key),
-      onClick: () => onRowClick(row),
-    } as const);
+  const navProps = (row: Row, item: VirtualItem) => ({
+    'data-nav': row.key,
+    tabIndex: item.index === focusIndex ? 0 : -1,
+    onFocus: () => setFocusKey(row.key),
+  });
 
-  // A header owns its views (aria-owns), whose names would then join its own
-  // name from content: it is named by its label instead, the same visible text.
-  const renderGroup = (row: GroupRow, item: VirtualItem, owns: string | undefined) => {
-    const labelId = `${baseId}-l${item.index}`;
-    return (
-      <div
-        key={row.key}
-        {...rowProps(row, item)}
-        aria-expanded={row.expanded}
-        aria-labelledby={labelId}
-        aria-owns={owns}
-        data-group={row.id}
-        data-slot="views-group"
-        className={rowClass}
-      >
-        <ChevronDown
-          aria-hidden="true"
-          className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !row.expanded && '-rotate-90 rtl:rotate-90')}
-        />
-        <span id={labelId} className="flex min-w-0 flex-1 items-center gap-2">
+  const itemProps = (item: VirtualItem) =>
+    ({
+      role: 'listitem',
+      'data-index': item.index,
+      'aria-setsize': rows.length,
+      'aria-posinset': item.index + 1,
+      ref: virtualizer.measureElement,
+      className: 'absolute inset-x-0 top-0',
+      style: { transform: `translateY(${item.start}px)` },
+    }) as const;
+
+  const renderGroup = (row: GroupRow, item: VirtualItem) => (
+    <div key={row.key} {...itemProps(item)} data-group={row.id} data-slot="views-group">
+      <h3 className="m-0">
+        <button
+          type="button"
+          {...navProps(row, item)}
+          aria-expanded={row.expanded}
+          onClick={() => {
+            setFocusKey(row.key);
+            run({ type: 'expand', group: row.id, expanded: !row.expanded });
+          }}
+          className={cn('flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-1 text-start text-body select-none', navClass)}
+        >
+          <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !row.expanded && '-rotate-90 rtl:rotate-90')} />
           <span className="min-w-0 flex-1 truncate">{groupLabel(row.id)}</span> <Badge variant="secondary">{row.count}</Badge>
-        </span>
+        </button>
+      </h3>
+    </div>
+  );
+
+  const renderView = (row: ViewRow, item: VirtualItem) => {
+    const view = row.entry.view;
+    const checked = on.has(view.id);
+    const raster = checked && !view.raster?.mirror ? view.raster : null;
+    const rasterLegend =
+      raster?.legend && !brokenLegends.has(raster.legend) ? { src: raster.legend, title: resolveText(raster.legendTitle, language).text } : null;
+    return (
+      <div key={row.key} {...itemProps(item)} data-group={row.group} data-slot="views-item" data-state={checked ? 'checked' : 'unchecked'} className="absolute inset-x-0 top-0 py-[5px]">
+        <ViewCard
+          view={view}
+          title={row.entry.title}
+          titleLang={row.entry.titleLang ?? undefined}
+          on={checked}
+          project={project}
+          badges={viewBadges(view, project)}
+          badgeLabels={badgeLabels}
+          legend={legends.get(view.id) ?? null}
+          onLegendClass={(i) => onLegendClass(view.id, i)}
+          rasterLegend={rasterLegend}
+          onRasterLegendFail={() => setBrokenLegends((b) => new Set(b).add(raster?.legend ?? ''))}
+          settingsOpen={settingsOpen.has(view.id)}
+          onSettings={() => setSettingsOpen((s) => (s.has(view.id) ? withOut(s, view.id) : new Set(s).add(view.id)))}
+          onToggle={() => {
+            setFocusKey(row.key);
+            toggleView(view.id);
+          }}
+          onReset={() => filters.reset(view.id)}
+          tools={tools}
+          toggleProps={navProps(row, item)}
+        />
       </div>
     );
-  };
-
-  // Views are named by their content (title, then type), so the visible label
-  // is the accessible name (WCAG 2.5.3); the space keeps the parts apart in the
-  // name, flex layout does not draw it. A clipped title shows in full in a
-  // tooltip on focus or hover.
-  const renderView = (row: ViewRow, item: VirtualItem) => {
-    const checked = on.has(row.entry.view.id);
-    const legend = legends.get(row.entry.view.id);
-    const raster = checked && !row.entry.view.raster?.mirror ? row.entry.view.raster : null;
-    const rasterLegend = raster?.legend && !brokenLegends.has(raster.legend) ? raster : null;
-    const legendTitle = rasterLegend ? resolveText(rasterLegend.legendTitle, language).text : '';
-    const legendId = `${baseId}-legend-${item.index}`;
-    const titleId = `${baseId}-title-${item.index}`;
-    const badgesId = `${baseId}-badges-${item.index}`;
-    const typeId = `${baseId}-type-${item.index}`;
-    const view = row.entry.view;
-    const issues = view.metadataCheck && !view.metadataCheck.valid;
-    const state = checked ? 'checked' : 'unchecked';
-    const title = (
-      <span lang={row.entry.titleLang ?? undefined} dir="auto">
-        {row.entry.title}
-      </span>
-    );
-    return (
-      <Tooltip key={row.key} open={tip === row.key} onOpenChange={(open) => setTip(open && clipped(item.index) ? row.key : null)}>
-        <ViewMenu view={row.entry.view} title={row.entry.title} active={checked} tools={tools}>
-        <TooltipTrigger asChild>
-          <div
-            {...rowProps(row, item)}
-            aria-checked={checked}
-            // Named by its title and type; described by its badges, its legend and the tools hint.
-            aria-labelledby={`${titleId} ${typeId}`}
-            aria-describedby={[badgesId, legend || rasterLegend?.legend ? legendId : null, hintId].filter(Boolean).join(' ')}
-            data-view-id={row.entry.view.id}
-            data-group={row.group}
-            data-slot="views-item"
-            data-state={state}
-            className={cn(rowClass, 'py-[5px]')}
-          >
-            {/* The row is the control (aria-checked); the card only draws the state. */}
-            <ViewItem
-              kind={row.entry.view.type}
-              on={checked}
-              title={row.entry.title}
-              titleLang={row.entry.titleLang ?? undefined}
-              titleClassName="line-clamp-2"
-              titleId={titleId}
-              badges={viewBadges(view, project)}
-              badgeLabels={badgeLabels}
-              badgesId={badgesId}
-              onBadge={issues ? { issue: () => tools.showIssues(view) } : undefined}
-              className={cn('h-full', legend || rasterLegend?.legend ? 'justify-start' : 'justify-center')}
-              actions={checked ? <ViewToolIcons view={row.entry.view} tools={tools} /> : undefined}
-            >
-              {/* Outside the row name: the row describes itself with it (aria-describedby). */}
-              {legend && (
-                // Reading the legend does not toggle the view.
-                <div aria-hidden="true" onClick={(e) => e.stopPropagation()}>
-                  <ViewSection label={t('fold_view_legend')}>
-                    <ViewLegendRows id={legendId} entries={legend} />
-                  </ViewSection>
-                </div>
-              )}
-              {rasterLegend?.legend && (
-                // Reading the legend does not toggle the view.
-                <div aria-hidden="true" onClick={(e) => e.stopPropagation()}>
-                  <ViewSection label={t('fold_view_legend')}>
-                    <ViewLegendImage
-                      id={legendId}
-                      src={rasterLegend.legend}
-                      alt={legendTitle || t('fold_view_legend')}
-                      title={legendTitle || undefined}
-                      height={LEGEND_IMAGE}
-                      onFail={() => setBrokenLegends((b) => new Set(b).add(rasterLegend.legend ?? ''))}
-                    />
-                  </ViewSection>
-                </div>
-              )}
-            </ViewItem>{' '}
-            <span id={typeId} className="sr-only">{t(row.entry.view.type)}</span>
-          </div>
-        </TooltipTrigger>
-        </ViewMenu>
-        <TooltipContent side="bottom" align="start">
-          {title}
-        </TooltipContent>
-      </Tooltip>
-    );
-  };
-
-  /** Headers, each followed by a `group` with its rendered views. */
-  const renderRows = (): React.ReactNode[] => {
-    const items = virtualizer.getVirtualItems();
-    const out: React.ReactNode[] = [];
-    let i = 0;
-    while (i < items.length) {
-      const item = items[i] as VirtualItem;
-      const row = rows[item.index];
-      i += 1;
-      // A view always follows its header (rangeExtractor); skip defensively.
-      if (row?.kind !== 'group') continue;
-      const leaves: [ViewRow, VirtualItem][] = [];
-      for (; i < items.length; i += 1) {
-        const next = items[i] as VirtualItem;
-        const leaf = rows[next.index];
-        if (leaf?.kind !== 'view' || leaf.parent !== item.index) break;
-        leaves.push([leaf, next]);
-      }
-      const groupId = `${baseId}-g${item.index}`;
-      out.push(renderGroup(row, item, leaves.length > 0 ? groupId : undefined));
-      if (leaves.length > 0) {
-        out.push(
-          <div key={`${row.key}/views`} id={groupId} role="group" data-slot="views-group-items">
-            {leaves.map(([leaf, at]) => renderView(leaf, at))}
-          </div>
-        );
-      }
-    }
-    return out;
   };
 
   let list: React.ReactNode;
@@ -429,17 +298,19 @@ export function ViewsPanel() {
     list = (
       <div ref={scrollRef} data-slot="views-scroll" className="min-h-0 flex-1 overflow-auto border-t border-border bg-surface-faded px-2.5 py-1">
         <div
-          ref={treeRef}
-          id={treeId}
-          role="tree"
+          ref={listRef}
+          id={listId}
+          role="list"
           aria-label={t('btn_tab_views')}
-          // Several views can be on the map at once.
-          aria-multiselectable="true"
           className="relative w-full"
           style={{ height: virtualizer.getTotalSize() }}
-          onKeyDown={onTreeKeyDown}
+          onKeyDown={onListKeyDown}
         >
-          {renderRows()}
+          {virtualizer.getVirtualItems().map((item) => {
+            const row = rows[item.index];
+            if (!row) return null;
+            return row.kind === 'group' ? renderGroup(row, item) : renderView(row, item);
+          })}
         </div>
       </div>
     );
@@ -447,9 +318,6 @@ export function ViewsPanel() {
 
   return (
     <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col">
-      <span id={hintId} hidden>
-        {t('app_view_tools_hint')}
-      </span>
       {toolsDialog}
       <div className="p-2.5">
         <ViewsFilterBar
@@ -461,7 +329,7 @@ export function ViewsPanel() {
               run({ type: 'focus', index: focusIndex });
             }
           }}
-          controls={rows.length > 0 ? treeId : undefined}
+          controls={rows.length > 0 ? listId : undefined}
           activeOnly={activeOnly}
           anyActive={on.size > 0}
           onActiveOnlyChange={setActiveOnly}
@@ -481,6 +349,13 @@ export function ViewsPanel() {
       {list}
     </div>
   );
+}
+
+function withOut(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  if (!set.has(id)) return set;
+  const next = new Set(set);
+  next.delete(id);
+  return next;
 }
 
 /** Empty or loading list, as MapX shows it: centred, large and faded, between brackets. */

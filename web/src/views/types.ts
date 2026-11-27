@@ -78,6 +78,8 @@ export interface ViewItem {
   type: ViewType;
   /** Empty when the stored title has no usable text (the panel shows the id). */
   title: I18nText;
+  /** Description (`data.abstract`) by language; absent or unusable: none. */
+  abstract?: I18nText;
   /** Collections, strings only, trimmed, blanks dropped. */
   collections: readonly string[];
   /** Null when absent or invalid: no placeholder on the map. */

@@ -203,22 +203,30 @@ export interface ViewAction {
   icon: LucideIcon;
   onSelect?: () => void;
   disabled?: boolean;
+  /** A disclosure (the settings): its state and the section it shows. */
+  expanded?: boolean;
+  controls?: string;
+  /** Shown on hover after the name (a disabled action: why). */
+  hint?: string;
 }
 
 /** The action bar at the foot of an open view item (board 03). */
 export function ViewActionBar({ label, actions }: { label: string; actions: readonly ViewAction[] }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 pt-5 pb-2.5">
-      {actions.map(({ id, label: name, icon: Icon, onSelect, disabled }) => (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 py-2.5">
+      {actions.map(({ id, label: name, icon: Icon, onSelect, disabled, expanded, controls, hint }) => (
         <button
           key={id}
           type="button"
-          title={name}
+          data-action={id}
+          title={hint ? `${name} (${hint})` : name}
           aria-label={name}
+          aria-expanded={expanded}
+          aria-controls={controls}
           disabled={disabled}
           onClick={onSelect}
           // MapX view controls (mx_base.css): faded until pointed at.
-          className="inline-flex size-[25px] items-center justify-center rounded-sm text-foreground opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 disabled:opacity-25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex size-[25px] items-center justify-center rounded-sm text-foreground opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 disabled:opacity-25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Icon aria-hidden="true" className="size-4" />
         </button>
@@ -227,6 +235,7 @@ export function ViewActionBar({ label, actions }: { label: string; actions: read
   );
 }
 
+/** A class of a vector legend, as a view card shows it (ViewCard.tsx). */
 export interface LegendEntry {
   label: string;
   /** Colours of the rule (map data, not UI): its fill with opacity, its outline when drawn. */
@@ -237,72 +246,3 @@ export interface LegendEntry {
   off?: boolean;
 }
 
-/**
- * The legend of a view inside its list row: every class, not focusable (the
- * row is the control; it names the legend as its description).
- */
-export function ViewLegendRows({ id, entries }: { id: string; entries: readonly LegendEntry[] }) {
-  const shown = entries;
-  return (
-    <ul id={id} aria-hidden="true" data-slot="view-legend" className="flex flex-col">
-      {shown.map((e, i) => (
-        <li key={`${i}-${e.label}`} data-off={e.off || undefined} className={cn('flex h-[27px] items-center gap-3 px-1 text-body', e.off && 'opacity-40')}>
-          <span aria-hidden="true" className="flex size-[23px] shrink-0 items-center justify-center forced-color-adjust-none">
-            {e.shape === 'line' ? (
-              <span className="h-[3px] w-full rounded-full" style={{ backgroundColor: e.swatch }} />
-            ) : (
-              <span
-                data-slot="legend-swatch"
-                className={cn('border', e.shape === 'point' ? 'size-3.5 rounded-full' : 'size-[21px]')}
-                style={{ backgroundColor: e.swatch, borderColor: e.outline ?? 'transparent' }}
-              />
-            )}
-          </span>
-          <span dir="auto" className="min-w-0 truncate">
-            {e.label}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * The legend image of a raster view inside its list row (an image served by
- * the view's source), at most `height` pixels tall; when it fails, `onFail`.
- */
-export function ViewLegendImage({
-  id,
-  src,
-  alt,
-  title,
-  height,
-  onFail,
-}: {
-  id: string;
-  src: string;
-  alt: string;
-  title?: string;
-  height: number;
-  /** The image did not load: the list drops the legend. */
-  onFail?: () => void;
-}) {
-  return (
-    <figure id={id} aria-hidden="true" data-slot="view-legend-image" className="flex flex-col gap-1">
-      {/* One line and a fixed box: the list reserves the height of the row. */}
-      {title && <figcaption className="truncate text-small text-muted-foreground">{title}</figcaption>}
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        className="max-w-full object-contain object-left"
-        style={{ height }}
-        onError={(e) => {
-          e.currentTarget.hidden = true;
-          onFail?.();
-        }}
-      />
-    </figure>
-  );
-}

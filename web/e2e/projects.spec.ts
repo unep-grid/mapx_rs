@@ -3,6 +3,8 @@
 // dev projects (npm run stack:seed; the gate runs it): open the list, switch
 // from MX-DEV-PUBLIC to MX-DEV-OPEN, back and forward, and axe on the dialog;
 // the views list follows the project (the views of each caller: API tests).
+import type { Page } from '@playwright/test';
+
 import { axeBuilder } from './lib/axe';
 import { waitForMap } from './lib/map';
 import { appErrors, expect, test } from './lib/test';
@@ -41,27 +43,26 @@ test('switches project from the list; URL and header follow back and forward', a
 test('lists the views of the current project that the caller reads', async ({ page }) => {
   const errors = appErrors(page);
   await page.goto(`/?project=${PUBLIC.id}`);
-  const tree = page.getByRole('tree', { name: "Project's views" });
   // A guest reads the public view only, not the members and publishers ones.
-  await expect(tree.getByRole('treeitem', { name: /Dev public view/ })).toBeVisible();
-  await expect(tree.getByRole('treeitem', { name: /Dev (members|publishers) view/ })).toHaveCount(0);
+  await expect(viewToggle(page, /Dev public view/)).toBeVisible();
+  await expect(viewToggle(page, /Dev (members|publishers) view/)).toHaveCount(0);
   // Its badges: public with complete metadata, not editable by a guest.
-  const pub = tree.getByRole('treeitem', { name: /Dev public view/ });
+  const pub = viewToggle(page, /Dev public view/);
   await expect(pub).toHaveAccessibleDescription(/publicly available.*do not have editor rights/);
   await expect(pub).not.toHaveAccessibleDescription(/incomplete metadata/);
 
-  const toggle = tree.getByRole('treeitem', { name: /Dev public view/ });
+  const toggle = viewToggle(page, /Dev public view/);
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: 'List of projects' }).click();
   const dialog = page.getByRole('dialog', { name: 'List of projects' });
   await dialog.locator(`[data-project-id="${OPEN.id}"]`).getByRole('button', { name: OPEN.title }).click();
-  await expect(tree.getByRole('treeitem', { name: /Dev open view/ })).toBeVisible();
-  await expect(tree.getByRole('treeitem', { name: /Dev public view/ })).toHaveCount(0);
+  await expect(viewToggle(page, /Dev open view/)).toBeVisible();
+  await expect(viewToggle(page, /Dev public view/)).toHaveCount(0);
   // A new project starts with an empty map.
   await page.goBack();
-  await expect(tree.getByRole('treeitem', { name: /Dev public view/ })).toHaveAttribute('aria-checked', 'false');
+  await expect(viewToggle(page, /Dev public view/)).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 
@@ -99,16 +100,22 @@ test('a project opens with its map settings', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+/** The views list, a view's toggle (header button) by name, and its card. */
+const viewList = (page: Page) => page.getByRole('list', { name: "Project's views" });
+const viewToggle = (page: Page, name: RegExp) => viewList(page).locator('[data-nav][aria-pressed]').filter({ hasText: name });
+const viewCard = (page: Page, name: RegExp) => viewList(page).locator('[data-slot="view-item"]').filter({ has: page.locator('[data-nav][aria-pressed]', { hasText: name }) });
+
 test('a vector view draws its tiles with its style, and shows its legend', async ({ page }) => {
   test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
   const errors = appErrors(page);
   await page.goto(`/?project=${PUBLIC.id}#map=7/46.5/7.2`);
   await waitForMap(page);
-  const tree = page.getByRole('tree', { name: "Project's views" });
-  const item = tree.getByRole('treeitem', { name: /Dev public view/ });
+  const item = viewToggle(page, /Dev public view/);
   await item.click();
-  await expect(item).toHaveAttribute('aria-checked', 'true');
-  await expect(item).toHaveAccessibleDescription(/City.*Glacier/);
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
+  const card = viewCard(page, /Dev public view/);
+  await expect(card.getByRole('button', { name: 'City' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Glacier' })).toBeVisible();
   const drawn = () =>
     page.evaluate(
       () =>
@@ -123,10 +130,13 @@ test('a vector view draws its tiles with its style, and shows its legend', async
         }),
     );
   await expect.poll(drawn, { timeout: 15_000 }).toEqual(['Aletsch', 'Bern', 'Geneva']);
-  // Off by its title: a click on the legend reads it, it does not toggle.
-  await item.locator('[data-slot="view-legend"]').click();
-  await expect(item).toHaveAttribute('aria-checked', 'true');
-  await item.locator('[data-slot="view-title"]').click();
+  // A legend class filters the map: only the classes pressed show.
+  await card.getByRole('button', { name: 'Glacier' }).click();
+  await expect(card.getByRole('button', { name: 'City' })).toHaveAttribute('data-off', 'true');
+  await expect.poll(drawn, { timeout: 15_000 }).toEqual(['Aletsch']);
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
+  // Off by its toggle.
+  await item.click();
   await expect
     .poll(() => page.evaluate(() => window.__mapx_map?.getLayer('mx-view:MX-DEV-V-PUBLIC:r0:circle') !== undefined))
     .toBe(false);
@@ -136,51 +146,47 @@ test('a vector view draws its tiles with its style, and shows its legend', async
 test('a public view without source metadata: its badge opens the failed checks', async ({ page }) => {
   const errors = appErrors(page);
   await page.goto(`/?project=${OPEN.id}`);
-  const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev raster view/ });
+  const item = viewToggle(page, /Dev raster view/);
   await expect(item).toHaveAccessibleDescription(/incomplete metadata/);
-  await item.locator('[data-badge="issue"]').click();
+  const badge = viewCard(page, /Dev raster view/).locator('[data-badge="issue"]');
+  await badge.click();
   const dialog = page.getByRole('dialog', { name: 'Metadata validation' });
   await expect(dialog.getByText('Missing license')).toBeVisible();
   expect((await axeBuilder(page).include('[role="dialog"]').analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.keyboard.press('Escape');
-  await expect(item).toBeFocused();
-  await expect(item).toHaveAttribute('aria-checked', 'false');
+  await expect(dialog).toBeHidden();
+  await expect(item).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 
-test('the settings of a view filter its features by legend class and by value, from the source summary', async ({ page }) => {
+test('the settings of a view, inline in its card, filter its features by value from the source summary', async ({ page }) => {
   test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
   const errors = appErrors(page);
   await page.goto(`/?project=${PUBLIC.id}#map=6/46.5/8`);
   await waitForMap(page);
-  const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev public view/ });
+  const item = viewToggle(page, /Dev public view/);
   await item.click();
-  await expect(item).toHaveAttribute('aria-checked', 'true');
-  await item.focus();
-  await page.keyboard.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Settings' }).click();
-  const panel = page.getByRole('dialog', { name: 'Settings' });
+  const card = viewCard(page, /Dev public view/);
+  const settings = card.getByRole('button', { name: 'Settings' });
+  await settings.click();
+  await expect(settings).toHaveAttribute('aria-expanded', 'true');
+  const section = card.locator('[data-slot="view-settings"]');
   // Values of the attribute, counted in the source.
-  const city = panel.getByRole('checkbox', { name: 'city', exact: true });
+  const city = section.getByRole('checkbox', { name: 'city', exact: true });
   await expect(city).toBeVisible();
-  await expect(panel.getByText('2', { exact: true })).toBeVisible();
+  await expect(section.getByText('2', { exact: true })).toBeVisible();
   await city.click();
   const layer = 'mx-view:MX-DEV-V-PUBLIC:r0:circle';
   await expect
     .poll(() => page.evaluate((id) => JSON.stringify(window.__mapx_map?.getFilter(id)), layer))
     .toContain('"to-string"');
-  // A legend class: the other one is dimmed in the card.
-  await panel.getByRole('checkbox', { name: 'Glacier', exact: true }).click();
-  await expect(item.locator('[data-off]')).toHaveCount(1);
-  expect((await axeBuilder(page).include('[data-slot="view-settings"]').analyze()).violations.map((v) => v.id)).toEqual([]);
-  await panel.getByRole('button', { name: 'Reset the view' }).click();
+  expect((await axeBuilder(page).include('[data-slot="view-item"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  await card.getByRole('button', { name: 'Reset the view' }).click();
   await expect.poll(() => page.evaluate((id) => JSON.stringify(window.__mapx_map?.getFilter(id)), layer)).not.toContain('"to-string"');
-  await page.keyboard.press('Escape');
-  await expect(item).toBeFocused();
   expect(errors).toEqual([]);
 });
 
-test('a raster view draws its tiles and shows its legend image', async ({ page }) => {
+test('a raster view draws its tiles and shows its legend image, full size on a click', async ({ page }) => {
   test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
   const errors = appErrors(page);
   // The seeded raster view reads tiles.mapx.test: answered here with a 1×1 PNG.
@@ -192,40 +198,39 @@ test('a raster view draws its tiles and shows its legend image', async ({ page }
   });
   await page.goto(`/?project=${OPEN.id}#map=3/40/0`);
   await waitForMap(page);
-  const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev raster view/ });
+  const item = viewToggle(page, /Dev raster view/);
   await item.click();
-  await expect(item).toHaveAttribute('aria-checked', 'true');
-  await expect(item).toHaveAccessibleDescription(/Dev raster legend/);
-  await expect(item.locator('[data-slot="view-legend-image"] img')).toBeVisible();
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
+  const card = viewCard(page, /Dev raster view/);
+  const legend = card.locator('[data-slot="view-legend-image"]');
+  await expect(legend).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__mapx_map?.getLayer('mx-view:MX-DEV-V-RASTER:raster') !== undefined)).toBe(true);
   await expect.poll(() => tiles).toBeGreaterThan(0);
+  await legend.click();
+  await expect(page.getByRole('dialog', { name: 'Legend' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card.getByRole('button', { name: /Legend/ })).toBeFocused();
   expect(errors).toEqual([]);
 });
 
-test('the tools of a view: Shift+F10 opens them, zoom moves the map to the view', async ({ page }) => {
+test('the action bar of a view: zoom moves the map to the view; the keys of the card are its own', async ({ page }) => {
   test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
   const errors = appErrors(page);
   await page.goto(`/?project=${PUBLIC.id}#map=2/0/-100`);
   await waitForMap(page);
-  const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev public view/ });
-  // On: its settings are in the menu too.
+  const item = viewToggle(page, /Dev public view/);
   await item.click();
+  const card = viewCard(page, /Dev public view/);
+  const bar = card.getByRole('group', { name: /Tools of Dev public view/ });
+  await expect(bar).toBeVisible();
+  // Tab goes from the toggle into the card.
   await item.focus();
-  const checked = await item.getAttribute('aria-checked');
-  await page.keyboard.press('Shift+F10');
-  const menu = page.getByRole('menu', { name: /Tools of Dev public view/ });
-  await expect(menu).toBeVisible();
-  expect((await axeBuilder(page).include('[role="menu"]').analyze()).violations.map((v) => v.id)).toEqual([]);
-  // Keys of the menu stay in the menu: they neither move in the tree nor toggle the view.
-  await expect(menu.getByRole('menuitem', { name: 'Zoom to all features' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('button', { name: 'City' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(menu.getByRole('menuitem', { name: 'Zoom to all features' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(menu).toBeHidden();
-  await expect(item).toHaveAttribute('aria-checked', checked ?? 'false');
-  await expect(item).toBeFocused();
+  await expect(card.getByRole('button', { name: 'City' })).toBeFocused();
+  await bar.getByRole('button', { name: 'Zoom to all features' }).click();
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
   // The seeded extent: Switzerland.
   await expect
     .poll(() => page.evaluate(() => {

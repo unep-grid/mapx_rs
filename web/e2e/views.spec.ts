@@ -29,7 +29,9 @@ async function open(page: Page, path = '/?views=fixture'): Promise<string[]> {
   return errors;
 }
 
-const tree = (page: Page): Locator => page.getByRole('tree', { name: "Project's views" });
+const tree = (page: Page): Locator => page.getByRole('list', { name: "Project's views" });
+/** The toggle (header button) of a view card. */
+const viewToggle = (page: Page, name: RegExp): Locator => tree(page).locator('[data-nav][aria-pressed]').filter({ hasText: name });
 const searchBox = (page: Page): Locator => page.getByRole('searchbox', { name: 'Filter views within current project...' });
 const focused = (page: Page): Locator => page.locator(':focus');
 
@@ -87,22 +89,22 @@ test('desktop, keyboard only: search, navigate, toggle a view on and off the map
 
   // Into the list: the group, then its only view.
   await page.keyboard.press('ArrowDown');
-  await expect(focused(page)).toHaveAttribute('aria-level', '1');
+  await expect(focused(page)).toHaveAttribute('aria-expanded', 'true');
   await expect(focused(page)).toHaveAccessibleName('Biodiversity 1');
   await page.keyboard.press('ArrowDown');
-  const item = page.getByRole('treeitem', { name: 'Mangroves' });
+  const item = viewToggle(page, /^Mangroves/);
   await expect(item).toBeFocused();
-  await expect(item).toHaveAttribute('aria-checked', 'false');
+  await expect(item).toHaveAttribute('aria-pressed', 'false');
   await expect(item).toHaveAccessibleName('Mangroves Vector');
 
   await page.keyboard.press('Space');
-  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => onMap(page, MANGROVES)).toEqual({ layer: true, source: true });
   expect(await drawn(page, MANGROVES), 'placeholder drawn').toBeGreaterThan(0);
 
   // Left goes back to the group and folds it; Right unfolds it.
   await page.keyboard.press('ArrowLeft');
-  await expect(focused(page)).toHaveAttribute('aria-level', '1');
+  await expect(focused(page)).toHaveAccessibleName('Biodiversity 1');
   await page.keyboard.press('ArrowLeft');
   await expect(focused(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(item).toBeHidden();
@@ -111,7 +113,7 @@ test('desktop, keyboard only: search, navigate, toggle a view on and off the map
   await expect(item).toBeFocused();
 
   await page.keyboard.press('Enter');
-  await expect(item).toHaveAttribute('aria-checked', 'false');
+  await expect(item).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => onMap(page, MANGROVES)).toEqual({ layer: false, source: false });
 
   // No match: empty state, and the count says so.
@@ -124,9 +126,9 @@ test('desktop, keyboard only: search, navigate, toggle a view on and off the map
 test('placeholder layers keep their view colour across the theme switch; axe passes in both themes', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   const errors = await open(page);
-  const item = page.getByRole('treeitem', { name: 'Mangroves' });
+  const item = viewToggle(page, /^Mangroves/);
   await item.click();
-  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => onMap(page, MANGROVES)).toEqual({ layer: true, source: true });
   const fill = () => page.evaluate((id) => window.__mapx_map?.getPaintProperty(`mx-view-fill:${id}`, 'fill-color'), MANGROVES);
   const colour = await fill();
@@ -164,7 +166,7 @@ test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filte
   await page.setViewportSize(DESKTOP);
   const errors = await open(page, '/?views=1000');
   await expect(page.getByText('Views shown: 1000 of 1000')).toBeVisible();
-  const items = tree(page).getByRole('treeitem');
+  const items = tree(page).getByRole('listitem');
   expect(await items.count()).toBeLessThan(80);
   const scroller = page.locator('[data-slot="views-scroll"]');
   expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight * 10), 'list scrolls inside the panel').toBe(true);
@@ -197,31 +199,30 @@ test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filte
   expect(await items.count()).toBeLessThan(80);
 
   // At the end: the last view of the last group is drawn.
-  const lastRow = page.locator(`[data-view-id="${want.last}"]`);
+  const lastCard = page.locator(`[data-view-id="${want.last}"]`);
+  const lastRow = lastCard.locator('[data-nav]');
   await expect(lastRow).toBeInViewport();
 
   // Keyboard: End reaches exactly that view, with its exact position.
   await scroller.evaluate((el) => el.scrollTo({ top: 0 }));
-  await items.first().focus();
+  await tree(page).locator('[data-nav]').first().focus();
   await page.keyboard.press('Home');
   await page.keyboard.press('End');
   await expect(lastRow).toBeFocused();
-  await expect(lastRow).toHaveAttribute('aria-level', '2');
-  await expect(lastRow).toHaveAttribute('aria-posinset', String(want.lastGroupSize));
-  await expect(lastRow).toHaveAttribute('aria-setsize', String(want.lastGroupSize));
-  const lastHeader = tree(page).getByRole('treeitem', { name: `Other views ${want.lastGroupSize}` });
-  await expect(lastHeader).toHaveAttribute('aria-posinset', String(want.groups));
-  await expect(lastHeader).toHaveAttribute('aria-setsize', String(want.groups));
+  // The last of every row: views and group headers (1000 + groups).
+  const lastItem = tree(page).getByRole('listitem').filter({ has: lastCard });
+  await expect(lastItem).toHaveAttribute('aria-posinset', String(1000 + want.groups));
+  await expect(lastItem).toHaveAttribute('aria-setsize', String(1000 + want.groups));
   await expect(lastRow).toBeInViewport();
   await page.keyboard.press('Space');
-  await expect(lastRow).toHaveAttribute('aria-checked', 'true');
+  await expect(lastRow).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => onMap(page, want.last)).toEqual({ layer: true, source: true });
 
   // Back to the top: once the first rows show again, the far row is still
   // in the DOM, out of view, and keeps focus.
   await scroller.evaluate((el) => el.scrollTo({ top: 0 }));
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
-  await expect(tree(page).getByRole('treeitem').first()).toBeInViewport();
+  await expect(tree(page).getByRole('listitem').first()).toBeInViewport();
   await expect(lastRow).toBeAttached();
   await expect(lastRow).not.toBeInViewport();
   await expect(lastRow).toBeFocused();
@@ -260,10 +261,10 @@ test('narrow: the views sheet works with the keyboard and passes axe', async ({ 
   await page.keyboard.type('rivers');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
-  const item = page.getByRole('treeitem', { name: 'Rivers and lakes' });
+  const item = viewToggle(page, /^Rivers and lakes/);
   await expect(item).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => onMap(page, 'MX-FX-015')).toEqual({ layer: true, source: true });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, 'horizontal overflow').toBe(0);
