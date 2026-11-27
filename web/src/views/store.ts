@@ -3,6 +3,7 @@
 // useSyncExternalStore), so the map follows the panel and not the reverse.
 import { createContext, useContext } from 'react';
 
+import type { ViewFilters } from './filter-store';
 import type { ViewItem } from './types';
 
 export interface ActiveViews {
@@ -46,6 +47,8 @@ export interface ViewsState {
   /** The last load failed (the list is then empty). */
   error: boolean;
   active: ActiveViews;
+  /** Filters and opacity of the active views. */
+  filters: ViewFilters;
   /** The project the list belongs to; null for a fixed list. */
   project: string | null;
 }

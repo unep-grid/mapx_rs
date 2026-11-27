@@ -11,21 +11,26 @@ import { toast } from '@/lib/toast';
 import { useMap } from '@/map/context';
 import { useOptionalProjects } from '@/projects/store';
 
+import { resolveText } from './model';
 import { viewExtent, zoomToExtent } from './tools';
+import { ViewSettings } from './ViewSettings';
 import type { MetadataIssue, ViewItem } from './types';
 
 export interface ToolsState {
   zoom: (view: ViewItem) => Promise<void>;
   showLegend: (view: ViewItem) => void;
   showIssues: (view: ViewItem) => void;
+  /** Filters and transparency (ViewSettings.tsx). */
+  showSettings: (view: ViewItem) => void;
 }
 
 type Shown = { kind: 'legend'; view: string; src: string } | { kind: 'issues'; view: string; issues: readonly MetadataIssue[] };
 
 /** The tool actions and the dialog they open. */
 export function useViewTools(): [ToolsState, React.ReactNode] {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const map = useMap();
+  const [settings, setSettings] = useState<ViewItem | null>(null);
   const { current } = useOptionalProjects();
   const [shown, setShown] = useState<Shown | null>(null);
   // The view of the last dialog: `shown` is already null when focus returns.
@@ -45,6 +50,9 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
     },
     showLegend(view) {
       if (view.raster?.legend) show({ kind: 'legend', view: view.id, src: view.raster.legend });
+    },
+    showSettings(view) {
+      setSettings(view);
     },
     showIssues(view) {
       if (view.metadataCheck) show({ kind: 'issues', view: view.id, issues: view.metadataCheck.issues });
@@ -93,5 +101,18 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
       </DialogContent>
     </Dialog>
   );
-  return [tools, dialog];
+  const settingsPanel = (
+    <ViewSettings
+      view={settings}
+      title={settings ? resolveText(settings.title, language).text || settings.id : ''}
+      onClose={() => setSettings(null)}
+    />
+  );
+  return [
+    tools,
+    <>
+      {dialog}
+      {settingsPanel}
+    </>,
+  ];
 }

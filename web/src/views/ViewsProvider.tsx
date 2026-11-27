@@ -9,6 +9,7 @@ import { useOptionalProjects } from '@/projects/store';
 import { decodeViews } from './decode';
 import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
 import { fetchProjectViews, loadFixture, viewsFixture } from './source';
+import { createViewFilters, type ViewFilters } from './filter-store';
 import { type ActiveViews, createActiveViews, ViewsContext, type ViewsState } from './store';
 import type { ViewItem } from './types';
 
@@ -44,6 +45,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   // Read once: the source of a fixed list does not change while mounted.
   const [load] = useState(() => given ?? devFixture());
   const [active] = useState(() => createActiveViews());
+  const [filters] = useState(() => createViewFilters());
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
   const projects = useOptionalProjects();
   const caller = useCallerKey();
@@ -97,12 +99,12 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
   const shownProjectId = load ? null : project === undefined ? listProject : project || null;
   const value = useMemo<ViewsState>(
-    () => ({ views: shown.views, error: shown.error, active, project: shownProjectId }),
-    [shown.views, shown.error, active, shownProjectId],
+    () => ({ views: shown.views, error: shown.error, active, filters, project: shownProjectId }),
+    [shown.views, shown.error, active, filters, shownProjectId],
   );
   return (
     <ViewsContext value={value}>
-      <ViewLayersSync views={shown.views} active={active} project={shownProjectId} />
+      <ViewLayersSync views={shown.views} active={active} filters={filters} project={shownProjectId} />
       {children}
     </ViewsContext>
   );
@@ -124,9 +126,20 @@ function useCallerKey(): string {
 const noSubscribe = () => () => {};
 
 /** Layers of the active views on the shared map (map-layers.ts): tiles of the project, or placeholders. */
-function ViewLayersSync({ views, active, project }: { views: readonly ViewItem[] | null; active: ActiveViews; project: string | null }) {
+function ViewLayersSync({
+  views,
+  active,
+  filters,
+  project,
+}: {
+  views: readonly ViewItem[] | null;
+  active: ActiveViews;
+  filters: ViewFilters;
+  project: string | null;
+}) {
   const map = useMap();
   const ids = useSyncExternalStore(active.subscribe, active.getSnapshot);
+  const filtered = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
   const layers = useRef<ViewLayers | null>(null);
 
   useEffect(() => {
@@ -152,6 +165,15 @@ function ViewLayersSync({ views, active, project }: { views: readonly ViewItem[]
     const byId = new Map(views.map((v) => [v.id, v]));
     layers.current?.sync(ids.flatMap((id) => byId.get(id) ?? []));
   }, [map, views, ids]);
+
+  // A view switched off forgets its filters.
+  useEffect(() => {
+    filters.retain(new Set(ids));
+  }, [filters, ids]);
+
+  useEffect(() => {
+    layers.current?.setFilters(filtered);
+  }, [map, filtered]);
 
   return null;
 }

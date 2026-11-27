@@ -10,8 +10,9 @@ import type { Map as MaplibreMap } from 'maplibre-gl';
 
 import { VIEW_COLORS } from '../theme/view-colors';
 
+import { filterExpressions, NO_FILTER, type ViewFilterState } from './filters';
 import type { ViewItem } from './types';
-import type { LayerSpecification } from 'maplibre-gl';
+import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
 
 import { rasterLayer, rasterSource } from '../map/raster';
 import { vectorLayers } from '../map/vector-style';
@@ -30,6 +31,7 @@ export interface ViewLayerMap {
   getLayer(id: string): unknown;
   removeLayer(id: string): unknown;
   setPaintProperty(layer: string, name: string, value: unknown): unknown;
+  setFilter(layer: string, filter: FilterSpecification | null): unknown;
   once(type: 'style.load' | 'idle', listener: () => void): unknown;
   off(type: 'style.load' | 'idle', listener: () => void): unknown;
   /** Sprite images (icons, patterns): absent in tests that draw none. */
@@ -45,6 +47,15 @@ export const tileUrl =
   (project: string, origin = window.location.origin): TileUrl =>
   (view) =>
     `${origin}/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view)}/tiles/{z}/{x}/{y}`;
+
+/** The opacity paint property of each layer type (legacy `viewSetOpacity`). */
+const OPACITY: Partial<Record<string, string>> = {
+  fill: 'fill-opacity',
+  line: 'line-opacity',
+  circle: 'circle-opacity',
+  symbol: 'icon-opacity',
+  raster: 'raster-opacity',
+};
 
 /** Views go under the basemap labels, at the MapX style anchor layer (web/src/mapx-style/style.ts). */
 const VIEWS_ANCHOR_LAYER = 'mxlayers';
@@ -96,6 +107,10 @@ export class ViewLayers {
   private shown = new Map<string, string[]>();
   private placeholders = new Set<string>();
   private tiles: TileUrl | null = null;
+  /** Filters and opacity of the views (filter-store.ts). */
+  private filters: ReadonlyMap<string, ViewFilterState> = new Map();
+  /** Own filter and opacity of each drawn layer: filters are added to them. */
+  private base = new Map<string, { filter: FilterSpecification | null; opacity: string | null; value: unknown }>();
   private waiting = false;
 
   constructor(map: ViewLayerMap, chart: Palette) {
@@ -130,6 +145,34 @@ export class ViewLayers {
     if (!this.ready()) return;
     for (const id of [...this.shown.keys()]) this.remove(id);
     this.apply();
+  }
+
+  /** Filters and opacity of the views; applied to the drawn ones. */
+  setFilters(filters: ReadonlyMap<string, ViewFilterState>): void {
+    const before = this.filters;
+    this.filters = filters;
+    if (!this.ready()) return;
+    for (const view of this.wanted) {
+      if ((before.get(view.id) ?? NO_FILTER) !== (filters.get(view.id) ?? NO_FILTER)) this.applyFilters(view);
+    }
+  }
+
+  /** Adds the filters of a view to the own filter of its layers, and scales their opacity. */
+  private applyFilters(view: ViewItem): void {
+    const state = this.filters.get(view.id) ?? NO_FILTER;
+    const extra = view.vector ? filterExpressions(view.vector, state) : [];
+    for (const id of this.shown.get(view.id) ?? []) {
+      const base = this.base.get(id);
+      if (!base || !this.map.getLayer(id)) continue;
+      if (view.vector) {
+        const own = base.filter ? [base.filter] : [];
+        this.map.setFilter(id, extra.length === 0 ? base.filter : (['all', ...own, ...extra] as FilterSpecification));
+      }
+      if (base.opacity) {
+        const own = typeof base.value === 'number' ? base.value : 1;
+        this.map.setPaintProperty(id, base.opacity, state.opacity === 1 ? (base.value ?? 1) : own * state.opacity);
+      }
+    }
   }
 
   recolour(chart: Palette): void {
@@ -182,6 +225,7 @@ export class ViewLayers {
       if (view.vector) this.addVector(view, this.tiles);
       // A view needing the mirror proxy is not drawn (map/raster.ts).
       else if (view.raster && !view.raster.mirror) this.addRaster(view);
+      if (this.filters.has(view.id)) this.applyFilters(view);
       return;
     }
     const feature = placeholderFeature(view);
@@ -272,7 +316,16 @@ export class ViewLayers {
           continue;
         }
       }
-      if (this.map.getLayer(layer.id)) added.push(layer.id);
+      if (this.map.getLayer(layer.id)) {
+        added.push(layer.id);
+        const opacity = OPACITY[layer.type] ?? null;
+        const paint = ('paint' in layer ? layer.paint : undefined) as Record<string, unknown> | undefined;
+        this.base.set(layer.id, {
+          filter: ('filter' in layer ? layer.filter : undefined) ?? null,
+          opacity,
+          value: opacity ? paint?.[opacity] : undefined,
+        });
+      }
     }
     return added;
   }
@@ -288,6 +341,7 @@ export class ViewLayers {
   private remove(id: string): void {
     for (const layer of this.shown.get(id) ?? viewLayerIds(id)) {
       if (this.map.getLayer(layer)) this.map.removeLayer(layer);
+      this.base.delete(layer);
     }
     const source = viewSourceId(id);
     if (this.map.getSource(source)) this.map.removeSource(source);

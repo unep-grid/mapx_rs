@@ -69,7 +69,8 @@ export function ViewsPanel() {
     metadata: t('btn_opt_meta'),
     stats: t('btn_opt_stats'),
   };
-  const { views, active, error, project } = useViews();
+  const { views, active, error, project, filters } = useViews();
+  const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
   const [query, setQuery] = useState('');
@@ -117,16 +118,18 @@ export function ViewsPanel() {
     const out = new Map<string, LegendEntry[]>();
     for (const v of views ?? []) {
       if (!on.has(v.id) || !v.vector) continue;
-      const items = vectorLegend(v.vector).map((item) => ({
+      const chosen = filterStates.get(v.id)?.legend ?? [];
+      const items = vectorLegend(v.vector).map((item, i) => ({
         label: resolveText(item.label, language).text || item.value,
         swatch: item.fill,
         outline: item.border,
         shape: item.geometry,
+        off: chosen.length > 0 && !chosen.includes(i),
       }));
       if (items.length > 0) out.set(v.id, items);
     }
     return out;
-  }, [views, on, language]);
+  }, [views, on, language, filterStates]);
 
   // eslint-disable-next-line react-hooks/incompatible-library -- the virtualiser keeps its own state; nothing memoises its results.
   const virtualizer = useVirtualizer({

@@ -190,6 +190,39 @@ describe('ViewsPanel', () => {
     expect(await screen.findByRole('dialog', { name: 'Metadata validation' })).toBeInTheDocument();
   });
 
+  it('filters an active view by its legend classes from its settings, and resets', async () => {
+    await renderPanel([
+      {
+        id: 'V1',
+        type: 'vt',
+        versionId: '1',
+        data: {
+          title: { en: 'Lakes' },
+          source: { layerInfo: { name: 'mx_src' } },
+          attribute: { name: 'kind', type: 'string' },
+          style: { rules: [{ value: 'lake', color: '#0000ff', label_en: 'Lake' }, { value: 'pond', color: '#00ffff', label_en: 'Pond' }] },
+        },
+      },
+    ]);
+    const row = screen.getByRole('treeitem', { name: /^Lakes / });
+    fireEvent.click(row);
+    fireEvent.contextMenu(row);
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Settings' }));
+    const panel = await screen.findByRole('dialog', { name: 'Settings' });
+    expect(panel).toHaveAccessibleDescription('Lakes');
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Pond' }));
+    // The card legend dims the classes left out.
+    await waitFor(() => expect(row.querySelectorAll('[data-off]')).toHaveLength(1));
+    expect(within(panel).getByRole('slider', { name: 'Transparency' })).toHaveAttribute('aria-valuenow', '0');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Reset the view' }));
+    await waitFor(() => expect(row.querySelectorAll('[data-off]')).toHaveLength(0));
+    expect(await axeViolations(panel)).toEqual([]);
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Still on: the settings do not toggle the view.
+    expect(row).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('toggles a view by click and by keyboard, and adds its placeholder layer to the map', async () => {
     const map = fakeMap();
     await renderPanel(HAND_WRITTEN, map);

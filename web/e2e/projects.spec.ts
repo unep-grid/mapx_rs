@@ -148,6 +148,38 @@ test('a public view without source metadata: its badge opens the failed checks',
   expect(errors).toEqual([]);
 });
 
+test('the settings of a view filter its features by legend class and by value, from the source summary', async ({ page }) => {
+  test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
+  const errors = appErrors(page);
+  await page.goto(`/?project=${PUBLIC.id}#map=6/46.5/8`);
+  await waitForMap(page);
+  const item = page.getByRole('tree', { name: "Project's views" }).getByRole('treeitem', { name: /Dev public view/ });
+  await item.click();
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await item.focus();
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  const panel = page.getByRole('dialog', { name: 'Settings' });
+  // Values of the attribute, counted in the source.
+  const city = panel.getByRole('checkbox', { name: 'city', exact: true });
+  await expect(city).toBeVisible();
+  await expect(panel.getByText('2', { exact: true })).toBeVisible();
+  await city.click();
+  const layer = 'mx-view:MX-DEV-V-PUBLIC:r0:circle';
+  await expect
+    .poll(() => page.evaluate((id) => JSON.stringify(window.__mapx_map?.getFilter(id)), layer))
+    .toContain('"to-string"');
+  // A legend class: the other one is dimmed in the card.
+  await panel.getByRole('checkbox', { name: 'Glacier', exact: true }).click();
+  await expect(item.locator('[data-off]')).toHaveCount(1);
+  expect((await axeBuilder(page).include('[data-slot="view-settings"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  await panel.getByRole('button', { name: 'Reset the view' }).click();
+  await expect.poll(() => page.evaluate((id) => JSON.stringify(window.__mapx_map?.getFilter(id)), layer)).not.toContain('"to-string"');
+  await page.keyboard.press('Escape');
+  await expect(item).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('a raster view draws its tiles and shows its legend image', async ({ page }) => {
   test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
   const errors = appErrors(page);
@@ -183,7 +215,10 @@ test('the tools of a view: Shift+F10 opens them, zoom moves the map to the view'
   await expect(menu).toBeVisible();
   expect((await axeBuilder(page).include('[role="menu"]').analyze()).violations.map((v) => v.id)).toEqual([]);
   // Keys of the menu stay in the menu: they neither move in the tree nor toggle the view.
+  await expect(menu.getByRole('menuitem', { name: 'Zoom to all features' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
   await expect(menu.getByRole('menuitem', { name: 'Zoom to all features' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menu).toBeHidden();

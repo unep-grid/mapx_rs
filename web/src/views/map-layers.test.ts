@@ -3,6 +3,7 @@
 import { HAND_WRITTEN } from './fixture';
 import { placeholderFeature, tileUrl, VIEW_PALETTE, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
 import { decodeViews } from './decode';
+import { NO_FILTER } from './filters';
 import type { ViewItem } from './types';
 
 type Handler = () => void;
@@ -54,6 +55,12 @@ class FakeMap implements ViewLayerMap {
   removeLayer(id: string) {
     this.check();
     this.layers = this.layers.filter((l) => l.id !== id);
+    return this as never;
+  }
+  filters = new Map<string, unknown>();
+  setFilter(layer: string, filter: unknown) {
+    this.check();
+    this.filters.set(layer, filter);
     return this as never;
   }
   setPaintProperty(layer: string, prop: string, value: unknown) {
@@ -246,6 +253,41 @@ describe('ViewLayers with tiles', () => {
     layers.sync([]);
     expect(map.layers.map((l) => l.id)).toEqual(['background', 'mxlayers']);
     expect(map.sources.size).toBe(0);
+  });
+});
+
+describe('ViewLayers filters', () => {
+  it('adds the filters of a view to its layers, scales their opacity, and restores both', () => {
+    const map = new FakeMap();
+    const layers = new ViewLayers(map, VIEW_PALETTE);
+    layers.setTiles(tileUrl('MX-P', 'http://app.test'));
+    const [v] = decodeViews([
+      {
+        id: 'V1',
+        type: 'vt',
+        data: {
+          source: { layerInfo: { name: 'mx_src' } },
+          attribute: { name: 'kind', type: 'string' },
+          geometry: { type: 'polygon' },
+          style: { rules: [{ value: 'a', color: '#ff0000', opacity: 0.5 }, { value: 'b', color: '#00ff00', opacity: 1 }] },
+        },
+      },
+    ]) as [ViewItem];
+    layers.sync([v]);
+    const fill = 'mx-view:V1:r1:fill';
+    const own = (map.layers.find((l) => l.id === fill)?.spec as { filter: unknown }).filter;
+    layers.setFilters(new Map([['V1', { ...NO_FILTER, values: ['b'], opacity: 0.5 }]]));
+    expect(map.filters.get(fill)).toEqual(['all', own, ['any', ['==', ['to-string', ['get', 'kind']], 'b']]]);
+    expect(map.paint).toContainEqual([fill, 'fill-opacity', 0.5]);
+    layers.setFilters(new Map());
+    expect(map.filters.get(fill)).toEqual(own);
+    // A layer without its own opacity goes back to 1.
+    expect(map.paint.at(-1)).toEqual(['mx-view:V1:r0:fill', 'fill-opacity', 1]);
+    // Filters set before a view is drawn apply when it is.
+    layers.sync([]);
+    layers.setFilters(new Map([['V1', { ...NO_FILTER, legend: [0] }]]));
+    layers.sync([v]);
+    expect(map.filters.get(fill)).toEqual(['all', own, ['any', ['all', ['has', 'kind'], ['==', ['get', 'kind'], 'a']]]]);
   });
 });
 

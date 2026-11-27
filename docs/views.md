@@ -210,6 +210,37 @@ keep their extremes; with a mask, only the parts inside the mask, so the
 extent tells nothing of what the mask hides. That scan shares the limits
 of tile builds: four at a time, 15 s at most.
 
+## Filters
+
+The settings of an active vector or raster view (`web/src/views/ViewSettings.tsx`,
+legacy view settings) open from its tools menu ("Settings") or the sliders
+icon of its card: a panel over the map, not modal (the map stays usable, a
+click on it does not close the panel; Escape or its close button returns
+focus to the row). It offers, as legacy (`elViewListFilters`):
+
+| Tool | Shown for | Filter added to every layer of the view |
+| --- | --- | --- |
+| Legend | a vector view with a legend | the classes checked (none: all); the card legend dims the others |
+| Filter by values | `attribute.type` `string`, `array`, `character varying`, `boolean` | the values checked, compared as text |
+| Filter by numeric value | `attribute.type` `number`, `double precision`, `integer`, `bigint` | the range; features whose value is not a number, and the null class, stay |
+| Filter date | `attribute.names` holds `mx_t0` | with `mx_t1`: periods overlapping the range; else starts within it; text times stay |
+| Transparency | every view | the layer opacities scaled |
+
+"Reset the view" clears them; a view switched off forgets them
+(`filter-store.ts`). Expressions: `filters.ts`; applied by `ViewLayers`
+(`map-layers.ts`) on top of each layer's own filter.
+
+Values and ranges come from `GET /projects/{p}/views/{v}/summary`
+(`mapx_view_summary`, legacy `getSourceSummary`): `{attribute, time}`,
+where `attribute` is `{name, kind: "number", min, max}` or `{name, kind:
+"text", values: [{value, count}], truncated}` (most frequent first, 1000 at
+most; blanks, nulls and the null value of the view left out; a null value of
+`undefined`, `null`, `na` or empty means none, as legacy), and `time` is
+`{min, max, t0, t1}` from `mx_t0` / `mx_t1`. In a masked view, only
+the features touching the mask count. A whole-table scan, bounded as tile
+builds are (four at a time, 15 s). Not cached yet (legacy kept summaries in
+Redis): TODO follow-up.
+
 ## Badges
 
 A view row shows its badges in legacy order (`web/src/views/badges.ts`,

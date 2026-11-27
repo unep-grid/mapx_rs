@@ -233,6 +233,8 @@ export interface LegendEntry {
   swatch: string;
   outline: string | null;
   shape: 'point' | 'line' | 'polygon';
+  /** Left out by the legend filter of the view: dimmed. */
+  off?: boolean;
 }
 
 /**
@@ -244,7 +246,7 @@ export function ViewLegendRows({ id, entries }: { id: string; entries: readonly 
   return (
     <ul id={id} aria-hidden="true" data-slot="view-legend" className="flex flex-col">
       {shown.map((e, i) => (
-        <li key={`${i}-${e.label}`} className="flex h-[27px] items-center gap-3 px-1 text-body">
+        <li key={`${i}-${e.label}`} data-off={e.off || undefined} className={cn('flex h-[27px] items-center gap-3 px-1 text-body', e.off && 'opacity-40')}>
           <span aria-hidden="true" className="flex size-[23px] shrink-0 items-center justify-center forced-color-adjust-none">
             {e.shape === 'line' ? (
               <span className="h-[3px] w-full rounded-full" style={{ backgroundColor: e.swatch }} />

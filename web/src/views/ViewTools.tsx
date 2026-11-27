@@ -32,6 +32,12 @@ export function ViewMenu({ view, title, tools, children }: { view: ViewItem; tit
             {t('app_view_legend_full')}
           </ContextMenuItem>
         )}
+        {(view.vector || view.raster) && (
+          <ContextMenuItem onSelect={() => tools.showSettings(view)}>
+            <I.settings aria-hidden="true" />
+            {t('btn_opt_settings')}
+          </ContextMenuItem>
+        )}
         {view.metadataCheck && !view.metadataCheck.valid && (
           <ContextMenuItem onSelect={() => tools.showIssues(view)}>
             <I.metaIssues aria-hidden="true" />
@@ -68,6 +74,11 @@ export function ViewToolIcons({ view, tools }: { view: ViewItem; tools: ToolsSta
       <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} title={t('btn_opt_zoom_all')} className={icon} onClick={() => void tools.zoom(view)}>
         <I.zoomAll className="size-4" />
       </button>
+      {(view.vector || view.raster) && (
+        <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} title={t('btn_opt_settings')} className={icon} onClick={() => tools.showSettings(view)}>
+          <I.settings className="size-4" />
+        </button>
+      )}
       {view.raster?.legend && (
         <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} title={t('app_view_legend_full')} className={icon} onClick={() => tools.showLegend(view)}>
           <I.legendFull className="size-4" />

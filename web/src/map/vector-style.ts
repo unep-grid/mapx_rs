@@ -40,6 +40,10 @@ export interface VectorSpec {
   attribute: string | null;
   /** Numeric classes (`attribute.type` number) or categories. */
   numeric: boolean;
+  /** `attribute.type` as stored (legacy: `number`, `string`, a PostgreSQL type…); null when absent. */
+  attributeType: string | null;
+  /** Attributes in the tiles besides the styled one (`attribute.names`). */
+  names: string[];
   geometry: GeometryKind;
   rules: StyleRule[];
   /** Style of the features without a value (or with the null value); null: legacy default. */
@@ -130,6 +134,8 @@ export function decodeVector(data: Record<string, unknown>): VectorSpec | null {
     source,
     attribute,
     numeric: attributeType === 'number',
+    attributeType: typeof attributeType === 'string' && attributeType.trim() ? attributeType.trim() : null,
+    names: isObject(data.attribute) && Array.isArray(data.attribute.names) ? data.attribute.names.filter((n): n is string => typeof n === 'string' && n.trim() !== '') : [],
     geometry,
     rules,
     nulls: nullsOf(style.nulls),
@@ -226,6 +232,8 @@ export interface LegendItem {
   sprite: string | null;
   /** The null-value rule. */
   isNull: boolean;
+  /** The features of this class (the legend filter, legacy `rule.filter`). */
+  filter: FilterSpecification;
 }
 
 export interface VectorLayers {
@@ -367,8 +375,9 @@ function ruleLayers(spec: VectorSpec, ctx: LayerContext, rule: StyleRule, filter
   return out;
 }
 
-function legendItem(spec: VectorSpec, rule: StyleRule, isNull: boolean): LegendItem {
+function legendItem(spec: VectorSpec, rule: StyleRule, isNull: boolean, filter: FilterSpecification): LegendItem {
   return {
+    filter,
     label: rule.label,
     value: String(rule.value),
     color: rule.color,
@@ -380,14 +389,40 @@ function legendItem(spec: VectorSpec, rule: StyleRule, isNull: boolean): LegendI
   };
 }
 
-/** The legend of a vector view, top to bottom: its classes, then the null class (when it has a label). */
+/**
+ * The legend of a vector view, top to bottom: its classes, then the null
+ * class (when it has a label). A class dropped from the map (a repeated
+ * upper bound) keeps its row, with a filter matching nothing.
+ */
 export function vectorLegend(spec: VectorSpec): LegendItem[] {
   if (spec.custom || !spec.attribute) return [];
+  const attribute = spec.attribute;
+  const { withValue, nullOnes } = nullFilters(spec, attribute);
   const all = spec.rules.find((r) => r.value === 'all');
-  const items = all ? [legendItem(spec, all, false)] : spec.rules.map((r) => legendItem(spec, r, false));
-  if (!spec.hideNulls && spec.nulls && Object.keys(spec.nulls.label).length > 0) items.push(legendItem(spec, spec.nulls, true));
+  let items: LegendItem[];
+  if (all) {
+    items = [legendItem(spec, all, false, withValue)];
+  } else {
+    const classed = new Map(ruleFilters(spec, attribute, spec.rules).map((c) => [c.index, c.filter]));
+    items = spec.rules.map((r, i) => {
+      const f = classed.get(i);
+      return legendItem(spec, r, false, f ? (['all', withValue, f] as FilterSpecification) : ['boolean', false]);
+    });
+  }
+  if (!spec.hideNulls && spec.nulls && Object.keys(spec.nulls.label).length > 0) items.push(legendItem(spec, spec.nulls, true, nullOnes));
   return items;
 }
+
+/** The features of the null class, when the map draws it (kept by the numeric filter, as legacy). */
+export function nullClassFilter(spec: VectorSpec): FilterSpecification | null {
+  if (spec.custom || !spec.attribute || spec.hideNulls) return null;
+  return nullFilters(spec, spec.attribute).nullOnes;
+}
+
+/** The styled attribute in a tile expression (`gid` may be the feature id). */
+export const attributeOf = attr;
+/** Whether a feature has the attribute. */
+export const hasAttribute = has;
 
 /** The MapLibre layers of a vector view, bottom to top, and its legend, top to bottom. */
 export function vectorLayers(spec: VectorSpec, ctx: LayerContext): VectorLayers {
