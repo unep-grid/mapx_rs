@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update sessions s set last_seen_at = now()\n           from users u\n           where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id\n           returning u.id, u.email::text as \"email!\", u.language, false as \"is_root!\"",
+  "query": "update sessions s set last_seen_at = now()\n           from users u\n           where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id\n           returning u.id, u.email::text as \"email!\", u.language, false as \"is_root!\", false as \"is_project_creator!\"",
   "describe": {
     "columns": [
       {
@@ -22,6 +22,11 @@
         "ordinal": 3,
         "name": "is_root!",
         "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "is_project_creator!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -33,8 +38,9 @@
       false,
       null,
       true,
+      null,
       null
     ]
   },
-  "hash": "635a89748fcf7ab9d5012d97363b78a14db41241772e0788f1d6f779e688d00a"
+  "hash": "9946c8630dadcd65ac77959c8b561355aa43abb679fd28a762cdbcd3ca1fc0db"
 }

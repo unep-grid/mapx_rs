@@ -8,6 +8,7 @@ pub mod auth;
 pub mod authz;
 mod invitations;
 mod members;
+mod project_create;
 mod project_mail;
 pub mod project_settings;
 pub mod projects;

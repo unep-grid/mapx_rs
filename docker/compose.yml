@@ -114,6 +114,8 @@ services:
       # Root user ids (docs/auth.md, Roles): the dev root, admin@mapx.test
       # (docker/db/dev/seed.sql).
       MAPX_ROOT_IDS: ${MAPX_ROOT_IDS-[910001]}
+      # Project creators besides root: publisher@mapx.test.
+      MAPX_PROJECT_CREATOR_IDS: ${MAPX_PROJECT_CREATOR_IDS-[910002]}
       # e2e specs sign the seeded admin in on every run (default 3).
       MAPX_AUTH_CODES_PER_EMAIL: ${MAPX_AUTH_CODES_PER_EMAIL-30}
       # Links in project mails (roles, invitations).

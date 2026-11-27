@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into project_members (project_id, user_id, role) values ($1, $2, 'admin')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5e8546b086d49edd8f6e90c85b1b94e40af23a1cf1046d6e5c019a847e8cfe2d"
+}

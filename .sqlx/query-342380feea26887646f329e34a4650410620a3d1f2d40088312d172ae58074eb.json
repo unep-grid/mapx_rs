@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into projects (id, title, description, is_public, is_active, creator_id,\n                                 created_at, modified_at, map_position, map_projection,\n                                 map_boundary_type)\n           values ($1, jsonb_build_object('en', $2::text), '{}', false, true, $3, now(), now(),\n                   '{\"lat\": 0, \"lng\": 0, \"z\": 1}', '{\"name\": \"mercator\", \"disableGlobe\": false}',\n                   'un')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "342380feea26887646f329e34a4650410620a3d1f2d40088312d172ae58074eb"
+}

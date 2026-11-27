@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select not exists (select 1 from projects where id = $1) as \"free!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "free!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7b69347c2a134fca0153f9efe7223aaa26f743e9138007bebfa6a72f95e1e3fe"
+}

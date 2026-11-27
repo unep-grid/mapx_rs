@@ -55,7 +55,7 @@ pub fn routes(
         app_url: app_url.map(|u| Arc::from(u.trim_end_matches('/'))),
     };
     Router::new()
-        .route("/projects", get(list))
+        .route("/projects", get(list).post(crate::project_create::create))
         .route("/projects/default", get(default))
         .route("/projects/{id}", get(one))
         .route("/projects/{id}/role", get(role))
@@ -128,7 +128,7 @@ pub struct ProjectItem {
 }
 
 /// The projects `user` may see (one when `only` is set), by id.
-async fn visible(
+pub(crate) async fn visible(
     db: &PgPool,
     user: Option<&User>,
     only: Option<&str>,

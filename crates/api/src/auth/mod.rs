@@ -72,6 +72,7 @@ pub struct Auth {
     secure_cookie: bool,
     /// Root user ids (docs/auth.md, "Roles").
     roots: Arc<[i64]>,
+    creators: Arc<[i64]>,
 }
 
 impl std::fmt::Debug for Auth {
@@ -80,6 +81,7 @@ impl std::fmt::Debug for Auth {
             .field("mailer", &self.mailer)
             .field("secure_cookie", &self.secure_cookie)
             .field("roots", &self.roots.len())
+            .field("creators", &self.creators.len())
             .finish_non_exhaustive()
     }
 }
@@ -123,6 +125,7 @@ impl Auth {
             limits: Arc::new(limits),
             secure_cookie,
             roots: Arc::from([]),
+            creators: Arc::from([]),
         })
     }
 
@@ -134,9 +137,18 @@ impl Auth {
         self
     }
 
-    /// `user` with its root flag from the configuration.
+    /// The project creator ids (`MAPX_PROJECT_CREATOR_IDS`, same forms as
+    /// [`parse_root_ids`]); root creates projects too.
+    #[must_use]
+    pub fn with_creators(mut self, ids: impl IntoIterator<Item = i64>) -> Self {
+        self.creators = ids.into_iter().collect();
+        self
+    }
+
+    /// `user` with its root and creator flags from the configuration.
     fn with_root_flag(&self, mut user: User) -> User {
         user.is_root = self.roots.contains(&user.id);
+        user.is_project_creator = user.is_root || self.creators.contains(&user.id);
         user
     }
 

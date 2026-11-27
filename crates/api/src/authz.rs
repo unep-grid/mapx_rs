@@ -122,6 +122,7 @@ mod tests {
             email: "a@x.org".into(),
             language: None,
             is_root,
+            is_project_creator: false,
         }
     }
 

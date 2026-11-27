@@ -110,9 +110,19 @@ async fn auth_from_env() -> std::io::Result<Option<mapx_api::auth::Auth>> {
     let roots = mapx_api::auth::parse_root_ids(&var("MAPX_ROOT_IDS").unwrap_or_default())
         .map_err(|e| Error::new(ErrorKind::InvalidInput, format!("MAPX_ROOT_IDS: {e}")))?;
     tracing::info!(roots = roots.len(), "auth: root users");
+    // Project creators, the same way (legacy Helm `projectCreators`).
+    let creators =
+        mapx_api::auth::parse_root_ids(&var("MAPX_PROJECT_CREATOR_IDS").unwrap_or_default())
+            .map_err(|e| {
+                Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("MAPX_PROJECT_CREATOR_IDS: {e}"),
+                )
+            })?;
     let auth = mapx_api::auth::Auth::new(db, key.as_bytes(), mailer, limits, secure)
         .map_err(invalid)?
-        .with_roots(roots);
+        .with_roots(roots)
+        .with_creators(creators);
     Ok(Some(auth))
 }
 
