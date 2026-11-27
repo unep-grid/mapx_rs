@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.pid as \"pid!\",\n             (select count(*) from importer.user_ids(l.editors) u (id)\n               where exists (select 1 from users where users.id = u.id)) as \"expected!\",\n             (select count(*) from view_version_editors e where e.version_id = l.pid)\n               as \"actual!\"\n           from legacy.mx_views l\n           where exists (select 1 from jsonb_array_elements(l.editors) e\n                         where jsonb_typeof(e) = 'number')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "expected!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "actual!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "a6e9e608ce8cdf791073a487832a270836915c29cc979701d13a5b069a1dc3db"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "comment on database mapx_import_test is 'mapx import target'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "ef4bdd545cd3ac8b630f05bbcac67c0fc710865faf315c393f36230c6e03f328"
+}

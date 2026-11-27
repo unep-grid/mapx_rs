@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into projects (id, is_public, map_boundary_type) values ($1, $2, 'un')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7e872bf62e744188fb0cfd92ffda016c887e2bc3bfec4d47684fe6b1fd74b88d"
+}

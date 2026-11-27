@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects set is_active = false where id = 'P'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1fc4a6287bdcaac45d5615c8753f1fb2aafcd6cd1788e4665b2a5c3333a92484"
+}

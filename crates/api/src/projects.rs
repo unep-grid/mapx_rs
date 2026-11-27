@@ -49,12 +49,14 @@ async fn role(
         Ok(r) => r,
         Err(e) => return internal(&e),
     };
-    match authz::require(user.as_ref(), role, Role::Guest) {
-        Ok(role) => (
-            [(header::CACHE_CONTROL, "no-store")],
-            Json(json!({ "project": id, "role": role, "root": user.is_some_and(|u| u.is_root) })),
-        )
-            .into_response(),
+    // Personal answers, refusals included: never cached (a 404 seen before
+    // signing in must not hide the project after).
+    let res = match authz::require(user.as_ref(), role, Role::Guest) {
+        Ok(role) => {
+            Json(json!({ "project": id, "role": role, "root": user.is_some_and(|u| u.is_root) }))
+                .into_response()
+        }
         Err(refusal) => refusal.into_response(),
-    }
+    };
+    ([(header::CACHE_CONTROL, "no-store")], res).into_response()
 }

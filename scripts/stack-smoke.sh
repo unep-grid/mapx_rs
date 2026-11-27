@@ -59,6 +59,10 @@ check() {
 check "app.mapx.rs"     "http://app.mapx.rs:$port/"               200 '<div id="root">'
 check "app spa route"   "http://app.mapx.rs:$port/some/route"     200 '<div id="root">'
 check "api.mapx.rs"     "http://api.mapx.rs:$port/health"         200 '"status":"ok"'
+# The app origin proxies the login and roles API only (docs/auth.md, Origin).
+check "app /api/auth"   "http://app.mapx.rs:$port/api/auth/session" 200 '"user"'
+check "app /api/projects" "http://app.mapx.rs:$port/api/projects/MX-SMOKE-NONE/role" 404 '"error":"not_found"'
+check "app /api other"  "http://app.mapx.rs:$port/api/health"     404 '404'
 check "search.mapx.rs"  "http://search.mapx.rs:$port/health"      200 '"available"'
 check "mail.mapx.rs"    "http://mail.mapx.rs:$port/api/v1/info"   200 '"Version"'
 check "traefik.mapx.rs" "http://traefik.mapx.rs:$port/api/version" 200 '"Version"'

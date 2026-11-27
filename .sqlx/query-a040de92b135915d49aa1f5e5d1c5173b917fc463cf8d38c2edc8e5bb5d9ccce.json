@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select $1::text::int as \"n!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a040de92b135915d49aa1f5e5d1c5173b917fc463cf8d38c2edc8e5bb5d9ccce"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select\n             (select count(*) from legacy.mx_sources) as \"legacy!\",\n             (select count(*) from legacy.mx_sources l join source_versions v\n                on v.id = l.pid and v.source_id = l.id and v.type = l.type) as \"kept!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "legacy!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "kept!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "f7348d107c678f9892fe121bcebfb6af0ed0a5d2fee4874b06d53d11d999c991"
+}

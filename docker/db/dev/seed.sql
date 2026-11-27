@@ -3,9 +3,9 @@
 -- "Roles"). Stack only: `npm run stack:seed` runs it in the db container;
 -- never on production. Idempotent; it touches only @mapx.test addresses and
 -- the MX-DEV-* projects. Sign in with any of the addresses; the code arrives
--- in Mailpit (http://mail.mapx.rs).
-\set ON_ERROR_STOP on
-begin;
+-- in Mailpit (http://mail.mapx.rs). Plain SQL: psql runs it as one
+-- transaction that stops at the first error (package.json), and the API
+-- tests run it as is (crates/api/tests/roles.rs).
 
 insert into users (email, is_validated, validated_at, is_root) values
     ('admin@mapx.test', true, now(), true),
@@ -24,8 +24,13 @@ on conflict (id) do update
 
 -- Roles per project. admin@ is root (admin everywhere) without a membership;
 -- visitor@ has none (a guest of the public project only).
+-- Only the dev accounts' rows: other members of the dev projects stay.
 delete from project_members
-where project_id in ('MX-DEV-PRIVATE', 'MX-DEV-PUBLIC');
+where project_id in ('MX-DEV-PRIVATE', 'MX-DEV-PUBLIC')
+    and user_id in (
+        select id from users
+        where email in ('admin@mapx.test', 'publisher@mapx.test', 'member@mapx.test', 'visitor@mapx.test')
+    );
 insert into project_members (project_id, user_id, role)
 select p.id, u.id, r.role::project_role
 from (values
@@ -35,7 +40,6 @@ from (values
 join users u on u.email = r.email
 cross join (values ('MX-DEV-PRIVATE'), ('MX-DEV-PUBLIC')) as p (id);
 
-commit;
 
 select u.email, u.is_root, coalesce(string_agg(m.project_id || ':' || m.role, ', ' order by m.project_id), '-') as roles
 from users u

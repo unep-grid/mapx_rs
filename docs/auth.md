@@ -48,9 +48,12 @@ Rules of legacy MapX (D-16, `crates/api/src/authz.rs`):
 | Caller | Role in a project |
 |---|---|
 | `users.is_root` | admin of every project, inactive ones included |
-| `project_members` row | its role: `admin` ⊃ `publisher` ⊃ `member` |
-| anyone else, public project | `guest` |
-| anyone else, private or inactive project | none: the project answers 404 |
+| anyone else, inactive project | none: the project answers 404 |
+| `project_members` row, active project | its role: `admin` ⊃ `publisher` ⊃ `member` |
+| anyone else, active public project | `guest` |
+| anyone else, active private project | none: the project answers 404 |
+
+Rows are read in order; the first that applies wins.
 
 `GET /projects/{id}/role` answers `{project, role, root}` or 404
 `not_found` (missing and hidden projects alike). Routes that need more than

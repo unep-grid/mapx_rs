@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"n!\" from legacy.mx_views l,\n             jsonb_array_elements(l.editors) e\n           where jsonb_typeof(e) = 'string' and e #>> '{}' ~ '^[0-9]+$'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "38ccc786a23aa370a06b0478babd0929153606eda2618ddfdbc9220c7523e883"
+}

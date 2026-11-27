@@ -42,30 +42,34 @@ async fn get(app: &Router, path: &str, cookie: Option<&str>) -> (StatusCode, Val
 }
 
 async fn user(db: &PgPool, email: &str, is_root: bool) -> i64 {
-    sqlx::query_scalar("insert into users (email, is_root) values ($1, $2) returning id")
-        .bind(email)
-        .bind(is_root)
-        .fetch_one(db)
-        .await
-        .expect("user")
+    sqlx::query_scalar!(
+        "insert into users (email, is_root) values ($1::text::citext, $2) returning id",
+        email,
+        is_root
+    )
+    .fetch_one(db)
+    .await
+    .expect("user")
 }
 
 async fn project(db: &PgPool, id: &str, is_public: bool) {
-    sqlx::query("insert into projects (id, is_public, map_boundary_type) values ($1, $2, 'un')")
-        .bind(id)
-        .bind(is_public)
-        .execute(db)
-        .await
-        .expect("project");
+    sqlx::query!(
+        "insert into projects (id, is_public, map_boundary_type) values ($1, $2, 'un')",
+        id,
+        is_public
+    )
+    .execute(db)
+    .await
+    .expect("project");
 }
 
 async fn member(db: &PgPool, project: &str, user: i64, role: &str) {
-    sqlx::query(
-        "insert into project_members (project_id, user_id, role) values ($1, $2, $3::project_role)",
+    sqlx::query!(
+        "insert into project_members (project_id, user_id, role) values ($1, $2, $3::text::project_role)",
+        project,
+        user,
+        role
     )
-    .bind(project)
-    .bind(user)
-    .bind(role)
     .execute(db)
     .await
     .expect("member");
@@ -74,9 +78,11 @@ async fn member(db: &PgPool, project: &str, user: i64, role: &str) {
 /// A session cookie for `user`, as the API would set it.
 async fn session(db: &PgPool, user: i64) -> String {
     let token = secret::new_token().expect("token");
-    sqlx::query("insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + interval '1 hour')")
-        .bind(secret::token_digest(&token))
-        .bind(user)
+    sqlx::query!(
+        "insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + interval '1 hour')",
+        secret::token_digest(&token),
+        user
+    )
         .execute(db)
         .await
         .expect("session");
@@ -157,7 +163,7 @@ async fn a_public_project_has_guests_a_private_one_does_not_exist_for_outsiders(
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_inactive_project_is_visible_to_root_only(db: PgPool) {
     let w = world(&db).await;
-    sqlx::query("update projects set is_active = false where id = 'P'")
+    sqlx::query!("update projects set is_active = false where id = 'P'")
         .execute(&db)
         .await
         .expect("deactivate");
@@ -187,7 +193,7 @@ async fn the_session_says_whether_the_user_is_root(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_expired_or_forged_session_reads_as_anonymous(db: PgPool) {
     let w = world(&db).await;
-    sqlx::query("update sessions set expires_at = now() - interval '1 second'")
+    sqlx::query!("update sessions set expires_at = now() - interval '1 second'")
         .execute(&db)
         .await
         .expect("expire");
@@ -202,4 +208,59 @@ async fn an_expired_or_forged_session_reads_as_anonymous(db: PgPool) {
             .1["role"],
         "guest"
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn role_answers_are_never_cached_refusals_included(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db);
+    for (path, cookie) in [
+        ("/projects/P/role", Some(w.admin.as_str())),
+        ("/projects/P/role", None),
+        ("/projects/NOPE/role", None),
+        ("/projects/Q/role", None),
+    ] {
+        let mut req = Request::builder().uri(path);
+        if let Some(c) = cookie {
+            req = req.header(header::COOKIE, c);
+        }
+        let res = app
+            .clone()
+            .oneshot(req.body(Body::empty()).expect("request"))
+            .await
+            .expect("response");
+        assert_eq!(
+            res.headers()[header::CACHE_CONTROL],
+            "no-store",
+            "{path} {}",
+            res.status()
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_dev_seed_reruns_without_touching_other_members(db: PgPool) {
+    // The seed file as is (plain SQL), twice, with a member from outside the
+    // dev accounts, who must survive.
+    let seed = include_str!("../../../docker/db/dev/seed.sql");
+    sqlx::raw_sql(seed).execute(&db).await.expect("seed once");
+    let other = user(&db, "someone@example.org", false).await;
+    member(&db, "MX-DEV-PRIVATE", other, "member").await;
+    sqlx::raw_sql(seed).execute(&db).await.expect("seed again");
+    let rows = sqlx::query_scalar!(
+        "select count(*) from project_members where project_id like 'MX-DEV-%'"
+    )
+    .fetch_one(&db)
+    .await
+    .expect("count");
+    assert_eq!(
+        rows,
+        Some(5),
+        "publisher and member in both projects, and the other member"
+    );
+    let root = sqlx::query_scalar!("select is_root from users where email = 'admin@mapx.test'")
+        .fetch_one(&db)
+        .await
+        .expect("admin");
+    assert!(root);
 }
