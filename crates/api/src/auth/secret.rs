@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Login codes and session tokens, from the OS random source. Codes are
-//! stored as HMAC-SHA-256 under a server key kept outside the database (a
-//! 6-digit code has too few values for a plain digest); session tokens,
-//! 256 random bits, as SHA-256.
+//! 15 symbols of Crockford base32 (75 bits, shown as `XXX-XXX-XXX-XXX-XXX`
+//! like the MapX single-use password), stored as HMAC-SHA-256 under a server
+//! key kept outside the database; session tokens, 256 random bits, as SHA-256.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -14,12 +14,12 @@ type HmacSha256 = Hmac<Sha256>;
 /// Smallest server key accepted, in bytes.
 pub const MIN_KEY_LEN: usize = 32;
 
-/// Digits of a login code.
-pub const CODE_DIGITS: usize = 6;
-const CODE_SPACE: u32 = 1_000_000;
-/// Largest multiple of `CODE_SPACE` below `u32::MAX`: draws at or above it are
-/// rejected, so every code is equally likely.
-const CODE_LIMIT: u32 = (u32::MAX / CODE_SPACE) * CODE_SPACE;
+/// Symbols of a login code.
+pub const CODE_LEN: usize = 15;
+/// Symbols per group in the displayed code.
+const GROUP: usize = 3;
+/// Crockford base32: digits and capitals without I, L, O, U (no look-alikes).
+const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /// Error from the OS random source.
 #[derive(Debug)]
@@ -33,19 +33,48 @@ impl std::fmt::Display for RandomError {
 
 impl std::error::Error for RandomError {}
 
-/// A uniformly drawn 6-digit code, zero-padded.
+/// A uniformly drawn code, canonical form (15 symbols, no separators).
 ///
 /// # Errors
 /// [`RandomError`] when the OS random source fails.
 pub fn new_code() -> Result<String, RandomError> {
-    loop {
-        let mut b = [0u8; 4];
-        getrandom::fill(&mut b).map_err(RandomError)?;
-        let n = u32::from_le_bytes(b);
-        if n < CODE_LIMIT {
-            return Ok(format!("{:0width$}", n % CODE_SPACE, width = CODE_DIGITS));
+    let mut b = [0u8; CODE_LEN];
+    getrandom::fill(&mut b).map_err(RandomError)?;
+    // 32 divides 256: the low 5 bits of a byte are uniform.
+    Ok(b.iter()
+        .map(|x| char::from(ALPHABET[usize::from(x & 31)]))
+        .collect())
+}
+
+/// A canonical code grouped for reading: `XXX-XXX-XXX-XXX-XXX`.
+#[must_use]
+pub fn display_code(code: &str) -> String {
+    code.as_bytes()
+        .chunks(GROUP)
+        .map(|g| String::from_utf8_lossy(g).into_owned())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// The canonical form of a typed code, or `None` when it is not one.
+/// Dashes and spaces are ignored, case folded, and the look-alikes read as
+/// Crockford does: O as 0, I and L as 1.
+#[must_use]
+pub fn canonical_code(s: &str) -> Option<String> {
+    let mut out = String::with_capacity(CODE_LEN);
+    for c in s.chars() {
+        let c = match c.to_ascii_uppercase() {
+            '-' | ' ' => continue,
+            'O' => '0',
+            'I' | 'L' => '1',
+            c => c,
+        };
+        if !c.is_ascii() || !ALPHABET.contains(&(c as u8)) || out.len() == CODE_LEN {
+            return None;
         }
+        out.push(c);
     }
+    (out.len() == CODE_LEN).then_some(out)
 }
 
 /// A 256-bit session token, base64url without padding (43 characters).
@@ -56,12 +85,6 @@ pub fn new_token() -> Result<String, RandomError> {
     let mut b = [0u8; 32];
     getrandom::fill(&mut b).map_err(RandomError)?;
     Ok(URL_SAFE_NO_PAD.encode(b))
-}
-
-/// Whether `s` has the shape of a login code (exactly six ASCII digits).
-#[must_use]
-pub fn is_code(s: &str) -> bool {
-    s.len() == CODE_DIGITS && s.bytes().all(|b| b.is_ascii_digit())
 }
 
 fn code_mac(key: &[u8], email: &str, code: &str) -> HmacSha256 {
@@ -97,18 +120,36 @@ mod tests {
     use super::*;
 
     #[test]
-    fn codes_are_six_digits() {
+    fn codes_are_canonical_and_use_the_whole_alphabet() {
+        let mut seen = std::collections::HashSet::new();
         for _ in 0..200 {
             let c = new_code().expect("code");
-            assert!(is_code(&c), "{c}");
+            assert_eq!(canonical_code(&c).as_deref(), Some(c.as_str()), "{c}");
+            seen.extend(c.bytes());
         }
+        assert_eq!(seen.len(), 32, "every symbol drawn");
     }
 
     #[test]
-    fn code_shape() {
-        assert!(is_code("012345"));
-        for s in ["12345", "1234567", "12a456", " 12345", "١٢٣٤٥٦"] {
-            assert!(!is_code(s), "{s}");
+    fn display_groups_by_three() {
+        assert_eq!(display_code("GBB28EKZ4CU8KHR"), "GBB-28E-KZ4-CU8-KHR");
+    }
+
+    #[test]
+    fn typed_codes_are_read_leniently_but_exactly() {
+        let c = Some("GBB28EKZ4C18KH0".to_owned());
+        assert_eq!(canonical_code("GBB-28E-KZ4-C18-KH0"), c);
+        assert_eq!(canonical_code(" gbb 28e kz4 cl8 kho "), c, "case, spaces, look-alikes");
+        assert_eq!(canonical_code("GBB-28E-KZ4-Ci8-KHo"), c);
+        for s in [
+            "",
+            "GBB-28E-KZ4-C18-KH",       // short
+            "GBB-28E-KZ4-C18-KH00",     // long
+            "GBB-28E-KZ4-CU8-KH0",      // U is not a symbol
+            "GBB_28E-KZ4-C18-KH0",      // other separator
+            "GBB-28E-KZ4-C18-KH٠",      // non-ASCII digit
+        ] {
+            assert_eq!(canonical_code(s), None, "{s}");
         }
     }
 
@@ -123,15 +164,15 @@ mod tests {
     #[test]
     fn code_mac_binds_key_email_and_code_but_not_email_case() {
         let k = [7u8; 32];
-        let d = code_digest(&k, "A@x.org", "123456");
+        let d = code_digest(&k, "A@x.org", "GBB28EKZ4C18KH0");
         assert_eq!(d.len(), 32);
-        assert!(code_matches(&k, "a@X.ORG", "123456", &d));
-        assert!(!code_matches(&k, "b@x.org", "123456", &d));
-        assert!(!code_matches(&k, "a@x.org", "123457", &d));
+        assert!(code_matches(&k, "a@X.ORG", "GBB28EKZ4C18KH0", &d));
+        assert!(!code_matches(&k, "b@x.org", "GBB28EKZ4C18KH0", &d));
+        assert!(!code_matches(&k, "a@x.org", "GBB28EKZ4C18KH1", &d));
         assert!(
-            !code_matches(&[8u8; 32], "a@x.org", "123456", &d),
+            !code_matches(&[8u8; 32], "a@x.org", "GBB28EKZ4C18KH0", &d),
             "another key"
         );
-        assert!(!code_matches(&k, "a@x.org", "123456", &d[..31]));
+        assert!(!code_matches(&k, "a@x.org", "GBB28EKZ4C18KH0", &d[..31]));
     }
 }

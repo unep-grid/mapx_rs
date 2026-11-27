@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 
-import { asciiDigits } from './digits';
+import { formatCode } from './code';
 import { type LoginError, type Result, useSession } from './session';
 
 const ERROR_TEXT: Record<LoginError, MessageKey> = {
@@ -160,16 +160,18 @@ function SignIn({ onDone }: { onDone: () => void }) {
                 id={ids.code}
                 name="code"
                 autoComplete="one-time-code"
-                inputMode="numeric"
-                maxLength={6}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="XXX-XXX-XXX-XXX-XXX"
                 dir="ltr"
                 required
                 readOnly={busy}
                 value={code}
-                onChange={(e) => setCode(asciiDigits(e.target.value).slice(0, 6))}
+                onChange={(e) => setCode(formatCode(e.target.value))}
                 aria-invalid={error === 'code_invalid' || undefined}
                 aria-describedby={describedBy}
-                className="tracking-[0.3em] tabular-nums"
+                className="tracking-wider tabular-nums"
               />
             </>
           )}

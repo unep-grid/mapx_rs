@@ -55,11 +55,11 @@ describe('LoginDialog', () => {
     expect(dialog).toHaveTextContent('ada@example.org');
     const logIn = screen.getByRole('button', { name: 'Log in' });
     expect(logIn).toBeDisabled();
-    fireEvent.change(code(), { target: { value: '01 23a45' } });
-    expect(code()).toHaveValue('012345');
+    fireEvent.change(code(), { target: { value: 'gbb 28e kz4 cl8 kho' } });
+    expect(code()).toHaveValue('GBB-28E-KZ4-C18-KH0');
     fireEvent.submit(code());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(s.signIn).toHaveBeenCalledWith('ada@example.org', '012345', 'en');
+    expect(s.signIn).toHaveBeenCalledWith('ada@example.org', 'GBB-28E-KZ4-C18-KH0', 'en');
     expect(screen.getByRole('button', { name: 'User status: ada@example.org' })).toHaveTextContent('ada@example.org');
   });
 
@@ -76,7 +76,7 @@ describe('LoginDialog', () => {
     fireEvent.submit(email());
     await waitFor(() => expect(code()).toBeInTheDocument());
     s.signIn.mockResolvedValueOnce({ ok: false, error: 'code_invalid' });
-    fireEvent.change(code(), { target: { value: '123456' } });
+    fireEvent.change(code(), { target: { value: 'GBB-28E-KZ4-C18-KH1' } });
     fireEvent.submit(code());
     expect(await screen.findByRole('alert')).toHaveTextContent('This code is not valid, or it has expired.');
     expect(code()).toHaveAttribute('aria-invalid', 'true');
@@ -129,10 +129,10 @@ describe('LoginDialog', () => {
     await act(async () => release({ ok: true }));
     await waitFor(() => expect(code()).toBeInTheDocument());
     expect(screen.getByRole('dialog')).toHaveTextContent('first@x.org');
-    fireEvent.change(code(), { target: { value: '٠١٢٣٤٥' } });
-    expect(code()).toHaveValue('012345');
+    fireEvent.change(code(), { target: { value: 'gbb28e٠١٢c18kh0' } });
+    expect(code()).toHaveValue('GBB-28E-012-C18-KH0');
     fireEvent.submit(code());
-    await waitFor(() => expect(s.signIn).toHaveBeenCalledWith('first@x.org', '012345', 'en'));
+    await waitFor(() => expect(s.signIn).toHaveBeenCalledWith('first@x.org', 'GBB-28E-012-C18-KH0', 'en'));
   });
 
   it('keeps the dialog open with a message when signing out fails', async () => {

@@ -46,7 +46,7 @@ pub fn code_mail(to: &str, code: &str, lang: &str) -> Mail {
     let (subject, html) = s.map_or(("MapX".to_owned(), "{{password}}".to_owned()), |s| {
         (s.subject.clone(), s.html.clone())
     });
-    // The code is digits only: safe to place in HTML as is.
+    // The code is capitals, digits and dashes: safe to place in HTML as is.
     let html = html.replace("{{password}}", code);
     Mail {
         to: to.to_owned(),
@@ -189,13 +189,13 @@ mod tests {
     #[test]
     fn every_language_has_the_code_mail() {
         for l in LANGUAGES {
-            let m = code_mail("a@x.org", "042137", l);
+            let m = code_mail("a@x.org", "GBB-28E-KZ4-C18-KH0", l);
             assert!(!m.subject.is_empty(), "{l}");
             assert!(
-                m.html.contains("042137") && !m.html.contains("{{password}}"),
+                m.html.contains("GBB-28E-KZ4-C18-KH0") && !m.html.contains("{{password}}"),
                 "{l}"
             );
-            assert!(m.text.contains("042137") && !m.text.contains('<'), "{l}");
+            assert!(m.text.contains("GBB-28E-KZ4-C18-KH0") && !m.text.contains('<'), "{l}");
         }
     }
 

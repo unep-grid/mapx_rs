@@ -63,12 +63,12 @@ describe('Dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('draws the scrim with a token and element opacity, not an alpha colour', () => {
+  it('blurs what is behind without tinting it, as MapX does', () => {
     render(<Example />);
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     const overlay = document.querySelector('[data-slot="dialog-overlay"]');
-    expect(overlay?.className).toContain('bg-scrim');
-    expect(overlay?.className).toContain('opacity-60');
+    expect(overlay?.className).toContain('backdrop-blur-[2px]');
+    expect(overlay?.className).not.toMatch(/\bbg-|opacity-/);
   });
 
   it('has no axe violations when open', async () => {

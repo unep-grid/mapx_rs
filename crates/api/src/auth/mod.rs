@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Login by email code and sessions (docs/auth.md).
 //!
-//! - `POST /auth/code` `{email, language?}`: mails a 6-digit code, valid
+//! - `POST /auth/code` `{email, language?}`: mails a single-use code
+//!   (`XXX-XXX-XXX-XXX-XXX`, 75 bits), valid
 //!   20 minutes (the dictionary text says so). Same answer for known and new
 //!   emails: an account is created at its first sign-in. A known account is
 //!   mailed at its registered address only.
@@ -223,7 +224,7 @@ async fn request_code(State(auth): State<Option<Auth>>, Json(req): Json<CodeRequ
         return internal(&e);
     }
     let lang = mail::language(req.language.as_deref());
-    if let Err(e) = auth.mailer.send(mail::code_mail(&to, &code, lang)).await {
+    if let Err(e) = auth.mailer.send(mail::code_mail(&to, &secret::display_code(&code), lang)).await {
         tracing::warn!(error = %e, "auth: code mail not sent");
         return error(StatusCode::BAD_GATEWAY, "mail_failed");
     }
@@ -242,13 +243,12 @@ async fn sign_in(State(auth): State<Option<Auth>>, Json(req): Json<SignInRequest
         return unavailable();
     };
     let email = req.email.trim();
-    let code = req.code.trim();
     if !valid_email(email) {
         return error(StatusCode::BAD_REQUEST, "email_invalid");
     }
-    if !secret::is_code(code) {
+    let Some(code) = secret::canonical_code(&req.code) else {
         return error(StatusCode::UNAUTHORIZED, "code_invalid");
-    }
+    };
     let token = match secret::new_token() {
         Ok(t) => t,
         Err(e) => return internal(&e),
@@ -256,7 +256,7 @@ async fn sign_in(State(auth): State<Option<Auth>>, Json(req): Json<SignInRequest
     let attempt = Attempt {
         key: &auth.key,
         email,
-        code,
+        code: &code,
         language: mail::language(req.language.as_deref()),
         max_attempts: MAX_ATTEMPTS,
         token_digest: &secret::token_digest(&token),

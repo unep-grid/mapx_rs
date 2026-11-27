@@ -107,9 +107,13 @@ impl App {
             .find(|m| m.to == email)
             .expect("a mail for this address");
         mail.text
-            .split(|c: char| !c.is_ascii_digit())
-            .find(|w| w.len() == 6)
-            .expect("a 6-digit code in the mail")
+            .split_whitespace()
+            .find(|w| {
+                w.len() == 19
+                    && w.split('-').count() == 5
+                    && w.split('-').all(|g| g.len() == 3)
+            })
+            .expect("an XXX-XXX-XXX-XXX-XXX code in the mail")
             .to_owned()
     }
 
@@ -134,8 +138,8 @@ fn session_cookie(headers: &HeaderMap) -> String {
 
 /// A code that is not the right one.
 fn other(code: &str) -> String {
-    let n: u32 = code.parse().expect("digits");
-    format!("{:06}", (n + 1) % 1_000_000)
+    let last = if code.ends_with('0') { "1" } else { "0" };
+    format!("{}{last}", &code[..code.len() - 1])
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -219,6 +223,14 @@ async fn a_code_works_once(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn a_code_may_be_typed_without_dashes_in_lower_case(db: PgPool) {
+    let app = app(db);
+    app.request_code("a@x.org", "en").await;
+    let typed = app.code_for("a@x.org").replace('-', " ").to_lowercase();
+    assert_eq!(app.sign_in("a@x.org", &typed).await.status, StatusCode::OK);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn wrong_codes_lock_the_code_after_five_attempts(db: PgPool) {
     let app = app(db);
     app.request_code("a@x.org", "en").await;
@@ -248,7 +260,7 @@ async fn wrong_codes_lock_the_code_after_five_attempts(db: PgPool) {
 async fn malformed_codes_do_not_use_attempts(db: PgPool) {
     let app = app(db.clone());
     app.request_code("a@x.org", "en").await;
-    for bad in ["", "12345", "abcdef", "1234567"] {
+    for bad in ["", "12345", "GBB-28E-KZ4-C18-KH", "GBB-28E-KZ4-CU8-KH0", "GBB-28E-KZ4-C18-KH00"] {
         assert_eq!(
             app.sign_in("a@x.org", bad).await.json["error"],
             "code_invalid"

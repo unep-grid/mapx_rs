@@ -11,8 +11,8 @@ import { appErrors, expect, test } from './lib/test';
 const uniq = () => `e2e-${randomUUID()}@mapx.test`;
 
 function codeOf(text: string): string {
-  const code = /\b\d{6}\b/.exec(text)?.[0];
-  if (!code) throw new Error('no 6-digit code in the mail');
+  const code = /\b[0-9A-Z]{3}(?:-[0-9A-Z]{3}){4}\b/.exec(text)?.[0];
+  if (!code) throw new Error('no XXX-XXX-XXX-XXX-XXX code in the mail');
   return code;
 }
 

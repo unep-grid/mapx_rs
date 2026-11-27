@@ -6,9 +6,11 @@ passwords. An account is created at its first successful sign-in.
 ## Flow
 
 1. **Code.** `POST /auth/code` `{email, language?}` stores an HMAC-SHA-256
-   of a random 6-digit code, bound to the email, under a server key kept out
-   of the database (`MAPX_AUTH_SECRET`: a plain digest of a million values
-   would be reversible). The code is valid 20 minutes and mailed in the
+   of a random single-use code, bound to the email, under a server key kept out
+   of the database (`MAPX_AUTH_SECRET`). The code has the MapX form `XXX-XXX-XXX-XXX-XXX`:
+   15 symbols of Crockford base32 (digits and capitals without I, L, O, U;
+   75 bits). Typed codes are read leniently: dashes and spaces ignored, any
+   case, O as 0, I and L as 1. The code is valid 20 minutes and mailed in the
    interface language. A known account is mailed at its registered address
    only, whatever spelling was typed; the exact address mailed is kept with
    the code (`sent_to`). The answer is `202` for any valid
