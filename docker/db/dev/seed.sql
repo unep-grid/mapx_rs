@@ -91,6 +91,9 @@ from (values
 join users u on u.email = r.email
 cross join (values ('MX-DEV-PRIVATE'), ('MX-DEV-PUBLIC')) as p (id);
 
+-- MX-DEV-SETTINGS: e2e-admin@ alone (the e2e specs add and remove others).
+delete from project_contacts where project_id = 'MX-DEV-SETTINGS';
+delete from project_members where project_id = 'MX-DEV-SETTINGS' and user_id <> 910005;
 insert into project_members (project_id, user_id, role) values ('MX-DEV-SETTINGS', 910005, 'admin')
 on conflict (project_id, user_id) do update set role = excluded.role;
 

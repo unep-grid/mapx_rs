@@ -9,6 +9,7 @@ import { ListButton, ListGroup } from '@/components/list-button';
 import { SplitterButtons } from '@/components/splitter';
 import { useI18n } from '@/i18n/context';
 import { getTheme, THEME_IDS } from '@/mapx-style/themes';
+import { MembersDialog } from '@/projects/MembersDialog';
 import { ProjectSettingsDialog } from '@/projects/ProjectSettingsDialog';
 import { useOptionalProjects, useOptionalProjectStore } from '@/projects/store';
 import { isPreference } from '@/theme/controller';
@@ -119,6 +120,7 @@ function ProjectTools() {
   const { current } = useOptionalProjects();
   const store = useOptionalProjectStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   if (!signedIn) return null;
   const role = current?.role ?? 'guest';
   const publisher = role === 'publisher' || role === 'admin';
@@ -136,7 +138,7 @@ function ProjectTools() {
       )}
       {admin && current && (
         <>
-          <ListButton icon={panelIcons.roleManager} {...soon}>
+          <ListButton icon={panelIcons.roleManager} onClick={() => setMembersOpen(true)}>
             {t('btn_show_role_manager')}
           </ListButton>
           <ListButton icon={panelIcons.tilesReport} {...soon}>
@@ -151,6 +153,12 @@ function ProjectTools() {
           <ListButton icon={panelIcons.viewsStates} {...soon}>
             {t('btn_show_project_views_states')}
           </ListButton>
+          <MembersDialog
+            projectId={current.id}
+            open={membersOpen}
+            onOpenChange={setMembersOpen}
+            onSaved={() => void store?.reloadProject(current.id)}
+          />
           <ProjectSettingsDialog
             projectId={current.id}
             open={settingsOpen}

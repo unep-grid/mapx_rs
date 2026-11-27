@@ -16,6 +16,7 @@ answers 404 `not_found`, as a missing one.
 | `GET /projects/{id}` | one project, as in the list |
 | `GET /projects/{id}/role` | `{project, role, root}` |
 | `GET /projects/{id}/views` | `{views: [...]}`: the views the caller reads (docs/views.md, "API") |
+| `GET` / `PUT` / `POST /projects/{id}/members` | members and roles; admins and root only ("Members") |
 | `GET` / `PUT /projects/{id}/settings` | the settings; admins and root only ("Settings") |
 | `PUT` / `DELETE /projects/{id}/favorite` | 204; signed-in callers only (401 `sign_in_required`) |
 
@@ -128,6 +129,37 @@ logos), and the browser-side draft of unsaved settings. After a save the
 header and the project list read the project again
 (`ProjectStore.reloadProject`).
 
+## Members
+
+Admins (root included) open "Define roles" in the Toolbox "Projects" tools:
+the role manager rebuilt from the legacy role matrix
+(`api/modules/project/roles_matrix.js`). One row per member, one checkbox per
+role: contact, admin, publisher, member. A role includes the ones to its
+right: ticking admin ticks publisher and member, unticking member takes the
+user out of the project. The changes wait in a recap ("The following
+changes will be applied") until saved together; an account is added as a
+member by its address.
+
+| Route | Answer |
+|---|---|
+| `GET /projects/{id}/members` | `{members: [{id, email, role, contact}]}`, sorted by address |
+| `PUT /projects/{id}/members` `{changes: [{userId, role, contact}]}` | the new list; `role: null` takes the user out |
+| `POST /projects/{id}/members` `{email}` | the new list; 404 `no_account` (invite the person), 409 `already_member`, 422 `email_invalid` |
+
+Rules (422, nothing applied): `unknown_user`; `contact_must_be_admin`;
+`one_contact` (one contact per project, `project_contacts`); `own_admin_role`
+(an admin member never removes their own admin role; root, without a
+membership, may). Changes of one project run one at a time (an advisory lock
+per project).
+
+Every user whose roles changed gets a mail in their language
+(`users.language`, else English), from the legacy dictionary
+(`project_roles_updated_mail_*`, in `crates/api/src/project_mail_strings.json`):
+the roles added and removed, and a link to the project
+(`MAPX_APP_URL/?project=<id>`; no link without `MAPX_APP_URL`). A failed
+mail is logged; the change stays made. Adding by address mails nobody, as
+in legacy.
+
 ## Map settings on open
 
 Project items carry their map settings (`mapPosition`, `mapProjection`,
@@ -177,6 +209,11 @@ for the theme manager (the user's theme choice stays).
   limits, the order of application, URL position, no reapplication.
 - `web/e2e/projects.spec.ts`: `MX-DEV-OPEN` (seeded: Spain, WMO) keeps a
   URL position, then opens on Spain after a switch and back.
+- `crates/api/tests/members.rs`: list, changes with mails in the user's
+  language, each rule refusing the whole change, adding by address.
+- `web/src/projects/members.test.ts`, `MembersDialog.test.tsx`: the matrix
+  inheritance, single contact, recap, errors, adding, axe.
 - `web/e2e/settings.spec.ts`: the seeded admin `e2e-admin@mapx.test` edits
   `MX-DEV-SETTINGS` (a taken title refused, a description saved and read
-  back).
+  back), adds visitor@ as a member, makes them publisher (the mail checked
+  in Mailpit), and takes them out again.

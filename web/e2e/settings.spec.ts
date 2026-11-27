@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Project settings (docs/projects.md, "Settings") against the stack API: the
+// Project settings and members (docs/projects.md) against the stack API: the
 // seeded admin e2e-admin@ edits MX-DEV-SETTINGS (npm run stack:seed resets
 // its title and access): a taken title is refused under its field, a new
 // description is saved and read back, the header follows a French title.
 import { randomUUID } from 'node:crypto';
 
 import { axeBuilder } from './lib/axe';
-import { mailpitReachable, mailpitUrl } from './lib/mailpit';
+import { latestMailFor, mailpitReachable, mailpitUrl } from './lib/mailpit';
 import { signIn } from './lib/signin';
 import { appErrors, expect, test } from './lib/test';
 
 const ADMIN = 'e2e-admin@mapx.test';
 const PROJECT = 'MX-DEV-SETTINGS';
+
+// One code per address at a time: the specs sign the same admin in, one after the other.
+test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
   const up = await mailpitReachable();
@@ -54,4 +57,35 @@ test('an admin edits the project settings', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   // The 422 of the refused title is an expected answer, not an app error.
   expect(errors.filter((e) => !e.includes('422'))).toEqual([]);
+});
+
+test('an admin adds a member, changes the roles, and the member is mailed', async ({ page }) => {
+  const errors = appErrors(page);
+  const VISITOR = 'visitor@mapx.test';
+  await page.goto('/');
+  await signIn(page, ADMIN);
+  await page.goto(`/?project=${PROJECT}`);
+  await page.getByRole('tab', { name: 'Toolbox' }).click();
+  await page.getByRole('region', { name: 'Projects' }).getByRole('button', { name: 'Define roles' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Project Roles Matrix' });
+  await expect(dialog.getByRole('checkbox', { name: `Admin: ${ADMIN}` })).toBeChecked();
+  expect((await axeBuilder(page).include('[role="dialog"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+
+  await dialog.getByLabel('Add an existing account by its address').fill(VISITOR);
+  await dialog.getByRole('button', { name: 'Add' }).click();
+  const publisher = dialog.getByRole('checkbox', { name: `Publisher: ${VISITOR}` });
+  await expect(dialog.getByRole('checkbox', { name: `Member: ${VISITOR}` })).toBeChecked();
+  const since = Date.now() - 1_000;
+  await publisher.click();
+  await dialog.getByRole('button', { name: 'Save changes (1)' }).click();
+  await expect(dialog.getByRole('button', { name: 'Save changes (0)' })).toBeDisabled();
+  const mail = await latestMailFor(VISITOR, { timeoutMs: 15_000, since });
+  expect(mail.subject).toBe('Roles updated in project Dev settings project');
+  expect(mail.text).toContain('Publisher');
+
+  // Out again: the seed state.
+  await dialog.getByRole('checkbox', { name: `Member: ${VISITOR}` }).click();
+  await dialog.getByRole('button', { name: 'Save changes (1)' }).click();
+  await expect(dialog.getByRole('checkbox', { name: `Member: ${VISITOR}` })).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
