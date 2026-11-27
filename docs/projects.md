@@ -14,6 +14,7 @@ answers 404 `not_found`, as a missing one.
 | `GET /projects` | `{projects: [...]}`: every project the caller may see |
 | `POST /projects` `{name}` | a new project; root and creators only ("Creation") |
 | `GET /projects/{id}/deletion`, `DELETE /projects/{id}` | deletion of an archived project; root and creators ("Deletion") |
+| `PUT /projects/{id}/archived`, `PUT /projects/{id}/featured` | archive and restore (root and creators), featured rank (root) ("Archive") |
 | `GET /projects/default` | `{id}`: `MAPX_PROJECT_DEFAULT` when the caller may see it, else `null` |
 | `GET /projects/{id}` | one project, as in the list |
 | `GET /projects/{id}/role` | `{project, role, root}` |
@@ -98,11 +99,33 @@ in one transaction. The app opens it at once (a dialog never closes on a
 creation on its way); its settings are then
 edited in "Project configuration".
 
+## Archive
+
+Legacy `setLegacyProject` and `setFeaturedProject`
+(`api/modules/project/browser.js`): root and the project creators who can
+see a project archive and restore it (the legacy `legacy` flag, our
+`is_legacy`); root features a project. Each change runs under the project
+row lock.
+
+| Route | Answer |
+|---|---|
+| `PUT /projects/{id}/archived` `{archived}` | `{archived}`; 401, 403 (not a creator; an admin of the project is not enough, as legacy), 404 (not seen, not active), 409 `featured` (unfeature first) / `default_project`, 422 `bad_body` |
+| `PUT /projects/{id}/featured` `{featured, rank?}` | `{featuredRank}`: the rank given (0 to 1 000 000), else after the last featured one (+1000, legacy), or null; root only; 409 `archived` (restore first), 422 `bad_body` |
+
+In the project browser, root and creators have a menu per row ("Project
+actions"): Archive / Unarchive project, Feature project / Remove from
+featured (root), and Delete project for an archived one that is not open.
+What the project's state forbids shows disabled with the legacy reason
+("Remove this project from Featured before archiving it", "Unarchive this
+project before adding it to Featured"). After a change the list reloads
+(archived projects sort last) and the open project is read again; a
+refusal says so in a toast.
+
 ## Deletion
 
 Root and the project creators delete archived projects, as legacy MapX
-(`api/modules/project/delete/`): from the list of projects, a delete
-button on archived rows (never on the open project), then a dialog with the
+(`api/modules/project/delete/`): from the list of projects, "Delete project" in the
+menu of an archived row (never on the open project), then a dialog with the
 analysis and the project name (English) typed again.
 
 | Route | Answer |

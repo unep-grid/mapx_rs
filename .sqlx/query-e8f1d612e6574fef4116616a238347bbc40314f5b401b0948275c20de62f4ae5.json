@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects\n                   set featured_rank = coalesce($2::integer,\n                         (select coalesce(max(featured_rank), 0) + 1000 from projects where id <> $1)),\n                       modified_at = now()\n                   where id = $1 returning featured_rank",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "featured_rank",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "e8f1d612e6574fef4116616a238347bbc40314f5b401b0948275c20de62f4ae5"
+}

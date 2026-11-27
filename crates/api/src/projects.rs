@@ -64,6 +64,14 @@ pub fn routes(
             "/projects/{id}/deletion",
             get(crate::project_delete::analysis),
         )
+        .route(
+            "/projects/{id}/archived",
+            put(crate::project_lifecycle::set_archived),
+        )
+        .route(
+            "/projects/{id}/featured",
+            put(crate::project_lifecycle::set_featured),
+        )
         .route("/projects/{id}/role", get(role))
         .route("/projects/{id}/views", get(crate::views::list))
         .route("/projects/{id}/views/{view}", get(crate::views::one))

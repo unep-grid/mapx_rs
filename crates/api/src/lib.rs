@@ -11,6 +11,7 @@ mod members;
 mod metadata_check;
 mod project_create;
 mod project_delete;
+mod project_lifecycle;
 mod project_mail;
 pub mod project_settings;
 pub mod projects;

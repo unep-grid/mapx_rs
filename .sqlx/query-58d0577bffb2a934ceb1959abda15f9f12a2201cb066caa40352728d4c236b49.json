@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select is_legacy, featured_rank from projects where id = $1 and is_active for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_legacy",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "featured_rank",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "58d0577bffb2a934ceb1959abda15f9f12a2201cb066caa40352728d4c236b49"
+}

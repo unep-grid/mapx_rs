@@ -57,15 +57,48 @@ const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('listitem');
 const titles = (dialog: HTMLElement) => rows(dialog).map((r) => r.querySelector('[data-slot="project-title"]')?.textContent);
 
 describe('ProjectBrowser', () => {
-  it('offers deletion of archived projects to creators only', async () => {
+  it('gives creators a menu per project: archive, restore, delete an archived one', async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ archived: true })));
+    vi.stubGlobal('fetch', fetchFn);
     const { dialog } = await setup({ status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator: true } } as SessionState);
-    expect(within(dialog).getByRole('button', { name: 'Delete project: Old project' })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Delete project: Fred demo' })).not.toBeInTheDocument();
+    const menuOf = async (title: string) => {
+      fireEvent.pointerDown(within(dialog).getByRole('button', { name: `Project actions: ${title}` }), { button: 0, ctrlKey: false });
+      return screen.findByRole('menu', { name: `Project actions: ${title}` });
+    };
+    let menu = await menuOf('Old project');
+    expect(within(menu).getByRole('menuitem', { name: 'Unarchive project' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Delete project' })).toBeInTheDocument();
+    // Root only features.
+    expect(within(menu).queryByRole('menuitem', { name: /Feature/ })).toBeNull();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    // A featured project is never archived: said in the item.
+    menu = await menuOf('UN Environment Afghanistan');
+    const archive = within(menu).getByRole('menuitem', { name: /Archive project/ });
+    expect(archive).toHaveAttribute('aria-disabled', 'true');
+    expect(archive).toHaveTextContent('Remove this project from Featured before archiving it');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    menu = await menuOf('Fred demo');
+    expect(within(menu).queryByRole('menuitem', { name: 'Delete project' })).toBeNull();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Archive project' }));
+    await waitFor(() => expect(fetchFn).toHaveBeenCalledWith('/api/projects/FAV/archived', expect.objectContaining({ method: 'PUT', body: '{"archived":true}' })));
+    vi.unstubAllGlobals();
   });
 
-  it('offers no deletion to the others', async () => {
+  it('gives root the featured actions too', async () => {
+    const { dialog } = await setup({ status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator: true, isRoot: true } } as SessionState);
+    fireEvent.pointerDown(within(dialog).getByRole('button', { name: 'Project actions: UN Environment Afghanistan' }), { button: 0, ctrlKey: false });
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Remove from featured' })).toBeInTheDocument();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    fireEvent.pointerDown(within(dialog).getByRole('button', { name: 'Project actions: Old project' }), { button: 0, ctrlKey: false });
+    const old = await screen.findByRole('menu', { name: 'Project actions: Old project' });
+    expect(within(old).getByRole('menuitem', { name: /Feature project/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it('offers no project actions to the others', async () => {
     const { dialog } = await setup();
-    expect(within(dialog).queryByRole('button', { name: /Delete project/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Project actions/ })).not.toBeInTheDocument();
   });
 
   it('lists the projects in the default order with their marks', async () => {

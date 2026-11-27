@@ -152,13 +152,31 @@ test('a project creator adds a project and lands in it as its admin', async ({ p
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
 
-test('a project creator deletes an archived project from the list', async ({ page }) => {
+test('a project creator restores and archives a project, then deletes an archived one, from the list', async ({ page }) => {
   const errors = appErrors(page);
   await page.goto('/');
   await signIn(page, ADMIN);
   await page.getByRole('button', { name: 'List of projects' }).click();
   const list = page.getByRole('dialog', { name: 'List of projects' });
-  await list.getByRole('button', { name: 'Delete project: Dev archived project' }).click();
+  const actions = (title: string) => list.getByRole('button', { name: `Project actions: ${title}` });
+  const archived = list.locator('[data-project-id="MX-DEV-ARCHIVED"]').getByRole('img', { name: 'Archived project' });
+  // Restore, then archive again: the mark follows. Each change reloads the
+  // list (archived rows sort last): the next menu opens once it is in.
+  const change = async (item: string) => {
+    await actions('Dev archived project').click();
+    const reloaded = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/projects' && r.request().method() === 'GET');
+    await page.getByRole('menuitem', { name: item }).click();
+    await reloaded;
+    // The closed menu lingers until then: never click an item of it.
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  };
+  await change('Unarchive project');
+  await expect(archived).toHaveCount(0);
+  await change('Archive project');
+  await expect(archived).toBeVisible();
+  // Deletion, from the same menu.
+  await actions('Dev archived project').click();
+  await page.getByRole('menuitem', { name: 'Delete project' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project deletion' });
   await expect(dialog.getByText('Views to delete (1)')).toBeVisible();
   expect((await axeBuilder(page).include('[role="dialog"]').analyze()).violations.map((v) => v.id)).toEqual([]);

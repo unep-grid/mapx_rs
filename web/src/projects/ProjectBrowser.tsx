@@ -11,6 +11,7 @@ import type * as React from 'react';
 import { useSession } from '@/auth/session';
 import { panelIcons, projectIcons } from '@/components/icons';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils';
 
 import { PROJECT_ROLES } from './api';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
+import { setArchived, setFeatured } from './lifecycle';
 import { ROLE_LABEL } from './roles';
 import { type BrowserState, DEFAULT_BROWSER_STATE, indexProjects, PROJECT_SORTS, type ProjectEntry, type ProjectSort, selectProjects } from './select';
 import { useProjectStore } from './store';
@@ -72,8 +74,23 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
   const session = useSession();
   const sessionState = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const signedIn = sessionState.status === 'signed_in';
-  // Root and creators delete archived projects, never the open one (legacy).
+  // Root and creators archive, restore and delete archived projects (never
+  // the open one); root features them (legacy).
   const creator = sessionState.status === 'signed_in' && sessionState.user.isProjectCreator === true;
+  const root = sessionState.status === 'signed_in' && sessionState.user.isRoot === true;
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const change = async (id: string, run: () => Promise<{ ok: boolean; error?: string }>, failed: MessageKey) => {
+    setBusy((b) => new Set(b).add(id));
+    const r = await run();
+    setBusy((b) => {
+      const next = new Set(b);
+      next.delete(id);
+      return next;
+    });
+    if (!r.ok) toast({ title: t(r.error === 'default_project' ? 'app_project_default_not_archived' : failed), variant: 'destructive' });
+    await store.loadList();
+    if (id === store.getSnapshot().current?.id) await store.reloadProject(id);
+  };
   const [deleting, setDeleting] = useState<string | null>(null);
   const [filters, setFilters] = useState<BrowserState>(DEFAULT_BROWSER_STATE);
   const listId = useId();
@@ -101,7 +118,17 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
             current={entry.project.id === state.current?.id}
             favorites={signedIn}
             onOpen={() => void openProject(entry.project.id)}
-            onDelete={creator && entry.project.archived && entry.project.id !== state.current?.id ? () => setDeleting(entry.project.id) : undefined}
+            actions={
+              creator
+                ? {
+                    root,
+                    busy: busy.has(entry.project.id),
+                    onArchive: (on) => void change(entry.project.id, () => setArchived(entry.project.id, on), 'project_legacy_error'),
+                    onFeature: (on) => void change(entry.project.id, () => setFeatured(entry.project.id, on), 'project_featured_error'),
+                    onDelete: entry.project.archived && entry.project.id !== state.current?.id ? () => setDeleting(entry.project.id) : undefined,
+                  }
+                : undefined
+            }
             pending={state.pendingFavorites.has(entry.project.id)}
             onFavorite={(on) =>
               void store.setFavorite(entry.project.id, on).then((ok) => {
@@ -171,11 +198,22 @@ interface RowProps {
   pending: boolean;
   onOpen: () => void;
   onFavorite: (on: boolean) => void;
-  /** Offered for an archived project to root and creators. */
+  /** The management menu: root and creators only. */
+  actions?: RowActions;
+}
+
+interface RowActions {
+  /** Root also features. */
+  root: boolean;
+  /** A change awaits the API. */
+  busy: boolean;
+  onArchive: (on: boolean) => void;
+  onFeature: (on: boolean) => void;
+  /** Offered for an archived project, never the open one. */
   onDelete?: () => void;
 }
 
-function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, onDelete }: RowProps) {
+function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, actions }: RowProps) {
   const { t } = useI18n();
   const { project: p } = entry;
   const I = projectIcons;
@@ -247,22 +285,59 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, on
         )}
       </span>
       <span className="flex shrink-0 items-center gap-3 text-small text-muted-foreground">
-        {onDelete && (
-          <button
-            type="button"
-            aria-label={`${t('project_delete_action')}: ${entry.title}`}
-            title={t('project_delete_action')}
-            onClick={onDelete}
-            className={cn('relative z-10 inline-flex size-7 items-center justify-center rounded-full text-destructive hover:bg-surface-contrast', focusRing)}
-          >
-            <panelIcons.delete aria-hidden="true" className="size-4" />
-          </button>
-        )}
+        {actions && <RowMenu title={entry.title} archived={p.archived} featured={p.featuredRank !== null} actions={actions} />}
         <Stat icon={I.views} value={p.viewCount} label={t('project_list_views')} />
         <Stat icon={I.members} value={p.memberCount} label={t('project_list_collaborators')} />
         <I.open aria-hidden="true" className="size-4 rtl:rotate-180" />
       </span>
     </li>
+  );
+}
+
+/**
+ * The management menu of a row (legacy project list actions): archive or
+ * restore, feature or unfeature (root), delete an archived project. What
+ * the project's state forbids shows disabled, saying why.
+ */
+function RowMenu({ title, archived, featured, actions }: { title: string; archived: boolean; featured: boolean; actions: RowActions }) {
+  const { t } = useI18n();
+  const I = projectIcons;
+  const hint = (text: string) => <span className="block text-small text-muted-foreground">{text}</span>;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${t('app_project_actions')}: ${title}`}
+        title={t('app_project_actions')}
+        aria-busy={actions.busy || undefined}
+        className={cn('relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast', focusRing)}
+      >
+        <I.actions aria-hidden="true" className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" aria-label={`${t('app_project_actions')}: ${title}`}>
+        <DropdownMenuItem disabled={actions.busy || (!archived && featured)} onSelect={() => actions.onArchive(!archived)}>
+          {archived ? <I.restore aria-hidden="true" /> : <I.archive aria-hidden="true" />}
+          <span>
+            {t(archived ? 'project_legacy_remove' : 'project_legacy_add')}
+            {!archived && featured && hint(t('project_legacy_featured_blocked'))}
+          </span>
+        </DropdownMenuItem>
+        {actions.root && (
+          <DropdownMenuItem disabled={actions.busy || (!featured && archived)} onSelect={() => actions.onFeature(!featured)}>
+            {featured ? <I.unfeature aria-hidden="true" /> : <I.featured aria-hidden="true" />}
+            <span>
+              {t(featured ? 'project_featured_remove' : 'project_featured_add')}
+              {!featured && archived && hint(t('project_featured_legacy_blocked'))}
+            </span>
+          </DropdownMenuItem>
+        )}
+        {actions.onDelete && (
+          <DropdownMenuItem variant="destructive" onSelect={actions.onDelete}>
+            <panelIcons.delete aria-hidden="true" />
+            {t('project_delete_action')}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
