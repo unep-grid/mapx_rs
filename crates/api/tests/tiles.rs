@@ -175,19 +175,24 @@ async fn tiles_follow_the_read_rules_of_the_view(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_view_of_another_project_is_tiled_only_where_it_is_shown(db: PgPool) {
+async fn a_view_of_another_project_is_tiled_where_it_is_shown_or_from_the_catalog(db: PgPool) {
     project(&db, "P", true).await;
-    project(&db, "Q", true).await;
+    // Q private: its public view is not in the catalog.
+    project(&db, "Q", false).await;
+    project(&db, "R", true).await;
     layer(&db).await;
     let data = json!({ "source": { "layerInfo": { "name": "mx_src_pts" } }, "attribute": { "name": "pop" } });
-    view(&db, "V_Q", "Q", &["public"], data).await;
+    view(&db, "V_Q", "Q", &["public"], data.clone()).await;
+    view(&db, "V_R", "R", &["public"], data).await;
     let app = app(db.clone());
+    // A view of the catalog (public, in public R): tiled in P too, a temporary view.
     assert_eq!(
-        fetch(&app, "/projects/Q/views/V_Q/tiles/0/0/0", None)
+        fetch(&app, "/projects/P/views/V_R/tiles/0/0/0", None)
             .await
             .0,
         StatusCode::OK
     );
+    // Not in the catalog: only where it is shown.
     assert_eq!(
         fetch(&app, "/projects/P/views/V_Q/tiles/0/0/0", None)
             .await
