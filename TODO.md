@@ -77,7 +77,6 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
 ## Follow-ups
 
-- API `/s3/*` read-only proxy to the MapX HCP store (D-14); needs the HCP public base URL.
 - Report upstream to mapx-style: unpkg RTL plugin call is obsolete with MapLibre 6.
 - Contrast of the MapX palette (deferred by the user, 2026-11-26): faded text
   (`--mx_ui_text_faded`, 2.8:1 light / 3.9:1 dark) and MapX blue link text on

@@ -3,11 +3,16 @@ FROM rust:1.92.0-slim-trixie AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock clippy.toml ./
 COPY crates ./crates
+COPY migrations ./migrations
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked -p mapx-api \
  && cp target/release/mapx-api /mapx-api
 
 FROM debian:trixie-20261104-slim
+# CA roots: the asset proxy reads the MapX store over TLS.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home mapx
 COPY --from=build /mapx-api /usr/local/bin/mapx-api
 USER 10001

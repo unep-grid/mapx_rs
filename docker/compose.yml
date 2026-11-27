@@ -101,6 +101,8 @@ services:
     environment:
       MAPX_API_ADDR: 0.0.0.0:3000
       RUST_LOG: ${MAPX_RUST_LOG:-info}
+      # Read-only asset proxy /s3 to the MapX store (D-14); empty disables it.
+      MAPX_S3_PROXY_BASE_URL: ${MAPX_S3_PROXY_BASE_URL-https://mapx.unepgrid.s3.unige.ch/mapx}
     healthcheck:
       # The runtime image has no HTTP client; bash /dev/tcp is enough.
       test:
@@ -121,8 +123,8 @@ services:
       context: ..
       dockerfile: docker/app/Dockerfile
       args:
-        # Map assets (docs/map.md, D-14); empty = https://api.mapx.org/s3.
-        VITE_MAPX_ASSET_BASE_URL: ${MAPX_ASSET_BASE_URL:-}
+        # Map assets (docs/map.md, D-14): our API proxy; empty = https://api.mapx.org/s3.
+        VITE_MAPX_ASSET_BASE_URL: ${MAPX_ASSET_BASE_URL-http://api.mapx.rs/s3}
     image: mapx-rs/app:dev
     healthcheck:
       test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]

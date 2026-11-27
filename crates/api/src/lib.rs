@@ -4,9 +4,20 @@
 use axum::{Json, Router, routing::get};
 use serde_json::{Value, json};
 
+pub mod s3;
+
+/// API configuration, read once at start-up.
+#[derive(Debug, Clone, Default)]
+pub struct Config {
+    /// Proxy to the MapX asset store; `None` answers 503 on `/s3`.
+    pub s3: Option<s3::S3Proxy>,
+}
+
 /// Build the API router.
-pub fn router() -> Router {
-    Router::new().route("/health", get(health))
+pub fn router(config: Config) -> Router {
+    Router::new()
+        .route("/health", get(health))
+        .merge(s3::routes(config.s3))
 }
 
 async fn health() -> Json<Value> {
@@ -22,7 +33,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_reports_ok_and_version() {
-        let res = router()
+        let res = router(Config::default())
             .oneshot(
                 Request::get("/health")
                     .body(Body::empty())
@@ -39,7 +50,7 @@ mod tests {
 
     #[tokio::test]
     async fn unknown_route_is_404() {
-        let res = router()
+        let res = router(Config::default())
             .oneshot(Request::get("/nope").body(Body::empty()).expect("request"))
             .await
             .expect("response");

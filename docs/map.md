@@ -55,10 +55,27 @@ The base is a build-time variable:
 |---|---|---|
 | `VITE_MAPX_ASSET_BASE_URL` | `https://api.mapx.org/s3` | S3 proxy serving the paths above |
 
-Docker: `MAPX_ASSET_BASE_URL` in the environment of `npm run stack:up`
-(passed as a build argument of the `app` image). Target: the MapX 2.0 API
-exposes the same read-only `/s3/*` proxy (prefix allowlist `layers/`,
-`style/`, `masks/`) to the MapX store, and the app points at it. The basemap
+Docker: the stack builds the app against its own API proxy,
+`http://api.mapx.rs/s3`; set `MAPX_ASSET_BASE_URL` in the environment of
+`npm run stack:up` to change it (empty = `https://api.mapx.org/s3`).
+
+### The API proxy
+
+The MapX 2.0 API serves `GET`/`HEAD /s3/{prefix}/{key}` from the store at
+`MAPX_S3_PROXY_BASE_URL` (stack default: the MapX HCP store,
+`https://mapx.unepgrid.s3.unige.ch/mapx`; unset = 503). Code:
+`crates/api/src/s3.rs`.
+
+- Prefixes `style`, `layers`, `masks`, `maps` only; the bare prefix, empty,
+  dot and backslash segments are refused before any request to the store.
+- The store gets `Authorization: AWS all_users:` and only the client range
+  and conditional headers; query strings are dropped; redirects are not
+  followed.
+- 200, 206, 304, 404, 412 and 416 pass through; any other store answer is
+  502. Content, range and validator headers pass back; the store `no-store`
+  is replaced by `public, max-age=3600`.
+- CORS: any origin may read (public data, no credentials); preflight allows
+  the range and conditional headers. The basemap
 is never stored in the app, in git, or in the user-data store (D-10).
 
 Other hosts the style may reach: `tiles.mapterhorn.com` (terrain, hillshade)

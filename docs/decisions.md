@@ -196,14 +196,15 @@ globe projection). Ported files keep the MIT licence and a provenance line;
 the style and theme JSON are reused as data. The theme JSONs are the single
 source of the interface colours (`--mx_ui_*`) and the map colours. The app
 reads map assets from `VITE_MAPX_ASSET_BASE_URL`, `https://api.mapx.org/s3`
-for now. Target: the MapX 2.0 API exposes the same read-only `/s3/*` proxy
-(prefix allowlist `layers/`, `style/`, `masks/`) to the MapX HCP store.
+for now; since 2026-11-27 the MapX 2.0 API exposes the same read-only
+`/s3/*` proxy (prefixes `style`, `layers`, `masks`, `maps`) to the MapX HCP
+store, and the Docker stack uses it.
 The dev S3 store (D-10) holds user and app data only, never the basemap.
 
 **Consequences.** One source for themes and cartography, shared with the
 MapX style repository; fixes made here should go upstream. Contours and
-terrain wait for a DEM decision. Until the API proxy exists, the browser
-depends on api.mapx.org for the basemap.
+terrain wait for a DEM decision. Outside the stack the default
+base is still api.mapx.org.
 
 **Alternatives.** The npm package as a dependency (MapLibre 5, untyped,
 unpkg fetch); our own token-driven style (rejected: not MapX, not UN

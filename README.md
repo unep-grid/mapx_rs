@@ -47,7 +47,8 @@ npm run stack:down     # stop the stack (data volumes are kept)
 ```
 
 Develop outside docker, each in its own terminal (the map reads its assets from
-https://api.mapx.org/s3, docs/map.md):
+https://api.mapx.org/s3 unless `VITE_MAPX_ASSET_BASE_URL` points at the API
+proxy, `/s3` with `MAPX_S3_PROXY_BASE_URL` set; docs/map.md):
 
 ```sh
 npm run dev                      # web app (Vite, hot reload), http://localhost:5173
