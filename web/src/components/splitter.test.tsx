@@ -157,3 +157,32 @@ describe('SplitterButtons', () => {
     expect(await axeViolations()).toEqual([]);
   });
 });
+
+describe('Splitter step buttons', () => {
+  const steps = { narrower: 'Narrower', wider: 'Wider' };
+  const press = (sep: HTMLElement, x: number, y: number, pointerId = 1) => fireEvent.pointerDown(sep, { button: 0, clientX: x, clientY: y, pointerId });
+  const release = (sep: HTMLElement, x: number, y: number, pointerId = 1) => fireEvent.pointerUp(sep, { clientX: x, clientY: y, pointerId });
+
+  it('shows them on a tap, not after a drag or a vertical swipe', () => {
+    render(<Harness steps={steps} />);
+    const sep = separator();
+    press(sep, 100, 100);
+    release(sep, 100, 100);
+    expect(screen.getByRole('button', { name: 'Wider' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Wider' }));
+    expect(sep).toHaveAttribute('aria-valuenow', '364');
+    press(sep, 100, 100);
+    release(sep, 100, 100);
+    expect(screen.queryByRole('button', { name: 'Wider' })).toBeNull();
+    // A vertical swipe is no tap.
+    press(sep, 100, 100);
+    fireEvent.pointerMove(sep, { clientX: 100, clientY: 300, pointerId: 1 });
+    release(sep, 100, 300);
+    expect(screen.queryByRole('button', { name: 'Wider' })).toBeNull();
+    // Another pointer's release does not end the gesture.
+    press(sep, 100, 100, 1);
+    release(sep, 100, 100, 2);
+    release(sep, 100, 100, 1);
+    expect(screen.getByRole('button', { name: 'Wider' })).toBeInTheDocument();
+  });
+});

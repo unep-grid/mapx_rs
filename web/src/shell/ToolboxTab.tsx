@@ -31,21 +31,21 @@ const VERSION = '2.0.0-dev';
 type Need = 'anyone' | 'signedIn' | 'creator' | 'publisher' | 'admin' | 'root';
 
 /** What the caller may do here: their session and their role in the project. */
-function useAccess(): (need: Need) => boolean {
+function useAccess(): { may: (need: Need) => boolean; inProject: boolean } {
   const session = useContext(SessionContext);
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot() ?? null);
   const { current } = useOptionalProjects();
   const user = state?.status === 'signed_in' ? state.user : null;
   const role = current?.role ?? 'guest';
-  return (need) => {
+  const may = (need: Need): boolean => {
     if (need === 'anyone') return true;
     if (!user) return false;
+    if (need === 'signedIn') return true;
+    if (need === 'creator') return user.isRoot === true || user.isProjectCreator === true;
+    // Project tools need an open project, root included.
+    if (!current) return false;
     if (user.isRoot) return true;
     switch (need) {
-      case 'signedIn':
-        return true;
-      case 'creator':
-        return user.isProjectCreator === true;
       case 'publisher':
         return role === 'publisher' || role === 'admin';
       case 'admin':
@@ -54,12 +54,13 @@ function useAccess(): (need: Need) => boolean {
         return false;
     }
   };
+  return { may, inProject: current !== null && current !== undefined };
 }
 
 export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
   const { t, language } = useI18n();
   const { preference, setPreference } = useTheme();
-  const may = useAccess();
+  const { may, inProject } = useAccess();
   /**
    * The reason a tool is unavailable, or undefined: first the access it
    * needs, then whether it is built (`ready`).
@@ -67,6 +68,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
   const reason = (need: Need, ready = false): string | undefined => {
     if (!may(need)) {
       if (!may('signedIn')) return t('app_tool_need_signin');
+      if (!inProject && need !== 'creator') return t('app_tool_need_project');
       return t(need === 'creator' ? 'app_tool_need_creator' : need === 'publisher' ? 'app_tool_need_publisher' : need === 'admin' ? 'app_tool_need_admin' : 'app_tool_need_root');
     }
     return ready ? undefined : t('app_soon');
@@ -75,9 +77,21 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
   return (
     <div className="flex flex-col gap-6 px-2.5 py-3">
       <ListGroup title={t('title_config_spotlight')}>
+        {/* Legacy spotlight controls, listed until the tool lands (soon). */}
+        <label className="flex items-center justify-between gap-2 px-1 text-small text-muted-foreground">
+          <span>{t('select_spotlight_mode')}</span>
+          <select disabled className="h-7 min-w-0 rounded-sm border border-input bg-background px-1 text-small">
+            <option>{t('spotlight_where_any')}</option>
+          </select>
+        </label>
         <ListButton icon={panelIcons.spotlight} reason={reason('anyone')}>
-          {t('title_config_spotlight')}
+          {t('btn_overlap_spotlight')}
         </ListButton>
+        <label className="flex items-center gap-2 px-1 text-small text-muted-foreground">
+          <input type="checkbox" disabled />
+          <span>{t('label_check_instant_overlap')}</span>
+          <span className="ms-auto rounded-full border border-border px-1.5 text-meta">{t('app_soon')}</span>
+        </label>
       </ListGroup>
       <ListGroup title={t('title_tools_views')}>
         <ListButton icon={I.add} reason={reason('publisher')}>
@@ -153,7 +167,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
               })}
             </select>
           </label>
-          <ListButton icon={panelIcons.themeManager} reason={reason('signedIn')}>
+          <ListButton icon={panelIcons.themeManager} reason={reason('anyone')}>
             {t('mx_theme_open_manager')}
           </ListButton>
         </div>

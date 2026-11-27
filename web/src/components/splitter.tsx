@@ -53,7 +53,8 @@ export function Splitter({
   const moved = useRef(false);
   const dir = Direction.useDirection();
   const [dragging, setDragging] = useState(false);
-  const drag = useRef<{ x: number; value: number } | null>(null);
+  /** One pointer at a time: the one that started. */
+  const drag = useRef<{ pointer: number; x: number; y: number; value: number } | null>(null);
   // The pane is on the physical left when it comes first in an LTR layout
   // or last in an RTL one; moving right then grows it.
   const sign = (side === 'start') === (dir !== 'rtl') ? 1 : -1;
@@ -74,20 +75,21 @@ export function Splitter({
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || drag.current) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    drag.current = { x: e.clientX, value };
+    drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, value };
     moved.current = false;
     setDragging(true);
     e.preventDefault();
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return;
-    if (Math.abs(e.clientX - drag.current.x) >= 3) moved.current = true;
+    if (!drag.current || e.pointerId !== drag.current.pointer) return;
+    // Any movement (a vertical swipe too) is no click; width follows x only.
+    if (Math.abs(e.clientX - drag.current.x) + Math.abs(e.clientY - drag.current.y) >= 3) moved.current = true;
     if (moved.current) set(drag.current.value + sign * (e.clientX - drag.current.x));
   };
   const end = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return;
+    if (!drag.current || e.pointerId !== drag.current.pointer) return;
     drag.current = null;
     setDragging(false);
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);

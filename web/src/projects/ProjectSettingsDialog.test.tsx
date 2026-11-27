@@ -186,6 +186,23 @@ describe('Toolbox project tools', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('need an open project, root included', async () => {
+    const store = await projectStore([], 'http://app.test/');
+    render(
+      <ThemeProvider>
+        <SessionContext value={session({ status: 'signed_in', user: { id: 1, email: 'r@x.org', language: 'en', isRoot: true } } as SessionState)}>
+          <ProjectsContext value={store}>
+            <ToolboxTab onResetLayout={() => {}} />
+          </ProjectsContext>
+        </SessionContext>
+      </ThemeProvider>,
+    );
+    const settings = screen.getByRole('button', { name: 'Project configuration' });
+    expect(settings).toHaveAccessibleDescription('Open a project');
+    fireEvent.click(settings);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('open the settings for an admin', async () => {
     await toolbox(USER, 'admin');
     const button = screen.getByRole('button', { name: 'Project configuration' });

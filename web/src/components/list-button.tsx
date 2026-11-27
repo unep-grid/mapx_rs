@@ -38,7 +38,15 @@ export function ListButton({ icon: Icon, className, children, type = 'button', r
       // Named by its label; the reason describes it.
       aria-labelledby={reason ? `${id}-label` : undefined}
       aria-describedby={reason ? `${id}-reason` : undefined}
-      onClick={reason ? undefined : onClick}
+      // Unavailable: no action, not even a form submit or a parent's handler.
+      onClick={
+        reason
+          ? (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          : onClick
+      }
       className={cn(listButtonClass, className)}
       {...props}
     >

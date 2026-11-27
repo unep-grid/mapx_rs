@@ -162,6 +162,8 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
 ## Questions
 
+- Legacy "developer" role (table join editor for root or developers): MapX 2 has no developer role. Default: the join tools for root only; add a role later if needed.
+
 - Project deletion (PLAN §9): legacy ran a staged session (start, progress,
   commit or stop) and also deleted the views and sources of other projects
   that used the deleted sources. Default taken: analysis and typed name,
