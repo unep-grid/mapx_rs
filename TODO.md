@@ -81,8 +81,7 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 - [x] **Project configuration** — GET/PUT /projects/{id}/settings for admins and root with the legacy validation (titles and alias unique, editor language required, default project public), version check (409), one save at a time; settings dialog from the Toolbox "Projects" tools (info, appearance, map settings, access); seeded e2e admin (3aa3105). Not ported: profanity check, logo, local drafts.
 - [x] **Project map settings on open** — project items carry their map settings; position (whole camera, legacy defaults, fit or jump), panning limit (normalised extent), projection and globe button, boundary type and highlighted countries applied on open; URL position wins for the first project; cleared when no project is left; theme waits for the theme manager (2b59ba5).
 - [x] **Members** — role manager from the legacy role matrix (contact, admin, publisher, member; one contact; own admin kept; project keeps an admin; stale edits refused), account added by address, roles mail to each user concerned and a summary to the other admins (9e1fd75).
-- [ ] **Invitations** — invite an address to a project by mail; the invitee
-  signs in with that address and accepts.
+- [x] **Invitations** — admins invite an address (legacy text or own message, mail caps, one open link per address); the link opens the app, the owner of the address signs in and accepts once (D-17: the link never signs anyone in); token kept out of paths, logs and referrers (3d1eb16).
 - [ ] **Project creation** — allowed to the legacy Helm `projectCreators`
   (user ids, like `MAPX_ROOT_IDS`) and root.
 - [ ] **Staged project deletion** — request, confirm by mail, purge.
