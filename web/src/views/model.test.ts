@@ -11,6 +11,7 @@ const view = (id: string, title: ViewItem['title'], collections: string[] = ['Wa
   title,
   collections,
   extent: null,
+  isPublic: true,
 });
 
 describe('resolveText', () => {

@@ -66,15 +66,19 @@ export interface ViewGroup {
   entries: ViewEntry[];
 }
 
+/** Entries whose title holds every word of `query` (folded: no case, no diacritics). */
+export function searchViews(entries: readonly ViewEntry[], query: string): ViewEntry[] {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  return words.length === 0 ? [...entries] : entries.filter((entry) => words.every((w) => entry.folded.includes(w)));
+}
+
 /**
  * Entries whose title holds every word of `query`, grouped by category:
  * groups by name with OTHER last, entries by title, in `lang` collation.
  */
 export function groupViews(entries: readonly ViewEntry[], query: string, lang: Language): ViewGroup[] {
-  const words = foldText(query).split(/\s+/).filter(Boolean);
   const byCategory = new Map<string, ViewEntry[]>();
-  for (const entry of entries) {
-    if (!words.every((w) => entry.folded.includes(w))) continue;
+  for (const entry of searchViews(entries, query)) {
     const list = byCategory.get(entry.category);
     if (list) list.push(entry);
     else byCategory.set(entry.category, [entry]);

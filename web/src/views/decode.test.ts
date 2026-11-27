@@ -18,7 +18,7 @@ const row = (data: unknown, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const empty = { title: {}, collections: [], extent: null };
+const empty = { title: {}, collections: [], extent: null, isPublic: false };
 
 describe('decodeView: importer outputs', () => {
   it('view_data(null) gives {}: no title, no collection, no extent', () => {
@@ -63,6 +63,13 @@ describe('decodeView: unchecked keys', () => {
     expect(decodeI18n({ en: 42, fr: '  Lac ', it: 'Lago', de: '', es: null, 'pt-BR': 'Lagoa', 'not a tag': 'x' })).toEqual({ fr: 'Lac', it: 'Lago', 'pt-BR': 'Lagoa' });
     for (const bad of ['title', 42, null, [], ['en']]) expect(decodeI18n(bad)).toEqual({});
     expect(decodeView(row({ title: { en: 42 } }))).toMatchObject(empty);
+  });
+
+  it('marks a view public only when its readers hold the public group', () => {
+    expect(decodeView(row({}, { readers: ['public', 'members'] }))?.isPublic).toBe(true);
+    for (const readers of [[], ['members', 'publishers'], 'public', null, undefined]) {
+      expect(decodeView(row({}, { readers }))?.isPublic).toBe(false);
+    }
   });
 
   it('keeps string collections only', () => {

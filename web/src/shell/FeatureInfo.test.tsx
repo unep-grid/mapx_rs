@@ -10,8 +10,8 @@ import { FeatureInfo } from './FeatureInfo';
 import { attributes } from './inspect';
 
 const VIEWS: ViewItem[] = [
-  { id: 'A', versionId: '1', type: 'vt', title: { en: 'Mangroves', fr: 'Mangroves FR' }, collections: [], extent: null },
-  { id: 'B', versionId: '1', type: 'rt', title: { en: 'Rivers' }, collections: [], extent: null },
+  { id: 'A', versionId: '1', type: 'vt', title: { en: 'Mangroves', fr: 'Mangroves FR' }, collections: [], extent: null, isPublic: true },
+  { id: 'B', versionId: '1', type: 'rt', title: { en: 'Rivers' }, collections: [], extent: null, isPublic: true },
 ];
 
 function fakeMap() {

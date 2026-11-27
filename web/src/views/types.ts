@@ -67,4 +67,6 @@ export interface ViewItem {
   collections: readonly string[];
   /** Null when absent or invalid: no placeholder on the map. */
   extent: ViewExtent | null;
+  /** Readable by the public group (`readers` holds `public`). */
+  isPublic: boolean;
 }

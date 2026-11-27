@@ -46,6 +46,7 @@ maps to it in `source.ts`.
 | `collections` not an array; non-string or blank entries | dropped; none left: "Other views" |
 | `geometry.extent` missing, not four finite numbers in range, or reversed | `extent: null`: no placeholder on the map |
 | `versionId` not a decimal string or safe integer | `""`                                          |
+| `readers` not an array, or without `public` | `isPublic: false` (Rights: restricted)          |
 
 `decode.test.ts` runs the documents the importer produces (the
 `view_data` cases of `crates/importer/src/normalise.rs`, including `{}` and a
@@ -103,10 +104,23 @@ answer will be.
   at most); the type is read to screen readers. The row itself is the control.
   A clipped title shows in full in a Tooltip when its row has focus or the
   pointer (only when clipped, so screen readers do not hear it twice).
-- **Filter row** (board 04): "Filter activated views" (pressed: only the views
-  on the map) and "Advanced filter (shown / total)", disabled until M4.
-- **Virtualised** with `@tanstack/react-virtual` (MIT): fixed rows (60 px view
-  cards, 36 px group headers), only the visible rows plus a margin are in the
+- **Filter bar** (`ViewsFilterBar.tsx`, one row): the rounded search field
+  with its icon; the "Filter activated views" toggle (eye icon, filled when
+  pressed: only the views on the map); the **Filters** button showing
+  "shown / total", with the accent border and a dot (and "Filters on" for
+  screen readers) when facets are picked. It opens a popover (dialog
+  "Filters") of facets with counts (`facets.ts`):
+  - **View type**: vector, raster, story map, custom code;
+  - **Rights**: public (readers hold `public`), restricted.
+
+  Values of one facet are alternatives (OR), facets combine (AND). A count is
+  faceted: the views that would show with that value alone in its facet,
+  given the other facets, the search and the activated toggle. "Clear all"
+  drops the facets. Features (custom style, time slider) come with the M4
+  view data. On a panel of 469 px or less (as the MapX tabs) the button keeps
+  its icon and count, and the tabs stack their icon over the label.
+- **Virtualised** with `@tanstack/react-virtual` (MIT): fixed rows (70 px: 60 px view
+  cards and a 10 px gap; 36 px group headers), only the visible rows plus a margin are in the
   DOM. The list scrolls inside the Project's views tab, on the faded list
   surface, under the search box.
 

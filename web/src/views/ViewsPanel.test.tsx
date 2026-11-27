@@ -7,6 +7,8 @@ import { MapContext, type MaplibreMap } from '@/map/context';
 import { axeViolations } from '@/test/axe';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
+import { decodeViews } from './decode';
+import { facetCounts, NO_FACETS } from './facets';
 import { generateViews, HAND_WRITTEN } from './fixture';
 import { viewLayerIds } from './map-layers';
 import { useViews } from './store';
@@ -330,6 +332,53 @@ describe('ViewsPanel with 1000 views', () => {
 });
 
 describe('ViewsPanel with "Filter activated views"', () => {
+  it('filters by type and rights from the Filters panel, with faceted counts, and clears them', async () => {
+    await renderPanel();
+    const all = decodeViews(HAND_WRITTEN);
+    const filters = screen.getByRole('button', { name: /^Filters/ });
+    expect(filters).toHaveTextContent(`${all.length} / ${all.length}`);
+    expect(filters).not.toHaveAttribute('data-active');
+    fireEvent.click(filters);
+    const panel = await screen.findByRole('dialog', { name: 'Filters' });
+    const counts = facetCounts(all, NO_FACETS);
+    const raster = within(panel).getByRole('checkbox', { name: new RegExp(`^Raster ${counts.type.rt}$`) });
+    within(panel).getByRole('checkbox', { name: new RegExp(`^Vector ${counts.type.vt}$`) });
+    within(panel).getByRole('checkbox', { name: new RegExp(`^Restricted ${counts.access.restricted}$`) });
+    fireEvent.click(raster);
+    expect(raster).toHaveAttribute('aria-checked', 'true');
+    const shown = items().filter((el) => el.getAttribute('aria-level') === '2');
+    expect(shown).toHaveLength(counts.type.rt);
+    for (const v of shown) expect(all.find((x) => x.id === v.dataset.viewId)?.type).toBe('rt');
+    expect(filters).toHaveAttribute('data-active', 'true');
+    expect(filters).toHaveTextContent(`${counts.type.rt} / ${all.length}`);
+    // Rights are counted among raster views only.
+    const rasterPublic = all.filter((x) => x.type === 'rt' && x.isPublic).length;
+    within(panel).getByRole('checkbox', { name: new RegExp(`^Public ${rasterPublic}$`) });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Clear all' }));
+    expect(raster).toHaveAttribute('aria-checked', 'false');
+    expect(items().filter((el) => el.getAttribute('aria-level') === '2').length).toBeGreaterThan(counts.type.rt);
+    expect(filters).not.toHaveAttribute('data-active');
+  });
+
+  it('has no axe violations with the Filters panel open and a facet picked', async () => {
+    const { container } = await renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filters' });
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /^Vector/ }));
+    expect(await axeViolations(container)).toEqual([]);
+    expect(await axeViolations(panel)).toEqual([]);
+  });
+
+  it('keeps the activated-views toggle apart from the filters, with its own pressed state', async () => {
+    await renderPanel();
+    const toggle = screen.getByRole('button', { name: 'Filter activated views' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('tree')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(`0 / ${HAND_WRITTEN.length}`);
+  });
+
   it('keeps focus in the list when a view switched off leaves it, then on the filter button', async () => {
     await renderPanel();
     const mangroves = screen.getByRole('treeitem', { name: /^Mangroves/ });

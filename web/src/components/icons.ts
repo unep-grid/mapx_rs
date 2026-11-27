@@ -6,6 +6,8 @@
  */
 import {
   BookOpen,
+  ChevronDown,
+  Eye,
   Binoculars,
   ChartColumn,
   ChartPie,
@@ -97,6 +99,14 @@ export const badgeIcons = {
   issue: TriangleAlert,
   restricted: Lock,
   stats: ChartColumn,
+} satisfies Record<string, LucideIcon>;
+
+/** Views filter bar: search, activated views only, filters panel. */
+export const filterIcons = {
+  search: Search,
+  activeOnly: Eye,
+  filters: SlidersHorizontal,
+  open: ChevronDown,
 } satisfies Record<string, LucideIcon>;
 
 /** Side panel and toolbox (board 03). */

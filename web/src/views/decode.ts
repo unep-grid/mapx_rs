@@ -58,6 +58,7 @@ export function decodeView(raw: unknown): ViewItem | null {
     title: decodeI18n(data.title),
     collections: decodeStrings(data.collections),
     extent: decodeExtent(data.geometry),
+    isPublic: Array.isArray(raw.readers) && raw.readers.includes('public'),
   };
 }
 

@@ -32,8 +32,8 @@ export interface MainPanelProps {
   onResetLayout: () => void;
 }
 
-/** Tabs: icon and label side by side; on a narrow panel (container < 24 rem) stacked, smaller, long words broken. */
-const tabClass = 'text-center whitespace-normal [overflow-wrap:anywhere] @max-sm:flex-col @max-sm:gap-0.5 @max-sm:text-small';
+/** Tabs: icon and label side by side; stacked on a panel of 469 px or less (as MapX), smaller below 24 rem, long words broken. */
+const tabClass = 'text-center whitespace-normal [overflow-wrap:anywhere] @max-[469px]:flex-col @max-[469px]:gap-0.5 @max-sm:text-small';
 
 /** Header button (mx_panel.less): rounded 10, contrast on hover. */
 const rowButton = cn(

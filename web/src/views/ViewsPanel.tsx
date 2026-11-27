@@ -10,16 +10,16 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore
 import type * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { type ViewBadge, ViewItem } from '@/components/view-item';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
-import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
-import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, type Row, type ViewRow } from './model';
+import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
+import { flattenRows, type GroupRow, groupKey, groupViews, indexViews, navigate, type NavAction, OTHER, type Row, searchViews, type ViewRow } from './model';
 import { useViews } from './store';
+import { ViewsFilterBar } from './ViewsFilterBar';
 
 /** Row heights in CSS pixels: a view card (60 px, as MapX, and a 10 px gap), a group header. */
 const VIEW_ROW = 70;
@@ -34,12 +34,6 @@ const NO_BADGE_LABELS: Record<ViewBadge, string> = {
   stats: '',
 };
 
-/** MapX filter bar button (mx_base.css): grows, radius 10, contrast on hover and when on, with a tick below. */
-const filterButton = cn(
-  'relative flex grow items-center justify-center gap-1 rounded-lg p-[5px] text-body text-foreground hover:bg-surface-contrast disabled:opacity-50',
-  'aria-pressed:bg-surface-contrast aria-pressed:after:absolute aria-pressed:after:top-full aria-pressed:after:left-[calc(50%-5px)] aria-pressed:after:border-x-[5px] aria-pressed:after:border-t-[5px] aria-pressed:after:border-x-transparent aria-pressed:after:border-t-current',
-  'forced-colors:aria-pressed:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-);
 
 const rowClass = cn(
   'absolute inset-x-0 top-0 flex cursor-pointer items-center gap-2 rounded-lg px-1 text-body select-none',
@@ -64,6 +58,8 @@ export function ViewsPanel() {
   const [query, setQuery] = useState('');
   /** "Filter activated views": only the views on the map. */
   const [activeOnly, setActiveOnly] = useState(false);
+  /** Picked facets (Filters panel): type and access. */
+  const [facets, setFacets] = useState<Facets>(NO_FACETS);
   // Folded groups: the user's choice, and a separate one while searching
   // (every group with a match starts open), dropped when the query clears.
   const [collapsed, setCollapsed] = useState<Collapsed>(() => new Set());
@@ -82,7 +78,10 @@ export function ViewsPanel() {
   const folded = searching ? searchCollapsed : collapsed;
   const allEntries = useMemo(() => (views ? indexViews(views, language) : []), [views, language]);
   const entries = useMemo(() => (activeOnly ? allEntries.filter((e) => on.has(e.view.id)) : allEntries), [allEntries, activeOnly, on]);
-  const groups = useMemo(() => groupViews(entries, query, language), [entries, query, language]);
+  const searched = useMemo(() => searchViews(entries, query), [entries, query]);
+  const counts = useMemo(() => facetCounts(searched.map((e) => e.view), facets), [searched, facets]);
+  const filtered = useMemo(() => searched.filter((e) => matchesFacets(e.view, facets)), [searched, facets]);
+  const groups = useMemo(() => groupViews(filtered, '', language), [filtered, language]);
   const rows = useMemo(() => flattenRows(groups, folded), [groups, folded]);
   const shown = useMemo(() => groups.reduce((n, g) => n + g.entries.length, 0), [groups]);
   const found = rows.findIndex((r) => r.key === focusKey);
@@ -334,38 +333,26 @@ export function ViewsPanel() {
 
   return (
     <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col p-2.5">
-        <Input
-          type="search"
-          aria-label={t('view_filter_input')}
-          aria-controls={rows.length > 0 ? treeId : undefined}
-          placeholder={t('view_filter_input')}
-          value={query}
-          onChange={(e) => onSearch(e.target.value)}
-          onKeyDown={(e) => {
+      <div className="p-2.5">
+        <ViewsFilterBar
+          query={query}
+          onQueryChange={onSearch}
+          onQueryKeyDown={(e) => {
             if (e.key === 'ArrowDown' && rows.length > 0) {
               e.preventDefault();
               run({ type: 'focus', index: focusIndex });
             }
           }}
+          controls={rows.length > 0 ? treeId : undefined}
+          activeOnly={activeOnly}
+          onActiveOnlyChange={setActiveOnly}
+          activeOnlyRef={filterRef}
+          facets={facets}
+          onFacetsChange={setFacets}
+          counts={counts}
+          shown={shown}
+          total={views?.length ?? 0}
         />
-        <div className="mt-2.5 mb-[5px] flex flex-wrap justify-evenly gap-2.5">
-          <button
-            ref={filterRef}
-            type="button"
-            aria-pressed={activeOnly}
-            className={cn(filterButton, 'bg-surface-accent')}
-            onClick={() => setActiveOnly((a) => !a)}
-          >
-            {t('btn_filter_checked')}
-          </button>
-          <button type="button" className={filterButton} onClick={() => toast({ title: t('app_coming_soon') })}>
-            {t('btn_filter_show_panel')}
-            <span className="text-muted-foreground">
-              ( {shown} / {views?.length ?? 0} )
-            </span>
-          </button>
-        </div>
       </div>
       {views !== null && (
         <p aria-live="polite" className="sr-only">
