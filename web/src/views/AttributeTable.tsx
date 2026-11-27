@@ -7,7 +7,7 @@
 // Loaded on demand: Tabulator stays out of the first bundle.
 import { X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AjaxModule, PageModule, ResizeColumnsModule, SortModule, Tabulator, type Options } from 'tabulator-tables';
+import { AjaxModule, FormatModule, PageModule, ResizeColumnsModule, SortModule, Tabulator, type Options } from 'tabulator-tables';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 
 import { useI18n } from '@/i18n/context';
@@ -20,26 +20,28 @@ import { useViews } from './store';
 import { tableQuery } from './table-query';
 import './attribute-table.css';
 
-Tabulator.registerModule([AjaxModule, PageModule, SortModule, ResizeColumnsModule]);
+// FormatModule: cells and titles as plain text (source values are untrusted).
+Tabulator.registerModule([AjaxModule, FormatModule, PageModule, SortModule, ResizeColumnsModule]);
 
 const PAGE = 100;
 
 interface Page {
   columns: { name: string; type: string }[];
   rows: unknown[][];
-  total: number;
+  /** Null when not asked (`count=0`). */
+  total: number | null;
 }
 
 function decodePage(body: unknown): Page | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
-  if (!Array.isArray(b.columns) || !Array.isArray(b.rows) || typeof b.total !== 'number') return null;
+  if (!Array.isArray(b.columns) || !Array.isArray(b.rows) || (typeof b.total !== 'number' && b.total !== null)) return null;
   const columns = b.columns.flatMap((c) =>
     typeof c === 'object' && c !== null && typeof (c as { name?: unknown }).name === 'string'
       ? [{ name: (c as { name: string }).name, type: String((c as { type?: unknown }).type ?? '') }]
       : [],
   );
-  return { columns, rows: b.rows.filter(Array.isArray) as unknown[][], total: b.total };
+  return { columns, rows: b.rows.filter(Array.isArray) as unknown[][], total: typeof b.total === 'number' ? b.total : null };
 }
 
 export default function AttributeTable() {
@@ -66,6 +68,11 @@ export default function AttributeTable() {
   // One grid per view: built when the table opens, destroyed when it closes.
   useEffect(() => {
     if (!view || !host.current || !pager.current) return;
+    // Requests of this grid only: a late answer for another view is dropped.
+    const abort = new AbortController();
+    let g: Tabulator | null = null;
+    /** The total of the current filters: later pages do not count again. */
+    const counted = { key: '', total: 0 };
     const options: Options = {
       height: '100%',
       layout: 'fitDataFill',
@@ -74,32 +81,50 @@ export default function AttributeTable() {
       ajaxURL: 'table',
       ajaxRequestFunc: async (_url: string, _config: unknown, params: { page?: number; size?: number; sort?: { field: string; dir: string }[] }) => {
         const { view: v, state: s, project: p } = latest.current;
-        if (!v || !p) return { last_page: 1, data: [] };
+        if (!v || !p || abort.signal.aborted) return { last_page: 1, data: [] };
         const size = params.size ?? PAGE;
         const page = params.page ?? 1;
         const sort = params.sort?.[0];
         const q = tableQuery(v, s, { offset: (page - 1) * size, limit: size, sort: sort?.field ?? null, desc: sort?.dir === 'desc' });
-        const res = await fetch(`/api/projects/${encodeURIComponent(p)}/views/${encodeURIComponent(v.id)}/table?${q}`, { credentials: 'same-origin' });
-        const body = res.ok ? decodePage(await res.json()) : null;
+        const key = tableQuery(v, s, { offset: 0, limit: size, sort: null, desc: false }).toString();
+        const known = counted.key === key;
+        if (known) q.set('count', '0');
+        let body: Page | null = null;
+        try {
+          const res = await fetch(`/api/projects/${encodeURIComponent(p)}/views/${encodeURIComponent(v.id)}/table?${q}`, {
+            credentials: 'same-origin',
+            signal: abort.signal,
+          });
+          body = res.ok ? decodePage(await res.json()) : null;
+        } catch {
+          body = null;
+        }
+        if (abort.signal.aborted || grid.current !== g) return { last_page: 1, data: [] };
+        if (body && !known) {
+          counted.key = key;
+          counted.total = body.total ?? 0;
+        }
         if (!body) {
           setFailed(true);
           return { last_page: 1, data: [] };
         }
         setFailed(false);
-        setTotal(body.total);
+        setTotal(counted.total);
         const data = body.rows.map((row) => Object.fromEntries(body.columns.map((c, i) => [c.name, row[i]])));
-        if (grid.current && grid.current.getColumns().length === 0) {
-          grid.current.setColumns(
+        if (g && g.getColumns().length === 0) {
+          g.setColumns(
             body.columns.map((c) => ({
               title: c.name,
               field: c.name,
               // Legacy hides gid: it identifies rows, it is not data.
               visible: c.name !== 'gid',
               hozAlign: /int|numeric|double|real/.test(c.type) ? ('right' as const) : ('left' as const),
+              formatter: 'plaintext' as const,
+              titleFormatter: 'plaintext' as const,
             })),
           );
         }
-        return { last_page: Math.max(1, Math.ceil(body.total / size)), data };
+        return { last_page: Math.max(1, Math.ceil(counted.total / size)), data };
       },
       pagination: true,
       // The pager in our footer: a grid may hold rows only.
@@ -125,12 +150,13 @@ export default function AttributeTable() {
         },
       },
     };
-    const g = new Tabulator(host.current, options);
+    g = new Tabulator(host.current, options);
     grid.current = g;
+    const built = g;
     const root = host.current;
     // ARIA: Tabulator makes its root the grid, around a focusable scroll box
     // that is no row. The scroll box becomes the grid, owning the header.
-    g.on('tableBuilt', () => {
+    built.on('tableBuilt', () => {
       const holder = root.querySelector<HTMLElement>('.tabulator-tableholder');
       const header = root.querySelector<HTMLElement>('.tabulator-header');
       if (!holder || !header) return;
@@ -141,8 +167,9 @@ export default function AttributeTable() {
       holder.setAttribute('aria-labelledby', titleId);
     });
     return () => {
-      g.destroy();
-      if (grid.current === g) grid.current = null;
+      abort.abort();
+      built.destroy();
+      if (grid.current === built) grid.current = null;
       setTotal(null);
     };
     // Rebuilt for another view only; filters reload the data (below).

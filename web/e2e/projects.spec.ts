@@ -207,6 +207,25 @@ test('the attribute table of a view: docked under the map, paged by the API, fol
   expect(errors).toEqual([]);
 });
 
+test('the attribute table shows values and names as text, never as markup', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.route('**/api/projects/*/views/*/table?*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ columns: [{ name: '<b id="t">x</b>', type: 'text' }], rows: [['<img id="c" src="x">']], total: 1 }),
+    }),
+  );
+  await page.goto(`/?project=${PUBLIC.id}`);
+  await viewToggle(page, /Dev public view/).click();
+  await viewCard(page, /Dev public view/).getByRole('button', { name: 'Attribute table' }).click();
+  const table = page.getByRole('region', { name: 'Attribute table of Dev public view' });
+  await expect(table.getByText('<img id="c" src="x">')).toBeVisible();
+  await expect(table.getByText('<b id="t">x</b>')).toBeVisible();
+  await expect(page.locator('#c, #t')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('a raster view draws its tiles and shows its legend image, full size on a click', async ({ page }) => {
   test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook); unset MAPX_E2E_BASE_URL');
   const errors = appErrors(page);

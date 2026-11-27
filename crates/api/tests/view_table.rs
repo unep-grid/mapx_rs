@@ -196,3 +196,55 @@ async fn a_numeric_attribute_filters_by_range_and_legend_classes(db: PgPool) {
         StatusCode::BAD_REQUEST
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_table_shows_no_spatial_column_and_follows_the_map_rules(db: PgPool) {
+    world(&db).await;
+    // Fixture DDL with fixed names (test code only).
+    sqlx::raw_sql("alter table layers.mx_src_tab add column other geometry(Point, 4326); update layers.mx_src_tab set other = ST_MakePoint(-70, -40);")
+        .execute(&db)
+        .await
+        .expect("second geometry");
+    // Names a second geometry, and mx_t0 only (no mx_t1 shown).
+    view(
+        &db,
+        "V_T0",
+        "P",
+        &["public"],
+        json!({ "source": { "layerInfo": { "name": "mx_src_tab", "maskName": "mx_src_tmask" } },
+                "attribute": { "name": "pop", "names": ["name", "other", "mx_t0"] } }),
+    )
+    .await;
+    let app = app(db);
+    let (status, body) = get(&app, "/projects/P/views/V_T0/table", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let cols: Vec<&str> = body["columns"]
+        .as_array()
+        .expect("columns")
+        .iter()
+        .map(|c| c["name"].as_str().unwrap_or_default())
+        .collect();
+    assert_eq!(cols, ["name", "mx_t0", "pop", "gid"], "no spatial column");
+    // Nor in tiles.
+    let res = get(&app, "/projects/P/views/V_T0/tiles/0/0/0", None).await;
+    assert_eq!(res.0, StatusCode::OK);
+    // mx_t1 not shown: starts within the range, as the map.
+    let rows = |q: &'static str| {
+        let app = app.clone();
+        async move {
+            names(
+                &get(&app, &format!("/projects/P/views/V_T0/table?{q}"), None)
+                    .await
+                    .1,
+            )
+        }
+    };
+    assert_eq!(rows("tfrom=12&tto=16").await, ["Aletsch"]);
+    // A legend filter whose classes match nothing: no row, as on the map.
+    assert!(rows("lx=1").await.is_empty());
+    // Bound inclusivity of a class: [100, 200) leaves 200 out.
+    assert_eq!(rows("lx=1&lr=100,200,1,0").await, ["Bern"]);
+    // No total when the client has it.
+    let (_, page) = get(&app, "/projects/P/views/V_T0/table?count=0", None).await;
+    assert_eq!(page["total"], Value::Null);
+}

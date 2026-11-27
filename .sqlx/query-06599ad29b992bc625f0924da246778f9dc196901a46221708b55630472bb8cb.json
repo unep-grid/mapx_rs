@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select mapx_view_table($1, $2, $3, $4, $5, $6, $7, $8)",
+  "query": "select mapx_view_table($1, $2, $3, $4, $5, $6, $7, $8, $9)",
   "describe": {
     "columns": [
       {
@@ -18,12 +18,13 @@
         "Text",
         "Bool",
         "Int4",
-        "Int4"
+        "Int4",
+        "Bool"
       ]
     },
     "nullable": [
       null
     ]
   },
-  "hash": "3fb232dcbf1b7289c739629629bc8c9f59c3e218cd3ae511d44afe4898d97092"
+  "hash": "06599ad29b992bc625f0924da246778f9dc196901a46221708b55630472bb8cb"
 }

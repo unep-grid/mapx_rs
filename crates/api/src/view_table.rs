@@ -7,9 +7,13 @@
 //! source, bounded as tile builds are (four at a time, 15 s).
 //!
 //! Query: `offset` (0), `limit` (100, at most 500), `sort` (a column; else
-//! `gid`), `desc=1`; filters: `v` (values, repeated), `lv` / `lr` / `ln`
-//! (legend classes: values, `from,to` ranges with an optional `to`, the null
-//! class), `min` and `max` (numeric range), `tfrom` and `tto` (time range).
+//! `gid`), `desc=1`, `count=0` (no total: the client has it); filters: `v`
+//! (values, repeated), `lx=1` (a legend filter is on), `lv` / `lr` / `ln`
+//! (its classes: values, `from,to[,from_inclusive,to_inclusive]` ranges with
+//! an optional `to` and `1`/`0` inclusivity, the null class, `la=1` every
+//! feature with a value), `min` and `max`
+//! (numeric range), `tfrom` and `tto` (time range). The time filter uses
+//! `mx_t0` / `mx_t1` only when the view shows them, as the map.
 
 use axum::Json;
 use axum::extract::{Path, RawQuery, State};
@@ -23,6 +27,20 @@ use crate::tiles::{BUILDS, TIMEOUT, readable_view};
 const DEFAULT_LIMIT: i32 = 100;
 const MAX_LIMIT: i32 = 500;
 
+/// A numeric legend class: from, optional to, and whether each bound is included.
+pub(crate) type LegendRange = (f64, Option<f64>, bool, bool);
+
+/// The legend classes chosen (a legend filter is on: `active`).
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct LegendQuery {
+    pub active: bool,
+    pub values: Vec<String>,
+    pub ranges: Vec<LegendRange>,
+    pub nulls: bool,
+    /// The class of a view styled as one: every feature with a value.
+    pub any: bool,
+}
+
 /// The page asked and the filters, from the query string.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct TableQuery {
@@ -31,9 +49,8 @@ pub(crate) struct TableQuery {
     pub sort: Option<String>,
     pub desc: bool,
     pub values: Vec<String>,
-    pub legend_values: Vec<String>,
-    pub legend_ranges: Vec<(f64, Option<f64>)>,
-    pub legend_nulls: bool,
+    pub count: bool,
+    pub legend: LegendQuery,
     pub numeric: Option<(f64, f64)>,
     pub time: Option<(f64, f64)>,
 }
@@ -42,10 +59,32 @@ fn number(v: &str) -> Result<f64, ()> {
     v.parse::<f64>().ok().filter(|n| n.is_finite()).ok_or(())
 }
 
+/// `from,to[,from_inclusive,to_inclusive]`: `to` may be empty (open), the flags `1` or `0` (default 1).
+fn range(v: &str) -> Result<LegendRange, ()> {
+    let parts: Vec<&str> = v.split(',').collect();
+    let flag = |i: usize| match parts.get(i).copied() {
+        None | Some("1") => Ok(true),
+        Some("0") => Ok(false),
+        Some(_) => Err(()),
+    };
+    match parts.as_slice() {
+        [from, to, ..] if parts.len() <= 4 => {
+            let to = if to.is_empty() {
+                None
+            } else {
+                Some(number(to)?)
+            };
+            Ok((number(from)?, to, flag(2)?, flag(3)?))
+        }
+        _ => Err(()),
+    }
+}
+
 /// Parses the query; `Err` on a malformed or out-of-range value.
 pub(crate) fn parse(raw: Option<&str>) -> Result<TableQuery, ()> {
     let mut q = TableQuery {
         limit: DEFAULT_LIMIT,
+        count: true,
         ..TableQuery::default()
     };
     let (mut min, mut max, mut tfrom, mut tto) = (None, None, None, None);
@@ -64,17 +103,12 @@ pub(crate) fn parse(raw: Option<&str>) -> Result<TableQuery, ()> {
             "sort" => q.sort = Some(v.into_owned()),
             "desc" => q.desc = v == "1",
             "v" => q.values.push(v.into_owned()),
-            "lv" => q.legend_values.push(v.into_owned()),
-            "lr" => {
-                let (from, to) = v.split_once(',').ok_or(())?;
-                let to = if to.is_empty() {
-                    None
-                } else {
-                    Some(number(to)?)
-                };
-                q.legend_ranges.push((number(from)?, to));
-            }
-            "ln" => q.legend_nulls = v == "1",
+            "lv" => q.legend.values.push(v.into_owned()),
+            "lr" => q.legend.ranges.push(range(&v)?),
+            "lx" => q.legend.active = v == "1",
+            "count" => q.count = v != "0",
+            "ln" => q.legend.nulls = v == "1",
+            "la" => q.legend.any = v == "1",
             "min" => min = Some(number(&v)?),
             "max" => max = Some(number(&v)?),
             "tfrom" => tfrom = Some(number(&v)?),
@@ -134,13 +168,19 @@ pub(crate) async fn table(
         );
     };
     let mask = text(&row.data["source"]["layerInfo"]["maskName"]);
+    let cols = columns(&row.data);
     let filter = json!({
         "attribute": row.data["attribute"]["name"],
         "legend": {
-            "values": q.legend_values,
-            "ranges": q.legend_ranges.iter().map(|(f, t)| json!([f, t])).collect::<Vec<_>>(),
-            "nulls": q.legend_nulls,
+            "active": q.legend.active,
+            "values": q.legend.values,
+            "ranges": q.legend.ranges.iter().map(|(f, t, fi, ti)| json!([f, t, fi, ti])).collect::<Vec<_>>(),
+            "nulls": q.legend.nulls,
+            "any": q.legend.any,
         },
+        // As the map: the time filter needs mx_t0 among the view's attributes.
+        "time_t0": cols.iter().any(|c| c == "mx_t0"),
+        "time_t1": cols.iter().any(|c| c == "mx_t1"),
         "values": q.values,
         "numeric": q.numeric.map(|(a, b)| json!([a, b])),
         "time": q.time.map(|(a, b)| json!([a, b])),
@@ -154,15 +194,16 @@ pub(crate) async fn table(
             .fetch_one(&mut *tx)
             .await?;
         let found = sqlx::query_scalar!(
-            "select mapx_view_table($1, $2, $3, $4, $5, $6, $7, $8)",
+            "select mapx_view_table($1, $2, $3, $4, $5, $6, $7, $8, $9)",
             source,
-            &columns(&row.data),
+            &cols,
             mask,
             filter,
             q.sort,
             q.desc,
             q.offset,
-            q.limit
+            q.limit,
+            q.count
         )
         .fetch_one(&mut *tx)
         .await?;
@@ -181,12 +222,12 @@ pub(crate) async fn table(
 
 #[cfg(test)]
 mod tests {
-    use super::{TableQuery, columns, parse};
+    use super::{LegendQuery, TableQuery, columns, parse};
     use serde_json::json;
 
     #[test]
     fn a_query_parses_its_page_and_filters() {
-        let q = parse(Some("offset=20&limit=50&sort=pop&desc=1&v=a&v=b&lr=1,2&lr=3,&ln=1&min=0&max=9&tfrom=1&tto=2")).expect("query");
+        let q = parse(Some("offset=20&limit=50&sort=pop&desc=1&count=0&v=a&v=b&lx=1&lr=1,2&lr=3,&lr=4,5,0,1&ln=1&min=0&max=9&tfrom=1&tto=2")).expect("query");
         assert_eq!(
             q,
             TableQuery {
@@ -195,15 +236,27 @@ mod tests {
                 sort: Some("pop".into()),
                 desc: true,
                 values: vec!["a".into(), "b".into()],
-                legend_values: vec![],
-                legend_ranges: vec![(1.0, Some(2.0)), (3.0, None)],
-                legend_nulls: true,
+                count: false,
+                legend: LegendQuery {
+                    active: true,
+                    values: vec![],
+                    ranges: vec![
+                        (1.0, Some(2.0), true, true),
+                        (3.0, None, true, true),
+                        (4.0, Some(5.0), false, true)
+                    ],
+                    nulls: true,
+                    any: false,
+                },
                 numeric: Some((0.0, 9.0)),
                 time: Some((1.0, 2.0)),
             }
         );
         assert_eq!(parse(None).expect("empty").limit, 100);
+        assert!(parse(None).expect("empty").count);
         for bad in [
+            "lr=1,2,x",
+            "lr=1,2,1,1,1",
             "limit=0",
             "limit=501",
             "offset=-1",

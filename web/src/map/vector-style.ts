@@ -241,7 +241,10 @@ export interface LegendItem {
   match: LegendMatch;
 }
 
-export type LegendMatch = { value: string } | { range: [number, number | null] } | { nulls: true } | { all: true } | { none: true };
+/** A numeric class: from, to (null: open), and whether each bound is included. */
+export type LegendRange = [number, number | null, boolean, boolean];
+
+export type LegendMatch = { value: string } | { range: LegendRange } | { nulls: true } | { all: true } | { none: true };
 
 export interface VectorLayers {
   /** Bottom to top. */
@@ -328,7 +331,7 @@ function ruleFilters(spec: VectorSpec, attribute: string, rules: readonly StyleR
     else if (to === null) filter = [fromOp, v, from] as FilterSpecification;
     else filter = ['all', [fromOp, v, from], [toOp, v, to]] as FilterSpecification;
     lastUpper = to;
-    out.push({ rule, index, filter, match: { range: [from, to] } });
+    out.push({ rule, index, filter, match: { range: [from, to, to === from || fromOp === '>=', to === null || to === from || toOp === '<='] } });
   });
   return out;
 }
@@ -418,8 +421,19 @@ export function vectorLegend(spec: VectorSpec): LegendItem[] {
       return c ? legendItem(spec, r, false, ['all', withValue, c.filter] as FilterSpecification, c.match) : legendItem(spec, r, false, ['boolean', false], { none: true });
     });
   }
-  if (!spec.hideNulls && spec.nulls && Object.keys(spec.nulls.label).length > 0) items.push(legendItem(spec, spec.nulls, true, nullOnes, { nulls: true }));
+  if (!spec.hideNulls && spec.nulls && Object.keys(spec.nulls.label).length > 0) items.push(legendItem(spec, spec.nulls, true, nullOnes, nullMatch(spec)));
   return items;
+}
+
+/**
+ * The null class for a table, as `nullFilters`: without a null value, the
+ * features missing the attribute; with one, those holding it.
+ */
+function nullMatch(spec: VectorSpec): LegendMatch {
+  const nullValue = spec.nulls?.value ?? '';
+  if (nullValue === '') return { nulls: true };
+  const sentinel = spec.numeric ? bound(nullValue) : null;
+  return sentinel !== null ? { range: [sentinel, sentinel, true, true] } : { value: String(nullValue) };
 }
 
 /** The features of the null class, when the map draws it (kept by the numeric filter, as legacy). */

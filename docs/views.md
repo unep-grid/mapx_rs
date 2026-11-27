@@ -271,10 +271,14 @@ table (`web/src/views/AttributeTable.tsx`, legacy
 panel: the map and the card stay usable, one table at a time. Tabulator
 (D-8, MIT) shows the pages the API answers, 100 rows a page, sorted by the
 API; `gid` is hidden, as legacy. The table follows the filters of the view
-(a change reloads it from the first page): legend classes (categories as
-values, numeric classes as ranges with the upper bound included, the null
-class), values, the numeric range (rows without a value stay, as the null
-class on the map) and the time range. Column titles are the attribute
+(a change reloads it from the first page), as the map filters: legend
+classes (categories as values, compared as text; numeric classes as ranges
+with the bounds the map uses; the null class, or its null value; a class
+matching nothing matches no row), values, the numeric range (rows without
+a value stay, as the null class on the map) and the time range (only when
+the view shows `mx_t0`, with `mx_t1` when it shows it; text times stay).
+Cells and titles are plain text (Tabulator `plaintext` formatter): source
+values are never markup. Column titles are the attribute
 names; aliases from the source metadata come with "Metadata and source
 summary". ARIA: Tabulator makes its root the grid around a focusable scroll
 box; the scroll box becomes the grid (owning the header row), and the pager
@@ -282,10 +286,13 @@ sits in the table footer, outside the grid.
 
 `GET /projects/{p}/views/{v}/table` (`crates/api/src/view_table.rs`,
 `mapx_view_table`): `offset`, `limit` (at most 500), `sort`, `desc=1`,
-and the filters `v`, `lv`, `lr=from,to`, `ln=1`, `min`/`max`,
+`count=0` (no total: the client keeps the total of its filters, so later
+pages do not count again), and the filters `v`, `lx=1` (legend on), `lv`,
+`lr=from,to[,1|0,1|0]` (bound inclusivity), `ln=1`, `la=1`, `min`/`max`,
 `tfrom`/`tto`. It answers `{columns: [{name, type}], rows, total}`: the
 view's columns (`attribute.names`, the attribute, `gid`) that the source
-has, in the mask of the view; values are bound, never spliced. A page scans
+has, never a spatial column (geometry, geography; nor in tiles), in the
+mask of the view; values are bound, never spliced. A page scans
 the source, bounded as tile builds are (four at a time, 15 s).
 
 ## Badges

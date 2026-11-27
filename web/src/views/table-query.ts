@@ -20,12 +20,17 @@ export function tableQuery(view: ViewItem, state: ViewFilterState, page: TablePa
   if (page.sort) q.set('sort', page.sort);
   if (page.desc) q.set('desc', '1');
   if (view.vector && state.legend.length > 0) {
+    // On: classes that match nothing (a dropped class) match no row, as on the map.
+    q.set('lx', '1');
     const legend = vectorLegend(view.vector);
     for (const i of state.legend) {
       const m = legend[i]?.match;
       if (!m) continue;
       if ('value' in m) q.append('lv', m.value);
-      else if ('range' in m) q.append('lr', `${m.range[0]},${m.range[1] ?? ''}`);
+      else if ('range' in m) {
+        const [from, to, fromIn, toIn] = m.range;
+        q.append('lr', `${from},${to ?? ''},${fromIn ? 1 : 0},${toIn ? 1 : 0}`);
+      } else if ('all' in m) q.set('la', '1');
       else if ('nulls' in m) q.set('ln', '1');
     }
   }

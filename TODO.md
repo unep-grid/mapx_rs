@@ -128,6 +128,7 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 - Emails change often (students, new jobs): every relation is keyed by `users.id`; the email is only the login attribute (unique, editable in one update). Audit of 2026-11-27: memberships, contacts, grants, authorship, sessions and root use ids; `auth_codes` and the rate limits key pending logins by address only. To build: "change my email" (a code mailed to the new address, then one update of `users.email`), and account merge for duplicates.
 - Invitations: list and cancel pending ones.
 - View summaries: cache them (legacy Redis), keyed by source and mask revision.
+- Attribute table on large sources: keyset paging (sort value, gid) instead of offsets, and a cached total.
 - Project theme (`theme_ref`): applied when the theme manager lands; until then the theme choice of the user stays.
 - Attached panel pattern (docs/design.md, the map controls): reuse it for static-page legends, app-mode dashboard widgets and notifications when they are built.
 
