@@ -54,7 +54,8 @@ async function targetsAtLeast24(page: Page): Promise<void> {
     [...document.querySelectorAll<HTMLElement>('button, select, [role="separator"], input')]
       .filter((el) => el.offsetParent !== null && !el.closest('[data-slot="map"]'))
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
-      .filter(({ r }) => r.width < 24 || r.height < 24)
+      // At 1/100 px: rows placed at fractional offsets measure 23.99993 for 24.
+      .filter(({ r }) => Math.round(r.width * 100) < 2400 || Math.round(r.height * 100) < 2400)
       .map(({ el, r }) => `${el.getAttribute('aria-label') ?? el.textContent}: ${r.width}x${r.height}`),
   );
   expect(small, 'targets under 24 px').toEqual([]);
