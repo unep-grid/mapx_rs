@@ -89,7 +89,8 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
     read the mail, sign in, reload keeps the session, log out); axe.
 - [ ] **Roles and authorization** — project roles (member, publisher, admin)
   plus root; one extractor giving the caller and their role in a project;
-  guards tested per role.
+  guards tested per role; the README dev accounts seeded with their roles in
+  the stack only (never in production).
 - [ ] **Projects: list, search, switch** — board 05 header (title, folder
   button); project from the URL; public and member projects; favourites.
 - [ ] **Project configuration** — info, appearance (theme), map settings,

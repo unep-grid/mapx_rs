@@ -67,6 +67,13 @@ the app origin; other `/api/` paths answer 404.
 Without the database, SMTP URL or key, `/auth` answers 503. The stack sets
 them to its `db`, Mailpit (`mail`) and a development key.
 
+## Development accounts
+
+The stack catches all mail in Mailpit (http://mail.mapx.rs). The reserved
+`.test` domain names the dev accounts listed in the README (`admin@`,
+`publisher@`, `member@`, `visitor@mapx.test`); e2e specs use a fresh
+`e2e-<uuid>@mapx.test` per test, so they never share a mailbox.
+
 ## Tests
 
 - `crates/api/tests/auth.rs`: `sqlx::test`, one fresh migrated database per

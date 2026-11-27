@@ -40,6 +40,25 @@ npm run stack:smoke    # one line per check; last line "smoke exit=<code>", 0 = 
 
 Then open http://app.mapx.rs (app), http://api.mapx.rs/health (API),
 http://mail.mapx.rs (caught mails). Ports and services: [docs/stack.md](docs/stack.md).
+
+### Dev accounts
+
+There are no passwords: sign in with any address, then read the code at
+http://mail.mapx.rs (Mailpit catches every mail; nothing leaves the machine).
+Use the reserved `.test` domain:
+
+| Address | Use |
+|---|---|
+| `admin@mapx.test` | root (administrator of every project) |
+| `publisher@mapx.test` | publisher in the dev projects |
+| `member@mapx.test` | member in the dev projects |
+| `visitor@mapx.test` | signed in, no role |
+| `e2e-<uuid>@mapx.test` | e2e specs, one fresh address per test |
+
+An account is created at its first sign-in. The roles land with M3
+"Roles and authorization", which seeds them in the stack only; until then
+every account is a plain signed-in user. Details: [docs/auth.md](docs/auth.md).
+
 When finished:
 
 ```sh
