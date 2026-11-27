@@ -112,3 +112,52 @@ async fn a_view_metadata_gives_its_record_and_its_source_documents(db: PgPool) {
         StatusCode::NOT_FOUND
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_metadata_source_must_be_external_and_one_project_id_counts(db: PgPool) {
+    project(&db, "P", true).await;
+    project(&db, "R", true).await;
+    for (id, kind) in [("mx_ext", "external"), ("mx_vec", "vector")] {
+        sqlx::query!("insert into sources (id, type) values ($1, $2)", id, kind)
+            .execute(&db)
+            .await
+            .expect("source");
+        sqlx::query!(
+            "insert into source_versions (source_id, type, data) values ($1, $2, $3)",
+            id,
+            kind,
+            json!({ "meta": { "text": { "title": { "en": id } } } })
+        )
+        .execute(&db)
+        .await
+        .expect("source version");
+    }
+    for (view, source) in [("V_EXT", "mx_ext"), ("V_VEC", "mx_vec")] {
+        sqlx::query!("insert into views (id, type) values ($1, 'rt')", view)
+            .execute(&db)
+            .await
+            .expect("view");
+        sqlx::query!(
+            "insert into view_versions (view_id, type, project_id, readers, data) values ($1, 'rt', 'P', '{public}', $2)",
+            view,
+            json!({ "projects": "R", "source": { "metadataId": source } })
+        )
+        .execute(&db)
+        .await
+        .expect("version");
+    }
+    let app = app(db);
+    let (_, ext) = get(&app, "/projects/P/views/V_EXT/metadata", None).await;
+    assert_eq!(ext["sources"][0]["id"], "mx_ext");
+    // One project id, not in an array: still listed.
+    let ids: Vec<&str> = ext["view"]["projects"]
+        .as_array()
+        .expect("projects")
+        .iter()
+        .map(|p| p["id"].as_str().unwrap_or_default())
+        .collect();
+    assert_eq!(ids, ["P", "R"]);
+    // A raster view pointing at a data source: not its metadata.
+    let (_, vec) = get(&app, "/projects/P/views/V_VEC/metadata", None).await;
+    assert_eq!(vec["sources"], json!([]));
+}

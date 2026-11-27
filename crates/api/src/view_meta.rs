@@ -52,7 +52,15 @@ pub(crate) async fn metadata(
     };
     // The view's project, the projects of `data.projects` and those listing it as external.
     let mut ids: Vec<String> = row.project_id.iter().cloned().collect();
-    let listed = row.data["projects"].as_array().into_iter().flatten();
+    // `data.projects`: an array, or one id (legacy accepted both).
+    let one = row.data["projects"]
+        .as_str()
+        .map(|p| Value::String(p.to_owned()));
+    let listed = row.data["projects"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .chain(one.iter());
     for id in listed
         .chain(found.external.as_array().into_iter().flatten())
         .filter_map(Value::as_str)

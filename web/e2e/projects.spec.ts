@@ -239,6 +239,9 @@ test('the metadata of a view: a window from its badge, with the view, its source
   await expect(win.getByRole('row', { name: /kind Kind of place/ })).toBeVisible();
   // The values of the styled attribute (the source summary).
   await expect(win.getByRole('heading', { name: 'Values of the styled attribute' })).toBeVisible();
+  await expect(win.getByRole('region', { name: 'Metadata of the view' })).toBeVisible();
+  await expect(win.getByRole('table', { name: 'Summary of the source' })).toBeVisible();
+  await expect(win.getByRole('columnheader', { name: 'Count' })).toBeVisible();
   expect((await axeBuilder(page).include('[data-slot="view-metadata"]').analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(win).toBeHidden();

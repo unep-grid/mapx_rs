@@ -4,7 +4,7 @@
 // the metadata of its source (a join: each part), the description of its
 // attributes and, for a vector view, the values of its styled attribute
 // (the source summary). Opened from the metadata badge of a view card.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
 import { FloatingWindow } from '@/components/floating-window';
@@ -60,7 +60,7 @@ function MetaWindow({ view, onClose }: { view: ViewItem; onClose: () => void }) 
         </Button>
       }
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-small" tabIndex={0} aria-label={t('meta_view_modal_title')}>
+      <div role="region" className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-small" tabIndex={0} aria-label={t('meta_view_modal_title')}>
         {meta === 'loading' && <p role="status">{t('search_results_loading')}</p>}
         {meta === null && (
           <p role="alert" className="text-destructive">
@@ -70,8 +70,8 @@ function MetaWindow({ view, onClose }: { view: ViewItem; onClose: () => void }) 
         {meta && meta !== 'loading' && (
           <div className="flex flex-col gap-6">
             <ViewSection meta={meta} />
-            {meta.sources.map((s, i) => (
-              <SourceSection key={s.id} doc={s} joined={i > 0} />
+            {meta.sources.map((s) => (
+              <SourceSection key={s.part} doc={s} joined={s.part > 0} />
             ))}
             {summary && <SummarySection summary={summary} />}
           </div>
@@ -83,12 +83,15 @@ function MetaWindow({ view, onClose }: { view: ViewItem; onClose: () => void }) 
 
 /** A titled table of label / value rows, as legacy `array_table`; empty values are left out. */
 function Rows({ title, rows }: { title: string; rows: [string, React.ReactNode][] }) {
+  const id = useId();
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0));
   if (shown.length === 0) return null;
   return (
-    <section className="flex flex-col gap-1">
-      <h3 className="border-b border-border pb-0.5 text-body">{title}</h3>
-      <table className="w-full border-collapse">
+    <section aria-labelledby={id} className="flex flex-col gap-1">
+      <h3 id={id} className="border-b border-border pb-0.5 text-body">
+        {title}
+      </h3>
+      <table aria-labelledby={id} className="w-full border-collapse">
         <tbody>
           {shown.map(([label, value]) => (
             <tr key={label} className="border-b border-border align-top last:border-0">
@@ -195,7 +198,7 @@ function SourceSection({ doc, joined }: { doc: SourceDoc; joined: boolean }) {
               doc.contacts.map((c) => (
                 <span className="flex flex-col">
                   <span>
-                    {c.email ? out(`mailto:${c.email}`, c.name || c.email) : c.name}
+                    {c.email ? out(`mailto:${encodeURIComponent(c.email)}`, c.name || c.email) : c.name}
                     {c.role && <span className="text-muted-foreground"> ({key(`contact_function_${c.role}`)})</span>}
                   </span>
                   {(c.organisation || c.address) && <span className="text-muted-foreground">{[c.organisation, c.address].filter(Boolean).join(', ')}</span>}
@@ -228,7 +231,8 @@ function SourceSection({ doc, joined }: { doc: SourceDoc; joined: boolean }) {
       <Rows
         title={t('attributes_desc_title')}
         rows={doc.attributes.map((a) => [
-          a.name,
+          // As the joined layer names it.
+          `${doc.prefix}${a.name}`,
           <span className="flex flex-col">
             {text(a.alias) && <span>{text(a.alias)}</span>}
             {text(a.description) ?? '-'}
@@ -244,11 +248,27 @@ const LISTED = 30;
 function SummarySection({ summary }: { summary: ViewSummary }) {
   const { t } = useI18n();
   const a = summary.attribute;
-  const formatTime = (s: number) => new Date(s * 1000).toISOString().slice(0, 10);
+  /** A date, or null when out of the range a date can hold. */
+  const formatTime = (s: number): string | null => {
+    const d = new Date(s * 1000);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+  };
+  const from = summary.time ? formatTime(summary.time.min) : null;
+  const to = summary.time ? formatTime(summary.time.max) : null;
   const values =
     a?.kind === 'text' ? (
       <span className="flex flex-col gap-1">
         <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              <th scope="col" className="pe-3 text-start font-normal text-muted-foreground">
+                {t('app_meta_value')}
+              </th>
+              <th scope="col" className="text-end font-normal text-muted-foreground">
+                {t('app_meta_count')}
+              </th>
+            </tr>
+          </thead>
           <tbody>
             {a.values.slice(0, LISTED).map((v) => (
               <tr key={v.value}>
@@ -269,7 +289,7 @@ function SummarySection({ summary }: { summary: ViewSummary }) {
       rows={[
         [t('app_meta_range'), a?.kind === 'number' ? `${a.min} – ${a.max}` : null],
         [t('view_filter_by_values'), values],
-        [t('app_meta_time'), summary.time ? `${formatTime(summary.time.min)} – ${formatTime(summary.time.max)}` : null],
+        [t('app_meta_time'), from && to ? `${from} – ${to}` : null],
       ]}
     />
   );

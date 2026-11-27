@@ -34,6 +34,10 @@ export interface Contact {
 
 export interface SourceDoc {
   id: string;
+  /** Place among the parts of a join (0: the source itself). */
+  part: number;
+  /** Column prefix of a joined part (legacy `_prefix`): its attributes are named so in the layer. */
+  prefix: string;
   title: I18nText;
   abstract: I18nText;
   notes: I18nText;
@@ -88,7 +92,8 @@ function link(v: unknown): Link | null {
 
 const links = (v: unknown): Link[] => (Array.isArray(v) ? v.flatMap((x) => link(x) ?? []) : []);
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** One mailbox, nothing a `mailto:` would read as headers or more recipients (?, &, %, commas, spaces). */
+const EMAIL = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
 function contact(v: unknown): Contact | null {
   const c = obj(v);
@@ -109,8 +114,11 @@ export function decodeSource(v: unknown): SourceDoc | null {
   const issuance = obj(obj(m.temporal).issuance);
   const range = obj(obj(m.temporal).range);
   const aliases = obj(text.attributes_alias);
+  const part = typeof s.part === 'number' && Number.isInteger(s.part) && s.part >= 0 ? s.part : 0;
   return {
     id,
+    part,
+    prefix: str(s.prefix),
     title: decodeI18n(text.title),
     abstract: decodeI18n(text.abstract),
     notes: decodeI18n(text.notes),

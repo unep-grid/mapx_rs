@@ -23,6 +23,7 @@ describe('decodeMetadata', () => {
     expect(m?.view).toMatchObject({ id: 'V', projects: [{ id: 'P', title: { en: 'Project' } }], readers: ['public', '3'], metadataUrl: null });
     expect(m?.sources).toHaveLength(1);
     expect(m?.sources[0]).toMatchObject({
+      part: 0,
       keywords: ['water', '4'],
       attributes: [{ name: 'pop', description: { en: 'Population' }, alias: { en: 'Pop.' } }],
       contacts: [{ name: 'Data desk', email: 'data@unep.org', role: 'custodian', address: 'Geneva' }],
@@ -35,6 +36,17 @@ describe('decodeMetadata', () => {
   it('refuses a body without a view id', () => {
     expect(decodeMetadata({ view: {} })).toBeNull();
     expect(decodeMetadata(null)).toBeNull();
+  });
+
+  it('keeps one plain mailbox only, and the part and prefix of a join', () => {
+    const m = decodeMetadata({
+      view: { id: 'V' },
+      sources: [
+        { id: 'mx_j', part: 2, prefix: 'j1_', meta: { contact: { contacts: [{ name: 'A', email: 'a@b.org?bcc=x@y.org' }, { name: 'B', email: 'b@c.org%0Abcc:x' }, { name: 'C', email: 'c@d.org' }] } } },
+      ],
+    });
+    expect(m?.sources[0]).toMatchObject({ part: 2, prefix: 'j1_' });
+    expect(m?.sources[0]?.contacts.map((c) => c.email)).toEqual([null, null, 'c@d.org']);
   });
 
   it('accepts http(s) links only', () => {

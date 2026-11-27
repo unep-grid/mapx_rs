@@ -321,7 +321,13 @@ an inert parser: no script, nothing loaded), as are view descriptions in the
 card.
 
 `GET /projects/{p}/views/{v}/metadata` (`crates/api/src/view_meta.rs`)
-answers `{view, sources: [{id, meta}]}`, for a view the caller reads.
+answers `{view, sources: [{id, meta, prefix, part}]}`, for a view the caller reads.
+The metadata source (`metadataId`) is read for raster and custom code views
+only, and only when external (metadata-only), as legacy: a view cannot
+point at a data source to show it. Join parts carry their column prefix:
+their attributes show as the joined layer names them. `data.projects` may
+be one id or a list. Contact e-mails are kept when one plain mailbox
+(nothing a `mailto:` would read as more recipients or headers).
 Projects are named only when the caller may see them. Legacy also listed
 the editors of a view and their e-mails: not served (personal data).
 
