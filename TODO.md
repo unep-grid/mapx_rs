@@ -90,9 +90,7 @@ so the session is an HttpOnly cookie and no cross-site CORS is needed.
 From the feature inventory (docs/feature-inventory.md); legacy is the
 reference for behaviour, never for code.
 
-- [ ] **Vector tiles** — MVT of a vector view from PostGIS
-  (`GET /views/{id}/tiles/{z}/{x}/{y}`), only the attributes the view uses,
-  read rules of the view list, cache headers; tests on generated layers.
+- [x] **Vector tiles** — `GET /projects/{p}/views/{v}/tiles/{z}/{x}/{y}`: PostGIS MVT with the view attributes only, read rules of the view list, masks, any SRID, edge buffer, simplification, caps (features, time, concurrency), no-store; gzip at the app server (852cc63).
 - [ ] **Vector view layers and legends** — the legacy style (rules, nulls,
   sprites, custom style) drawn by MapLibre from the tiles; legend in the view
   item; order of layers; replaces the placeholders.
