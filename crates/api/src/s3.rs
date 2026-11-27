@@ -5,8 +5,9 @@
 //! adding the public-read header the store requires. Only the published
 //! prefixes (`style`, `layers`, `masks`, `maps`) are reachable; query strings
 //! are dropped, redirects are not followed, and only range and conditional
-//! request headers are forwarded. This store holds the published basemap and
-//! map assets; user and app data live elsewhere (D-12).
+//! request headers are forwarded. Concurrent transfers are capped and each has
+//! a deadline. This store holds the published basemap and map assets; user and
+//! app data live elsewhere (D-12).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,7 +18,9 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use futures_util::StreamExt;
 use reqwest::Url;
+use tokio::sync::Semaphore;
 
 /// Header the HCP store needs for anonymous reads of public objects.
 const PUBLIC_AUTHORIZATION: &str = "AWS all_users:";
@@ -25,10 +28,9 @@ const PUBLIC_AUTHORIZATION: &str = "AWS all_users:";
 /// Top-level prefixes of the store that may be read.
 pub const ALLOWED_PREFIXES: [&str; 4] = ["style", "layers", "masks", "maps"];
 
-/// Client headers passed to the store: byte ranges and revalidation.
-const FORWARD_REQUEST: [HeaderName; 8] = [
-    header::ACCEPT,
-    header::ACCEPT_ENCODING,
+/// Client headers passed to the store: byte ranges and revalidation. No
+/// content negotiation: objects are served as stored.
+const FORWARD_REQUEST: [HeaderName; 6] = [
     header::RANGE,
     header::IF_MATCH,
     header::IF_NONE_MATCH,
@@ -39,7 +41,7 @@ const FORWARD_REQUEST: [HeaderName; 8] = [
 
 /// Store headers passed back. Its caching headers are replaced (it sends
 /// `no-store`, which would refetch every tile).
-const FORWARD_RESPONSE: [HeaderName; 7] = [
+const FORWARD_RESPONSE: [HeaderName; 8] = [
     header::CONTENT_TYPE,
     header::CONTENT_LENGTH,
     header::CONTENT_ENCODING,
@@ -47,6 +49,7 @@ const FORWARD_RESPONSE: [HeaderName; 7] = [
     header::ACCEPT_RANGES,
     header::ETAG,
     header::LAST_MODIFIED,
+    header::VARY,
 ];
 
 /// Store statuses passed back as they are; any other becomes 502.
@@ -59,7 +62,17 @@ const PASS_STATUS: [StatusCode; 6] = [
     StatusCode::RANGE_NOT_SATISFIABLE,
 ];
 
-const CACHE_CONTROL: &str = "public, max-age=3600";
+/// Objects are versioned by name (`__v2`): an hour is safe for answers with
+/// content; a miss is kept a minute; range and precondition failures depend
+/// on the request and are never stored.
+const CACHE_OK: &str = "public, max-age=3600";
+const CACHE_MISS: &str = "public, max-age=60";
+const CACHE_NONE: &str = "no-store";
+
+/// Default cap on transfers in flight; above it requests answer 503.
+pub const MAX_TRANSFERS: usize = 256;
+/// Deadline of one transfer, body included (a full 100 MB object at ~1 MB/s).
+const TRANSFER_DEADLINE: Duration = Duration::from_secs(300);
 const EXPOSE_HEADERS: &str = "content-length, content-range, accept-ranges, etag, last-modified";
 
 /// Why a request was refused before reaching the store.
@@ -97,8 +110,9 @@ pub fn object_segments(path: &str) -> Result<Vec<&str>, PathError> {
 /// Error building the proxy from its configuration.
 #[derive(Debug)]
 pub enum ConfigError {
-    /// The base URL is not an absolute http(s) URL without query or fragment.
-    BaseUrl(String),
+    /// The base URL is not an absolute http(s) URL without credentials,
+    /// query or fragment. Carries the rule broken, never the URL.
+    BaseUrl(&'static str),
     /// The HTTP client could not be built.
     Client(reqwest::Error),
 }
@@ -106,7 +120,7 @@ pub enum ConfigError {
 impl std::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::BaseUrl(s) => write!(f, "invalid S3 proxy base URL {s:?}"),
+            Self::BaseUrl(rule) => write!(f, "invalid S3 proxy base URL: {rule}"),
             Self::Client(e) => write!(f, "S3 proxy client: {e}"),
         }
     }
@@ -119,6 +133,7 @@ impl std::error::Error for ConfigError {}
 pub struct S3Proxy {
     base: Arc<Url>,
     client: reqwest::Client,
+    transfers: Arc<Semaphore>,
 }
 
 impl S3Proxy {
@@ -127,25 +142,39 @@ impl S3Proxy {
     /// # Errors
     /// [`ConfigError`] when the URL is not usable or the client fails to build.
     pub fn new(base: &str) -> Result<Self, ConfigError> {
-        let url = Url::parse(base).map_err(|_| ConfigError::BaseUrl(base.into()))?;
-        let usable = matches!(url.scheme(), "http" | "https")
-            && url.host_str().is_some()
-            && url.query().is_none()
-            && url.fragment().is_none()
-            && !url.cannot_be_a_base();
-        if !usable {
-            return Err(ConfigError::BaseUrl(base.into()));
+        Self::with_limit(base, MAX_TRANSFERS)
+    }
+
+    /// Proxy to `base` with at most `limit` transfers in flight.
+    ///
+    /// # Errors
+    /// [`ConfigError`] when the URL is not usable or the client fails to build.
+    pub fn with_limit(base: &str, limit: usize) -> Result<Self, ConfigError> {
+        let url = Url::parse(base).map_err(|_| ConfigError::BaseUrl("not a URL"))?;
+        if !matches!(url.scheme(), "http" | "https")
+            || url.host_str().is_none()
+            || url.cannot_be_a_base()
+        {
+            return Err(ConfigError::BaseUrl("not an absolute http(s) URL"));
+        }
+        if !url.username().is_empty() || url.password().is_some() {
+            return Err(ConfigError::BaseUrl("credentials are not allowed"));
+        }
+        if url.query().is_some() || url.fragment().is_some() {
+            return Err(ConfigError::BaseUrl("query and fragment are not allowed"));
         }
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_secs(30))
+            .timeout(TRANSFER_DEADLINE)
             .user_agent(concat!("mapx-api/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(ConfigError::Client)?;
         Ok(Self {
             base: Arc::new(url),
             client,
+            transfers: Arc::new(Semaphore::new(limit)),
         })
     }
 
@@ -180,6 +209,10 @@ async fn object(
         Err(PathError::Invalid) => return refusal(StatusCode::BAD_REQUEST),
         Err(PathError::NotAllowed) => return refusal(StatusCode::FORBIDDEN),
     };
+    // Held until the response body is finished or dropped.
+    let Ok(permit) = proxy.transfers.clone().try_acquire_owned() else {
+        return refusal(StatusCode::SERVICE_UNAVAILABLE);
+    };
     let mut req = proxy
         .client
         .request(method.clone(), proxy.object_url(&segments))
@@ -207,20 +240,23 @@ async fn object(
             out.insert(name, v.clone());
         }
     }
-    out.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static(CACHE_CONTROL),
-    );
+    let cache = match status {
+        StatusCode::NOT_FOUND => CACHE_MISS,
+        StatusCode::PRECONDITION_FAILED | StatusCode::RANGE_NOT_SATISFIABLE => CACHE_NONE,
+        _ => CACHE_OK,
+    };
+    out.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     out.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
     cors(&mut out);
-    let body = if method == Method::HEAD {
-        Body::empty()
-    } else {
-        Body::from_stream(upstream.bytes_stream())
-    };
+    // A stream body has no size hint, so the store's Content-Length stands,
+    // HEAD included (axum sends no body for HEAD).
+    let body = Body::from_stream(upstream.bytes_stream().map(move |chunk| {
+        let _held = &permit;
+        chunk
+    }));
     (status, out, body).into_response()
 }
 
@@ -310,8 +346,11 @@ mod tests {
             "https://h/x#f",
             "not a url",
             "mailto:a@b",
+            "https://user:s3cret@h/x",
+            "https://h/x?X-Amz-Signature=s3cret",
         ] {
-            assert!(S3Proxy::new(b).is_err(), "{b}");
+            let err = S3Proxy::new(b).expect_err(b).to_string();
+            assert!(!err.contains("s3cret"), "{err}");
         }
     }
 

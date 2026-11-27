@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `/s3` proxy against a local stand-in for the MapX store.
+//! `/s3` proxy against local stand-ins for the MapX store.
 
 use std::sync::{Arc, Mutex};
 
@@ -12,74 +12,134 @@ use http_body_util::BodyExt;
 use mapx_api::{Config, router, s3::S3Proxy};
 use tower::ServiceExt;
 
-/// What the store saw: method, path and query, headers.
-type Seen = Arc<Mutex<Vec<(Method, String, HeaderMap)>>>;
+const OBJECT: &str = "0123456789";
+const ETAG: &str = "\"e1\"";
 
-async fn store(State(seen): State<Seen>, req: Request) -> Response {
+/// What a store saw (method, path and query, headers), and where its
+/// `moved` object redirects to.
+#[derive(Clone, Default)]
+struct Store {
+    seen: Arc<Mutex<Vec<(Method, String, HeaderMap)>>>,
+    redirect_to: String,
+}
+
+impl Store {
+    fn requests(&self) -> Vec<(Method, String, HeaderMap)> {
+        self.seen.lock().expect("lock").clone()
+    }
+}
+
+fn has(req: &Request, name: header::HeaderName, value: &str) -> bool {
+    req.headers().get(name).is_some_and(|v| v == value)
+}
+
+async fn store(State(store): State<Store>, req: Request) -> Response {
     let target = req
         .uri()
         .path_and_query()
         .map(ToString::to_string)
         .unwrap_or_default();
-    seen.lock()
+    store
+        .seen
+        .lock()
         .expect("lock")
         .push((req.method().clone(), target, req.headers().clone()));
-    let authorised = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .is_some_and(|v| v == "AWS all_users:");
-    if !authorised {
+    if !has(&req, header::AUTHORIZATION, "AWS all_users:") {
         return (
             StatusCode::FOUND,
             [(header::LOCATION, "https://elsewhere.example/")],
         )
             .into_response();
     }
-    match req.uri().path() {
-        "/mapx/layers/a.pmtiles" if req.headers().contains_key(header::RANGE) => (
+    let range = req
+        .headers()
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok());
+    let if_range_stale = req
+        .headers()
+        .get(header::IF_RANGE)
+        .is_some_and(|v| v != ETAG);
+    match (req.uri().path(), range) {
+        ("/mapx/layers/a.pmtiles", _) if has(&req, header::IF_NONE_MATCH, ETAG) => {
+            (StatusCode::NOT_MODIFIED, [(header::ETAG, ETAG)]).into_response()
+        }
+        ("/mapx/layers/a.pmtiles", Some("bytes=0-3")) if !if_range_stale => (
             StatusCode::PARTIAL_CONTENT,
             [
                 (header::CONTENT_TYPE, "application/x-protomaps"),
                 (header::CONTENT_RANGE, "bytes 0-3/10"),
                 (header::ACCEPT_RANGES, "bytes"),
-                (header::ETAG, "\"e1\""),
+                (header::ETAG, ETAG),
                 (header::CACHE_CONTROL, "no-cache,no-store"),
                 (header::SET_COOKIE, "s=1"),
             ],
-            "0123",
+            &OBJECT[..4],
         )
             .into_response(),
-        "/mapx/layers/a.pmtiles" => (
+        ("/mapx/layers/a.pmtiles", Some("bytes=20-")) => (
+            StatusCode::RANGE_NOT_SATISFIABLE,
+            [(header::CONTENT_RANGE, "bytes */10")],
+        )
+            .into_response(),
+        ("/mapx/layers/a.pmtiles", _) => (
             StatusCode::OK,
-            [(header::CONTENT_TYPE, "application/x-protomaps")],
-            "0123456789",
+            [
+                (header::CONTENT_TYPE, "application/x-protomaps"),
+                (header::ETAG, ETAG),
+            ],
+            OBJECT,
         )
             .into_response(),
-        "/mapx/layers/moved" => (
+        ("/mapx/layers/moved", _) => (
             StatusCode::FOUND,
-            [(header::LOCATION, "http://169.254.169.254/")],
+            [(header::LOCATION, store.redirect_to.as_str())],
         )
             .into_response(),
-        "/mapx/layers/denied" => StatusCode::FORBIDDEN.into_response(),
+        // Length unknown to the store: no Content-Length, on HEAD too.
+        ("/mapx/layers/streamed", _) => {
+            Body::from_stream(futures_util::stream::iter([Ok::<_, std::io::Error>(
+                OBJECT,
+            )]))
+            .into_response()
+        }
+        ("/mapx/layers/denied", _) => StatusCode::FORBIDDEN.into_response(),
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
-async fn start_store() -> (String, Seen) {
-    let seen: Seen = Arc::default();
-    let app = Router::new().fallback(store).with_state(seen.clone());
+async fn serve(app: Router) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind");
     let addr = listener.local_addr().expect("addr");
     tokio::spawn(async move { axum::serve(listener, app).await.expect("serve") });
-    (format!("http://{addr}/mapx"), seen)
+    format!("http://{addr}")
 }
 
-async fn api() -> (Router, Seen) {
-    let (base, seen) = start_store().await;
-    let proxy = S3Proxy::new(&base).expect("proxy");
-    (router(Config { s3: Some(proxy) }), seen)
+/// A store, and a second one its `moved` object redirects to.
+async fn stores() -> (String, Store, Store) {
+    let other = Store::default();
+    let other_url = serve(Router::new().fallback(store).with_state(other.clone())).await;
+    let main = Store {
+        redirect_to: format!("{other_url}/mapx/layers/a.pmtiles"),
+        ..Store::default()
+    };
+    let url = serve(Router::new().fallback(store).with_state(main.clone())).await;
+    (format!("{url}/mapx"), main, other)
+}
+
+async fn api_with_limit(limit: usize) -> (Router, Store, Store) {
+    let (base, main, other) = stores().await;
+    let proxy = S3Proxy::with_limit(&base, limit).expect("proxy");
+    (router(Config { s3: Some(proxy) }), main, other)
+}
+
+async fn api() -> (Router, Store, Store) {
+    api_with_limit(16).await
+}
+
+fn get(path: &str) -> axum::http::request::Builder {
+    axum::http::Request::get(path)
 }
 
 async fn send(app: &Router, req: axum::http::request::Builder) -> (StatusCode, HeaderMap, Vec<u8>) {
@@ -98,11 +158,12 @@ async fn send(app: &Router, req: axum::http::request::Builder) -> (StatusCode, H
 
 #[tokio::test]
 async fn range_request_reaches_the_store_with_the_public_header() {
-    let (app, seen) = api().await;
+    let (app, main, _) = api().await;
     let (status, headers, body) = send(
         &app,
-        axum::http::Request::get("/s3/layers/a.pmtiles?x-id=1")
+        get("/s3/layers/a.pmtiles?x-id=1")
             .header(header::RANGE, "bytes=0-3")
+            .header(header::ACCEPT_ENCODING, "gzip")
             .header(header::COOKIE, "session=secret")
             .header(header::AUTHORIZATION, "Bearer user-token"),
     )
@@ -110,7 +171,7 @@ async fn range_request_reaches_the_store_with_the_public_header() {
     assert_eq!(status, StatusCode::PARTIAL_CONTENT);
     assert_eq!(body, b"0123");
     assert_eq!(headers[header::CONTENT_RANGE], "bytes 0-3/10");
-    assert_eq!(headers[header::ETAG], "\"e1\"");
+    assert_eq!(headers[header::ETAG], ETAG);
     assert_eq!(headers[header::CACHE_CONTROL], "public, max-age=3600");
     assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
     assert!(
@@ -121,7 +182,7 @@ async fn range_request_reaches_the_store_with_the_public_header() {
     );
     assert!(!headers.contains_key(header::SET_COOKIE));
 
-    let seen = seen.lock().expect("lock");
+    let seen = main.requests();
     let (method, target, sent) = &seen[0];
     assert_eq!(method, Method::GET);
     assert_eq!(target, "/mapx/layers/a.pmtiles", "query dropped");
@@ -132,54 +193,131 @@ async fn range_request_reaches_the_store_with_the_public_header() {
     );
     assert_eq!(sent[header::RANGE], "bytes=0-3");
     assert!(!sent.contains_key(header::COOKIE));
-}
-
-#[tokio::test]
-async fn head_is_sent_as_head_without_a_body() {
-    let (app, seen) = api().await;
-    let (status, _, body) = send(&app, axum::http::Request::head("/s3/layers/a.pmtiles")).await;
-    assert_eq!(status, StatusCode::OK);
-    assert!(body.is_empty());
-    assert_eq!(seen.lock().expect("lock")[0].0, Method::HEAD);
-}
-
-#[tokio::test]
-async fn store_errors_and_redirects_do_not_leak() {
-    let (app, _) = api().await;
-    let status = |p: &'static str| {
-        let app = app.clone();
-        async move { send(&app, axum::http::Request::get(p)).await.0 }
-    };
-    assert_eq!(status("/s3/layers/missing").await, StatusCode::NOT_FOUND);
-    assert_eq!(
-        status("/s3/layers/moved").await,
-        StatusCode::BAD_GATEWAY,
-        "redirect not followed"
+    assert!(
+        !sent.contains_key(header::ACCEPT_ENCODING),
+        "no content negotiation"
     );
-    assert_eq!(status("/s3/layers/denied").await, StatusCode::BAD_GATEWAY);
+}
+
+#[tokio::test]
+async fn conditional_and_unsatisfiable_requests_pass_through() {
+    let (app, _, _) = api().await;
+    let (status, headers, body) = send(
+        &app,
+        get("/s3/layers/a.pmtiles").header(header::IF_NONE_MATCH, ETAG),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_MODIFIED);
+    assert_eq!(headers[header::ETAG], ETAG);
+    assert_eq!(headers[header::CACHE_CONTROL], "public, max-age=3600");
+    assert!(body.is_empty());
+
+    let stale = get("/s3/layers/a.pmtiles")
+        .header(header::RANGE, "bytes=0-3")
+        .header(header::IF_RANGE, "\"old\"");
+    let (status, _, body) = send(&app, stale).await;
+    assert_eq!(
+        (status, body.as_slice()),
+        (StatusCode::OK, OBJECT.as_bytes()),
+        "stale If-Range gets the whole object"
+    );
+
+    let (status, headers, _) = send(
+        &app,
+        get("/s3/layers/a.pmtiles").header(header::RANGE, "bytes=20-"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::RANGE_NOT_SATISFIABLE);
+    assert_eq!(headers[header::CONTENT_RANGE], "bytes */10");
+    assert_eq!(headers[header::CACHE_CONTROL], "no-store");
+    assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+}
+
+#[tokio::test]
+async fn head_over_http_keeps_the_object_length_and_sends_no_body() {
+    let (app, main, _) = api().await;
+    let url = serve(app).await;
+    let res = reqwest::Client::new()
+        .head(format!("{url}/s3/layers/a.pmtiles"))
+        .send()
+        .await
+        .expect("head");
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()[header::CONTENT_LENGTH], "10");
+    assert!(res.bytes().await.expect("body").is_empty());
+    assert_eq!(main.requests()[0].0, Method::HEAD);
+
+    let res = reqwest::Client::new()
+        .head(format!("{url}/s3/layers/streamed"))
+        .send()
+        .await
+        .expect("head");
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(
+        !res.headers().contains_key(header::CONTENT_LENGTH),
+        "no invented length"
+    );
+}
+
+#[tokio::test]
+async fn misses_errors_and_redirects_do_not_leak() {
+    let (app, main, other) = api().await;
+    let (status, headers, _) = send(&app, get("/s3/layers/missing")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(headers[header::CACHE_CONTROL], "public, max-age=60");
+
+    let (status, headers, _) = send(&app, get("/s3/layers/moved")).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(!headers.contains_key(header::LOCATION));
+    assert!(other.requests().is_empty(), "redirect not followed");
+
+    assert_eq!(
+        send(&app, get("/s3/layers/denied")).await.0,
+        StatusCode::BAD_GATEWAY
+    );
+    assert_eq!(main.requests().len(), 3);
 }
 
 #[tokio::test]
 async fn paths_outside_the_published_prefixes_never_reach_the_store() {
-    let (app, seen) = api().await;
+    let (app, main, _) = api().await;
     for (path, expected) in [
         ("/s3/users/a", StatusCode::FORBIDDEN),
         ("/s3/layers", StatusCode::FORBIDDEN),
         ("/s3/layers/%2e%2e/users/a", StatusCode::BAD_REQUEST),
         ("/s3/layers//a", StatusCode::BAD_REQUEST),
     ] {
-        assert_eq!(
-            send(&app, axum::http::Request::get(path)).await.0,
-            expected,
-            "{path}"
-        );
+        assert_eq!(send(&app, get(path)).await.0, expected, "{path}");
     }
-    assert!(seen.lock().expect("lock").is_empty());
+    assert!(main.requests().is_empty());
+}
+
+#[tokio::test]
+async fn transfers_above_the_cap_are_refused_until_one_ends() {
+    let (app, _, _) = api_with_limit(1).await;
+    let req = || {
+        get("/s3/layers/a.pmtiles")
+            .body(Body::empty())
+            .expect("request")
+    };
+    let first = app.clone().oneshot(req()).await.expect("first");
+    assert_eq!(first.status(), StatusCode::OK);
+    let refused = app.clone().oneshot(req()).await.expect("second");
+    assert_eq!(
+        refused.status(),
+        StatusCode::SERVICE_UNAVAILABLE,
+        "body of the first still open"
+    );
+    drop(first);
+    assert_eq!(
+        app.clone().oneshot(req()).await.expect("third").status(),
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
 async fn preflight_allows_range_reads_from_any_origin() {
-    let (app, seen) = api().await;
+    let (app, main, _) = api().await;
     let (status, headers, _) = send(
         &app,
         axum::http::Request::options("/s3/layers/a.pmtiles")
@@ -196,15 +334,11 @@ async fn preflight_allows_range_reads_from_any_origin() {
             .expect("ascii")
             .contains("range")
     );
-    assert!(seen.lock().expect("lock").is_empty());
+    assert!(main.requests().is_empty());
 }
 
 #[tokio::test]
 async fn unconfigured_proxy_answers_503() {
-    let (status, _, _) = send(
-        &router(Config::default()),
-        axum::http::Request::get("/s3/layers/a.pmtiles"),
-    )
-    .await;
+    let (status, _, _) = send(&router(Config::default()), get("/s3/layers/a.pmtiles")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 }

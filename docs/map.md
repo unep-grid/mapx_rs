@@ -69,11 +69,15 @@ The MapX 2.0 API serves `GET`/`HEAD /s3/{prefix}/{key}` from the store at
 - Prefixes `style`, `layers`, `masks`, `maps` only; the bare prefix, empty,
   dot and backslash segments are refused before any request to the store.
 - The store gets `Authorization: AWS all_users:` and only the client range
-  and conditional headers; query strings are dropped; redirects are not
-  followed.
+  and conditional headers (no content negotiation); query strings are
+  dropped; redirects are not followed. The base URL may not carry
+  credentials, a query or a fragment.
 - 200, 206, 304, 404, 412 and 416 pass through; any other store answer is
-  502. Content, range and validator headers pass back; the store `no-store`
-  is replaced by `public, max-age=3600`.
+  502. Content, range, validator and `Vary` headers pass back. The store
+  `no-store` is replaced: `public, max-age=3600` for content and 304,
+  `max-age=60` for 404, `no-store` for 412 and 416.
+- At most 256 transfers in flight (more answer 503); each has a 5-minute
+  deadline and a 30-second read timeout.
 - CORS: any origin may read (public data, no credentials); preflight allows
   the range and conditional headers. The basemap
 is never stored in the app, in git, or in the user-data store (D-10).
