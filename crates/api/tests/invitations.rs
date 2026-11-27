@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Invitations (docs/projects.md, "Invitations"; D-17): an admin invites an
+//! address, the link is mailed, the owner of the address signs in and
+//! accepts; the link alone grants nothing.
+
+mod common;
+
+use axum::http::StatusCode;
+use common::{
+    ROOT_ID, app_and_outbox, call, get, member, project_with, send, session, take, user,
+    user_with_id,
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+struct World {
+    admin: String,
+    publisher: String,
+}
+
+async fn world(db: &PgPool) -> World {
+    project_with(
+        db,
+        "P",
+        false,
+        common::ProjectSpec {
+            title_en: "Alps",
+            active: true,
+            ..common::ProjectSpec::default()
+        },
+    )
+    .await;
+    user_with_id(db, ROOT_ID, "root@mapx.test").await;
+    let admin = user(db, "admin@mapx.test").await;
+    let publisher = user(db, "publisher@mapx.test").await;
+    member(db, "P", admin, "admin").await;
+    member(db, "P", publisher, "publisher").await;
+    World {
+        admin: session(db, admin).await,
+        publisher: session(db, publisher).await,
+    }
+}
+
+/// The token of the link in a mail.
+fn token_in(html: &str) -> String {
+    let at = html.find("invitation=").expect("link") + "invitation=".len();
+    html[at..]
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect()
+}
+
+async fn invite(app: &axum::Router, cookie: &str, body: &Value) -> (StatusCode, Value) {
+    send(app, "POST", "/projects/P/invitations", Some(cookie), body).await
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_invited_address_signs_in_and_joins(db: PgPool) {
+    let w = world(&db).await;
+    let (app, outbox) = app_and_outbox(db.clone(), &[ROOT_ID], None);
+    let (status, body) = invite(&app, &w.admin, &json!({ "email": " Guest@Example.org " })).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(body["email"], "Guest@Example.org");
+    assert!(body["expiresAt"].is_string());
+
+    let mails = take(&outbox);
+    assert_eq!(mails.len(), 1);
+    let mail = &mails[0];
+    assert_eq!(mail.to, "Guest@Example.org");
+    assert_eq!(mail.subject, "Invitation to join the project Alps");
+    assert!(
+        mail.html
+            .contains("http://app.test/?project=P&amp;invitation="),
+        "{}",
+        mail.html
+    );
+    let token = token_in(&mail.html);
+    assert!(token.len() >= 32, "{token}");
+
+    // The link shows what it is for, to anyone holding it.
+    let (status, preview) = get(&app, &format!("/projects/invitations/{token}"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        preview,
+        json!({ "projectId": "P", "projectTitle": { "en": "Alps" }, "email": "Guest@Example.org", "state": "open" })
+    );
+
+    // It grants nothing without a session of the invited address.
+    let accept = format!("/projects/invitations/{token}/accept");
+    assert_eq!(
+        call(&app, "POST", &accept, None).await,
+        (
+            StatusCode::UNAUTHORIZED,
+            json!({ "error": "sign_in_required" })
+        )
+    );
+    assert_eq!(
+        call(&app, "POST", &accept, Some(&w.publisher)).await,
+        (StatusCode::FORBIDDEN, json!({ "error": "wrong_account" }))
+    );
+    // The owner signs in (first sign-in: a new account) and accepts.
+    let guest = user(&db, "guest@example.org").await;
+    let guest_session = session(&db, guest).await;
+    let (status, joined) = call(&app, "POST", &accept, Some(&guest_session)).await;
+    assert_eq!(status, StatusCode::OK, "{joined}");
+    assert_eq!(joined, json!({ "projectId": "P" }));
+    assert_eq!(
+        get(&app, "/projects/P", Some(&guest_session)).await.1["role"],
+        "member"
+    );
+    // Used once: again for the same account is fine, the link is spent.
+    assert_eq!(
+        call(&app, "POST", &accept, Some(&guest_session)).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        get(&app, &format!("/projects/invitations/{token}"), None)
+            .await
+            .1["state"],
+        "accepted"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn invitations_are_for_admins_and_new_members(db: PgPool) {
+    let w = world(&db).await;
+    let (app, outbox) = app_and_outbox(db.clone(), &[ROOT_ID], None);
+    assert_eq!(
+        invite(&app, &w.publisher, &json!({ "email": "x@example.org" })).await,
+        (StatusCode::FORBIDDEN, json!({ "error": "forbidden" }))
+    );
+    for (email, status, error) in [
+        (
+            "publisher@mapx.test",
+            StatusCode::CONFLICT,
+            "already_member",
+        ),
+        (
+            "not an address",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "email_invalid",
+        ),
+    ] {
+        assert_eq!(
+            invite(&app, &w.admin, &json!({ "email": email })).await,
+            (status, json!({ "error": error })),
+            "{email}"
+        );
+    }
+    assert!(take(&outbox).is_empty());
+    assert_eq!(
+        get(&app, "/projects/invitations/nope", None).await,
+        (StatusCode::NOT_FOUND, json!({ "error": "not_found" }))
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_message_of_the_admin_is_escaped_and_keeps_the_link(db: PgPool) {
+    let w = world(&db).await;
+    let (app, outbox) = app_and_outbox(db, &[ROOT_ID], None);
+    let message = "Hi <b>you</b>,\njoin us: {{link}}\nBye";
+    let (status, _) = invite(
+        &app,
+        &w.admin,
+        &json!({ "email": "a@example.org", "message": message }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let mail = &take(&outbox)[0];
+    assert!(
+        mail.html
+            .contains("Hi &lt;b&gt;you&lt;/b&gt;,<br>join us: <a href="),
+        "{}",
+        mail.html
+    );
+    // Without the tag, the link is added at the end.
+    invite(
+        &app,
+        &w.admin,
+        &json!({ "email": "b@example.org", "message": "Hello" }),
+    )
+    .await;
+    let mail = &take(&outbox)[0];
+    assert!(mail.html.starts_with("Hello"), "{}", mail.html);
+    assert!(mail.html.contains("invitation="), "{}", mail.html);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_expired_invitation_is_refused(db: PgPool) {
+    let w = world(&db).await;
+    let (app, outbox) = app_and_outbox(db.clone(), &[ROOT_ID], None);
+    invite(&app, &w.admin, &json!({ "email": "late@example.org" })).await;
+    let token = token_in(&take(&outbox)[0].html);
+    sqlx::query!("update project_invitations set expires_at = now() - interval '1 second'")
+        .execute(&db)
+        .await
+        .expect("expire");
+    assert_eq!(
+        get(&app, &format!("/projects/invitations/{token}"), None)
+            .await
+            .1["state"],
+        "expired"
+    );
+    let late = user(&db, "late@example.org").await;
+    let late_session = session(&db, late).await;
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &format!("/projects/invitations/{token}/accept"),
+            Some(&late_session)
+        )
+        .await,
+        (StatusCode::GONE, json!({ "error": "expired" }))
+    );
+}

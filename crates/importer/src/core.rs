@@ -220,7 +220,7 @@ pub(crate) async fn load(
          sources, source_versions, source_version_editors, source_version_readers, \
          views, view_versions, view_version_editors, view_version_readers, \
          project_external_views, translations, countries, gemet_terms, config, \
-         importer.quarantine, sessions, auth_codes restart identity"
+         importer.quarantine, sessions, auth_codes, project_invitations restart identity"
     )
     .execute(&mut *tx)
     .await

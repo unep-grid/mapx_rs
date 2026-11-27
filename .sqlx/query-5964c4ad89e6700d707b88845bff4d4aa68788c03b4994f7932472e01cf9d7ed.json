@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update project_invitations set accepted_at = now(), accepted_by = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5964c4ad89e6700d707b88845bff4d4aa68788c03b4994f7932472e01cf9d7ed"
+}

@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select i.id, i.project_id, i.email::text as \"email!\", i.accepted_by,\n                  i.expires_at < now() as \"expired!\"\n           from project_invitations i join projects p on p.id = i.project_id\n           where i.token_hash = $1 and p.is_active\n           for update of i",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "email!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "accepted_by",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "expired!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "21a073dadd517895bbf4229e8a23d563f627edff88f4079fb7a333590bbd0e0d"
+}

@@ -265,3 +265,23 @@ comment of 20261127000004 names `MAPX_ROOT_EMAILS`, the first form of this
 setting; applied migrations are not edited.)
 Project creators (`projectCreators`) and developers (`devMembers`), the
 other legacy global groups, come the same way with the items that use them.
+
+## D-17 — Invitations: a mailed link, accepted by a signed-in owner of the address
+
+**Context.** Legacy MapX invites an address with an encrypted link
+(`auto_register`) that, once opened, creates the account if needed, signs
+the visitor in and adds them as a member: the link alone is a credential,
+valid as long as the server key, forwarded mails included.
+
+**Decision.** An admin invites an address; the API stores an invitation
+(the link token as a SHA-256 digest, 14 days of validity) and mails a link
+to the app, `?project=<id>&invitation=<token>`. Opening it shows the
+project and the invited address; accepting needs a session of that address
+(the usual email code, which creates the account at its first sign-in) and
+adds the account as a member. The link is used once and never signs anyone
+in by itself.
+
+**Consequences.** One more step for the invitee (the code mail) and no
+credential in mailboxes or browser histories; a forwarded invitation is
+useless to another address. Invitations are a table
+(`project_invitations`), so pending ones can be listed and cancelled later.

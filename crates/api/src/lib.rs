@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 pub mod auth;
 pub mod authz;
+mod invitations;
 mod members;
 mod project_mail;
 pub mod project_settings;

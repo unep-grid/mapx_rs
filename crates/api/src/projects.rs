@@ -65,6 +65,18 @@ pub fn routes(
             get(crate::project_settings::get).put(crate::project_settings::put),
         )
         .route(
+            "/projects/{id}/invitations",
+            axum::routing::post(crate::invitations::invite),
+        )
+        .route(
+            "/projects/invitations/{token}",
+            get(crate::invitations::preview),
+        )
+        .route(
+            "/projects/invitations/{token}/accept",
+            axum::routing::post(crate::invitations::accept),
+        )
+        .route(
             "/projects/{id}/members",
             get(crate::members::list)
                 .put(crate::members::update)
