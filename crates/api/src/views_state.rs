@@ -125,7 +125,9 @@ async fn existing_only(db: &PgPool, state: Value) -> sqlx::Result<Value> {
     Ok(Value::Array(
         entries
             .into_iter()
-            .filter(|e| e["type"] != "item" || e["id"].as_str().is_some_and(|id| known.contains(id)))
+            .filter(|e| {
+                e["type"] != "item" || e["id"].as_str().is_some_and(|id| known.contains(id))
+            })
             .collect(),
     ))
 }
