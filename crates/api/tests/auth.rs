@@ -109,9 +109,7 @@ impl App {
         mail.text
             .split_whitespace()
             .find(|w| {
-                w.len() == 19
-                    && w.split('-').count() == 5
-                    && w.split('-').all(|g| g.len() == 3)
+                w.len() == 19 && w.split('-').count() == 5 && w.split('-').all(|g| g.len() == 3)
             })
             .expect("an XXX-XXX-XXX-XXX-XXX code in the mail")
             .to_owned()
@@ -260,7 +258,13 @@ async fn wrong_codes_lock_the_code_after_five_attempts(db: PgPool) {
 async fn malformed_codes_do_not_use_attempts(db: PgPool) {
     let app = app(db.clone());
     app.request_code("a@x.org", "en").await;
-    for bad in ["", "12345", "GBB-28E-KZ4-C18-KH", "GBB-28E-KZ4-CU8-KH0", "GBB-28E-KZ4-C18-KH00"] {
+    for bad in [
+        "",
+        "12345",
+        "GBB-28E-KZ4-C18-KH",
+        "GBB-28E-KZ4-CU8-KH0",
+        "GBB-28E-KZ4-C18-KH00",
+    ] {
         assert_eq!(
             app.sign_in("a@x.org", bad).await.json["error"],
             "code_invalid"

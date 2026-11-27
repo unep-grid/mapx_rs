@@ -41,13 +41,15 @@ impl Limiter {
         }
     }
 
-    /// Count a hit for `key` at `now`; false when the key is over its limit
-    /// or a new key finds the limiter full (refused hits are not counted).
-    pub fn allow_at(&self, key: &str, now: Instant) -> bool {
-        let mut s = self
-            .state
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Whether a hit for `key` at `now` fits, counting nothing (stale hits
+    /// and, when full, stale keys are dropped on the way).
+    fn fits(&self, s: &mut State, key: &str, now: Instant) -> bool {
         if !s.hits.contains_key(key) && s.hits.len() >= self.capacity {
             if s.last_prune
                 .is_none_or(|t| now.duration_since(t) >= PRUNE_EVERY)
@@ -57,49 +59,56 @@ impl Limiter {
                     .retain(|_, q| q.back().is_some_and(|t| now.duration_since(*t) < per));
                 s.last_prune = Some(now);
             }
-            if s.hits.len() >= self.capacity {
-                return false;
-            }
+            return s.hits.len() < self.capacity;
         }
-        let q = s.hits.entry(key.to_owned()).or_default();
+        let Some(q) = s.hits.get_mut(key) else {
+            return true;
+        };
         while q
             .front()
             .is_some_and(|t| now.duration_since(*t) >= self.per)
         {
             q.pop_front();
         }
-        if q.len() >= self.max {
-            return false;
-        }
-        q.push_back(now);
-        true
+        q.len() < self.max
     }
 
-    /// Whether a hit for `key` would be allowed now, counting nothing.
-    pub fn would_allow_at(&self, key: &str, now: Instant) -> bool {
-        let s = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match s.hits.get(key) {
-            Some(q) => {
-                q.iter()
-                    .filter(|t| now.duration_since(**t) < self.per)
-                    .count()
-                    < self.max
-            }
-            // A new key is under its own limit; capacity is `allow_at`'s call.
-            None => true,
-        }
+    fn record(s: &mut State, key: &str, now: Instant) {
+        s.hits.entry(key.to_owned()).or_default().push_back(now);
     }
 
-    pub fn would_allow(&self, key: &str) -> bool {
-        self.would_allow_at(key, Instant::now())
+    /// Count a hit for `key` at `now`; false when the key is over its limit
+    /// or a new key finds the limiter full (refused hits are not counted).
+    pub fn allow_at(&self, key: &str, now: Instant) -> bool {
+        let mut s = self.lock();
+        let ok = self.fits(&mut s, key, now);
+        if ok {
+            Self::record(&mut s, key, now);
+        }
+        ok
     }
 
     pub fn allow(&self, key: &str) -> bool {
         self.allow_at(key, Instant::now())
     }
+}
+
+/// One hit for `a_key` in `a` and `b_key` in `b`, counted in both or in
+/// neither, atomically: a refusal by one limiter spends nothing of the other.
+/// Locks `a` then `b`; callers keep that order.
+pub fn allow_both_at(a: &Limiter, a_key: &str, b: &Limiter, b_key: &str, now: Instant) -> bool {
+    let mut sa = a.lock();
+    let mut sb = b.lock();
+    let ok = a.fits(&mut sa, a_key, now) && b.fits(&mut sb, b_key, now);
+    if ok {
+        Limiter::record(&mut sa, a_key, now);
+        Limiter::record(&mut sb, b_key, now);
+    }
+    ok
+}
+
+pub fn allow_both(a: &Limiter, a_key: &str, b: &Limiter, b_key: &str) -> bool {
+    allow_both_at(a, a_key, b, b_key, Instant::now())
 }
 
 #[cfg(test)]
@@ -118,18 +127,38 @@ mod tests {
     }
 
     #[test]
-    fn would_allow_counts_nothing() {
-        let l = Limiter::new(1, Duration::from_secs(60));
+    fn allow_both_counts_in_both_or_neither() {
+        let per = Limiter::new(1, Duration::from_secs(60));
+        let total = Limiter::new(2, Duration::from_secs(60));
         let t0 = Instant::now();
-        assert!(l.would_allow_at("a", t0));
-        assert!(l.would_allow_at("a", t0), "nothing counted");
-        assert!(
-            l.state.lock().expect("lock").hits.is_empty(),
-            "no key added"
+        assert!(allow_both_at(&per, "a", &total, "", t0));
+        assert!(!allow_both_at(&per, "a", &total, "", t0), "a is limited");
+        assert_eq!(
+            total.state.lock().expect("lock").hits[""].len(),
+            1,
+            "the refusal spent none of the total"
         );
-        assert!(l.allow_at("a", t0));
-        assert!(!l.would_allow_at("a", t0));
-        assert!(l.would_allow_at("a", t0 + Duration::from_secs(60)));
+        assert!(allow_both_at(&per, "b", &total, "", t0));
+        assert!(!allow_both_at(&per, "c", &total, "", t0), "total spent");
+        assert!(
+            !per.state.lock().expect("lock").hits.contains_key("c"),
+            "the refusal spent none of c's limit"
+        );
+    }
+
+    #[test]
+    fn allow_both_is_atomic_under_concurrency() {
+        let per = std::sync::Arc::new(Limiter::new(1, Duration::from_secs(60)));
+        let total = std::sync::Arc::new(Limiter::new(100, Duration::from_secs(60)));
+        let wins: usize = (0..16)
+            .map(|_| {
+                let (p, t) = (per.clone(), total.clone());
+                std::thread::spawn(move || allow_both(&p, "a", &t, ""))
+            })
+            .map(|h| usize::from(h.join().expect("thread")))
+            .sum();
+        assert_eq!(wins, 1);
+        assert_eq!(total.state.lock().expect("lock").hits[""].len(), 1);
     }
 
     #[test]

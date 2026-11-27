@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 
-import { formatCode } from './code';
+import { CODE_INPUT_LENGTH, formatCode } from './code';
 import { type LoginError, type Result, useSession } from './session';
 
 const ERROR_TEXT: Record<LoginError, MessageKey> = {
@@ -195,7 +195,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
               <Button type="button" disabled={busy} onClick={() => void sendCode(sentTo)}>
                 {t('app_login_resend')}
               </Button>
-              <Button type="submit" disabled={busy || code.length !== 6}>
+              <Button type="submit" disabled={busy || code.length !== CODE_INPUT_LENGTH}>
                 {t('login_title')}
               </Button>
             </>

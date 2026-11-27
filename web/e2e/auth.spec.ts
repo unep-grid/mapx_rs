@@ -73,10 +73,11 @@ test.describe('login by email code', () => {
     const mail = await latestMailFor(email, { timeoutMs: 15_000 });
     expect(mail.subject).toBe('Demande de mot de passe à usage unique');
     const right = codeOf(mail.text);
-    const wrong = String((Number(right) + 1) % 1_000_000).padStart(6, '0');
+    // One symbol changed: a full-length code that is not the right one.
+    const wrong = right.slice(0, -1) + (right.endsWith('0') ? '1' : '0');
     const field = dialog.getByRole('textbox', { name: 'Entrez le mot de passe à usage unique' });
     await field.fill(wrong);
-    await field.press('Enter');
+    await dialog.getByRole('button', { name: 'Identification', exact: true }).click();
     await expect(dialog.getByRole('alert')).not.toBeEmpty();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     // The 401 of a refused code is an expected network answer, not an app error.

@@ -139,15 +139,19 @@ mod tests {
     fn typed_codes_are_read_leniently_but_exactly() {
         let c = Some("GBB28EKZ4C18KH0".to_owned());
         assert_eq!(canonical_code("GBB-28E-KZ4-C18-KH0"), c);
-        assert_eq!(canonical_code(" gbb 28e kz4 cl8 kho "), c, "case, spaces, look-alikes");
+        assert_eq!(
+            canonical_code(" gbb 28e kz4 cl8 kho "),
+            c,
+            "case, spaces, look-alikes"
+        );
         assert_eq!(canonical_code("GBB-28E-KZ4-Ci8-KHo"), c);
         for s in [
             "",
-            "GBB-28E-KZ4-C18-KH",       // short
-            "GBB-28E-KZ4-C18-KH00",     // long
-            "GBB-28E-KZ4-CU8-KH0",      // U is not a symbol
-            "GBB_28E-KZ4-C18-KH0",      // other separator
-            "GBB-28E-KZ4-C18-KH٠",      // non-ASCII digit
+            "GBB-28E-KZ4-C18-KH",   // short
+            "GBB-28E-KZ4-C18-KH00", // long
+            "GBB-28E-KZ4-CU8-KH0",  // U is not a symbol
+            "GBB_28E-KZ4-C18-KH0",  // other separator
+            "GBB-28E-KZ4-C18-KH٠",  // non-ASCII digit
         ] {
             assert_eq!(canonical_code(s), None, "{s}");
         }

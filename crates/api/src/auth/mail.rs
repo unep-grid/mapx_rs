@@ -195,7 +195,10 @@ mod tests {
                 m.html.contains("GBB-28E-KZ4-C18-KH0") && !m.html.contains("{{password}}"),
                 "{l}"
             );
-            assert!(m.text.contains("GBB-28E-KZ4-C18-KH0") && !m.text.contains('<'), "{l}");
+            assert!(
+                m.text.contains("GBB-28E-KZ4-C18-KH0") && !m.text.contains('<'),
+                "{l}"
+            );
         }
     }
 

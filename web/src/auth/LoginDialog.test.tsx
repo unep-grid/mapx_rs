@@ -57,7 +57,8 @@ describe('LoginDialog', () => {
     expect(logIn).toBeDisabled();
     fireEvent.change(code(), { target: { value: 'gbb 28e kz4 cl8 kho' } });
     expect(code()).toHaveValue('GBB-28E-KZ4-C18-KH0');
-    fireEvent.submit(code());
+    expect(logIn).toBeEnabled();
+    fireEvent.click(logIn);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(s.signIn).toHaveBeenCalledWith('ada@example.org', 'GBB-28E-KZ4-C18-KH0', 'en');
     expect(screen.getByRole('button', { name: 'User status: ada@example.org' })).toHaveTextContent('ada@example.org');

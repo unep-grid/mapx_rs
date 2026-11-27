@@ -199,10 +199,7 @@ async fn request_code(State(auth): State<Option<Auth>>, Json(req): Json<CodeRequ
     // A limited address spends none of the total, and the total adds no
     // per-email key when it refuses.
     let limits = &auth.limits;
-    if !limits.per_email.would_allow(&key)
-        || !limits.total.allow("")
-        || !limits.per_email.allow(&key)
-    {
+    if !limit::allow_both(&limits.per_email, &key, &limits.total, "") {
         return error(StatusCode::TOO_MANY_REQUESTS, "too_many_requests");
     }
     let to = match store::account_email(&auth.db, email).await {
@@ -224,7 +221,11 @@ async fn request_code(State(auth): State<Option<Auth>>, Json(req): Json<CodeRequ
         return internal(&e);
     }
     let lang = mail::language(req.language.as_deref());
-    if let Err(e) = auth.mailer.send(mail::code_mail(&to, &secret::display_code(&code), lang)).await {
+    if let Err(e) = auth
+        .mailer
+        .send(mail::code_mail(&to, &secret::display_code(&code), lang))
+        .await
+    {
         tracing::warn!(error = %e, "auth: code mail not sent");
         return error(StatusCode::BAD_GATEWAY, "mail_failed");
     }
