@@ -103,12 +103,7 @@ reference for behaviour, never for code.
 ## M4b — Feedback of 2026-11-27 (before M5)
 
 - [x] **Toolbox complete** — every legacy tool listed in its group, unavailable ones tagged by the access they need (sign in, project, role) or soon; panel resize steps moved to its edge (594788d).
-- [ ] **Views list order** — the list state of the project (`states_views`:
-  nested groups, order), drag and drop over the whole list (animated, with
-  keyboard moves), context menu as legacy `nested_list` (group add, rename,
-  colour, remove; move top, up, down, bottom; sorts by title and date; undo,
-  reset, save locally, groupless mode); "Save views list state" in the
-  project (admins, toolbox).
+- [x] **Views list order** — the project's list state (nested groups, order) served with its views; drag and drop over the whole list (animated), Alt+arrow moves, legacy list menu (groups, moves, sorts, undo, reset, groupless, folded by default); local copy per project; "Save views list state" for admins (fbd492d).
 - [ ] **Catalog as legacy** — the public Meilisearch endpoint for
   aggregators (a search-only key, "Get search API key and configuration"
   tool), the legacy filters (dates and years, keywords, GEMET, M49, types,
