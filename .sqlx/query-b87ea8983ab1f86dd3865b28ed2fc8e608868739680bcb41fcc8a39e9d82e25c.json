@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from views where id = any ($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b87ea8983ab1f86dd3865b28ed2fc8e608868739680bcb41fcc8a39e9d82e25c"
+}

@@ -56,7 +56,14 @@ pub fn routes(
     Router::new()
         .route("/projects", get(list).post(crate::project_create::create))
         .route("/projects/default", get(default))
-        .route("/projects/{id}", get(one))
+        .route(
+            "/projects/{id}",
+            get(one).delete(crate::project_delete::delete),
+        )
+        .route(
+            "/projects/{id}/deletion",
+            get(crate::project_delete::analysis),
+        )
         .route("/projects/{id}/role", get(role))
         .route("/projects/{id}/views", get(crate::views::list))
         .route(

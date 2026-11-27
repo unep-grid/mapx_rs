@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select source_id as \"id!\", data #> '{meta,text,title}' as title\n           from sources_current where project_id = $1 order by source_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "d2e2ce5d6720118ba2f0dd7382589290932335e4a6722a8cf96245428047fe4d"
+}

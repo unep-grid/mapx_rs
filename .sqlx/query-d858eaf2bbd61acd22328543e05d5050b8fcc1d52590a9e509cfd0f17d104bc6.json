@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into project_external_views (project_id, view_id, position) values ('OTHER', 'V_OLD', 0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "d858eaf2bbd61acd22328543e05d5050b8fcc1d52590a9e509cfd0f17d104bc6"
+}

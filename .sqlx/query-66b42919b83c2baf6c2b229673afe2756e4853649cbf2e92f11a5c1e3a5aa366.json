@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into source_versions (source_id, type, project_id, data)\n           values ($1, 'vector', $2, '{\"meta\": {\"text\": {\"title\": {\"en\": \"Rivers\"}}}}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "66b42919b83c2baf6c2b229673afe2756e4853649cbf2e92f11a5c1e3a5aa366"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into sources (id, type) values ($1, 'vector')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d2e9aae8bf381992a72cc7f711eabec8d5ab83812f5106884b803e7dec0ca3bf"
+}

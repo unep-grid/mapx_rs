@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into themes (id, project_id, colors) values ('T_OLD', 'OLD', '{}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "42681332fc799de573a4717487249aefb549c83aac4934f48de51bc36d76339d"
+}

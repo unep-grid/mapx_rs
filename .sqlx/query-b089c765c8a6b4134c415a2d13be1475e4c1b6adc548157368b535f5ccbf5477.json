@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select (select count(*) from views where id = 'V_OLD') as \"views!\",\n                  (select count(*) from sources where id = 'mx_src_old') as \"sources!\",\n                  (select count(*) from themes where id = 'T_OLD') as \"themes!\",\n                  (select count(*) from project_external_views where view_id = 'V_OLD') as \"external!\",\n                  (select count(*) from views where id = 'V_OTHER') as \"others!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "views!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "sources!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "themes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "external!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "others!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b089c765c8a6b4134c415a2d13be1475e4c1b6adc548157368b535f5ccbf5477"
+}

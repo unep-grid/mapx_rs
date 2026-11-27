@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id, data)\n           values ($1, 'vt', $2, jsonb_build_object('source', jsonb_build_object('layerInfo', jsonb_build_object('name', $3::text))))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2c40dd1351dcd2fd8af5886e0eec159bfbaa41809afdcd89a32fca7fec6254a7"
+}

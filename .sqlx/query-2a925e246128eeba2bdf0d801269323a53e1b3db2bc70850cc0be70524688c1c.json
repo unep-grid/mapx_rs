@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select to_regclass('layers.' || $1) is not null as \"exists!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2a925e246128eeba2bdf0d801269323a53e1b3db2bc70850cc0be70524688c1c"
+}
