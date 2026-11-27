@@ -26,7 +26,7 @@ style ("Vector layers"), the other types a placeholder until their item. Code: `
 
 ## API
 
-`GET /projects/{id}/views` answers `{views: [View, ...]}`: the current
+`GET /projects/{id}/views` answers `{views: [View, ...], state}` (`state`: the list state, "List order"): the current
 version of every view shown in the project that the caller reads, as rows of
 the "View shape" (docs/schema.md), without `data.attribute.table` (legacy
 summary rows, left out as legacy MapX did). A project the caller may not see
@@ -46,8 +46,7 @@ in the `data.projects` array, or is one of its external views
 | `editor_groups` holds `admins` | admins |
 
 Root reads as an admin of every project (docs/auth.md, "Roles"). Only the
-latest version of a view counts. Legacy user-made categories (project view
-states) and the `includeAllPublic` option are not served yet.
+latest version of a view counts. The `includeAllPublic` option is not served yet.
 
 Each row adds two fields computed for the caller:
 
@@ -499,7 +498,10 @@ flat list in order (`[{id, type: "item" | "group", group, title?, color?,
 collapsed?}]`, `group` the parent group id or `root`), served with the
 views (`GET /api/projects/{id}/views` answers `{views, state}`;
 `crates/api/src/views_state.rs`). Views missing from the state come first
-(new views on top, as legacy); entries of views gone are dropped.
+(new views on top, as legacy). Items of views the caller does not list stay
+in the state, hidden: a member's private view keeps its place when an admin
+saves; the API drops items of views that no longer exist when saving. The
+state holds view ids only (as legacy), never titles.
 
 - **This browser's copy.** Any change is kept in this browser per project
   (`localStorage` `mapx:views-state:<project>`, legacy "save this state
@@ -513,17 +515,24 @@ views (`GET /api/projects/{id}/views` answers `{views, state}`;
   click. Rows slide to their new place (200 ms, none with reduced motion).
 - **List menu** (right click, the context menu key or Shift+F10 on a row; on
   the empty list, the root): on a group, its settings (title in the
-  interface language, colour; default the theme text colour, as legacy), a
-  new group inside, removal (its content goes to its parent, in place); on a
+  interface language, colour, default the theme text colour as legacy;
+  folded by default), a new group inside, removal (its content goes to its parent, in place); on a
   view, a new group holding it; move to top, up, down, bottom among the
   siblings; sorts within the group (title a–z, z–a; date new–old, old–new:
   views by modification, groups by creation); undo, reset, groupless mode
   (all views flat in their order, per project in this browser).
 - **Keyboard**: Alt + Up / Down moves the focused row among its siblings.
   Each move is announced in a polite live region.
-- **Off while filtered.** Moves and drags are off while a search, a facet or
-  "Filter activated views" narrows the list, and in groupless mode: a
-  position among hidden rows would be ambiguous. The menu stays.
+- **Off while filtered.** Moves, sorts and drags are off while a search, a
+  facet or "Filter activated views" narrows the list, and in groupless mode:
+  a position among hidden rows would be ambiguous. The menu then offers the
+  group settings and the list state (undo, reset, groupless) only, and says
+  why the rest is off.
+- **Folding.** A group's "folded by default" is part of the state (saved in
+  the project by admins); folding a group in the list is the user's, for
+  the session.
+- **Focus.** Closing a menu or the group dialog puts focus back on its row.
+  On fields and links inside a card, a right click keeps the browser's menu.
 - **Saved in the project** by admins: toolbox "Save views list state"
   confirms, then `PUT /api/projects/{id}/views-state` `{state}`; the
   saved state becomes the project's for everyone and the local copy is

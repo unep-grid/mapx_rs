@@ -25,8 +25,8 @@ import { vectorLegend } from '../map/vector-style';
 import { viewBadges } from './badges';
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
 import { dropAt, type Drop, dropMove, rowId } from './list-drag';
-import { move, type Move, ROOT, sameOrder, type StateEntry, toTree } from './list-state';
-import { ListMenu, type MenuTarget } from './ListMenu';
+import { move, type Move, ROOT, sameOrder, type StateEntry, toTree, updateGroup } from './list-state';
+import { GroupDialog, ListMenu, type MenuTarget } from './ListMenu';
 import { type GroupRow, groupKey, indexViews, navigate, type NavAction, resolveText, type Row, searchViews, treeRows, type ViewRow } from './model';
 import { metaKey, useViews } from './store';
 import { useViewTools } from './useViewTools';
@@ -109,6 +109,8 @@ export function ViewsPanel() {
   const canReorder = !filtering && !listState.groupless;
   /** What changed in the order, said (a live region). */
   const [notice, setNotice] = useState('');
+  /** The group whose settings dialog is open (one dialog, outside the virtualised rows). */
+  const [editing, setEditing] = useState<string | null>(null);
   /** A pointer pressed on a row, a drag once it moved past the threshold. */
   const press = useRef<{ id: string; key: string; pointer: number; y0: number; y: number; moved: boolean; cancelled?: boolean } | null>(null);
   const [dragging, setDragging] = useState<{ key: string; drop: Drop | null } | null>(null);
@@ -151,6 +153,11 @@ export function ViewsPanel() {
       if (focusIndex < range.count) indexes.add(focusIndex);
       return [...indexes].sort((a, b) => a - b);
     },
+  });
+
+  const latestRows = useRef(rows);
+  useLayoutEffect(() => {
+    latestRows.current = rows;
   });
 
   const navElement = (index: number) => listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"] [data-nav]`) ?? null;
@@ -258,8 +265,35 @@ export function ViewsPanel() {
     setNotice(t(`app_list_moved_${where}`, { title: titleOf(id) }));
   };
 
+  /** Focus back on a row (by key; the focused row for the root), rendered or once it is. */
+  const focusRow = (key: string | null) => {
+    // The rows now (a closed dialog may call this from an older render).
+    const now = latestRows.current;
+    const index = key ? now.findIndex((r) => r.key === key) : focusIndex;
+    if (index < 0) return;
+    const at = now[index];
+    if (at) setFocusKey(at.key);
+    const el = navElement(index);
+    if (el) el.focus();
+    else {
+      pendingFocus.current = true;
+      virtualizer.scrollToIndex(index, { align: 'auto' });
+    }
+  };
+
   const menu = (target: MenuTarget, child: React.ReactElement, key?: string) => (
-    <ListMenu key={key} target={target} store={listStore} snapshot={listState} text={sortText} date={sortDate} announce={setNotice}>
+    <ListMenu
+      key={key}
+      target={target}
+      store={listStore}
+      snapshot={listState}
+      canReorder={canReorder}
+      text={sortText}
+      date={sortDate}
+      announce={setNotice}
+      onEditGroup={setEditing}
+      onClosed={() => focusRow(key ?? null)}
+    >
       {child}
     </ListMenu>
   );
@@ -463,7 +497,16 @@ export function ViewsPanel() {
   } else {
     list = menu(
       { type: 'root' },
-      <div ref={scrollRef} data-slot="views-scroll" className="min-h-0 flex-1 overflow-auto border-t border-border bg-surface-faded px-2.5 py-1">
+      <div
+        ref={scrollRef}
+        data-slot="views-scroll"
+        className="min-h-0 flex-1 overflow-auto border-t border-border bg-surface-faded px-2.5 py-1"
+        // Context menus and long presses from portalled content (menus, a card's
+        // dialogs) bubble here through React: never a list menu. On fields
+        // and links the browser's own menu stays.
+        onContextMenuCapture={stopForeign}
+        onPointerDownCapture={(e) => e.pointerType === 'touch' && stopForeign(e)}
+      >
         <div
           ref={listRef}
           id={listId}
@@ -500,9 +543,22 @@ export function ViewsPanel() {
     );
   }
 
+  const editedGroup = editing ? listState.state.find((e) => e.id === editing && e.type === 'group') : undefined;
   return (
     <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col">
       {toolsDialog}
+      {editedGroup?.type === 'group' && (
+        <GroupDialog
+          key={editedGroup.id}
+          entry={editedGroup}
+          onSave={(patch) => {
+            listStore.apply((s) => updateGroup(s, editedGroup.id, patch));
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+          onClosed={() => focusRow(groupKey(editedGroup.id))}
+        />
+      )}
       <div className="p-2.5">
         <ViewsFilterBar
           query={query}
@@ -544,6 +600,12 @@ function DropLine({ drop, items }: { drop: Drop | null; items: readonly VirtualI
   if (!drop || !at) return null;
   const y = drop.where === 'before' ? at.start : at.start + at.size;
   return <div aria-hidden="true" data-slot="views-drop" className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 rounded-full bg-ring" style={{ top: y }} />;
+}
+
+/** Stops a context menu or long press whose target is outside the list in the DOM, or a field or link. */
+function stopForeign(e: React.SyntheticEvent) {
+  const target = e.target;
+  if (!(target instanceof Element) || !e.currentTarget.contains(target) || target.closest('input, textarea, select, a[href], [contenteditable="true"]')) e.stopPropagation();
 }
 
 function withOut(set: ReadonlySet<string>, id: string): ReadonlySet<string> {

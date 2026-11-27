@@ -40,7 +40,9 @@ describe('dropMove', () => {
     expect(dropMove(STATE, rows, 'A', { index: 0, where: 'after' })).toBeNull();
   });
 
-  it('never drops a group into itself', () => {
-    expect(flat(dropMove(STATE, rows, 'G', { index: 2, where: 'after' }))).toEqual(flat(STATE));
+  it('never drops a group into itself; a drop that moves nothing is no change', () => {
+    expect(dropMove(STATE, rows, 'G', { index: 2, where: 'after' })).toBeNull();
+    // Back where it was: before the group that follows it.
+    expect(dropMove(STATE, rows, 'A', { index: 1, where: 'before' })).toBeNull();
   });
 });

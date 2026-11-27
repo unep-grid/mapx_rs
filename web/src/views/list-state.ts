@@ -41,16 +41,15 @@ export function decodeState(raw: unknown): StateEntry[] {
 }
 
 /**
- * The state for the views listed now: items of views gone are dropped,
- * views missing from the state go at the top of the root (new views first,
- * as legacy), groups kept.
+ * The state for the views listed now: views missing from the state go at
+ * the top of the root (new views first, as legacy). Items of views not
+ * listed stay, hidden (`treeRows`): a view the caller may not read keeps
+ * its place when an admin saves; the API drops views deleted.
  */
 export function reconcile(state: ListState, viewIds: readonly string[]): StateEntry[] {
-  const listed = new Set(viewIds);
-  const kept = state.filter((e) => e.type === 'group' || listed.has(e.id));
-  const known = new Set(kept.filter((e) => e.type === 'item').map((e) => e.id));
+  const known = new Set(state.filter((e) => e.type === 'item').map((e) => e.id));
   const missing: StateEntry[] = viewIds.filter((id) => !known.has(id)).map((id) => ({ id, type: 'item', group: ROOT }));
-  return [...missing, ...kept];
+  return [...missing, ...state];
 }
 
 export type Node = { type: 'group'; entry: Extract<StateEntry, { type: 'group' }>; children: Node[] } | { type: 'item'; id: string };
@@ -98,7 +97,8 @@ export function siblingsOf(state: ListState, id: string): string[] {
  */
 export function moveTo(state: ListState, id: string, parent: string, index: number): StateEntry[] {
   const moving = subtree(state, id);
-  if (moving.has(parent)) return [...state];
+  // Only into the root or a group (never into itself or its subtree).
+  if (moving.has(parent) || (parent !== ROOT && !state.some((e) => e.id === parent && e.type === 'group'))) return [...state];
   const tree = toTree(state);
   let taken: Node | null = null;
   const take = (nodes: Node[]): Node[] =>

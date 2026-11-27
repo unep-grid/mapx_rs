@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Drag and drop in the views list (docs/views.md, "List order"): where a
 // dragged view or group would land, and the move that drops it there.
-import { type ListState, moveTo, parentOf, siblingsOf, type StateEntry } from './list-state';
+import { type ListState, moveTo, parentOf, sameOrder, siblingsOf, type StateEntry } from './list-state';
 import type { Row } from './model';
 
 export type Where = 'before' | 'after' | 'into';
@@ -35,8 +35,9 @@ export function dropMove(state: ListState, rows: readonly Row[], dragged: string
   if (!row) return null;
   const target = rowId(row);
   if (target === dragged) return null;
-  if (drop.where === 'into') return moveTo(state, dragged, target, 0);
+  const changed = (next: StateEntry[]) => (sameOrder(next, state) ? null : next);
+  if (drop.where === 'into') return changed(moveTo(state, dragged, target, 0));
   const siblings = siblingsOf(state, target).filter((id) => id !== dragged);
   const index = siblings.indexOf(target) + (drop.where === 'after' ? 1 : 0);
-  return moveTo(state, dragged, parentOf(state, target), index);
+  return changed(moveTo(state, dragged, parentOf(state, target), index));
 }

@@ -104,6 +104,32 @@ pub(crate) fn validate(state: &Value) -> Result<Value, &'static str> {
     Ok(Value::Array(out))
 }
 
+/// The state without items of views that do not exist (any project, any readers).
+async fn existing_only(db: &PgPool, state: Value) -> sqlx::Result<Value> {
+    let Value::Array(entries) = state else {
+        return Ok(state);
+    };
+    let ids: Vec<String> = entries
+        .iter()
+        .filter(|e| e["type"] == "item")
+        .filter_map(|e| e["id"].as_str().map(str::to_owned))
+        .collect();
+    let known: std::collections::HashSet<String> = sqlx::query_scalar!(
+        r#"select view_id as "view_id!" from views_current where view_id = any($1)"#,
+        &ids,
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .collect();
+    Ok(Value::Array(
+        entries
+            .into_iter()
+            .filter(|e| e["type"] != "item" || e["id"].as_str().is_some_and(|id| known.contains(id)))
+            .collect(),
+    ))
+}
+
 /// `PUT /projects/{id}/views-state` `{state}`: admins save the list state of
 /// their project (the `default` state; others kept as they are).
 pub(crate) async fn save(
@@ -129,6 +155,12 @@ pub(crate) async fn save(
     let state = match validate(&body["state"]) {
         Ok(s) => s,
         Err(code) => return bad(code),
+    };
+    // Items of views that no longer exist are dropped; the others are kept,
+    // readable by this admin or not (a member's private view keeps its place).
+    let state = match existing_only(auth.db(), state).await {
+        Ok(s) => s,
+        Err(e) => return internal(&e),
     };
     let saved = sqlx::query!(
         r#"update projects

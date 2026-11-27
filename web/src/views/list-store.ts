@@ -78,7 +78,10 @@ export function createListStore(storage: KeyValue | null = typeof localStorage =
       history = [];
       const original = reconcile(decodeState(state), viewIds);
       const saved = next && storage ? safe(() => storage.getItem(key(next)), null) : null;
-      const local = saved ? reconcile(decodeState(safe(() => JSON.parse(saved) as unknown, null)), viewIds) : null;
+      const decoded = saved ? decodeState(safe(() => JSON.parse(saved) as unknown, null)) : [];
+      // A copy that does not decode (corrupt, emptied): the project's state, the copy dropped.
+      if (saved && decoded.length === 0 && next && storage) safe(() => storage.removeItem(key(next)), undefined);
+      const local = decoded.length > 0 ? reconcile(decoded, viewIds) : null;
       const groupless = next && storage ? safe(() => storage.getItem(groupKey(next)), null) === '1' : false;
       emit({ state: local ?? original, original, local: local !== null, canUndo: false, groupless });
     },

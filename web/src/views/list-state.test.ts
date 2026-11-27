@@ -32,8 +32,8 @@ describe('decodeState', () => {
 });
 
 describe('reconcile', () => {
-  it('drops views gone and adds new views at the top, groups kept', () => {
-    expect(flat(reconcile(STATE, ['D', 'B', 'N']))).toEqual(['N@root', 'G1@root', 'B@G1', 'G2@G1', 'D@root']);
+  it('adds new views at the top and keeps the views not listed (hidden, not lost)', () => {
+    expect(flat(reconcile(STATE, ['D', 'B', 'N']))).toEqual(['N@root', 'A@root', 'G1@root', 'B@G1', 'G2@G1', 'C@G2', 'D@root']);
   });
 });
 
@@ -58,6 +58,9 @@ describe('moves', () => {
     expect(flat(moveTo(STATE, 'G1', 'root', 2))).toEqual(['A@root', 'D@root', 'G1@root', 'B@G1', 'G2@G1', 'C@G2']);
     expect(flat(moveTo(STATE, 'A', 'G2', 0))).toEqual(['G1@root', 'B@G1', 'G2@G1', 'A@G2', 'C@G2', 'D@root']);
     expect(moveTo(STATE, 'G1', 'G2', 0)).toEqual(STATE);
+    // Into an item or an unknown id: nothing moves, nothing is lost.
+    expect(moveTo(STATE, 'G2', 'A', 0)).toEqual(STATE);
+    expect(moveTo(STATE, 'A', 'nope', 0)).toEqual(STATE);
   });
 });
 

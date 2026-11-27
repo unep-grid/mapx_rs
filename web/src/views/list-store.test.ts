@@ -69,4 +69,14 @@ describe('createListStore', () => {
     s.reset();
     expect(ids(s.getSnapshot().state)).toEqual(['B', 'A']);
   });
+
+  it('drops a local copy that does not decode, back to the project state', () => {
+    const storage = memory();
+    storage.setItem('mapx:views-state:P', '{bad json');
+    const s = createListStore(storage);
+    s.load('P', STATE, ['A', 'B']);
+    expect(s.getSnapshot()).toMatchObject({ local: false });
+    expect(ids(s.getSnapshot().state)).toEqual(['A', 'B']);
+    expect(storage.data.has('mapx:views-state:P')).toBe(false);
+  });
 });

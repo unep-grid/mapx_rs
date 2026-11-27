@@ -627,4 +627,38 @@ describe('ViewsPanel with "Filter activated views"', () => {
     await waitFor(() => expect(header('New group')).toBeUndefined());
     expect(header('Climate change')).toHaveAccessibleName('Climate change 3');
   });
+
+  it('puts focus back on the row when its keyboard menu closes', async () => {
+    await renderPanel();
+    const first = toggles()[0] as HTMLElement;
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'F10', shiftKey: true });
+    const menu = await screen.findByRole('menu');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await waitFor(() => expect(first).toHaveFocus());
+  });
+
+  it('turns moves and sorts off in the menu while the list is filtered', async () => {
+    await renderPanel();
+    fireEvent.change(search(), { target: { value: 'a' } });
+    fireEvent.contextMenu(toggles()[0] as HTMLElement);
+    expect(await screen.findByRole('menuitem', { name: 'Move up' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('menuitem', { name: 'Sort by title a > z' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Moves and sorts are off while the list is filtered or groupless.')).toBeInTheDocument();
+  });
+
+  it('folds a group by default from its dialog; a right click in the dialog is the browser one', async () => {
+    await renderPanel();
+    fireEvent.contextMenu(header('Climate'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename the group, set its colour' }));
+    const name = await screen.findByRole('textbox', { name: 'Group name' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    fireEvent.contextMenu(name);
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Folded by default' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(header('Climate')).toHaveAttribute('aria-expanded', 'false'));
+    await waitFor(() => expect(header('Climate')).toHaveFocus());
+  });
 });

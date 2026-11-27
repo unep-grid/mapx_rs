@@ -604,6 +604,8 @@ async fn the_list_state_is_served_with_the_views_and_saved_by_admins(db: PgPool)
     let state = json!({ "state": [
         { "id": "g1", "type": "group", "title": { "en": "Water" }, "color": "#3366ff" },
         { "id": "V_PUBLIC", "type": "item", "group": "g1" },
+        // A view gone: dropped; views the admin may not read are kept as sent.
+        { "id": "V_GONE", "type": "item", "group": "g1" },
     ] });
     // Admins only.
     let (status, _) = common::send(
@@ -628,6 +630,7 @@ async fn the_list_state_is_served_with_the_views_and_saved_by_admins(db: PgPool)
         saved["state"][1],
         json!({ "id": "V_PUBLIC", "type": "item", "group": "g1" })
     );
+    assert_eq!(saved["state"].as_array().map(Vec::len), Some(2));
     let (_, body) = get(&app, "/projects/P/views", None).await;
     assert_eq!(body["state"][0]["title"], json!({ "en": "Water" }));
     // The other legacy states stay.
