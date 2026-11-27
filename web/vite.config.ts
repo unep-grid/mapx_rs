@@ -11,12 +11,12 @@ export default defineConfig({
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
   // Login and roles on the app origin, as nginx does in the stack
-  // (docs/auth.md): /api/auth and /api/projects only. MAPX_API_PROXY: the API
+  // (docs/auth.md): /api/auth, /api/projects and /api/search only. MAPX_API_PROXY: the API
   // it reaches (default: the stack API).
   server: {
     proxy: {
       // A key starting with ^ is a regular expression (Vite).
-      '^/api/(auth|projects)([/?]|$)': {
+      '^/api/(auth|projects|search)([/?]|$)': {
         target: process.env.MAPX_API_PROXY ?? 'http://api.mapx.rs',
         changeOrigin: true,
         rewrite: (p: string) => p.replace(/^\/api/, ''),

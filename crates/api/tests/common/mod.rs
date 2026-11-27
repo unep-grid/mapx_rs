@@ -54,6 +54,7 @@ pub fn app_and_outbox(
         auth: Some(auth),
         default_project: default_project.map(str::to_owned),
         app_url: Some("http://app.test".to_owned()),
+        search: None,
     });
     (app, outbox)
 }

@@ -123,11 +123,17 @@ services:
       # Project opened when the URL names none (legacy Helm projectDefault);
       # the stack: World, from the anonymised dump (empty: no project).
       MAPX_PROJECT_DEFAULT: ${MAPX_PROJECT_DEFAULT-MX-3ZK-82N-DY8-WU2-IGF}
+      # Search of public views (docs/search.md): the stack Meilisearch.
+      MAPX_SEARCH_URL: http://search:7700
+      MAPX_SEARCH_KEY: ${MAPX_MEILI_MASTER_KEY:-mapx_dev_only_master_key}
+      MAPX_SEARCH_EVERY_MIN: ${MAPX_SEARCH_EVERY_MIN-15}
     depends_on:
       db:
         condition: service_healthy
       mail:
         condition: service_started
+      search:
+        condition: service_healthy
     healthcheck:
       # The runtime image has no HTTP client; bash /dev/tcp is enough.
       test:

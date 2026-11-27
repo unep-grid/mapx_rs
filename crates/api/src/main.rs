@@ -51,7 +51,19 @@ fn config(s3_base: Result<String, VarError>) -> std::io::Result<mapx_api::Config
         auth: None,
         default_project: var("MAPX_PROJECT_DEFAULT"),
         app_url: var("MAPX_APP_URL"),
+        search: None,
     })
+}
+
+/// Search needs `MAPX_SEARCH_URL` and `MAPX_SEARCH_KEY`; without them `/search` answers 503.
+fn search_from_env() -> std::io::Result<Option<mapx_api::search::Search>> {
+    let (Some(url), Some(key)) = (var("MAPX_SEARCH_URL"), var("MAPX_SEARCH_KEY")) else {
+        tracing::warn!("MAPX_SEARCH_URL or MAPX_SEARCH_KEY unset: /search answers 503");
+        return Ok(None);
+    };
+    mapx_api::search::Search::new(&url, &key)
+        .map(Some)
+        .map_err(|e| Error::new(ErrorKind::InvalidInput, e))
 }
 
 /// A non-empty, trimmed environment variable.
@@ -137,6 +149,19 @@ async fn main() -> std::io::Result<()> {
     tracing::info!(%addr, product = %mapx_core::product(), "listening");
     let mut config = config(std::env::var("MAPX_S3_PROXY_BASE_URL"))?;
     config.auth = auth_from_env().await?;
+    config.search = search_from_env()?;
+    // The index of public views: rebuilt at start, then every `MAPX_SEARCH_EVERY_MIN` (15) minutes.
+    if let (Some(auth), Some(search)) = (&config.auth, &config.search) {
+        let minutes = var("MAPX_SEARCH_EVERY_MIN")
+            .and_then(|m| m.parse::<u64>().ok())
+            .filter(|m| *m > 0)
+            .unwrap_or(15);
+        mapx_api::search::spawn_indexer(
+            auth.db().clone(),
+            search.clone(),
+            std::time::Duration::from_secs(minutes * 60),
+        );
+    }
     axum::serve(listener, mapx_api::router(config))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

@@ -15,6 +15,7 @@ mod project_mail;
 pub mod project_settings;
 pub mod projects;
 pub mod s3;
+pub mod search;
 mod tiles;
 mod view_meta;
 mod view_table;
@@ -31,6 +32,8 @@ pub struct Config {
     pub default_project: Option<String>,
     /// Public URL of the app (`MAPX_APP_URL`), for links in mails.
     pub app_url: Option<String>,
+    /// Meilisearch (`MAPX_SEARCH_URL`, `MAPX_SEARCH_KEY`); `None` answers 503 on `/search`.
+    pub search: Option<search::Search>,
 }
 
 /// Build the API router.
@@ -44,6 +47,7 @@ pub fn router(config: Config) -> Router {
             config.app_url,
         ))
         .merge(auth::routes(config.auth))
+        .merge(search::routes(config.search))
 }
 
 async fn health() -> Json<Value> {
