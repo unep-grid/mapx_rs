@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update users set email = $2::text::citext where id = $1\n             and not exists (select 1 from users o where o.email = $2::text::citext and o.id <> $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f0cf5ecca6319ebbc7c60c88adf16047886dbfb49501b366eda58b79e2bceabb"
+}

@@ -57,12 +57,14 @@ pub fn code_mail(to: &str, code: &str, lang: &str) -> Mail {
 }
 
 /// The mail proving a new address of an account (docs/auth.md, "Account"):
-/// the code, and what it is for. English for now (no legacy text exists).
+/// the code, what it is for, how long it lasts. English only for now (no
+/// legacy text exists).
 #[must_use]
-pub fn email_change_mail(to: &str, code: &str) -> Mail {
+pub fn email_change_mail(to: &str, code: &str, ttl: std::time::Duration) -> Mail {
+    let minutes = ttl.as_secs() / 60;
     // The code is capitals, digits and dashes: safe to place in HTML as is.
     let html = format!(
-        "<div style='max-width:400px;padding:20px'>Hello,<br><br>To use this address for your MapX account, enter this code:<hr><span style='font-family:monospace;'>{code}</span><hr>It is valid once, for 20 minutes.<br>Best regards,<br><br>Your MapX team.<br><br><span style='opacity:0.5;font-size:0.8em'>If you did not ask for this change, ignore this mail: your address is not used.</span></div>"
+        "<div style='max-width:400px;padding:20px'>Hello,<br><br>To use this address for your MapX account, enter this code:<hr><span style='font-family:monospace;'>{code}</span><hr>It is valid once, for {minutes} minutes.<br>Best regards,<br><br>Your MapX team.<br><br><span style='opacity:0.5;font-size:0.8em'>If you did not ask for this change, ignore this mail: your address is not used.</span></div>"
     );
     Mail {
         to: to.to_owned(),
@@ -70,6 +72,31 @@ pub fn email_change_mail(to: &str, code: &str) -> Mail {
         text: text_of(&html),
         html,
     }
+}
+
+/// The notice to the old address of an account whose address changed.
+/// English only for now.
+#[must_use]
+pub fn email_changed_notice(old: &str, new: &str) -> Mail {
+    let new = escape(new);
+    let html = format!(
+        "<div style='max-width:400px;padding:20px'>Hello,<br><br>The address of your MapX account is now <b>{new}</b>; this address is no longer used, and the other sessions of the account were closed.<br><br>If you did not make this change, contact the MapX team.<br><br>Your MapX team.</div>"
+    );
+    Mail {
+        to: old.to_owned(),
+        subject: "Your MapX address changed".to_owned(),
+        text: text_of(&html),
+        html,
+    }
+}
+
+/// An address placed in HTML: `<`, `>`, `&`, quotes escaped.
+fn escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
 /// Plain-text alternative of the dictionary HTML: line breaks and rules kept,

@@ -81,12 +81,15 @@ pub(crate) async fn set_archived(
     let result: Result<Result<(), Response>, sqlx::Error> = async {
         let mut tx = auth.db().begin().await?;
         let Some((_, featured)) = locked(&mut tx, &user, &project).await? else {
+            tx.rollback().await?;
             return Ok(Err(personal(Refusal::NotFound.into_response())));
         };
         if archived && featured.is_some() {
+            tx.rollback().await?;
             return Ok(Err(error(StatusCode::CONFLICT, "featured")));
         }
         if archived && state.default_project() == Some(project.as_str()) {
+            tx.rollback().await?;
             return Ok(Err(error(StatusCode::CONFLICT, "default_project")));
         }
         sqlx::query!(
@@ -142,9 +145,11 @@ pub(crate) async fn set_featured(
     let result: Result<Result<Option<i32>, Response>, sqlx::Error> = async {
         let mut tx = auth.db().begin().await?;
         let Some((archived, _)) = locked(&mut tx, &user, &project).await? else {
+            tx.rollback().await?;
             return Ok(Err(personal(Refusal::NotFound.into_response())));
         };
         if featured && archived {
+            tx.rollback().await?;
             return Ok(Err(error(StatusCode::CONFLICT, "archived")));
         }
         let rank = if featured {

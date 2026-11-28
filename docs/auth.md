@@ -78,8 +78,8 @@ Legacy MapX had a user status only; the rest is ours.
 |---|---|
 | `GET /auth/account` | `{user, memberships: [{projectId, title, role}]}` (active projects) |
 | `PUT /auth/account` `{language}` | `{language}`: the language of its mails (one of the ten, or null: the interface one); 422 `bad_language` |
-| `POST /auth/account/email/code` `{email}` | 202, a code mailed to the new address; 400 `email_invalid`, 409 `same_email` / `email_taken`, 429 (the sign-in limits, under their own keys) |
-| `POST /auth/account/email` `{email, code}` | `{user}` with the new address; 401 `code_invalid` (attempts and lifetime as sign-in codes), 409 `email_taken` (registered meanwhile) |
+| `POST /auth/account/email/code` `{email}` | 202, a code mailed to the new address, whether or not another account holds it (no enumeration); 400 `email_invalid`, 409 `same_email` (compared as the database does, citext), 429 (per account and per new address, never the shared total of sign-in codes) |
+| `POST /auth/account/email` `{email, code}` | `{user}` with the new address; 401 `code_invalid` (attempts and lifetime as sign-in codes), 409 `email_taken` (another account holds it: said only to whoever holds the code, so to the holder of that mailbox) |
 | `DELETE /auth/account` `{confirm}` | 204, the session cookie cleared; 422 `confirm_mismatch` (the address, any case), 409 `root` / `last_admin` `{projects}` |
 
 Every route needs a session (401 `sign_in_required`) and answers
@@ -87,20 +87,29 @@ Every route needs a session (401 `sign_in_required`) and answers
 
 - **E-mail change.** The code is kept in `email_changes` (one pending
   change per user), never with the sign-in codes: it opens no session and
-  creates no account for the new address. Its mail ("Confirm your new MapX
-  address") is English for now (no legacy text). The new address is the
-  spelling the code went to; the session stays.
+  creates no account for the new address, and its digest includes its
+  purpose, so it never matches a sign-in code. Its mail ("Confirm your new
+  MapX address", the lifetime from the code settings) is English only for
+  now (no legacy text). The new address is the spelling the code went to.
+  Once changed, the old address is told ("Your MapX address changed", also
+  English only) and the other sessions of the account end; this one stays.
 - **Deletion.** Refused for root (an id of the configuration: a new
   account at the same address would not be root again) and for the only
-  admin of an active project (its ids are listed: another admin first).
+  admin of an active project (listed by title in the panel: another admin
+  first). The check takes the member lock of each project the account
+  administers (in order, as `members.rs`), so a role change at the same
+  moment cannot leave a project without an admin.
   Memberships, sessions, favourites, invitation acceptance and pending
   changes go with the account; views, sources and projects stay, their
   editor or creator set to none.
 - **Panel.** The address, the projects and roles, the language of the
-  mails, then two folded parts: "Change the e-mail address" (new address,
+  mails (set at once; a refusal puts the stored one back, an older answer
+  is ignored), then two folded parts: "Change the e-mail address" (new address,
   Send, then the code and Confirm) and "Delete my account" (what goes, the
-  address typed again, Delete enabled only then; a refusal says why). Log
-  out stays in the footer.
+  address typed again, Delete enabled only then; a refusal says why). Focus
+  follows the e-mail form from field to field; failures are alerts. An
+  account that cannot be read says so, with Retry. Log out stays in the
+  footer.
 
 ## Mail
 

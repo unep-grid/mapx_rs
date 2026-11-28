@@ -142,7 +142,7 @@ describe('LoginDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'User status: ada@example.org' }));
     await screen.findByRole('dialog', { name: 'User status' });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Log out' })));
-    expect(screen.getByRole('alert')).toHaveTextContent('Log out did not go through.');
+    expect(screen.getByText(/^Log out did not go through\./)).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('dialog', { name: 'User status' })).toBeInTheDocument();
   });
 

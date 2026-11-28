@@ -78,13 +78,11 @@ async fn an_email_change_is_proven_by_a_code_sent_to_the_new_address(db: PgPool)
     let id = user(&db, "ana@mapx.test").await;
     user(&db, "taken@mapx.test").await;
     let cookie = session(&db, id).await;
+    // Another session of the same account (another device).
+    let other = session(&db, id).await;
     let (app, outbox) = app_and_outbox(db.clone(), &[ROOT_ID], None);
-    // Taken by another account, the same address, or not an address: refused, no mail.
-    for (email, code) in [
-        ("Taken@mapx.test", "email_taken"),
-        ("ana@mapx.test", "same_email"),
-        ("nope", "email_invalid"),
-    ] {
+    // The same address (any case), or not an address: refused, no mail.
+    for (email, code) in [("ANA@mapx.test", "same_email"), ("nope", "email_invalid")] {
         let (_, body) = send(
             &app,
             "POST",
@@ -96,6 +94,30 @@ async fn an_email_change_is_proven_by_a_code_sent_to_the_new_address(db: PgPool)
         assert_eq!(body["error"], code, "{email}");
     }
     assert!(take(&outbox).is_empty());
+    // An address of another account: answered as any other (no enumeration),
+    // refused only at the confirmation.
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/auth/account/email/code",
+        Some(&cookie),
+        &json!({ "email": "taken@mapx.test" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let taken = code_for(&outbox, "taken@mapx.test");
+    let (status, body) = send(
+        &app,
+        "POST",
+        "/auth/account/email",
+        Some(&cookie),
+        &json!({ "email": "taken@mapx.test", "code": taken }),
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"].clone()),
+        (StatusCode::CONFLICT, json!("email_taken"))
+    );
     let (status, _) = send(
         &app,
         "POST",
@@ -138,6 +160,18 @@ async fn an_email_change_is_proven_by_a_code_sent_to_the_new_address(db: PgPool)
     assert_eq!(body["user"]["email"], "Ana.New@mapx.test");
     let (_, now) = get(&app, "/auth/account", Some(&cookie)).await;
     assert_eq!(now["user"]["email"], "Ana.New@mapx.test");
+    // The old address is told; the other sessions end, this one stays.
+    let notice = take(&outbox);
+    assert!(
+        notice
+            .iter()
+            .any(|m| m.to == "ana@mapx.test" && m.text.contains("Ana.New@mapx.test")),
+        "{notice:?}"
+    );
+    assert_eq!(
+        get(&app, "/auth/account", Some(&other)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
     // Used once.
     let (status, _) = send(
         &app,

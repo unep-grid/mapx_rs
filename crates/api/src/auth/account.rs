@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use super::store::User;
 use super::{
-    Auth, CODE_TTL, MAX_ATTEMPTS, error, internal, limit, mail, secret, unavailable, valid_email,
+    Auth, CODE_TTL, MAX_ATTEMPTS, error, internal, mail, secret, unavailable, valid_email,
 };
 
 /// The signed-in user, or the answer for none.
@@ -30,6 +30,23 @@ async fn signed_in(auth: Option<&Auth>, headers: &HeaderMap) -> Result<(Auth, Us
         Ok(None) => Err(error(StatusCode::UNAUTHORIZED, "sign_in_required")),
         Err(e) => Err(internal(&e)),
     }
+}
+
+/// The digest of a change code: its purpose is part of the input, so it
+/// never matches a sign-in code for the same address.
+fn change_digest(key: &[u8], sent_to: &str, code: &str) -> Vec<u8> {
+    secret::code_digest(key, &format!("change:{sent_to}"), code)
+}
+
+/// `a` and `b` are the same address as the database compares them (citext).
+async fn same_address(db: &sqlx::PgPool, a: &str, b: &str) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        r#"select $1::text::citext = $2::text::citext as "same!""#,
+        a,
+        b
+    )
+    .fetch_one(db)
+    .await
 }
 
 fn private(res: Response) -> Response {
@@ -110,7 +127,9 @@ pub(super) struct EmailCode {
 }
 
 /// `POST /auth/account/email/code` `{email}`: 202, a code mailed to the new
-/// address; 400 `email_invalid`, 409 `same_email` / `email_taken`, 429.
+/// address, whether or not another account holds it (an address taken is
+/// refused at the confirmation, by its holder only: no enumeration); 400
+/// `email_invalid`, 409 `same_email`, 429 (per account and per address).
 pub(super) async fn email_code(
     State(auth): State<Option<Auth>>,
     headers: HeaderMap,
@@ -124,18 +143,18 @@ pub(super) async fn email_code(
     if !valid_email(email) {
         return error(StatusCode::BAD_REQUEST, "email_invalid");
     }
-    if email.eq_ignore_ascii_case(&user.email) {
-        return error(StatusCode::CONFLICT, "same_email");
-    }
-    // The limits of sign-in codes, under their own keys.
-    let key = format!("change:{}", email.to_lowercase());
-    if !limit::allow_both(&auth.limits.per_email, &key, &auth.limits.total, "") {
-        return error(StatusCode::TOO_MANY_REQUESTS, "too_many_requests");
-    }
-    match super::store::account_email(&auth.db, email).await {
-        Ok(Some(_)) => return error(StatusCode::CONFLICT, "email_taken"),
-        Ok(None) => {}
+    match same_address(&auth.db, email, &user.email).await {
+        Ok(true) => return error(StatusCode::CONFLICT, "same_email"),
+        Ok(false) => {}
         Err(e) => return internal(&e),
+    }
+    // Per account and per new address; never the total of sign-in codes,
+    // which one account must not use up for everyone.
+    let by_user = format!("change-user:{}", user.id);
+    let by_address = format!("change:{}", email.to_lowercase());
+    // One limiter, two keys: checked in turn (allow_both locks two limiters).
+    if !auth.limits.per_email.allow(&by_user) || !auth.limits.per_email.allow(&by_address) {
+        return error(StatusCode::TOO_MANY_REQUESTS, "too_many_requests");
     }
     let code = match secret::new_code() {
         Ok(c) => c,
@@ -149,7 +168,7 @@ pub(super) async fn email_code(
                expires_at = excluded.expires_at, attempts = 0, created_at = now()",
         user.id,
         email,
-        secret::code_digest(&auth.key, email, &code),
+        change_digest(&auth.key, email, &code),
         CODE_TTL.as_secs_f64(),
     )
     .execute(&auth.db)
@@ -159,7 +178,11 @@ pub(super) async fn email_code(
     }
     if let Err(e) = auth
         .mailer
-        .send(mail::email_change_mail(email, &secret::display_code(&code)))
+        .send(mail::email_change_mail(
+            email,
+            &secret::display_code(&code),
+            CODE_TTL,
+        ))
         .await
     {
         tracing::warn!(error = %e, "account: change mail not sent");
@@ -177,7 +200,8 @@ pub(super) struct EmailConfirm {
 /// `POST /auth/account/email` `{email, code}`: `{user}` with the new address
 /// (the spelling the code went to); 401 `code_invalid` (a wrong code counts
 /// one attempt; the last allowed one drops the change), 409 `email_taken`
-/// (registered meanwhile).
+/// (another account holds it). The old address is told; the other sessions
+/// of the account end (a stolen one cannot keep the account moved away).
 pub(super) async fn email_confirm(
     State(auth): State<Option<Auth>>,
     headers: HeaderMap,
@@ -201,9 +225,11 @@ pub(super) async fn email_confirm(
         .fetch_optional(&mut *tx)
         .await?;
         let Some(row) = row else {
+            tx.rollback().await?;
             return Ok(error(StatusCode::UNAUTHORIZED, "code_invalid"));
         };
-        if !(row.fresh && secret::code_matches(&auth.key, &row.sent_to, &code, &row.code_hash)) {
+        let right = row.fresh && secret::code_matches(&auth.key, &format!("change:{}", row.sent_to), &code, &row.code_hash);
+        if !right {
             if !row.fresh || row.attempts + 1 >= MAX_ATTEMPTS {
                 sqlx::query!("delete from email_changes where user_id = $1", user.id)
                     .execute(&mut *tx)
@@ -219,22 +245,37 @@ pub(super) async fn email_confirm(
         sqlx::query!("delete from email_changes where user_id = $1", user.id)
             .execute(&mut *tx)
             .await?;
-        // Registered meanwhile by another account: the unique address wins.
-        let taken = sqlx::query_scalar!(
-            r#"select exists (select 1 from users where email = $1::text::citext and id <> $2) as "taken!""#,
-            row.sent_to,
-            user.id
+        // Held by another account (or taken at this moment): the unique address wins.
+        let updated = sqlx::query!(
+            "update users set email = $2::text::citext where id = $1
+             and not exists (select 1 from users o where o.email = $2::text::citext and o.id <> $1)",
+            user.id,
+            row.sent_to
         )
-        .fetch_one(&mut *tx)
-        .await?;
-        if taken {
-            tx.commit().await?;
-            return Ok(error(StatusCode::CONFLICT, "email_taken"));
+        .execute(&mut *tx)
+        .await;
+        match updated {
+            Ok(r) if r.rows_affected() == 1 => {}
+            Ok(_) => {
+                tx.commit().await?;
+                return Ok(error(StatusCode::CONFLICT, "email_taken"));
+            }
+            Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("23505") => {
+                tx.rollback().await?;
+                return Ok(error(StatusCode::CONFLICT, "email_taken"));
+            }
+            Err(e) => return Err(e),
         }
-        sqlx::query!("update users set email = $2::text::citext where id = $1", user.id, row.sent_to)
+        // The other sessions end; this one stays.
+        let current = auth.token(&headers).map(secret::token_digest).unwrap_or_default();
+        sqlx::query!("delete from sessions where user_id = $1 and token_hash <> $2", user.id, current)
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
+        // The old address is told (a session in other hands cannot move the account silently).
+        if let Err(e) = auth.mailer.send(mail::email_changed_notice(&user.email, &row.sent_to)).await {
+            tracing::warn!(error = %e, "account: change notice not sent");
+        }
         let changed = User { email: row.sent_to, ..user };
         Ok(private(Json(json!({ "user": changed })).into_response()))
     }
@@ -259,18 +300,30 @@ pub(super) async fn delete(
         Ok(v) => v,
         Err(r) => return r,
     };
-    if !body.confirm.trim().eq_ignore_ascii_case(&user.email) {
-        return error(StatusCode::UNPROCESSABLE_ENTITY, "confirm_mismatch");
+    match same_address(&auth.db, body.confirm.trim(), &user.email).await {
+        Ok(true) => {}
+        Ok(false) => return error(StatusCode::UNPROCESSABLE_ENTITY, "confirm_mismatch"),
+        Err(e) => return internal(&e),
     }
     if user.is_root {
         return error(StatusCode::CONFLICT, "root");
     }
     let result: Result<Response, sqlx::Error> = async {
         let mut tx = auth.db.begin().await?;
-        // The user row first: a membership change waits for the deletion.
-        sqlx::query!("select id from users where id = $1 for update", user.id)
-            .fetch_one(&mut *tx)
-            .await?;
+        // The member lock of each project the account administers, in order (as
+        // members.rs takes it): a role change there waits, so the last-admin
+        // check stays true until the deletion commits.
+        let administered = sqlx::query_scalar!(
+            "select project_id from project_members where user_id = $1 and role = 'admin' order by project_id",
+            user.id
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        for project in &administered {
+            sqlx::query_scalar!("select pg_advisory_xact_lock(hashtext('mapx.members.' || $1))", project)
+                .fetch_one(&mut *tx)
+                .await?;
+        }
         let last = sqlx::query_scalar!(
             r#"select p.id from projects p
                join project_members m on m.project_id = p.id and m.user_id = $1 and m.role = 'admin'
@@ -283,6 +336,8 @@ pub(super) async fn delete(
         .fetch_all(&mut *tx)
         .await?;
         if !last.is_empty() {
+            // Ended now: its member locks never outlive the answer.
+            tx.rollback().await?;
             return Ok(private(
                 (
                     StatusCode::CONFLICT,

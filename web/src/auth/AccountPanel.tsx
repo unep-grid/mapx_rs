@@ -4,7 +4,7 @@
 // mails, an e-mail change (a code sent to the new address, then confirmed),
 // the deletion of the account (the address typed again; refused for root and
 // for the last admin of a project, said so), and Log out.
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import type * as React from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -39,17 +39,26 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
   const { t, language } = useI18n();
   const session = useSession();
   const [account, setAccount] = useState<Account | null>(null);
+  /** The account could not be read: said, with Retry (each retry a new attempt). */
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  /** The latest language asked: an older answer is ignored. */
+  const languageAsked = useRef(0);
   const [busy, setBusy] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const ids = { error: useId(), lang: useId(), memberships: useId() };
 
   useEffect(() => {
     let current = true;
-    void fetchAccount().then((r) => current && r.ok && setAccount(r.value));
+    void fetchAccount().then((r) => {
+      if (!current) return;
+      if (r.ok && r.value) setAccount(r.value);
+      setLoadFailed(!r.ok || !r.value);
+    });
     return () => {
       current = false;
     };
-  }, [email]);
+  }, [email, attempt]);
 
   const signOut = async () => {
     setBusy(true);
@@ -100,8 +109,15 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
                 value={account.language ?? ''}
                 onChange={(e) => {
                   const next = e.target.value || null;
+                  const before = account.language;
+                  const asked = ++languageAsked.current;
                   setAccount({ ...account, language: next });
-                  void setAccountLanguage(next).then((r) => !r.ok && toast({ title: t('app_login_unavailable'), variant: 'destructive' }));
+                  void setAccountLanguage(next).then((r) => {
+                    if (r.ok || asked !== languageAsked.current) return;
+                    // Refused: back to what is stored.
+                    setAccount((a) => (a ? { ...a, language: before } : a));
+                    toast({ title: t('app_login_unavailable'), variant: 'destructive' });
+                  });
                 }}
               >
                 <option value="">{t('app_account_mail_language_default')}</option>
@@ -113,8 +129,22 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
               </select>
             </div>
             <EmailChange onChanged={() => void session.refresh()} />
-            <DeleteAccount email={account.email} onDeleted={() => void session.refresh().then(onDone)} />
+            <DeleteAccount
+              email={account.email}
+              titles={Object.fromEntries(account.memberships.map((m) => [m.projectId, resolveText(m.title, language).text || m.projectId]))}
+              onDeleted={() => void session.refresh().then(onDone)}
+            />
           </>
+        )}
+        {loadFailed && !account && (
+          <div className="flex items-center gap-2">
+            <p role="alert" className="text-small text-destructive">
+              {t('app_account_load_failed')}
+            </p>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setAttempt((a) => a + 1)}>
+              {t('app_retry')}
+            </Button>
+          </div>
         )}
         <p id={ids.error} role="alert" className="text-small text-destructive empty:hidden">
           {signOutFailed ? t('app_login_signout_failed') : ''}
@@ -151,6 +181,19 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  /** The form swapped (sent, or another address): focus follows to its field. */
+  const swapped = useRef(false);
+  useEffect(() => {
+    if (!swapped.current) return;
+    swapped.current = false;
+    (sentTo === null ? emailRef : codeRef).current?.focus();
+  }, [sentTo]);
+  const swap = (to: string | null) => {
+    swapped.current = true;
+    setSentTo(to);
+  };
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -159,7 +202,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
     const r = await requestEmailCode(next.trim());
     setBusy(false);
     if (r.ok) {
-      setSentTo(next.trim());
+      swap(next.trim());
       setStatus({ ok: true, text: t('app_account_code_sent', { email: next.trim() }) });
     } else setStatus({ ok: false, text: t(errorText(r.error)) });
   };
@@ -171,7 +214,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
     const r = await confirmEmail(sentTo, code);
     setBusy(false);
     if (r.ok) {
-      setSentTo(null);
+      swap(null);
       setNext('');
       setCode('');
       toast({ title: t('app_account_email_changed', { email: r.value }) });
@@ -186,7 +229,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
             {t('app_account_new_email')}
           </label>
           <div className="flex gap-1.5">
-            <Input id={ids.email} type="email" autoComplete="email" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)} className="min-w-0 flex-1" />
+            <Input ref={emailRef} id={ids.email} type="email" autoComplete="email" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)} className="min-w-0 flex-1" />
             <Button type="submit" size="sm" disabled={busy || !next.trim()}>
               {t('login_send_pwd')}
             </Button>
@@ -199,6 +242,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
           </label>
           <div className="flex gap-1.5">
             <Input
+              ref={codeRef}
               id={ids.code}
               autoComplete="one-time-code"
               spellCheck={false}
@@ -212,20 +256,24 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
               {t('app_account_email_confirm')}
             </Button>
           </div>
-          <button type="button" className="self-start text-small text-link underline" onClick={() => setSentTo(null)}>
+          <button type="button" className="self-start text-small text-link underline" onClick={() => swap(null)}>
             {t('app_account_other_email')}
           </button>
         </form>
       )}
-      <p id={ids.status} role="status" className={cn('text-small empty:hidden', status && !status.ok && 'text-destructive')}>
-        {status?.text ?? ''}
+      {/* Done politely, refused at once. */}
+      <p id={ids.status} role="status" className="text-small empty:hidden">
+        {status?.ok ? status.text : ''}
+      </p>
+      <p role="alert" className="text-small text-destructive empty:hidden">
+        {status && !status.ok ? status.text : ''}
       </p>
     </Part>
   );
 }
 
 /** The account deleted, its address typed again; what blocks it said. */
-function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => void }) {
+function DeleteAccount({ email, titles, onDeleted }: { email: string; titles: Record<string, string>; onDeleted: () => void }) {
   const { t } = useI18n();
   const ids = { confirm: useId(), status: useId() };
   const [typed, setTyped] = useState('');
@@ -243,7 +291,7 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
       return;
     }
     const text = t(errorText(r.error));
-    setError(r.projects?.length ? `${text} ${r.projects.join(', ')}` : text);
+    setError(r.projects?.length ? `${text} ${r.projects.map((p) => titles[p] ?? p).join(', ')}` : text);
   };
   const matches = typed.trim().toLowerCase() === email.toLowerCase();
   return (
