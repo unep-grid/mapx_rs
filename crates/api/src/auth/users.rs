@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::account::{Deleted, delete_user};
+use super::account::{Deleted, delete_user, sole_admin_of};
 use super::store::User;
 use super::{Auth, error, internal, unavailable};
 
@@ -77,8 +77,7 @@ pub(super) async fn list(
     let rows = sqlx::query!(
         r#"select u.id, u.email::text as "email!", u.is_validated, u.is_hidden, u.language,
                   to_json(u.last_visit_at) #>> '{}' as last_visit_at,
-                  (select count(*) from project_members m where m.user_id = u.id) as "projects!",
-                  count(*) over () as "total!"
+                  (select count(*) from project_members m where m.user_id = u.id) as "projects!"
            from users u
            where u.email::text ilike $1
            order by u.email
@@ -93,7 +92,17 @@ pub(super) async fn list(
         Ok(r) => r,
         Err(e) => return internal(&e),
     };
-    let total = rows.first().map_or(0, |r| r.total);
+    // Counted apart: right also past the last page.
+    let total = match sqlx::query_scalar!(
+        r#"select count(*) as "n!" from users where email::text ilike $1"#,
+        pattern
+    )
+    .fetch_one(&auth.db)
+    .await
+    {
+        Ok(n) => n,
+        Err(e) => return internal(&e),
+    };
     let users: Vec<_> = rows
         .into_iter()
         .map(|r| {
@@ -140,10 +149,26 @@ pub(super) async fn set_disabled(
     if auth.roots.contains(&id) {
         return error(StatusCode::CONFLICT, "root");
     }
-    let result: Result<bool, sqlx::Error> = async {
+    let result: Result<Result<(), Response>, sqlx::Error> = async {
         let mut tx = auth.db.begin().await?;
+        // A disabled account cannot act: never the last admin of a project.
+        if body.disabled {
+            let last = sole_admin_of(&mut tx, id).await?;
+            if !last.is_empty() {
+                tx.rollback().await?;
+                return Ok(Err(private(
+                    (
+                        StatusCode::CONFLICT,
+                        Json(json!({ "error": "last_admin", "projects": last })),
+                    )
+                        .into_response(),
+                )));
+            }
+        }
+        // The date of the legacy flag is kept while disabled (no drift).
         let email = sqlx::query_scalar!(
-            r#"update users set is_hidden = $2, hidden_at = case when $2 then now() end
+            r#"update users set is_hidden = $2,
+                 hidden_at = case when $2 then coalesce(hidden_at, now()) end
                where id = $1 returning email::text as "email!""#,
             id,
             body.disabled
@@ -152,7 +177,7 @@ pub(super) async fn set_disabled(
         .await?;
         let Some(email) = email else {
             tx.rollback().await?;
-            return Ok(false);
+            return Ok(Err(error(StatusCode::NOT_FOUND, "not_found")));
         };
         if body.disabled {
             sqlx::query!("delete from sessions where user_id = $1", id)
@@ -169,12 +194,12 @@ pub(super) async fn set_disabled(
                 .await?;
         }
         tx.commit().await?;
-        Ok(true)
+        Ok(Ok(()))
     }
     .await;
     match result {
-        Ok(true) => private(Json(json!({ "disabled": body.disabled })).into_response()),
-        Ok(false) => error(StatusCode::NOT_FOUND, "not_found"),
+        Ok(Ok(())) => private(Json(json!({ "disabled": body.disabled })).into_response()),
+        Ok(Err(r)) => r,
         Err(e) => internal(&e),
     }
 }

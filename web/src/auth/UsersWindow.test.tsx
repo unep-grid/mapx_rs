@@ -33,10 +33,17 @@ describe('UsersWindow', () => {
     await waitFor(() => expect(ana).toHaveTextContent('Disabled'));
     expect(within(ana).getByRole('button', { name: 'Enable: ana@x.org' })).toBeInTheDocument();
     fireEvent.click(within(ana).getByRole('button', { name: 'Delete: ana@x.org' }));
-    expect(within(ana).getByText('Delete this account?')).toBeInTheDocument();
+    // The confirmation takes the focus, the question as its description.
+    const confirm = within(ana).getByRole('button', { name: 'Delete: ana@x.org' });
+    expect(confirm).toHaveFocus();
+    expect(confirm).toHaveAccessibleDescription('Delete this account?');
     expect(await axeViolations(document.body)).toEqual([]);
-    fireEvent.click(within(ana).getByRole('button', { name: 'Delete: ana@x.org' }));
+    fireEvent.click(confirm);
     await waitFor(() => expect(fetchFn).toHaveBeenCalledWith('/api/users/1', expect.objectContaining({ method: 'DELETE' })));
+    // Out of the list, without a reload; focus on the next row's first action.
+    await waitFor(() => expect(within(table).queryByRole('rowheader', { name: 'ana@x.org' })).toBeNull());
+    expect(screen.getByText('1 accounts')).toBeInTheDocument();
+    expect(document.activeElement).toBe(document.querySelector('[data-user-id="2"] button') ?? screen.getByRole('searchbox'));
   });
 
   it('searches by address as you type', async () => {

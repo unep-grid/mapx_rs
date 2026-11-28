@@ -121,21 +121,30 @@ window). Root only (403 for anyone else, 401 signed out); answers
 | Route | Answer |
 |---|---|
 | `GET /users?q=&offset=&limit=` | `{users: [{id, email, isValidated, isDisabled, lastVisitAt, language, projects, isRoot, isProjectCreator}], total}` by address; `q` part of the address, any case, its wildcards literal; `limit` 1 to 100 (50) |
-| `PUT /users/{id}/disabled` `{disabled}` | `{disabled}`; 404, 409 `root` |
+| `PUT /users/{id}/disabled` `{disabled}` | `{disabled}`; 404, 409 `root` / `last_admin` `{projects}` (a disabled account could not act) |
 | `DELETE /users/{id}` | 204; 404, 409 `root` / `last_admin` `{projects}` |
 
 - **Disabled** is the legacy `hidden` flag (`users.is_hidden`, with its
   date): the account cannot sign in (a code is still mailed, so nothing
   tells an address's state, but it opens no session), its sessions, pending
   sign-in codes and e-mail changes end; enabled again, it signs in as
-  before. Its memberships and work stay.
-- **Deleted** as in "Account" (the same function: the member locks, the
-  last-admin rule); a root account (configuration ids) is never disabled
+  before. Its memberships and work stay; it can still be added to a
+  project or invited (that needs no session of its own), and counts as a
+  member, never as the only admin: disabling the last admin of an active
+  project is refused, under the member locks as a deletion. The date of
+  the flag is kept while it stays disabled.
+- **Deleted** as in "Account" (the same function: the member locks, read
+  again once taken so a project administered meanwhile is locked too, and
+  the last-admin rule); a root account (configuration ids) is never disabled
   nor deleted here, root's own included.
 - **Window.** Search as you type, the accounts by address (50, then "More
-  accounts"), their projects, last visit and flags (Root, Project creator,
-  Disabled, Never signed in); per row Disable / Enable, and Delete after
-  "Delete this account?" in the row. A root row offers neither. The
+  accounts"; `total` counted apart, so right past the last page), their
+  projects, last visit and flags (Root, Project creator, Disabled, Never
+  signed in); per row Disable / Enable, and Delete after "Delete this
+  account?" in the row (the confirmation takes the focus, the question its
+  description; Cancel returns to the row's Delete; a deleted row leaves the
+  list in place, focus on the next one). A failed load says so, with
+  Retry. A root row offers neither. The
   Toolbox tab stays mounted once opened, so the window survives a visit to
   another tab.
 

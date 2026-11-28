@@ -124,6 +124,25 @@ async fn root_lists_disables_enables_and_deletes_accounts(db: PgPool) {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
+    // The last admin of a project is never disabled (it could not act).
+    let (status, body) = send(
+        &app,
+        "PUT",
+        &format!("/users/{bob}/disabled"),
+        Some(&root_cookie),
+        &json!({ "disabled": true }),
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"].clone(), body["projects"].clone()),
+        (StatusCode::CONFLICT, json!("last_admin"), json!(["P"]))
+    );
+    // A count past the last page stays the count.
+    let (_, past) = get(&app, "/users?offset=100", Some(&root_cookie)).await;
+    assert_eq!(
+        (past["users"].clone(), past["total"].clone()),
+        (json!([]), json!(4))
+    );
     // Never root, never itself.
     let (status, body) = send(
         &app,

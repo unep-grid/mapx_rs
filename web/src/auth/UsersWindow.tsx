@@ -33,7 +33,24 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
   const [confirming, setConfirming] = useState<number | null>(null);
   const [generation, setGeneration] = useState(0);
   const searchId = useId();
+  const questionId = useId();
   const latest = useRef(0);
+  const searchRef = useRef<HTMLInputElement>(null);
+  /** Each row's Delete button, to come back to after a cancel. */
+  const deleteButtons = useRef(new Map<number, HTMLButtonElement>());
+  /** Where focus goes once the rows change: a row's first action, or the search box. */
+  const focusAfter = useRef<{ id: number | null } | null>(null);
+  // The confirmation, once drawn, takes the focus.
+  useEffect(() => {
+    if (confirming !== null) document.querySelector<HTMLElement>(`[data-user-id="${confirming}"] [data-slot="confirm-delete"]`)?.focus();
+  }, [confirming]);
+  useEffect(() => {
+    const want = focusAfter.current;
+    if (!want) return;
+    focusAfter.current = null;
+    const row = want.id === null ? null : document.querySelector<HTMLElement>(`[data-user-id="${want.id}"] button`);
+    (row ?? searchRef.current)?.focus();
+  });
 
   // As you type (a quarter of a second after the last key), from the first page.
   useEffect(() => {
@@ -58,9 +75,12 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
   const more = () => {
     const call = latest.current;
     void listUsers(query.trim(), rows.length, PAGE).then((r) => {
-      if (call !== latest.current || !r.ok || !r.value) return;
+      if (call !== latest.current) return;
+      setFailed(!r.ok || !r.value);
+      if (!r.ok || !r.value) return;
       const page = r.value;
       setRows((all) => [...all, ...page.users.filter((u) => !all.some((a) => a.id === u.id))]);
+      setTotal(page.total);
     });
   };
 
@@ -95,7 +115,12 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
         return;
       }
       toast({ title: t('app_users_deleted', { email: u.email }) });
-      setGeneration((g) => g + 1);
+      // Out of the list where it was (pages loaded kept); focus to the next row.
+      const at = rows.findIndex((x) => x.id === u.id);
+      const next = rows[at + 1] ?? rows[at - 1];
+      focusAfter.current = { id: next && next.id !== u.id ? next.id : null };
+      setRows((all) => all.filter((x) => x.id !== u.id));
+      setTotal((n) => (n === null ? n : Math.max(0, n - 1)));
     });
 
   const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
@@ -119,11 +144,16 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
         <label htmlFor={searchId} className="sr-only">
           {t('app_users_search')}
         </label>
-        <Input id={searchId} type="search" placeholder={t('app_users_search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input ref={searchRef} id={searchId} type="search" placeholder={t('app_users_search')} value={query} onChange={(e) => setQuery(e.target.value)} />
         {failed && (
-          <p role="alert" className="text-small text-destructive">
-            {t('app_users_load_failed')}
-          </p>
+          <div className="flex items-center gap-2">
+            <p role="alert" className="text-small text-destructive">
+              {t('app_users_load_failed')}
+            </p>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setGeneration((g) => g + 1)}>
+              {t('app_retry')}
+            </Button>
+          </div>
         )}
         <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full table-fixed border-collapse text-small">
@@ -157,7 +187,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
             </thead>
             <tbody>
               {rows.map((u) => (
-                <tr key={u.id} className={cn('border-t border-border', u.isDisabled && 'text-muted-foreground')}>
+                <tr key={u.id} data-user-id={u.id} className={cn('border-t border-border', u.isDisabled && 'text-muted-foreground')}>
                   <th scope="row" className="px-1 py-1 text-start font-normal break-all" dir="ltr">
                     {u.email}
                   </th>
@@ -178,11 +208,30 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                       <div className="flex justify-end gap-1">
                         {confirming === u.id ? (
                           <>
-                            <span className="self-center">{t('app_users_confirm_delete')}</span>
-                            <Button size="sm" variant="destructive" disabled={busy.has(u.id)} onClick={() => remove(u)} aria-label={`${t('app_users_delete')}: ${u.email}`}>
+                            <span id={`${questionId}-${u.id}`} className="self-center">
+                              {t('app_users_confirm_delete')}
+                            </span>
+                            {/* Focus moves here when asked; the question is its description. */}
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              data-slot="confirm-delete"
+                              disabled={busy.has(u.id)}
+                              onClick={() => remove(u)}
+                              aria-label={`${t('app_users_delete')}: ${u.email}`}
+                              aria-describedby={`${questionId}-${u.id}`}
+                            >
                               {t('app_users_delete')}
                             </Button>
-                            <Button size="sm" variant="secondary" onClick={() => setConfirming(null)}>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setConfirming(null);
+                                // Back to the row's Delete once it is drawn again.
+                                requestAnimationFrame(() => deleteButtons.current.get(u.id)?.focus());
+                              }}
+                            >
                               {t('login_cancel')}
                             </Button>
                           </>
@@ -198,7 +247,17 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                             >
                               {t(u.isDisabled ? 'app_users_enable' : 'app_users_disable')}
                             </Button>
-                            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirming(u.id)} aria-label={`${t('app_users_delete')}: ${u.email}`}>
+                            <Button
+                              ref={(el) => {
+                                if (el) deleteButtons.current.set(u.id, el);
+                                else deleteButtons.current.delete(u.id);
+                              }}
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive"
+                              onClick={() => setConfirming(u.id)}
+                              aria-label={`${t('app_users_delete')}: ${u.email}`}
+                            >
                               {t('app_users_delete')}
                             </Button>
                           </>

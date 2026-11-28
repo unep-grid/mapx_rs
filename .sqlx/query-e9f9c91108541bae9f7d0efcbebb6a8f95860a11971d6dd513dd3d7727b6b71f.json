@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select u.id, u.email::text as \"email!\", u.is_validated, u.is_hidden, u.language,\n                  to_json(u.last_visit_at) #>> '{}' as last_visit_at,\n                  (select count(*) from project_members m where m.user_id = u.id) as \"projects!\",\n                  count(*) over () as \"total!\"\n           from users u\n           where u.email::text ilike $1\n           order by u.email\n           offset $2 limit $3",
+  "query": "select u.id, u.email::text as \"email!\", u.is_validated, u.is_hidden, u.language,\n                  to_json(u.last_visit_at) #>> '{}' as last_visit_at,\n                  (select count(*) from project_members m where m.user_id = u.id) as \"projects!\"\n           from users u\n           where u.email::text ilike $1\n           order by u.email\n           offset $2 limit $3",
   "describe": {
     "columns": [
       {
@@ -37,11 +37,6 @@
         "ordinal": 6,
         "name": "projects!",
         "type_info": "Int8"
-      },
-      {
-        "ordinal": 7,
-        "name": "total!",
-        "type_info": "Int8"
       }
     ],
     "parameters": {
@@ -58,9 +53,8 @@
       false,
       true,
       null,
-      null,
       null
     ]
   },
-  "hash": "8ba629bb978a4ca7f6e6fada8e8f836714bbfd2017631ac6d4eb67c80d12d2ff"
+  "hash": "e9f9c91108541bae9f7d0efcbebb6a8f95860a11971d6dd513dd3d7727b6b71f"
 }

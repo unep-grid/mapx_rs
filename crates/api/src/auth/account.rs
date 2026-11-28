@@ -327,6 +327,53 @@ pub(super) async fn delete(
     }
 }
 
+/// The active projects `id` is the only admin of, under the member lock of
+/// every project it administers (as `members.rs` takes it, by project id):
+/// a role change there waits for the caller's transaction. The administered
+/// projects are read again after locking, and new ones locked too, so one
+/// becoming administered meanwhile is covered.
+pub(crate) async fn sole_admin_of(
+    tx: &mut sqlx::PgConnection,
+    id: i64,
+) -> sqlx::Result<Vec<String>> {
+    let mut locked: Vec<String> = Vec::new();
+    loop {
+        let administered = sqlx::query_scalar!(
+            "select project_id from project_members where user_id = $1 and role = 'admin' order by project_id",
+            id
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        let new: Vec<String> = administered
+            .into_iter()
+            .filter(|p| !locked.contains(p))
+            .collect();
+        if new.is_empty() {
+            break;
+        }
+        for project in new {
+            sqlx::query_scalar!(
+                "select pg_advisory_xact_lock(hashtext('mapx.members.' || $1))",
+                project
+            )
+            .fetch_one(&mut *tx)
+            .await?;
+            locked.push(project);
+        }
+    }
+    sqlx::query_scalar!(
+        r#"select p.id from projects p
+           join project_members m on m.project_id = p.id and m.user_id = $1 and m.role = 'admin'
+           where p.is_active and not exists (
+             select 1 from project_members o
+             where o.project_id = p.id and o.role = 'admin' and o.user_id <> $1)
+           order by p.id"#,
+        id
+    )
+    .fetch_all(&mut *tx)
+    .await
+}
+
 /// The outcome of [`delete_user`].
 pub(crate) enum Deleted {
     Done,
@@ -341,31 +388,7 @@ pub(crate) enum Deleted {
 /// left without an admin. Root (configuration ids) is the callers' check.
 pub(crate) async fn delete_user(db: &sqlx::PgPool, id: i64) -> sqlx::Result<Deleted> {
     let mut tx = db.begin().await?;
-    let administered = sqlx::query_scalar!(
-        "select project_id from project_members where user_id = $1 and role = 'admin' order by project_id",
-        id
-    )
-    .fetch_all(&mut *tx)
-    .await?;
-    for project in &administered {
-        sqlx::query_scalar!(
-            "select pg_advisory_xact_lock(hashtext('mapx.members.' || $1))",
-            project
-        )
-        .fetch_one(&mut *tx)
-        .await?;
-    }
-    let last = sqlx::query_scalar!(
-        r#"select p.id from projects p
-           join project_members m on m.project_id = p.id and m.user_id = $1 and m.role = 'admin'
-           where p.is_active and not exists (
-             select 1 from project_members o
-             where o.project_id = p.id and o.role = 'admin' and o.user_id <> $1)
-           order by p.id"#,
-        id
-    )
-    .fetch_all(&mut *tx)
-    .await?;
+    let last = sole_admin_of(&mut tx, id).await?;
     if !last.is_empty() {
         // Ended now: its member locks never outlive the answer.
         tx.rollback().await?;
