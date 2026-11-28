@@ -105,15 +105,15 @@ reference for behaviour, never for code.
 - [x] **Toolbox complete** — every legacy tool listed in its group, unavailable ones tagged by the access they need (sign in, project, role) or soon; panel resize steps moved to its edge (594788d).
 - [x] **Views list order** — the project's list state (nested groups, order) served with its views; drag and drop over the whole list (animated), Alt+arrow moves, legacy list menu (groups, moves, sorts, undo, reset, groupless, folded by default); local copy per project; "Save views list state" for admins (fbd492d).
 - [x] **Catalog as legacy** — index in the legacy document shape for aggregators, public search host limited to searches with a search-only key and its toolbox tool; legacy filters (temporal range, keywords, GEMET, places, types) with counts; legacy result cards (direct link, metadata, clickable keywords, places, type, years); "Activate this view" as a temporary view (a catalog view reads in any project) (d2c3375, 4f47aa1).
-- [ ] **Users and projects lifecycle** — in the interface: account (profile,
-  e-mail change, deletion), root user management, project archive and
-  restore, deletion, creation (exists), members (exists).
+- [x] **Users and projects lifecycle** — project archive, restore and featured from a menu per row (creators, root; 24ab11f); the account: memberships, mail language, e-mail change by a code to the new address, deletion (316caf4); root user management: list, search, disable, enable, delete (1183654). Creation and members existed.
 
 ## M5 – M7
 
 Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
 ## Follow-ups
+
+- [ ] Transactions ended before every refusal (explicit rollback) in members, invitations, project creation, deletion, settings, view table, tiles and sign-in, as done in account, users and project lifecycle: a dropped transaction keeps its locks until its connection returns to the pool.
 
 - [x] API `/s3/*` read-only proxy to the MapX HCP store (D-14) — ee21844; the stack app reads its basemap through api.mapx.rs/s3
 - Report upstream to mapx-style: unpkg RTL plugin call is obsolete with MapLibre 6.
