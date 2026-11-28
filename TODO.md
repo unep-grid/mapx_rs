@@ -111,6 +111,19 @@ reference for behaviour, never for code.
 
 Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
+### M5 — Authoring (draft of 2026-11-28, to review before it starts)
+
+From docs/feature-inventory.md (M5 rows), in order; nothing started.
+
+- [ ] **Sources: upload and publish** — vector files (formats, EPSG list, validation, reprojection) by HTTP resumable upload, a new source in the project; image upload.
+- [ ] **Sources: management** — settings, services, edit access, revisions, delete.
+- [ ] **Source metadata editor** — the legacy form (GEMET and keywords lookup), validation, the metadata check.
+- [ ] **Views: create and edit** — vector, raster (WMS/WMTS, tile and legend check), story map, custom code; the view editor in the view card.
+- [ ] **Vector style editor** — rules, classes, missing values, symbols (board 08).
+- [ ] **Views across projects** — share into another project; import a temporary view as external; manage external views.
+- [ ] **Table join** — join a tabular source to a vector one by key.
+- [ ] **Vector edit** — attribute table editing, multi-user (WebSocket).
+
 ## Follow-ups
 
 - [x] Transactions ended before every refusal (explicit rollback) in members, invitations, project creation, deletion, settings, view table, tiles and sign-in, as done in account, users and project lifecycle: a dropped transaction keeps its locks until its connection returns to the pool.
