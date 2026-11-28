@@ -77,6 +77,7 @@ async fn insert(
     .fetch_one(&mut *tx)
     .await?;
     if taken {
+        tx.rollback().await?;
         return Ok(Created::Taken);
     }
     let id = loop {

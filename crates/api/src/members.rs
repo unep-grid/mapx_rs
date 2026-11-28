@@ -322,6 +322,8 @@ async fn apply(
     .into_iter()
     .collect();
     if let Some((status, code)) = refusal(&before, &contacts, &caller, changes) {
+        // Ended now: the member lock never outlives the answer.
+        tx.rollback().await.map_err(fail)?;
         return Ok(Outcome::Refused(status, code));
     }
     let mut diffs = BTreeMap::new();
@@ -471,6 +473,7 @@ async fn add_member(
             .await
             .map_err(fail)?
     else {
+        tx.rollback().await.map_err(fail)?;
         return Ok(Err((StatusCode::NOT_FOUND, "no_account")));
     };
     let added = sqlx::query!(
@@ -483,6 +486,7 @@ async fn add_member(
     .await
     .map_err(fail)?;
     if added.rows_affected() == 0 {
+        tx.rollback().await.map_err(fail)?;
         return Ok(Err((StatusCode::CONFLICT, "already_member")));
     }
     let list = members(&mut tx, project).await.map_err(fail)?;

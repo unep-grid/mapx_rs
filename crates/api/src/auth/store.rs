@@ -102,6 +102,7 @@ pub async fn sign_in(db: &PgPool, a: Attempt<'_>) -> sqlx::Result<SignIn> {
     .fetch_optional(&mut *tx)
     .await?;
     let Some(row) = row else {
+        tx.rollback().await?;
         return Ok(SignIn::Refused);
     };
     let right = row.fresh && secret::code_matches(a.key, &row.sent_to, a.code, &row.code_hash);

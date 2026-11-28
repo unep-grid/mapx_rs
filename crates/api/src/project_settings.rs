@@ -588,10 +588,13 @@ async fn save(db: &PgPool, id: &str, version: Option<&str>, clean: &Clean) -> sq
         .execute(&mut *tx)
         .await?;
     let fields = check_db(&mut tx, id, clean).await?;
+    // Refusals end the transaction first: the settings lock never outlives the answer.
     if !fields.is_empty() {
+        tx.rollback().await?;
         return Ok(Saved::Invalid(fields));
     }
     if !write(&mut tx, id, version, clean).await? {
+        tx.rollback().await?;
         return Ok(Saved::Conflict);
     }
     let saved = read(&mut tx, id).await?;

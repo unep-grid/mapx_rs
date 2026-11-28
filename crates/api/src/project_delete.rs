@@ -336,14 +336,21 @@ pub(crate) async fn delete(
     {
         return fail(e);
     }
+    // Each refusal ends the transaction first: the project row lock never
+    // outlives the answer.
     let analysis = match analyse(&mut tx, &state, &user, &id, true).await {
         Ok(a) => a,
-        Err(res) => return res,
+        Err(res) => {
+            let _ = tx.rollback().await;
+            return res;
+        }
     };
     if confirm.trim() != analysis.confirm {
+        let _ = tx.rollback().await;
         return error(StatusCode::UNPROCESSABLE_ENTITY, "confirm_mismatch");
     }
     if !analysis.used_elsewhere.is_empty() {
+        let _ = tx.rollback().await;
         return error(StatusCode::CONFLICT, "in_use");
     }
     let ids = |items: &[Value]| -> Vec<String> {

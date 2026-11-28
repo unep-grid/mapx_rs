@@ -113,7 +113,7 @@ Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
 ## Follow-ups
 
-- [ ] Transactions ended before every refusal (explicit rollback) in members, invitations, project creation, deletion, settings, view table, tiles and sign-in, as done in account, users and project lifecycle: a dropped transaction keeps its locks until its connection returns to the pool.
+- [x] Transactions ended before every refusal (explicit rollback) in members, invitations, project creation, deletion, settings, view table, tiles and sign-in, as done in account, users and project lifecycle: a dropped transaction keeps its locks until its connection returns to the pool.
 
 - [x] API `/s3/*` read-only proxy to the MapX HCP store (D-14) — ee21844; the stack app reads its basemap through api.mapx.rs/s3
 - Report upstream to mapx-style: unpkg RTL plugin call is obsolete with MapLibre 6.

@@ -125,9 +125,11 @@ async fn issue(
     .await
     .map_err(fail)?;
     if counts.member {
+        tx.rollback().await.map_err(fail)?;
         return Ok(Issued::Refused(StatusCode::CONFLICT, "already_member"));
     }
     if counts.by_inviter >= PER_INVITER_HOUR || counts.to_address >= PER_ADDRESS_DAY {
+        tx.rollback().await.map_err(fail)?;
         return Ok(Issued::Refused(
             StatusCode::TOO_MANY_REQUESTS,
             "too_many_requests",
@@ -324,17 +326,24 @@ pub(crate) async fn accept(
     )
     .fetch_optional(&mut *tx)
     .await;
+    // Each refusal below ends the transaction first: the invitation row lock
+    // never outlives the answer.
     let invitation = match row {
         Ok(Some(r)) => r,
-        Ok(None) => return personal(Refusal::NotFound.into_response()),
+        Ok(None) => {
+            let _ = tx.rollback().await;
+            return personal(Refusal::NotFound.into_response());
+        }
         Err(e) => return fail(e),
     };
     let Some(user) = user else {
+        let _ = tx.rollback().await;
         return personal(Refusal::SignInRequired.into_response());
     };
     let joined = || personal(Json(json!({ "projectId": invitation.project_id })).into_response());
     // Spent: success again only for the account that used it.
     if invitation.spent {
+        let _ = tx.rollback().await;
         return if invitation.accepted_by == Some(user.id) {
             joined()
         } else {
@@ -342,9 +351,11 @@ pub(crate) async fn accept(
         };
     }
     if invitation.for_caller != Some(true) {
+        let _ = tx.rollback().await;
         return error(StatusCode::FORBIDDEN, "wrong_account");
     }
     if invitation.expired {
+        let _ = tx.rollback().await;
         return error(StatusCode::GONE, "expired");
     }
     let done = sqlx::query!(
