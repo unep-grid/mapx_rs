@@ -45,6 +45,8 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
   const { t } = useI18n();
   /** The Catalog tab was opened once: kept mounted from then on. */
   const [catalogSeen, setCatalogSeen] = useState(false);
+  /** The Toolbox opened once: kept mounted (its windows stay open across tabs). */
+  const [toolsSeen, setToolsSeen] = useState(false);
   const titleId = useId();
   const ProjectsIcon = panelIcons.projects;
   const HomeIcon = panelIcons.home;
@@ -86,7 +88,10 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
           <LanguageSwitcher className={rowButton} />
         </div>
       </div>
-      <Tabs defaultValue="views" onValueChange={(v) => v === 'catalog' && setCatalogSeen(true)} className="flex min-h-0 flex-1 flex-col gap-0">
+      <Tabs defaultValue="views" onValueChange={(v) => {
+          if (v === 'catalog') setCatalogSeen(true);
+          if (v === 'tools') setToolsSeen(true);
+        }} className="flex min-h-0 flex-1 flex-col gap-0">
         <TabsList aria-label={t('btn_panel_main')}>
           <TabsTrigger value="views" className={tabClass}>
             <ViewsIcon aria-hidden="true" />
@@ -104,7 +109,7 @@ export function MainPanel({ id, project, width, maxWidth, onWidthChange, sheet, 
         <TabsContent value="views" className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
           <ViewsPanel />
         </TabsContent>
-        <TabsContent value="tools" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
+        <TabsContent value="tools" forceMount={toolsSeen || undefined} className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
           <ToolboxTab onResetLayout={onResetLayout} />
         </TabsContent>
         {/* Kept once opened: its query, filters and results stay (legacy). */}

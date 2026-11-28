@@ -85,6 +85,7 @@ import {
   Undo2,
   Unlink,
   Upload,
+  UserCog,
   UserPlus,
   Users,
   Waves,
@@ -169,6 +170,8 @@ export const panelIcons = {
   clearCache: FireExtinguisher,
   resetPanels: SquareStack,
   apiKey: KeyRound,
+  /** Root user management. */
+  users: UserCog,
   themeManager: Paintbrush,
   delete: Trash2,
   /** Views panel handle: GIS layers (people read views as map layers). */

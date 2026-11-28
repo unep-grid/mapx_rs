@@ -141,6 +141,8 @@ pub async fn sign_in(db: &PgPool, a: Attempt<'_>) -> sqlx::Result<SignIn> {
            -- The code proves only the mailbox it went to: an account registered
            -- meanwhile under another spelling is not signed in.
            where users.email::text = excluded.email::text
+             -- a disabled account (root's users tools) never signs in
+             and not users.is_hidden
            returning id, email::text as "email!", language, false as "is_root!", false as "is_project_creator!""#,
         row.sent_to,
         a.language,
@@ -177,6 +179,8 @@ pub async fn session_user(db: &PgPool, digest: &[u8]) -> sqlx::Result<Option<Use
         r#"update sessions s set last_seen_at = now()
            from users u
            where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
+             -- a disabled account (root's users tools) has no session
+             and not u.is_hidden
            returning u.id, u.email::text as "email!", u.language, false as "is_root!", false as "is_project_creator!""#,
         digest,
     )

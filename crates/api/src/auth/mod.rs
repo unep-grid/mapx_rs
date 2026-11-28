@@ -17,6 +17,7 @@ pub mod limit;
 pub mod mail;
 pub mod secret;
 pub mod store;
+mod users;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -248,6 +249,12 @@ pub fn routes(auth: Option<Auth>) -> Router {
         )
         .route("/auth/account/email/code", post(account::email_code))
         .route("/auth/account/email", post(account::email_confirm))
+        .route("/users", get(users::list))
+        .route(
+            "/users/{id}/disabled",
+            axum::routing::put(users::set_disabled),
+        )
+        .route("/users/{id}", axum::routing::delete(users::delete))
         .with_state(auth)
 }
 

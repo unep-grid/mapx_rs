@@ -308,53 +308,76 @@ pub(super) async fn delete(
     if user.is_root {
         return error(StatusCode::CONFLICT, "root");
     }
-    let result: Result<Response, sqlx::Error> = async {
-        let mut tx = auth.db.begin().await?;
-        // The member lock of each project the account administers, in order (as
-        // members.rs takes it): a role change there waits, so the last-admin
-        // check stays true until the deletion commits.
-        let administered = sqlx::query_scalar!(
-            "select project_id from project_members where user_id = $1 and role = 'admin' order by project_id",
-            user.id
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-        for project in &administered {
-            sqlx::query_scalar!("select pg_advisory_xact_lock(hashtext('mapx.members.' || $1))", project)
-                .fetch_one(&mut *tx)
-                .await?;
+    match delete_user(&auth.db, user.id).await {
+        Ok(Deleted::Done) => {
+            let mut res = StatusCode::NO_CONTENT.into_response();
+            res.headers_mut()
+                .insert(header::SET_COOKIE, auth.cookie("", 0));
+            res
         }
-        let last = sqlx::query_scalar!(
-            r#"select p.id from projects p
-               join project_members m on m.project_id = p.id and m.user_id = $1 and m.role = 'admin'
-               where p.is_active and not exists (
-                 select 1 from project_members o
-                 where o.project_id = p.id and o.role = 'admin' and o.user_id <> $1)
-               order by p.id"#,
-            user.id
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-        if !last.is_empty() {
-            // Ended now: its member locks never outlive the answer.
-            tx.rollback().await?;
-            return Ok(private(
-                (
-                    StatusCode::CONFLICT,
-                    Json(json!({ "error": "last_admin", "projects": last })),
-                )
-                    .into_response(),
-            ));
-        }
-        sqlx::query!("delete from users where id = $1", user.id)
-            .execute(&mut *tx)
-            .await?;
-        tx.commit().await?;
-        let mut res = StatusCode::NO_CONTENT.into_response();
-        res.headers_mut()
-            .insert(header::SET_COOKIE, auth.cookie("", 0));
-        Ok(res)
+        Ok(Deleted::LastAdmin(projects)) => private(
+            (
+                StatusCode::CONFLICT,
+                Json(json!({ "error": "last_admin", "projects": projects })),
+            )
+                .into_response(),
+        ),
+        Ok(Deleted::Missing) => error(StatusCode::NOT_FOUND, "not_found"),
+        Err(e) => internal(&e),
     }
-    .await;
-    result.unwrap_or_else(|e| internal(&e))
+}
+
+/// The outcome of [`delete_user`].
+pub(crate) enum Deleted {
+    Done,
+    /// The account is the only admin of these active projects.
+    LastAdmin(Vec<String>),
+    Missing,
+}
+
+/// Deletes an account unless it is the last admin of an active project. The
+/// member lock of each project it administers is taken first, in order (as
+/// `members.rs`): a role change at the same moment waits, so no project is
+/// left without an admin. Root (configuration ids) is the callers' check.
+pub(crate) async fn delete_user(db: &sqlx::PgPool, id: i64) -> sqlx::Result<Deleted> {
+    let mut tx = db.begin().await?;
+    let administered = sqlx::query_scalar!(
+        "select project_id from project_members where user_id = $1 and role = 'admin' order by project_id",
+        id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for project in &administered {
+        sqlx::query_scalar!(
+            "select pg_advisory_xact_lock(hashtext('mapx.members.' || $1))",
+            project
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+    }
+    let last = sqlx::query_scalar!(
+        r#"select p.id from projects p
+           join project_members m on m.project_id = p.id and m.user_id = $1 and m.role = 'admin'
+           where p.is_active and not exists (
+             select 1 from project_members o
+             where o.project_id = p.id and o.role = 'admin' and o.user_id <> $1)
+           order by p.id"#,
+        id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    if !last.is_empty() {
+        // Ended now: its member locks never outlive the answer.
+        tx.rollback().await?;
+        return Ok(Deleted::LastAdmin(last));
+    }
+    let gone = sqlx::query!("delete from users where id = $1", id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(if gone.rows_affected() == 1 {
+        Deleted::Done
+    } else {
+        Deleted::Missing
+    })
 }

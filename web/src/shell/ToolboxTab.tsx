@@ -18,6 +18,7 @@ import { MembersDialog } from '@/projects/MembersDialog';
 import { ProjectSettingsDialog } from '@/projects/ProjectSettingsDialog';
 import { useOptionalProjects, useOptionalProjectStore } from '@/projects/store';
 import { isPreference } from '@/theme/controller';
+import { UsersWindow } from '@/auth/UsersWindow';
 import { SearchApiDialog } from '@/search/SearchApiDialog';
 import { useTheme } from '@/theme/useTheme';
 import { SaveListStateDialog } from '@/views/SaveListStateDialog';
@@ -64,6 +65,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
   const { preference, setPreference } = useTheme();
   const { may, inProject } = useAccess();
   const [apiOpen, setApiOpen] = useState(false);
+  const [usersOpen, setUsersOpen] = useState(false);
   /**
    * The reason a tool is unavailable, or undefined: first the access it
    * needs, then whether it is built (`ready`).
@@ -76,6 +78,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
     }
     return ready ? undefined : t('app_soon');
   };
+  const usersReason = reason('root', true);
   const I = toolIcons;
   return (
     <div className="flex flex-col gap-6 px-2.5 py-3">
@@ -145,6 +148,10 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
           {t('search_show_api_config')}
         </ListButton>
         <SearchApiDialog open={apiOpen} onOpenChange={setApiOpen} />
+        <ListButton icon={panelIcons.users} reason={usersReason} onClick={() => setUsersOpen(true)}>
+          {t('app_users_manage')}
+        </ListButton>
+        {usersOpen && !usersReason && <UsersWindow onClose={() => setUsersOpen(false)} />}
       </ListGroup>
       <section aria-labelledby="mx-toolbox-theme" className="flex flex-col gap-1">
         <h3 id="mx-toolbox-theme" className="text-body">

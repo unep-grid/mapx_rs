@@ -111,6 +111,34 @@ Every route needs a session (401 `sign_in_required`) and answers
   account that cannot be read says so, with Retry. Log out stays in the
   footer.
 
+## Users
+
+Root user management (`crates/api/src/auth/users.rs`; in the app, toolbox
+"Manage users", `web/src/auth/UsersWindow.tsx`, the shared floating
+window). Root only (403 for anyone else, 401 signed out); answers
+`Cache-Control: no-store`.
+
+| Route | Answer |
+|---|---|
+| `GET /users?q=&offset=&limit=` | `{users: [{id, email, isValidated, isDisabled, lastVisitAt, language, projects, isRoot, isProjectCreator}], total}` by address; `q` part of the address, any case, its wildcards literal; `limit` 1 to 100 (50) |
+| `PUT /users/{id}/disabled` `{disabled}` | `{disabled}`; 404, 409 `root` |
+| `DELETE /users/{id}` | 204; 404, 409 `root` / `last_admin` `{projects}` |
+
+- **Disabled** is the legacy `hidden` flag (`users.is_hidden`, with its
+  date): the account cannot sign in (a code is still mailed, so nothing
+  tells an address's state, but it opens no session), its sessions, pending
+  sign-in codes and e-mail changes end; enabled again, it signs in as
+  before. Its memberships and work stay.
+- **Deleted** as in "Account" (the same function: the member locks, the
+  last-admin rule); a root account (configuration ids) is never disabled
+  nor deleted here, root's own included.
+- **Window.** Search as you type, the accounts by address (50, then "More
+  accounts"), their projects, last visit and flags (Root, Project creator,
+  Disabled, Never signed in); per row Disable / Enable, and Delete after
+  "Delete this account?" in the row. A root row offers neither. The
+  Toolbox tab stays mounted once opened, so the window survives a visit to
+  another tab.
+
 ## Mail
 
 Subject and body come from the MapX dictionary (legacy data,
