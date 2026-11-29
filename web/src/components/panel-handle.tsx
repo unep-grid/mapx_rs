@@ -25,7 +25,7 @@ export interface PanelHandleProps extends Omit<React.ComponentProps<'button'>, '
    * bottom, and a curved join on its inner side (index.css).
    */
   attached?: boolean;
-  /** Attached, the panel opens above the handle (bottom corners: notifications). */
+  /** Attached, the panel opens above the handle (bottom corners: notifications), on the solid surface. */
   above?: boolean;
   /** A job runs: a turning ring around the handle (still in reduced motion). */
   busy?: boolean;
@@ -53,8 +53,9 @@ export function PanelHandle({ label, icon: Icon, expanded, controls, count, atta
       className={cn(
         panelHandleClass,
         // Merged: the panel surface; hover fades the icon instead of inverting the shape.
-        merged && 'bg-surface-transparent shadow-none hover:bg-surface-transparent hover:text-foreground hover:[&_svg]:opacity-70',
-        merged && (above ? 'rounded-t-none' : 'rounded-b-none'),
+        merged && 'shadow-none hover:text-foreground hover:[&_svg]:opacity-70',
+        // Above (notifications): it opens over the side panel too, on the solid surface.
+        merged && (above ? 'rounded-t-none bg-background hover:bg-background' : 'rounded-b-none bg-surface-transparent hover:bg-surface-transparent'),
         className,
       )}
       {...props}

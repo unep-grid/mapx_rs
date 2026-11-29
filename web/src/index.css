@@ -224,9 +224,9 @@
     bottom: auto;
     inset-inline-start: auto;
     inset-inline-end: -10px;
-    background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--mx_ui_background_transparent) 10px);
+    background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--mx_ui_background) 10px);
   }
   [dir='rtl'] [data-slot='panel-handle'][data-attached='above']::before {
-    background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--mx_ui_background_transparent) 10px);
+    background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--mx_ui_background) 10px);
   }
 }

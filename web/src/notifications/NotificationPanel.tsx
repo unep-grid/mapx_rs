@@ -74,7 +74,8 @@ function Entry({ note, time }: { note: Note; time: string }) {
           </time>
         </div>
         {state && <span className="text-meta text-muted-foreground">{state}</span>}
-        {note.description && <p className="whitespace-pre-line break-words text-muted-foreground">{note.description}</p>}
+        {/* A job with lines says each one there (its description is the preview's summary of them). */}
+        {note.description && note.lines.length === 0 && <p className="whitespace-pre-line break-words text-muted-foreground">{note.description}</p>}
         {note.state === 'running' && <Progress value={note.progress} label={note.title} />}
         {note.lines.length > 0 && <ul className="flex flex-col gap-1.5 text-muted-foreground">{note.lines.map((l) => <Line key={l.key} line={l} running={note.state === 'running'} />)}</ul>}
       </div>
@@ -134,7 +135,7 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
           id={id}
           aria-label={t('nc_button')}
           data-slot="notification-panel"
-          className="pointer-events-auto flex max-h-[min(60svh,32rem)] w-[min(22rem,calc(100vw-30px))] flex-col gap-1 rounded-lg rounded-es-none bg-surface-transparent p-[5px]"
+          className="pointer-events-auto flex max-h-[min(60svh,32rem)] w-[min(22rem,calc(100vw-30px))] flex-col gap-1 rounded-lg rounded-es-none bg-background p-[5px] text-foreground shadow-sm"
         >
           <div className="flex items-center justify-between gap-2 px-2 pt-1">
             <h2 className="text-body">{t('nc_button')}</h2>

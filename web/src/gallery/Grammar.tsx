@@ -127,7 +127,7 @@ function PanelHandleSection() {
       <Row label="Attached above: the notifications panel opens above its handle (bottom start corner)">
         <div className="flex flex-col-reverse items-start" {...sid('panel-handle/attached-above')}>
           <PanelHandle label="Notifications (attached)" icon={panelIcons.notifications} expanded attached above controls="gallery-top" />
-          <div className="w-56 rounded-lg rounded-es-none bg-surface-transparent p-3 text-small">Panel sample</div>
+          <div className="w-56 rounded-lg rounded-es-none bg-background p-3 text-small">Panel sample</div>
         </div>
       </Row>
     </Section>
