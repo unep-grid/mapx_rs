@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id, editor_id, readers, editor_groups, data)\n           values ('V', 'vt', 'P', $1, '{public}', '{self}',\n                   '{\"title\": {\"en\": \"Old\"}, \"style\": {\"rules\": [1]}, \"projects\": [\"M\"]}')\n           returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7112777abf16f24da84b9fd2280c946811785f68ed4557cfd4f7a59376f2a2d0"
+}

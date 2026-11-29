@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select coalesce(jsonb_agg(jsonb_build_object('id', u.id::text, 'email', u.email)\n                                         order by u.email), '[]') as \"m!\"\n               from project_members m join users u on u.id = m.user_id\n               where m.project_id = $1 and not u.is_hidden",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "m!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ad32c681846db2160b20bb6a1ea4cbe5e4bdbc65ef928baab0e2d43e6d9d042f"
+}
