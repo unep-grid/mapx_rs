@@ -313,12 +313,13 @@ async fn stored_entries_the_form_does_not_show_are_kept(db: PgPool) {
     .await;
     assert_eq!(status, StatusCode::OK, "{res}");
     // The grant stays, but the form names no one outside the project.
+    let gone_id = gone.to_string();
     let (_, form) = get(&app, "/projects/P/views/V/edit", Some(&w.publisher)).await;
     let ex = form["editors"]
         .as_array()
         .expect("editors")
         .iter()
-        .find(|e| e["id"] == gone.to_string())
+        .find(|e| e["id"] == gone_id.as_str())
         .cloned()
         .expect("granted");
     assert_eq!(ex["email"], Value::Null);
