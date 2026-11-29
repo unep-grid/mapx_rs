@@ -58,6 +58,20 @@ describe('decodeVector', () => {
 });
 
 describe('vectorLayers', () => {
+  it('draws a view without rules (a new upload) in the view palette colour, hsl included', () => {
+    const spec = decodeVector({ source: { layerInfo: { name: 'mx_src' } }, attribute: { name: 'kind', type: 'string' }, geometry: { type: 'point' } });
+    if (!spec) throw new Error('spec');
+    for (const [fallbackColor, expected] of [
+      ['hsl(30, 100%, 50%)', 'rgba(255,128,0,0.7)'],
+      ['hsl(216, 42%, 45%)', 'rgba(67,105,163,0.7)'],
+      ['#3070ff', 'rgba(48,112,255,0.7)'],
+    ] as const) {
+      const { layers } = vectorLayers(spec, { ...ctx(), fallbackColor });
+      valid(layers);
+      expect((layers[0] as { paint: Record<string, unknown> }).paint['circle-color']).toBe(expected);
+    }
+  });
+
   it('draws numeric classes with their bounds, the null class below, the first rule on top', () => {
     const spec = decodeVector(CHOROPLETH);
     if (!spec) throw new Error('spec');

@@ -27,10 +27,6 @@ export interface PanelHandleProps extends Omit<React.ComponentProps<'button'>, '
   attached?: boolean;
   /** Attached, the panel opens above the handle (bottom corners: notifications), on the solid surface. */
   above?: boolean;
-  /** A job runs: a turning ring around the handle (still in reduced motion). */
-  busy?: boolean;
-  /** Said with the name while busy (the ring alone is not read). */
-  busyLabel?: string;
 }
 
 const panelHandleClass = cn(
@@ -40,14 +36,14 @@ const panelHandleClass = cn(
   focusRing,
 );
 
-export function PanelHandle({ label, icon: Icon, expanded, controls, count, attached, above, busy, busyLabel, className, type = 'button', ...props }: PanelHandleProps) {
+export function PanelHandle({ label, icon: Icon, expanded, controls, count, attached, above, className, type = 'button', ...props }: PanelHandleProps) {
   const merged = attached && expanded;
   return (
     <button
       type={type}
       data-slot="panel-handle"
       // A shown counter is part of the name (WCAG 2.5.3, label in name).
-      aria-label={[label, count ? (count > 99 ? '99+' : String(count)) : null, busy && busyLabel ? busyLabel : null].filter(Boolean).join(', ')}
+      aria-label={[label, count ? (count > 99 ? '99+' : String(count)) : null].filter(Boolean).join(', ')}
       title={label}
       aria-expanded={expanded}
       aria-controls={controls}
@@ -63,13 +59,6 @@ export function PanelHandle({ label, icon: Icon, expanded, controls, count, atta
       {...props}
     >
       <Icon aria-hidden="true" className="size-5" />
-      {busy && (
-        <span
-          aria-hidden="true"
-          data-slot="panel-handle-busy"
-          className="pointer-events-none absolute inset-0.5 animate-spin rounded-lg border-2 border-transparent border-t-primary motion-reduce:animate-none motion-reduce:border-dashed motion-reduce:border-primary"
-        />
-      )}
       {count !== undefined && count > 0 && (
         <span
           aria-hidden="true"

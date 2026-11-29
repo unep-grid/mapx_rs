@@ -74,12 +74,12 @@ describe('NotificationPanel', () => {
     vi.useRealTimers();
   });
 
-  it('shows a running job with its progress and steps, and says it runs on the bell', async () => {
+  it('shows a running job with its progress and steps in the panel, with no ring on the bell', async () => {
     const center = scoped();
     render(<Harness center={center} />);
     const job = center.task({ title: 'Adding 2 files to the map', reveal: false });
     await flush();
-    expect(screen.getByRole('button', { name: 'Notifications, 1, a job is running' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Notifications, 1' })).toBeInTheDocument();
     act(() => {
       job.update({ progress: 40 });
       job.line('a', 'a.geojson: reading', { progress: 80 });
@@ -89,7 +89,6 @@ describe('NotificationPanel', () => {
     expect(screen.getAllByRole('progressbar').map((b) => b.getAttribute('aria-valuenow'))).toEqual(['40', '80', null]);
     expect(screen.getByText('Running')).toBeInTheDocument();
     act(() => job.done({ title: '2 files added' }));
-    expect(document.querySelector('[data-slot="panel-handle-busy"]')).toBeNull();
     expect(screen.queryAllByRole('progressbar')).toHaveLength(0);
     expect(screen.getByText('Done')).toBeInTheDocument();
     expect(await axeViolations()).toEqual([]);

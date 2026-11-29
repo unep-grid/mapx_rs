@@ -27,7 +27,6 @@
   "app_local_remove_failed": "Не удалось удалить {{title}} из этого браузера",
   "app_local_removed": "{{title}} удалён из этого браузера",
   "app_local_saving": "{{file}}: сохранение в этом браузере",
-  "app_nc_busy": "выполняется задача",
   "app_nc_clear": "Очистить",
   "app_nc_new": "Новое",
   "app_nc_older": "Показать более ранние",

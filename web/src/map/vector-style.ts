@@ -185,8 +185,18 @@ function nullsOf(raw: unknown): StyleRule | null {
 
 // ── Colours ─────────────────────────────────────────────────────────────
 
-function rgb(hex: string): [number, number, number] {
-  const h = hex.replace('#', '');
+const HSL = /^hsla?\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%/i;
+
+/** Channels of a hex colour (the rules) or an `hsl()` one (the view palette, theme/view-colors.ts). */
+function rgb(color: string): [number, number, number] {
+  const m = HSL.exec(color.trim());
+  if (m) {
+    const [h, s, l] = [Number(m[1]) % 360, Number(m[2]) / 100, Number(m[3]) / 100];
+    const k = (n: number) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    return [0, 8, 4].map((n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))))) as [number, number, number];
+  }
+  const h = color.replace('#', '');
   const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as [number, number, number];
 }

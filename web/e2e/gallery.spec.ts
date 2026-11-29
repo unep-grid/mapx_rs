@@ -30,7 +30,7 @@ interface Violation {
 
 async function settle(page: Page): Promise<void> {
   // Entry animations fade content in; contrast is measured once they end
-  // (spinners, such as the busy notification ring, run forever: not waited for).
+  // (spinners run forever: not waited for).
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
   );

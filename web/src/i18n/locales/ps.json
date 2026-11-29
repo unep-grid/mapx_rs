@@ -27,7 +27,6 @@
   "app_local_remove_failed": "{{title}} له دې براوزر څخه لرې نه شو",
   "app_local_removed": "{{title}} له دې براوزر څخه لرې شو",
   "app_local_saving": "{{file}}: په دې براوزر کې خوندي کېږي",
-  "app_nc_busy": "یوه دنده روانه ده",
   "app_nc_clear": "پاکول",
   "app_nc_new": "نوی",
   "app_nc_older": "زاړه وښیاست",

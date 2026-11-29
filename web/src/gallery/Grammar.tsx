@@ -112,7 +112,6 @@ function PanelHandleSection() {
           {...sid('panel-handle/focus')}
         />
         <PanelHandle label="Notifications" icon={panelIcons.notifications} expanded={false} controls="gallery-top" count={4} {...sid('panel-handle/count')} />
-        <PanelHandle label="Notifications (a job runs)" icon={panelIcons.notifications} expanded={false} controls="gallery-top" busy {...sid('panel-handle/busy')} />
         </Specimen>
       </Row>
       <Row label="Attached: open, the controls handle and its panel are one surface, joined by a curve">

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The notification panel (board 05, region 4; legacy `notif_center`): the
-// bell handle with its unread count and a ring while a job runs, and, open,
+// bell handle with its unread count and, open,
 // the notes newest first (PAGE at a time, older ones on scroll), attached
 // above the handle. It is the one place notes show: a new note or a job's
 // end opens it on that note (brought into view, marked "New"), and says it through a live
@@ -201,11 +201,9 @@ export function NotificationPanel({ center, id, open, onOpenChange, covered = fa
     <>
       <PanelHandle
         label={t('nc_button')}
-        busyLabel={t('app_nc_busy')}
         icon={panelIcons.notifications}
         attached
         above
-        busy={snap.running > 0}
         count={open ? 0 : snap.unread}
         expanded={open}
         controls={id}

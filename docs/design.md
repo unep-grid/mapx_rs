@@ -211,9 +211,8 @@ anywhere.
   it, or something it shows still runs. Notes are said aloud by the panel's
   live regions (`role=status`, errors `role=alert`), never by toasts (the
   app no longer calls `toast()`).
-- **Panel:** the bell (board 05, region 4) with the unread count and, while
-  a job runs, a turning ring (its name says "a job is running"); open, the
-  panel sits above it on the solid surface (`PanelHandle attached above`):
+- **Panel:** the bell (board 05, region 4) with the unread count (no ring while a job runs: its
+  progress is in the panel); open, the panel sits above it on the solid surface (`PanelHandle attached above`):
   icon by level or state, time, description (or the job's lines), progress
   bars (`role=progressbar`, `aria-valuenow` when known), 20 per scope at
   first and older ones as the list scrolls (or "Show older"), "Clear".

@@ -27,7 +27,6 @@
   "app_local_remove_failed": "{{title}} از این مرورگر حذف نشد",
   "app_local_removed": "{{title}} از این مرورگر حذف شد",
   "app_local_saving": "{{file}}: در حال ذخیره در این مرورگر",
-  "app_nc_busy": "یک کار در حال اجراست",
   "app_nc_clear": "پاک کردن",
   "app_nc_new": "جدید",
   "app_nc_older": "نمایش قدیمی‌تر",

@@ -27,7 +27,6 @@
   "app_local_remove_failed": "{{title}} এই ব্রাউজার থেকে সরানো যায়নি",
   "app_local_removed": "{{title}} এই ব্রাউজার থেকে সরানো হয়েছে",
   "app_local_saving": "{{file}}: এই ব্রাউজারে সংরক্ষণ হচ্ছে",
-  "app_nc_busy": "একটি কাজ চলছে",
   "app_nc_clear": "মুছুন",
   "app_nc_new": "নতুন",
   "app_nc_older": "পুরোনোগুলো দেখান",

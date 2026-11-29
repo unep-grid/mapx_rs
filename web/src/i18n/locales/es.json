@@ -27,7 +27,6 @@
   "app_local_remove_failed": "No se pudo eliminar {{title}} de este navegador",
   "app_local_removed": "{{title}} eliminado de este navegador",
   "app_local_saving": "{{file}}: guardando en este navegador",
-  "app_nc_busy": "una tarea está en curso",
   "app_nc_clear": "Borrar",
   "app_nc_new": "Nuevo",
   "app_nc_older": "Mostrar anteriores",
