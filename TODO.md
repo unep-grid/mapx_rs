@@ -117,7 +117,7 @@ Order set with the user (2026-11-29): upload, view edit, table editor, then
 the stories (moved up from M6) and the toolbox tools. Projections are parked
 (D-19, branch `pilot/projections`). Legacy is the reference for behaviour.
 
-- [ ] **Upload pipeline and API** — one server path for every entry point: resumable HTTP upload, format and EPSG detection, validation, reprojection, a new source in the project and a view created with it (back in the views list at once); image upload. The route is the scripted batch import too: shaped so API tokens and ACLs for external apps can be added later (not built now).
+- [x] **Upload pipeline and API** — resumable upload (`POST`, `PATCH` at an offset, status) for publishers, own uploads only; GDAL with the drivers of the extension only into a staging schema, then table, source, view and done state in one transaction; quotas, feature and size caps, row lease per chunk, recovery before serving, hourly sweep; error codes for the UI; docs/uploads.md (3f88c00, e71e713, 00a6996, bd39b9c). Next with it: API tokens for scripts, a mail at the end of long imports, image upload (story editor).
 - [ ] **Drop files on the map** — any GIS file, in batch, dropped on the map becomes a local GeoJSON view (browser only), listed with the views.
 - [ ] **Upload view tool** — "Upload" on a local view runs the pipeline, one view at a time.
 - [ ] **Upload manager** — the legacy upload flow in the shared window component (React/TS), on the same pipeline.
