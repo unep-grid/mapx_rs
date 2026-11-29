@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type * as React from 'react';
 
 import { SessionContext } from '@/auth/session';
@@ -176,6 +184,7 @@ export function ViewsProvider({
     return () => abort.abort();
   }, [load, project, wanted, loadProject, active, list, temporary, local, reloads]);
   useEffect(() => onUploadDone((p) => p === project && setReloads((n) => n + 1)), [project]);
+  const reload = useCallback(() => setReloads((n) => n + 1), []);
 
   // The project store failed: keep the list only if it is this caller's.
   const kept = project === undefined && loaded.key?.startsWith(`${caller}|`);
@@ -227,8 +236,21 @@ export function ViewsProvider({
       temporary,
       local,
       project: shownProjectId,
+      reload,
     }),
-    [views, shown.error, active, filters, table, metadata, list, temporary, local, shownProjectId],
+    [
+      views,
+      shown.error,
+      active,
+      filters,
+      table,
+      metadata,
+      list,
+      temporary,
+      local,
+      shownProjectId,
+      reload,
+    ],
   );
   return (
     <ViewsContext value={value}>

@@ -99,6 +99,7 @@ UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
 | Floating window | `web/src/components/floating-window.tsx` | legacy mx-window, board 04 modal grammar: not modal, moved by its title bar and resized by its corner grip (pointer drag, one pointer at a time; arrow keys on both; a click on either shows four step buttons, the single-pointer way, WCAG 2.5.7), maximize / restore, kept inside even a viewport smaller than its minimum, kept 15 px inside the viewport, Escape closes, focus back to the opener; content clipped with `clip-path` (Chromium paints long composited scrollers past `overflow: hidden`). For tables, metadata and other readings beside the map |
 | Feature popup | `web/src/components/feature-popup.tsx` | 04, 05: one block per view, `[ No value ]` |
 | Theme toggles | `web/src/theme/ThemeToggle.tsx` | 06: dark / vegetation / water as map controls |
+| Form fields | `web/src/components/form-fields.tsx` | 08: long forms as one column of labelled fields: `FormSection`, `TextField`, `SelectField`, `CheckRow`, `I18nField` (English and the interface language, the others folded), `CheckList` (checked first, order fixed while open, a search field when long); hints and errors tied by `aria-describedby`. Used by the project settings and the view editor |
 
 #### Toolbox
 

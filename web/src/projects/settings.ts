@@ -3,7 +3,6 @@
 // The answer is decoded defensively; the form edits a `Draft` of strings and
 // booleans, turned back into the API body on save. The API validates; the
 // form only maps its field errors to messages.
-import { LANGUAGES } from '@/i18n/languages';
 
 /** ISO 19115 topic categories (legacy project themes). */
 export const TOPICS = [
@@ -227,8 +226,4 @@ export function createSettingsApi(fetchFn: typeof fetch = (...a) => fetch(...a))
   };
 }
 
-/** Languages in the order the form shows them: English, the interface language, then the others. */
-export function formLanguages(current: string): { main: string[]; other: string[] } {
-  const main = current === 'en' ? ['en'] : ['en', current];
-  return { main, other: LANGUAGES.filter((l) => !main.includes(l)) };
-}
+export { formLanguages } from '@/i18n/languages';

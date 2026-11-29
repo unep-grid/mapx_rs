@@ -458,6 +458,7 @@
   "validate_meta_source": "Source",
   "validate_meta_title": "Titre",
   "vf_group_rights": "Droits",
+  "view_abstract": "Résumé de la vue",
   "view_badge_editable": "Vous disposez de droits d'édition pour cette vue",
   "view_badge_local": "Cette vue est conservée dans ce navigateur uniquement",
   "view_badge_locked": "Vous ne disposez pas de droits d'édition",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "Cette vue est visible par tous les utilisateurs",
   "view_badge_shared": "Vue partagée",
   "view_badge_temp_shared": "Cette vue est temporairement liée à ce projet",
+  "view_edit_current": "Edition de la vue",
   "view_filter_by_values": "Filtrer par valeurs",
   "view_filter_input": "Filtrer les vues du projet courant...",
+  "view_projects": "Autres projets où la vue est visible",
+  "view_target_editors": "Groupes avec accès en édition",
+  "view_target_readers": "Groupes avec accès en lecture",
+  "view_title": "Titre de la vue",
   "vt": "Vecteur",
   "yes": "Oui"
 }

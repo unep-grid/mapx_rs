@@ -6,7 +6,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type * as React from 'react';
 
-import { Checkbox } from '@/components/ui/checkbox';
+import {
+  CheckList,
+  CheckRow,
+  FieldError,
+  FormSection,
+  I18nField,
+  SelectField,
+  TextField,
+} from '@/components/form-fields';
 import {
   Dialog,
   DialogBody,
@@ -16,12 +24,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { loadCountryNames } from '@/i18n/countries';
 import { useI18n } from '@/i18n/context';
-import { LANGUAGE_NAMES, isLanguage } from '@/i18n/languages';
 import type { MessageKey } from '@/i18n/translate';
-import { fieldClass, roundButtonClass, selectFieldClass } from '@/lib/form';
+import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { useMap } from '@/map/context';
@@ -32,7 +38,6 @@ import {
   createSettingsApi,
   type Draft,
   errorKey,
-  formLanguages,
   localErrors,
   POSITION_KEYS,
   type PositionKey,
@@ -208,7 +213,7 @@ function SettingsForm({
         <form id={formId} ref={formRef} noValidate onSubmit={(e) => void save(e)}>
           {/* Nothing changes while the save is on its way: the answer replaces the draft. */}
           <fieldset disabled={saving} className="flex min-w-0 flex-col gap-6">
-            <Section title={t('project_basic_info')}>
+            <FormSection title={t('project_basic_info')}>
               <I18nField
                 label={t('project_title')}
                 field="title"
@@ -281,9 +286,9 @@ function SettingsForm({
                 onChange={(v) => set('termsOfUse', v)}
                 error={error('termsOfUse')}
               />
-            </Section>
+            </FormSection>
 
-            <Section title={t('project_appearance')}>
+            <FormSection title={t('project_appearance')}>
               <SelectField
                 label={t('project_id_theme')}
                 value={draft.theme}
@@ -302,9 +307,9 @@ function SettingsForm({
                   <option value={draft.theme}>{t('app_theme_custom', { id: draft.theme })}</option>
                 )}
               </SelectField>
-            </Section>
+            </FormSection>
 
-            <Section title={t('project_map_settings')}>
+            <FormSection title={t('project_map_settings')}>
               <CountryPicker
                 value={draft.countries}
                 onChange={(v) => set('countries', v)}
@@ -369,9 +374,9 @@ function SettingsForm({
                   </option>
                 ))}
               </SelectField>
-            </Section>
+            </FormSection>
 
-            <Section title={t('project_access_settings')}>
+            <FormSection title={t('project_access_settings')}>
               <CheckRow
                 label={t('project_enable_public')}
                 checked={draft.isPublic}
@@ -383,7 +388,7 @@ function SettingsForm({
                 checked={draft.allowJoin}
                 onChange={(v) => set('allowJoin', v)}
               />
-            </Section>
+            </FormSection>
           </fieldset>
         </form>
       </DialogBody>
@@ -406,210 +411,6 @@ function SettingsForm({
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-4 rounded-[10px] bg-background p-4">
-      <h3 id={id} className="text-title">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-function FieldError({ id, message }: { id?: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} className="text-small text-destructive">
-      {message}
-    </p>
-  );
-}
-
-interface TextFieldProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string;
-  hint?: string;
-  multiline?: boolean;
-  type?: string;
-  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
-  lang?: string;
-}
-
-function TextField({
-  label,
-  value,
-  onChange,
-  error,
-  hint,
-  multiline,
-  type = 'text',
-  inputMode,
-  lang,
-}: TextFieldProps) {
-  const id = useId();
-  const described =
-    [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
-  const common = {
-    id,
-    value,
-    lang,
-    dir: lang ? 'auto' : undefined,
-    'aria-invalid': error ? true : undefined,
-    'aria-describedby': described,
-  };
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-small text-muted-foreground">
-        {label}
-      </label>
-      {multiline ? (
-        <textarea
-          {...common}
-          rows={3}
-          className={cn(fieldClass, 'py-1.5')}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      ) : (
-        <Input
-          {...common}
-          type={type}
-          inputMode={inputMode}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      )}
-      {hint && (
-        <p id={`${id}-hint`} className="text-meta text-muted-foreground">
-          {hint}
-        </p>
-      )}
-      <FieldError id={`${id}-error`} message={error} />
-    </div>
-  );
-}
-
-function SelectField({
-  label,
-  value,
-  onChange,
-  error,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-small text-muted-foreground">
-        {label}
-      </label>
-      <select
-        id={id}
-        className={selectFieldClass}
-        value={value}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        onChange={(e) => onChange(e.target.value)}>
-        {children}
-      </select>
-      <FieldError id={`${id}-error`} message={error} />
-    </div>
-  );
-}
-
-function CheckRow({
-  label,
-  checked,
-  onChange,
-  error,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (on: boolean) => void;
-  error?: string;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-start gap-2">
-        <Checkbox
-          id={id}
-          className="mt-[3px]"
-          checked={checked}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          onCheckedChange={(v) => onChange(v === true)}
-        />
-        <label htmlFor={id} className="text-body">
-          {label}
-        </label>
-      </div>
-      <FieldError id={`${id}-error`} message={error} />
-    </div>
-  );
-}
-
-/** Texts by language: English and the interface language shown, the others folded. */
-function I18nField({
-  label,
-  field,
-  values,
-  onChange,
-  error,
-  multiline,
-}: {
-  label: string;
-  field: string;
-  values: Record<string, string>;
-  onChange: (values: Record<string, string>) => void;
-  error: (field: string) => string | undefined;
-  multiline?: boolean;
-}) {
-  const { t, language } = useI18n();
-  const languages = formLanguages(language);
-  // Shown: English, the interface language and every language with a text
-  // when the form opened; the empty others are folded (unfolded on an
-  // error). Fixed while the form is open, so typing never moves a field.
-  const [withText] = useState(() => languages.other.filter((l) => values[l]?.trim()));
-  const main = [...languages.main, ...languages.other.filter((l) => withText.includes(l))];
-  const other = languages.other.filter((l) => !main.includes(l));
-  const otherOpen = other.some((l) => error(`${field}.${l}`));
-  const name = (l: string) => (isLanguage(l) ? LANGUAGE_NAMES[l] : l);
-  const one = (l: string) => (
-    <TextField
-      key={l}
-      label={`${label} (${name(l)})`}
-      lang={l}
-      multiline={multiline}
-      value={values[l] ?? ''}
-      onChange={(v) => onChange({ ...values, [l]: v })}
-      error={error(`${field}.${l}`)}
-    />
-  );
-  return (
-    <div className="flex flex-col gap-3">
-      {main.map(one)}
-      {other.length > 0 && (
-        <details
-          open={otherOpen || undefined}
-          className="rounded-[5px] border border-input px-3 py-2">
-          <summary className="cursor-pointer text-small text-muted-foreground">
-            {label}: {t('app_languages_other')}
-          </summary>
-          <div className="mt-3 flex flex-col gap-3">{other.map(one)}</div>
-        </details>
-      )}
-    </div>
-  );
-}
-
 /** Countries to highlight: a filter over the names and a list of checkboxes, selected first. */
 function CountryPicker({
   value,
@@ -622,9 +423,6 @@ function CountryPicker({
 }) {
   const { t, language } = useI18n();
   const [names, setNames] = useState<Record<string, string> | null>(null);
-  const [query, setQuery] = useState('');
-  const searchId = useId();
-  const groupId = useId();
 
   useEffect(() => {
     let current = true;
@@ -634,57 +432,23 @@ function CountryPicker({
     };
   }, [language]);
 
-  const collator = useMemo(() => new Intl.Collator(language, { sensitivity: 'base' }), [language]);
-  const rows = useMemo(() => {
-    const all = new Set([...Object.keys(names ?? {}), ...value]);
-    const q = query.trim().toLocaleLowerCase(language);
-    return [...all]
-      .map((code) => ({ code, name: names?.[code] ?? code }))
-      .filter(
-        (r) =>
-          !q || r.code.toLowerCase().includes(q) || r.name.toLocaleLowerCase(language).includes(q),
-      )
-      .sort(
-        (a, b) =>
-          Number(value.includes(b.code)) - Number(value.includes(a.code)) ||
-          collator.compare(a.name, b.name),
-      );
-  }, [names, value, query, language, collator]);
-
+  const items = useMemo(
+    () =>
+      [...new Set([...Object.keys(names ?? {}), ...value])].map((code) => ({
+        id: code,
+        label: `${names?.[code] ?? code} (${code})`,
+      })),
+    [names, value],
+  );
   return (
-    <fieldset
-      className="flex flex-col gap-1"
-      aria-describedby={error ? `${groupId}-error` : undefined}>
-      <legend className="mb-1 text-body">{t('project_countries_highlight')}</legend>
-      <div className="flex items-center gap-2">
-        <Input
-          id={searchId}
-          type="search"
-          aria-label={t('app_countries_search')}
-          placeholder={t('app_countries_search')}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <span className="shrink-0 text-small text-muted-foreground" aria-live="polite">
-          {t('app_countries_selected', { count: value.length })}
-        </span>
-      </div>
-      <div
-        role="group"
-        aria-label={t('project_countries_highlight')}
-        tabIndex={-1}
-        className="max-h-48 overflow-y-auto rounded-[5px] border border-input p-2"
-        aria-invalid={error ? true : undefined}>
-        {rows.map((r) => (
-          <CheckRow
-            key={r.code}
-            label={`${r.name} (${r.code})`}
-            checked={value.includes(r.code)}
-            onChange={(on) => onChange(on ? [...value, r.code] : value.filter((c) => c !== r.code))}
-          />
-        ))}
-      </div>
-      <FieldError id={`${groupId}-error`} message={error} />
-    </fieldset>
+    <CheckList
+      legend={t('project_countries_highlight')}
+      items={items}
+      value={value}
+      onChange={onChange}
+      searchLabel={t('app_countries_search')}
+      error={error}
+      searchFrom={0}
+    />
   );
 }

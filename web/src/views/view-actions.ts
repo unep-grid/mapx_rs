@@ -14,6 +14,9 @@ export interface ActionsInput {
   project: string | null;
   settingsOpen: boolean;
   onSettings: () => void;
+  /** The editor is open in the card (editors of the view, in its own project). */
+  editOpen?: boolean;
+  onEdit?: () => void;
   onReset: () => void;
   /** Opens the attribute table of the view. */
   onTable: () => void;
@@ -37,6 +40,7 @@ export function actionsOf(
   settingsId: string,
   t: T,
   signedIn: boolean,
+  editorId?: string,
 ): ViewAction[] {
   const { view } = p;
   const later = t('app_coming_soon');
@@ -109,7 +113,19 @@ export function actionsOf(
       label: t('btn_opt_attribute_table'),
       onSelect: p.onTable,
     });
-  if (edit && (vt || rt || cc || sm)) out.push(soon('edit', I.edit, t('btn_opt_edit_config')));
+  if (edit && (vt || rt || cc || sm))
+    out.push(
+      p.onEdit
+        ? {
+            id: 'edit',
+            icon: I.edit,
+            label: t('btn_opt_edit_config'),
+            onSelect: p.onEdit,
+            expanded: Boolean(p.editOpen),
+            controls: p.editOpen ? editorId : undefined,
+          }
+        : soon('edit', I.edit, t('btn_opt_edit_config')),
+    );
   if (edit && (vt || rt || cc))
     out.push(soon('dashboard', I.dashboard, t('btn_opt_edit_dashboard')));
   if (edit && cc) out.push(soon('edit-code', I.editCode, t('btn_opt_edit_custom_code')));

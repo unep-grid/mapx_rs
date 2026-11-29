@@ -458,6 +458,7 @@
   "validate_meta_source": "Quelle",
   "validate_meta_title": "Titel",
   "vf_group_rights": "Rechte",
+  "view_abstract": "Zusammenfassung anzeigen",
   "view_badge_editable": "Sie haben Editorrechte für diese Ansicht",
   "view_badge_local": "Diese Ansicht ist nur in diesem Browser gespeichert",
   "view_badge_locked": "Sie haben keine Editorrechte",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "Diese Ansicht ist öffentlich verfügbar",
   "view_badge_shared": "Freigegeben anzeigen",
   "view_badge_temp_shared": "Diese Ansicht ist vorübergehend mit diesem Projekt verknüpft",
+  "view_edit_current": "Ansicht bearbeiten",
   "view_filter_by_values": "Nach Werten filtern",
   "view_filter_input": "Ansichten innerhalb des aktuellen Projekts filtern ...",
+  "view_projects": "Andere Projekte, bei denen die Ansicht sichtbar ist",
+  "view_target_editors": "Zugriffsgruppen bearbeiten",
+  "view_target_readers": "Zugriffsgruppen lesen",
+  "view_title": "Titel anzeigen",
   "vt": "Vektor",
   "yes": "Ja"
 }

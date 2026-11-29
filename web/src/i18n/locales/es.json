@@ -458,6 +458,7 @@
   "validate_meta_source": "Fuente de datos",
   "validate_meta_title": "Título",
   "vf_group_rights": "Derechos",
+  "view_abstract": "Resumen de la vista",
   "view_badge_editable": "Tiene derechos de editor en esta vista",
   "view_badge_local": "Esta vista se guarda solo en este navegador",
   "view_badge_locked": "No tiene derechos de editor",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "Esta vista es visible para todos los usuarios",
   "view_badge_shared": "Vista compartida",
   "view_badge_temp_shared": "Esta vista está temporalmente vinculada a este proyecto.",
+  "view_edit_current": "Editar la vista",
   "view_filter_by_values": "Filtrar por valores",
   "view_filter_input": "Filtrar vistas dentro del proyecto actual ...",
+  "view_projects": "Otros proyectos donde la vista es visible",
+  "view_target_editors": "Grupos con acceso de edición",
+  "view_target_readers": "Grupos con acceso de lectura",
+  "view_title": "Título de la vista",
   "vt": "Vector",
   "yes": "Si"
 }

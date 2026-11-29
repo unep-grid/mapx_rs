@@ -458,6 +458,7 @@
   "validate_meta_source": "سرچینه",
   "validate_meta_title": "سرلیک",
   "vf_group_rights": "حقونه",
+  "view_abstract": "لنډیز وګورئ",
   "view_badge_editable": "تاسو د دې نظر لپاره د مدیر حق لرئ",
   "view_badge_local": "دا لید یوازې په دې براوزر کې ساتل کېږي",
   "view_badge_locked": "تاسو د مدیر حق نلرئ",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "دا لید په عامه ډول شتون لري",
   "view_badge_shared": "شریک وګورۍ",
   "view_badge_temp_shared": "دا لید په لنډ ډول د دې پروژې سره تړاو لري",
+  "view_edit_current": "لید",
   "view_filter_by_values": "د ارزښتونو لخوا چا. کړئ",
   "view_filter_input": "د موجوده پروژې دننه د فلټر لیدونه ...",
+  "view_projects": "نورې پروژې چیرې چې لید لیدل کیږي",
+  "view_target_editors": "د لاس رسي ډلې",
+  "view_target_readers": "د لاسرسي ډلې ولولئ",
+  "view_title": "عنوان وګورئ",
   "vt": "ویکتور",
   "yes": "هو"
 }

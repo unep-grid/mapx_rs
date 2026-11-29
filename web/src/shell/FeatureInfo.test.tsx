@@ -88,6 +88,7 @@ function setup() {
           temporary: createTemporaryViews(),
           local: createLocalViews(null),
           active,
+          reload: () => {},
         }}>
         {children}
       </ViewsContext>

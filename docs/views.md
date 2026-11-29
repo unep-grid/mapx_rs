@@ -219,7 +219,8 @@ The metadata issue badge is a button (dialog of the failed tests).
 | Reset the view | all but story maps | clears its filters and transparency |
 | Settings | vector, raster | shows the settings section ("Filters") |
 | Download, code template, attribute table | vector with an attribute (download: raster, custom code too) | later (M4, M5) |
-| Edit, dashboard, edit code, style, remove | editors of the view, in its own project (style: declared geometry) | later (M5) |
+| Edit | editors of the view, in its own project | opens the editor in the card ("Editing a view") |
+| Dashboard, edit code, style, remove | editors of the view, in its own project (style: declared geometry) | later (M5) |
 | Share in another project | signed in | later |
 | Open original project | shared views | later |
 | Read / edit story map | story maps | later (M6) |
@@ -235,6 +236,42 @@ geometry brought to WGS 84 before the box is taken, so projected sources
 keep their extremes; with a mask, only the parts inside the mask, so the
 extent tells nothing of what the mask hides. That scan shares the limits
 of tile builds: four at a time, 15 s at most.
+
+## Editing a view
+
+"Edit this view" (editors of the view, in its own project; not for local
+or temporary views) opens the editor in the card, below the action bar
+(`ViewEditor.tsx`, `edit.ts`; board 08: one column of labelled fields,
+footer Cancel / Save; legacy `view_edit.R`, "edit config"). Turning the
+view off closes it. Saved, the list reads the project's views again and
+the editor closes, focus back on its button; the note goes to the
+notification panel without opening it.
+
+The editor reads `GET /projects/{p}/views/{v}/edit` (401, 404 as for the
+view, 403 when the caller does not edit it): `{view, editors, members,
+projects}`, the stored view, the ids granted edit on its version, the
+members of its project as `{id, email}` (only for publishers and admins
+of that project: a member made editor sees ids), and the projects it may
+be shown in (where the caller publishes, plus those it lists).
+
+Sections:
+
+| Section | Fields | Checks (form and API) |
+|---|---|---|
+| General | title and abstract by language (English and the interface language shown, others folded; legacy tags kept) | English title required, 1–300 characters; abstracts up to 5000 (legacy `validation.json`); no English abstract required, so legacy views save back |
+| Access | other projects, read groups (public, members, publishers, admins; its editors always read it: `self`), edit groups (self, publishers, admins), editors by id | a new project needs the caller to publish there; editors by id are members of the view's project |
+
+`PUT /projects/{p}/views/{v}` takes `{versionId, title, abstract,
+projects, readers, editorGroups, editors}` and answers `{view}` (null when
+the caller no longer reads it there). It writes a new `view_versions` row
+in one transaction, the `views` row locked: another version saved since
+`versionId` gives 409 `stale` (legacy only warned); the form says so and
+reads the view again on request. The new version keeps every other key
+of `data` as stored, the type and project, and the readers granted by
+id; the caller becomes its editor and is among its editors by id (as
+legacy). Errors: 400 `bad_version`, `title_required`, `too_long`,
+`bad_language`, `bad_text`, `bad_groups`, `bad_projects`, `bad_editors`,
+`too_many`.
 
 ## Filters
 

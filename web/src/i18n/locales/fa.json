@@ -458,6 +458,7 @@
   "validate_meta_source": "منبع",
   "validate_meta_title": "عنوان",
   "vf_group_rights": "حقوق",
+  "view_abstract": "نمایش خلاصه",
   "view_badge_editable": "شما برای این نمایش حق ویرایشگر دارید",
   "view_badge_local": "این نما فقط در این مرورگر نگه داشته می‌شود",
   "view_badge_locked": "شما حق ویرایشگر ندارید",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "این نما به صورت عمومی در دسترس است",
   "view_badge_shared": "نمایش به اشتراک گذاشته شده",
   "view_badge_temp_shared": "این نما به طور موقت با این پروژه مرتبط است",
+  "view_edit_current": "ویرایش نمای",
   "view_filter_by_values": "براساس مقادیر فیلتر کنید",
   "view_filter_input": "فیلتر کردن نمایش ها در پروژه فعلی ...",
+  "view_projects": "پروژه های دیگری که نمای قابل مشاهده است",
+  "view_target_editors": "گروههای دسترسی را ویرایش کنید",
+  "view_target_readers": "گروههای دسترسی را بخوانید",
+  "view_title": "نمایش عنوان",
   "vt": "بردار",
   "yes": "بلی"
 }

@@ -60,3 +60,9 @@ export function storeLanguage(lang: Language): void {
     // Storage blocked (private mode, policy): the choice lasts for the session.
   }
 }
+
+/** Languages in the order a form shows them: English, the interface language, then the others. */
+export function formLanguages(current: string): { main: string[]; other: string[] } {
+  const main = current === 'en' ? ['en'] : ['en', current];
+  return { main, other: LANGUAGES.filter((l) => !main.includes(l)) };
+}

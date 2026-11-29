@@ -22,7 +22,8 @@ using (values
     ('publisher@mapx.test', 910002),
     ('member@mapx.test', 910003),
     ('visitor@mapx.test', 910004),
-    ('e2e-admin@mapx.test', 910005)
+    ('e2e-admin@mapx.test', 910005),
+    ('e2e-editor@mapx.test', 910006)
 ) as d (email, id)
 where u.email = d.email and u.id <> d.id;
 
@@ -31,7 +32,8 @@ insert into users (id, email, is_validated, validated_at) values
     (910002, 'publisher@mapx.test', true, now()),
     (910003, 'member@mapx.test', true, now()),
     (910004, 'visitor@mapx.test', true, now()),
-    (910005, 'e2e-admin@mapx.test', true, now())
+    (910005, 'e2e-admin@mapx.test', true, now()),
+    (910006, 'e2e-editor@mapx.test', true, now())
 on conflict (id) do nothing;
 
 do $$
@@ -44,11 +46,12 @@ begin
             (910002, 'publisher@mapx.test'),
             (910003, 'member@mapx.test'),
             (910004, 'visitor@mapx.test'),
-            (910005, 'e2e-admin@mapx.test')
+            (910005, 'e2e-admin@mapx.test'),
+            (910006, 'e2e-editor@mapx.test')
         ) as d (id, email) on u.id = d.id
         where u.email::text <> d.email
     ) then
-        raise exception 'dev seed: an id in 910001-910005 belongs to another address';
+        raise exception 'dev seed: an id in 910001-910006 belongs to another address';
     end if;
 end
 $$;
@@ -63,7 +66,10 @@ insert into projects (id, title, description, is_public, map_boundary_type) valu
         '{"en": "Public, without members."}', true, 'un'),
     -- Edited by the e2e settings spec, as its admin e2e-admin@.
     ('MX-DEV-SETTINGS', '{"en": "Dev settings project"}',
-        '{"en": "The e2e specs edit its settings."}', false, 'un')
+        '{"en": "The e2e specs edit its settings."}', false, 'un'),
+    -- Its view is edited by the e2e view editor spec, as its publisher e2e-editor@.
+    ('MX-DEV-EDIT', '{"en": "Dev edit project"}',
+        '{"en": "The e2e specs edit its view."}', false, 'un')
 on conflict (id) do update
     set title = excluded.title, description = excluded.description, is_public = excluded.is_public;
 
@@ -214,3 +220,14 @@ left join project_members m on m.user_id = u.id
 where u.email::text like '%@mapx.test' and u.email::text not like 'e2e-%' and u.email::text not like 'shot-%'
 group by u.email
 order by u.email;
+
+-- MX-DEV-EDIT: e2e-editor@ publishes there and edits MX-DEV-V-EDIT (the e2e
+-- view editor spec); the view is back to one version at every seed.
+delete from project_members where project_id = 'MX-DEV-EDIT';
+insert into project_members (project_id, user_id, role) values ('MX-DEV-EDIT', 910006, 'publisher');
+insert into views (id, type) values ('MX-DEV-V-EDIT', 'vt') on conflict (id) do nothing;
+delete from view_versions where view_id = 'MX-DEV-V-EDIT';
+insert into view_versions (view_id, type, project_id, editor_id, modified_at, readers, editor_groups, data)
+values ('MX-DEV-V-EDIT', 'vt', 'MX-DEV-EDIT', 910006, now(), '{self,members}', '{self}',
+    '{"title": {"en": "Dev edit view"}, "abstract": {"en": "Edited by the e2e specs."},
+      "collections": ["Dev"], "projects": [], "style": {"custom": {"keep": true}}}');

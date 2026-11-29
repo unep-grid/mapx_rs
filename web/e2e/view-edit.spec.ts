@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The view editor (docs/views.md, "Editing a view") against the stack API:
+// the seeded publisher e2e-editor@ edits MX-DEV-V-EDIT of MX-DEV-EDIT (npm
+// run stack:seed brings it back to one version): the editor opens in the
+// card, a new title is saved and read back after a reload, and a save from
+// a version saved meanwhile is refused and read again.
+import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
+
+import { axeBuilder } from './lib/axe';
+import { mailpitReachable, mailpitUrl } from './lib/mailpit';
+import { signIn } from './lib/signin';
+import { appErrors, expect, test } from './lib/test';
+
+const EDITOR = 'e2e-editor@mapx.test';
+const PROJECT = 'MX-DEV-EDIT';
+const VIEW = 'MX-DEV-V-EDIT';
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+  const up = await mailpitReachable();
+  const why = `Mailpit unreachable at ${mailpitUrl()}; npm run stack:up`;
+  if (!up && process.env.MAPX_E2E_REQUIRE_MAILPIT === '1') throw new Error(why);
+  test.skip(!up, why);
+});
+
+const card = (page: Page) => page.locator(`[data-slot="view-item"][data-view-id="${VIEW}"]`);
+
+async function openEditor(page: Page) {
+  const toggle = card(page).locator('[aria-pressed]').first();
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  const edit = card(page).getByRole('button', { name: 'Edit this view' });
+  await edit.click();
+  await expect(edit).toHaveAttribute('aria-expanded', 'true');
+  return card(page).getByRole('region', { name: /^Edit view: / });
+}
+
+test('an editor saves a view and a stale save is refused', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto('/');
+  await signIn(page, EDITOR);
+  await page.goto(`/?project=${PROJECT}`);
+  await expect(card(page)).toBeVisible();
+
+  const editor = await openEditor(page);
+  const title = editor.getByLabel('View title (English)');
+  await expect(title).toHaveValue(/^Dev edit view/);
+  expect(
+    (await axeBuilder(page).include('[data-slot="view-editor"]').analyze()).violations.map(
+      (v) => v.id,
+    ),
+  ).toEqual([]);
+
+  // A new title, saved: the editor closes, the card and a reload show it.
+  const next = `Dev edit view ${randomUUID().slice(0, 8)}`;
+  await title.fill(next);
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(editor).toBeHidden();
+  await expect(card(page).getByText(next)).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Edit this view' })).toBeFocused();
+  await page.reload();
+  await expect(card(page).getByText(next)).toBeVisible();
+
+  // Someone saves meanwhile (another tab: the API, with the version read).
+  const again = await openEditor(page);
+  await expect(again.getByLabel('View title (English)')).toHaveValue(next);
+  const other = `Dev edit view ${randomUUID().slice(0, 8)}`;
+  const status = await page.evaluate(
+    async ({ project, view, title }) => {
+      const base = `/api/projects/${project}/views/${view}`;
+      const form = await (await fetch(`${base}/edit`)).json();
+      const v = form.view;
+      const res = await fetch(base, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          versionId: v.versionId,
+          title: { en: title },
+          abstract: v.data.abstract ?? {},
+          projects: v.data.projects ?? [],
+          readers: v.readers,
+          editorGroups: v.editorGroups,
+          editors: form.editors,
+        }),
+      });
+      return res.status;
+    },
+    { project: PROJECT, view: VIEW, title: other },
+  );
+  expect(status).toBe(200);
+  await again.getByLabel('View title (English)').fill(`${next} late`);
+  await again.getByRole('button', { name: 'Save' }).click();
+  await expect(again.getByRole('alert')).toContainText('Someone saved this view');
+  await again.getByRole('button', { name: 'Reload the view' }).click();
+  await expect(again.getByLabel('View title (English)')).toHaveValue(other);
+  await again.getByRole('button', { name: 'Cancel' }).click();
+  await expect(again).toBeHidden();
+  // The 409 of the stale save is an expected answer, not an app error.
+  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
+});

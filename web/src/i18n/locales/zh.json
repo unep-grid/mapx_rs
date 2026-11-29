@@ -458,6 +458,7 @@
   "validate_meta_source": "源",
   "validate_meta_title": "标题",
   "vf_group_rights": "权利",
+  "view_abstract": "视图摘要",
   "view_badge_editable": "你拥有此视图的编辑权限",
   "view_badge_local": "此视图仅保存在此浏览器中",
   "view_badge_locked": "你没有编辑权限",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "此视图公开可用",
   "view_badge_shared": "分享的视图",
   "view_badge_temp_shared": "此视图暂时链接到此项目",
+  "view_edit_current": "编辑视图",
   "view_filter_by_values": "按值筛选",
   "view_filter_input": "筛选当前项目中的视图...",
+  "view_projects": "此视图可见的其他项目",
+  "view_target_editors": "有编辑权限的组",
+  "view_target_readers": "有读取权限的组",
+  "view_title": "视图标题",
   "vt": "向量",
   "yes": "是"
 }

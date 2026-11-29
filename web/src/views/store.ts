@@ -142,6 +142,8 @@ export interface ViewsState {
   metadata: OpenTable;
   /** The project the list belongs to; null for a fixed list. */
   project: string | null;
+  /** Reads the project's views again (after a save); the list stays on screen until the answer. */
+  reload: () => void;
 }
 
 export const ViewsContext = createContext<ViewsState | null>(null);

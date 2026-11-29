@@ -458,6 +458,7 @@
   "validate_meta_source": "مصدر",
   "validate_meta_title": "لقب",
   "vf_group_rights": "الحقوق",
+  "view_abstract": "عرض الملخص",
   "view_badge_editable": "لديك حقوق محرر لهذا العرض",
   "view_badge_local": "تُحفظ طريقة العرض هذه في هذا المتصفح فقط",
   "view_badge_locked": "ليس لديك حقوق محرر",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "هذا الرأي متاح للجمهور",
   "view_badge_shared": "عرض مشترك",
   "view_badge_temp_shared": "هذا العرض مرتبط مؤقتًا بهذا المشروع",
+  "view_edit_current": "تحرير عرض",
   "view_filter_by_values": "تصفية حسب القيم",
   "view_filter_input": "تصفية العروض ضمن المشروع الحالي ...",
+  "view_projects": "مشاريع أخرى حيث يكون العرض مرئيًا",
+  "view_target_editors": "تحرير مجموعات الوصول",
+  "view_target_readers": "قراءة مجموعات الوصول",
+  "view_title": "عرض العنوان",
   "vt": "المتجه",
   "yes": "نعم"
 }

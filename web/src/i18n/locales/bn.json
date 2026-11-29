@@ -458,6 +458,7 @@
   "validate_meta_source": "উৎস",
   "validate_meta_title": "শিরোনাম",
   "vf_group_rights": "অধিকারসমূহ",
+  "view_abstract": "বিমূর্ত দেখুন",
   "view_badge_editable": "আপনার এই দর্শনটির জন্য সম্পাদক অধিকার রয়েছে",
   "view_badge_local": "এই ভিউটি শুধু এই ব্রাউজারে রাখা আছে",
   "view_badge_locked": "আপনার সম্পাদকীয় অধিকার নেই",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "এই দৃশ্যটি সর্বজনীনভাবে উপলব্ধ",
   "view_badge_shared": "ভাগ করা দেখুন",
   "view_badge_temp_shared": "এই দৃশ্যটি অস্থায়ীভাবে এই প্রকল্পের সাথে যুক্ত",
+  "view_edit_current": "সম্পাদনা দর্শন",
   "view_filter_by_values": "মান অনুসারে ফিল্টার করুন",
   "view_filter_input": "বর্তমান প্রকল্পের মধ্যে ফিল্টার দর্শনগুলি ...",
+  "view_projects": "অন্যান্য প্রকল্প যেখানে দৃশ্যটি দৃশ্যমান",
+  "view_target_editors": "অ্যাক্সেস গ্রুপ সম্পাদনা করুন",
+  "view_target_readers": "অ্যাক্সেস গ্রুপ পড়ুন",
+  "view_title": "শিরোনাম দেখুন",
   "vt": "ভেক্টর",
   "yes": "হ্যাঁ"
 }

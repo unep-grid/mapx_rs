@@ -46,6 +46,7 @@ function setup(project: string | null = 'P') {
     temporary: createTemporaryViews(),
     local,
     active,
+    reload: () => {},
   } satisfies ViewsState;
   const wrap = (children: ReactNode) => (
     <I18nContext value={i18n}>

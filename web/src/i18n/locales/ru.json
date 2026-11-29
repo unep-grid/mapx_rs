@@ -458,6 +458,7 @@
   "validate_meta_source": "Источник",
   "validate_meta_title": "Заголовок",
   "vf_group_rights": "Права",
+  "view_abstract": "Просмотр аннотации",
   "view_badge_editable": "У вас есть права редактора для этого представления",
   "view_badge_local": "Этот слой хранится только в этом браузере",
   "view_badge_locked": "У вас нет прав редактора",
@@ -465,8 +466,13 @@
   "view_badge_public_valid": "Это представление общедоступно",
   "view_badge_shared": "Просмотреть общий",
   "view_badge_temp_shared": "Это представление временно связано с этим проектом",
+  "view_edit_current": "Изменить вид",
   "view_filter_by_values": "Фильтр по значениям",
   "view_filter_input": "Фильтровать представления в текущем проекте ...",
+  "view_projects": "Другие проекты, где виден вид",
+  "view_target_editors": "Изменить группы доступа",
+  "view_target_readers": "Группы доступа для чтения",
+  "view_title": "Просмотр заголовка",
   "vt": "Вектор",
   "yes": "да"
 }
