@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 use serde_json::Value;
-use sqlx::PgExecutor;
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 /// An upload as the API answers it (docs/uploads.md).
 #[derive(Debug, Clone, Serialize)]
@@ -28,20 +28,69 @@ pub struct Upload {
     pub user_id: i64,
 }
 
-/// A new upload, receiving.
+/// The quotas of active uploads (receiving, queued, importing).
+#[derive(Debug, Clone, Copy)]
+pub struct Quotas {
+    /// Active uploads per user.
+    pub per_user: i64,
+    /// Bytes of all active uploads together (the upload volume).
+    pub total_bytes: i64,
+}
+
+/// What [`create`] did.
+pub enum Created {
+    Done(Box<Upload>),
+    /// The user has `per_user` active uploads.
+    TooMany,
+    /// The active uploads would pass `total_bytes`.
+    Full,
+}
+
+/// What a new upload starts with.
+#[derive(Clone, Copy)]
+pub struct New<'a> {
+    pub id: &'a str,
+    pub project: &'a str,
+    pub user: i64,
+    pub filename: &'a str,
+    pub size: i64,
+    pub options: &'a Value,
+}
+
+/// A new upload, receiving, within the quotas (checked under one lock).
 ///
 /// # Errors
 /// A database error.
-pub async fn create(
-    db: impl PgExecutor<'_>,
-    id: &str,
-    project: &str,
-    user: i64,
-    filename: &str,
-    size: i64,
-    options: &Value,
-) -> sqlx::Result<Upload> {
-    sqlx::query_as!(
+pub async fn create(db: &PgPool, new: &New<'_>, quotas: Quotas) -> sqlx::Result<Created> {
+    let New {
+        id,
+        project,
+        user,
+        filename,
+        size,
+        options,
+    } = *new;
+    let mut tx = db.begin().await?;
+    sqlx::query!("select pg_advisory_xact_lock(hashtext('mapx.uploads'))")
+        .execute(&mut *tx)
+        .await?;
+    let active = sqlx::query!(
+        r#"select coalesce(sum(size), 0)::bigint as "bytes!",
+                  count(*) filter (where user_id = $1) as "mine!"
+           from uploads where state in ('receiving', 'queued', 'importing')"#,
+        user
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if active.mine >= quotas.per_user {
+        tx.rollback().await?;
+        return Ok(Created::TooMany);
+    }
+    if active.bytes + size > quotas.total_bytes {
+        tx.rollback().await?;
+        return Ok(Created::Full);
+    }
+    let upload = sqlx::query_as!(
         Upload,
         r#"insert into uploads (id, project_id, user_id, filename, size, options)
            values ($1, $2, $3, $4, $5, $6)
@@ -55,8 +104,10 @@ pub async fn create(
         size,
         options
     )
-    .fetch_one(db)
-    .await
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Created::Done(Box::new(upload)))
 }
 
 /// The caller's upload in `project`.
@@ -100,7 +151,7 @@ pub async fn by_id(db: impl PgExecutor<'_>, id: &str) -> sqlx::Result<Option<Upl
     .await
 }
 
-/// The caller's uploads in `project` of the last 24 hours, newest first.
+/// The caller's last 100 uploads in `project` of the last 24 hours, newest first.
 ///
 /// # Errors
 /// A database error.
@@ -112,7 +163,8 @@ pub async fn list(db: impl PgExecutor<'_>, project: &str, user: i64) -> sqlx::Re
                   options, project_id, user_id
            from uploads
            where project_id = $1 and user_id = $2 and created_at > now() - interval '24 hours'
-           order by created_at desc, id"#,
+           order by created_at desc, id
+           limit 100"#,
         project,
         user
     )
@@ -120,14 +172,51 @@ pub async fn list(db: impl PgExecutor<'_>, project: &str, user: i64) -> sqlx::Re
     .await
 }
 
-/// Moves the offset from `from` to `to` while receiving; at the end, queued.
-/// False when the upload is no longer at `from` or no longer receiving.
+/// Takes the write lease of the caller's upload, receiving at `offset`, for
+/// ten minutes; false when it is missing, elsewhere or leased.
+///
+/// # Errors
+/// A database error.
+pub async fn claim(
+    db: impl PgExecutor<'_>,
+    id: &str,
+    project: &str,
+    user: i64,
+    offset: i64,
+) -> sqlx::Result<bool> {
+    let r = sqlx::query!(
+        "update uploads set lease_until = now() + interval '10 minutes'
+         where id = $1 and project_id = $2 and user_id = $3 and state = 'receiving'
+           and received = $4 and (lease_until is null or lease_until < now())",
+        id,
+        project,
+        user,
+        offset
+    )
+    .execute(db)
+    .await?;
+    Ok(r.rows_affected() == 1)
+}
+
+/// Gives the lease back without writing.
+///
+/// # Errors
+/// A database error.
+pub async fn release(db: impl PgExecutor<'_>, id: &str) -> sqlx::Result<()> {
+    sqlx::query!("update uploads set lease_until = null where id = $1", id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Moves the offset from `from` to `to` and gives the lease back; at the
+/// end, queued. False when the upload is no longer at `from` or receiving.
 ///
 /// # Errors
 /// A database error.
 pub async fn advance(db: impl PgExecutor<'_>, id: &str, from: i64, to: i64) -> sqlx::Result<bool> {
     let r = sqlx::query!(
-        "update uploads set received = $3,
+        "update uploads set received = $3, lease_until = null,
                 state = case when $3 = size then 'queued' else 'receiving' end,
                 updated_at = now()
          where id = $1 and received = $2 and state = 'receiving' and $3 <= size",
@@ -169,32 +258,33 @@ pub async fn progress(db: impl PgExecutor<'_>, id: &str, value: f32) -> sqlx::Re
     Ok(())
 }
 
-/// Importing → done, with what it made.
+/// Importing → done, with what it made: in the publish transaction. False
+/// when the upload is no longer importing.
 ///
 /// # Errors
 /// A database error.
 pub async fn done(
-    db: impl PgExecutor<'_>,
+    tx: &mut PgConnection,
     id: &str,
     source: &str,
     view: Option<&str>,
     messages: &Value,
-) -> sqlx::Result<()> {
-    sqlx::query!(
+) -> sqlx::Result<bool> {
+    let r = sqlx::query!(
         "update uploads set state = 'done', progress = 100, source_id = $2, view_id = $3,
                 messages = $4, updated_at = now()
-         where id = $1",
+         where id = $1 and state = 'importing'",
         id,
         source,
         view,
         messages
     )
-    .execute(db)
+    .execute(tx)
     .await?;
-    Ok(())
+    Ok(r.rows_affected() == 1)
 }
 
-/// → failed, with its error.
+/// Importing → failed, with its error.
 ///
 /// # Errors
 /// A database error.
@@ -205,7 +295,8 @@ pub async fn failed(
     messages: &Value,
 ) -> sqlx::Result<()> {
     sqlx::query!(
-        "update uploads set state = 'failed', error = $2, messages = $3, updated_at = now() where id = $1",
+        "update uploads set state = 'failed', error = $2, messages = $3, updated_at = now()
+         where id = $1 and state = 'importing'",
         id,
         error,
         messages
@@ -242,14 +333,20 @@ pub async fn cancel(
     Ok(row.map(|r| r.before))
 }
 
-/// At start: uploads this API was converting stopped with it.
+/// Imports that cannot be running: all of them at start (none runs yet), and
+/// later those idle for `idle_minutes` (importing) or a day (queued: the job
+/// was lost). They end as failed, `interrupted`.
 ///
 /// # Errors
 /// A database error.
-pub async fn interrupt_running(db: impl PgExecutor<'_>) -> sqlx::Result<u64> {
+pub async fn interrupt(db: impl PgExecutor<'_>, all: bool, idle_minutes: i32) -> sqlx::Result<u64> {
     let r = sqlx::query!(
         r#"update uploads set state = 'failed', error = '{"code":"interrupted"}'::jsonb, updated_at = now()
-           where state in ('queued', 'importing')"#
+           where state in ('queued', 'importing')
+             and ($1 or (state = 'importing' and updated_at < now() - make_interval(mins => $2))
+                     or (state = 'queued' and updated_at < now() - interval '24 hours'))"#,
+        all,
+        idle_minutes
     )
     .execute(db)
     .await?;
@@ -270,14 +367,17 @@ pub async fn expire_receiving(db: impl PgExecutor<'_>) -> sqlx::Result<u64> {
     Ok(r.rows_affected())
 }
 
-/// Ids of uploads whose file is no longer needed (ended).
+/// Which of `ids` are active uploads (their file is still needed).
 ///
 /// # Errors
 /// A database error.
-pub async fn ended_ids(db: impl PgExecutor<'_>) -> sqlx::Result<Vec<String>> {
-    sqlx::query_scalar!("select id from uploads where state in ('done', 'failed', 'canceled')")
-        .fetch_all(db)
-        .await
+pub async fn active_among(db: impl PgExecutor<'_>, ids: &[String]) -> sqlx::Result<Vec<String>> {
+    sqlx::query_scalar!(
+        "select id from uploads where id = any($1) and state in ('receiving', 'queued', 'importing')",
+        ids
+    )
+    .fetch_all(db)
+    .await
 }
 
 /// Tables left in the staging schema (no import runs at start).

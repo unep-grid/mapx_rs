@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select mapx_upload_publish($1, $2)",
+  "query": "select mapx_upload_publish($1, $2, $3)",
   "describe": {
     "columns": [
       {
@@ -12,12 +12,13 @@
     "parameters": {
       "Left": [
         "Text",
-        "Bool"
+        "Bool",
+        "Int8"
       ]
     },
     "nullable": [
       null
     ]
   },
-  "hash": "69aa51f4cc1c40b9c422c03986c294edd576cf4467a13a266c5b367f1a68217a"
+  "hash": "be460867e72444222e36d993c8a1911697da0965e9780e45463730df94286c6b"
 }

@@ -35,15 +35,24 @@ An upload as answered:
   `canceled`. `progress` is 0–100 for the conversion.
 - Resume: after a broken connection, `GET` gives `offset`; send the rest
   from there. A `PATCH` at another offset answers 409 with the current
-  upload (its `offset`), one at a time per upload (409 `busy`).
-- A chunk is at most 16 MiB; the whole file at most `MAPX_UPLOAD_MAX_BYTES`
-  (200 MiB, as legacy). More than announced: 413.
+  upload (its `offset`). One writer at a time: a `PATCH` holds the upload
+  (a lease in its row, ten minutes, across API instances) and another one
+  answers 409 `busy`; a chunk must arrive within nine minutes.
+- Limits: a chunk is at most 16 MiB; a file at most `MAPX_UPLOAD_MAX_BYTES`
+  (200 MiB, as legacy; more than announced: 413) and
+  `MAPX_UPLOAD_MAX_FEATURES` (5 000 000); a user has at most
+  `MAPX_UPLOAD_ACTIVE_PER_USER` (10) uploads receiving or importing (429
+  `too_many_uploads`), and all of them together at most
+  `MAPX_UPLOAD_DISK_MAX_BYTES` (20 GiB: 507 `storage_full`).
 - Refusals on `POST` (422, `fields`): `filename` (`unsupported_format`),
   `size` (`invalid`, or 413 `too_large`), `sourceSrs` (`invalid`), `title`,
   `language`.
 - `error` (state `failed`) is a code with an optional `detail` (GDAL's own
-  text): `no_layer`, `no_crs` (give `sourceSrs`), `no_rows`,
-  `no_attribute`, `no_geometry`, `conversion`, `timeout`, `interrupted` (the API stopped).
+  text): `no_layer` (nothing GDAL opens with the drivers of the extension),
+  `no_crs` (give `sourceSrs`), `no_rows`, `too_many_features`,
+  `no_attribute`, `no_geometry` (no point, line or polygon: geometry
+  collections are not drawn), `conversion`, `timeout`, `interrupted` (the
+  API stopped).
 - Warning codes: `invalid_geometries` (`count`, kept, as legacy),
   `layers_ignored` (`names`: only the first layer with features is read).
 
@@ -64,31 +73,43 @@ By file extension, as the legacy format list: GeoPackage (`.gpkg`),
 GeoJSON (`.geojson`, `.json`), TopoJSON (`.topojson`), GML, GPX, KML,
 SQLite (`.sqlite`, `.db`), DXF, CSV (a tabular source: no geometry, no
 view), and a `.zip` holding any of them (a shapefile goes zipped: `.shp`
-with its `.dbf`, `.shx`, `.prj`).
+with its `.dbf`, `.shx`, `.prj`). A layer without geometry, zipped or not,
+is a tabular source.
+
+The input boundary (GDAL security guidance): GDAL opens a file with the
+drivers of its extension only (`-if`), never one that reads other files or
+the network on the file's behalf (VRT, LIBKML network links, WFS…). The API
+container should also have no route to internal services it does not use.
 
 ## Pipeline
 
 1. The file is written under `MAPX_UPLOAD_DIR` (one file per upload).
-2. `ogrinfo -json` lists the layers; the first one with features is read.
+2. `ogrinfo -json` lists the layers (answer bounded to 4 MiB); the first one
+   with features is read.
 3. `ogr2ogr` (spawned without a shell, the database password in the
    environment, never in the arguments; timeout `MAPX_UPLOAD_TIMEOUT_MIN`,
    30) writes it into the staging schema `upload_staging`, named by the new
    source id: geometry `geom` in EPSG:4326 (`-t_srs`, from `sourceSrs` when
    the file has no or a wrong coordinate system), made valid, promoted to
    multi, primary key `gid`. CSV: types detected, no geometry.
-4. One transaction: `mapx_upload_publish()` checks the table (rows, one
-   attribute with a value), counts invalid geometries, reads the extent and
+4. One transaction (statement timeout 15 minutes): `mapx_upload_publish()`
+   checks the table (rows, the feature limit, one attribute with a value),
+   counts invalid geometries, reads the extent and
    the geometry type, picks the first attribute of the view, and moves the
    table to `layers`; then the source (`readers` and editors: publishers;
    services `mx_download`, `gs_ws_b` from the flags) and the view
    (`readers` and editors: `self`; title, abstract = file name, attribute,
-   geometry type and extent) are inserted. Nothing is left half made: a
-   failure drops the staging table.
+   geometry type and extent) are inserted, and the upload is marked done.
+   Nothing is left half made or reported wrong: a failure drops the staging
+   table.
 5. The file is removed when the upload ends (done, failed, canceled).
 
-At most two imports run at once. At start and every hour, the API marks
-uploads it was running as `interrupted`, drops their staging tables and
-removes files of ended or day-old uploads. One API instance runs imports (a second one would take the first one's imports for interrupted).
+At most two imports run at once. Before serving, the API marks the uploads
+it was importing as `interrupted` and drops staging tables. Every hour, it
+ends imports idle past twice the GDAL timeout plus 30 minutes (and queued
+ones after a day), cancels uploads left receiving for a day, and removes
+files older than an hour that no active upload needs. One API instance runs
+imports: a second one would take the first one's imports for interrupted.
 
 The view's first attribute (legacy scored them): a text column with 2–12
 distinct values, else a numeric column with more than one value, else the

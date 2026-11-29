@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set lease_until = now() + interval '1 minute' where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ffc0e5ec047975dc49b588a89e3aa8e5cca92f358e71ead0640d8f73923b353c"
+}

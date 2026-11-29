@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "set local statement_timeout = '15min'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "f5c2005ca77c6e3a78ee7d66e75ad61f3a9d7ffbae591fa843b337cf3845ab16"
+}

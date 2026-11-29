@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set state = 'failed', error = $2, messages = $3, updated_at = now()\n         where id = $1 and state = 'importing'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7aed6fd2b7b7ad73834aeaf5db5e385f6fa631b7c6052d57cb5a962221cd7444"
+}

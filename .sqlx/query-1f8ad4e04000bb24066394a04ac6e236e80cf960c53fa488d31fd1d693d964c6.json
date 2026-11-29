@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, filename, size, received as \"offset\", state, progress, messages,\n                  source_id, view_id, error, to_json(created_at) #>> '{}' as \"created_at!\",\n                  options, project_id, user_id\n           from uploads\n           where project_id = $1 and user_id = $2 and created_at > now() - interval '24 hours'\n           order by created_at desc, id",
+  "query": "select id, filename, size, received as \"offset\", state, progress, messages,\n                  source_id, view_id, error, to_json(created_at) #>> '{}' as \"created_at!\",\n                  options, project_id, user_id\n           from uploads\n           where project_id = $1 and user_id = $2 and created_at > now() - interval '24 hours'\n           order by created_at desc, id\n           limit 100",
   "describe": {
     "columns": [
       {
@@ -97,5 +97,5 @@
       false
     ]
   },
-  "hash": "0250dddda430822fe59263745160c0324787a5d7bc165f6d0fde1d9049c27ab5"
+  "hash": "1f8ad4e04000bb24066394a04ac6e236e80cf960c53fa488d31fd1d693d964c6"
 }

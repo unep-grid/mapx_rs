@@ -20,10 +20,14 @@ create table uploads (
     error jsonb,
     source_id text,
     view_id text,
+    -- A PATCH writing the file holds it until then (one writer, across API instances).
+    lease_until timestamptz,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );
 create index uploads_user_idx on uploads (user_id, created_at desc);
+-- Quotas and recovery read the active uploads only.
+create index uploads_active_idx on uploads (state) where state in ('receiving', 'queued', 'importing');
 
 -- A new source id (legacy shape: `mx_` and five groups of five).
 create or replace function mapx_is_upload_source_id(source_id text) returns boolean
@@ -44,8 +48,10 @@ $$;
 
 -- Checks the staged table of an upload and moves it to `layers`; returns
 -- what the source and the view need. Refusals raise SQLSTATE MX001 with the
--- error code of the upload as message (`no_rows`, `no_attribute`).
-create or replace function mapx_upload_publish(source_id text, tabular boolean) returns jsonb
+-- error code of the upload as message (`no_rows`, `too_many_features`,
+-- `no_attribute`, `no_geometry`).
+create or replace function mapx_upload_publish(source_id text, tabular boolean, max_rows bigint)
+returns jsonb
 language plpgsql
 as $$
 declare
@@ -76,6 +82,9 @@ begin
     if n_rows = 0 then
         raise exception using errcode = 'MX001', message = 'no_rows';
     end if;
+    if n_rows > max_rows then
+        raise exception using errcode = 'MX001', message = 'too_many_features';
+    end if;
 
     -- The first attribute of the view, on the first 10 000 rows.
     for col in
@@ -93,7 +102,7 @@ begin
         score := n_values::real / least(n_rows, 10000);
         if col.type in ('smallint', 'integer', 'bigint', 'numeric', 'real', 'double precision') then
             score := score + case when n_distinct > 1 then 2 else 1 end;
-        elsif col.type <> 'boolean' and n_distinct between 2 and 12 then
+        elsif col.type in ('text', 'character varying', 'character') and n_distinct between 2 and 12 then
             score := score + 3;
         else
             score := score + 1;
@@ -115,12 +124,16 @@ begin
                          and c.column_name = 'geom') then
             raise exception using errcode = 'MX001', message = 'no_geometry';
         end if;
-        -- The most frequent geometry type, as point, line or polygon.
+        -- The most frequent geometry type, as point, line or polygon; collections
+        -- and other types are not drawn by MapX views.
         execute format(
-            'select case when t like ''%%POINT'' then ''point'' when t like ''%%LINESTRING'' then ''line''
-                         when t like ''%%POLYGON'' then ''polygon'' else ''point'' end
-             from (select upper(GeometryType(geom)) t, count(*) n from upload_staging.%I
-                   where geom is not null group by 1 order by 2 desc, 1 limit 1) s',
+            'select k from (
+                 select case when t in (''POINT'', ''MULTIPOINT'') then ''point''
+                             when t in (''LINESTRING'', ''MULTILINESTRING'') then ''line''
+                             when t in (''POLYGON'', ''MULTIPOLYGON'') then ''polygon'' end k, count(*) n
+                 from (select upper(GeometryType(geom)) t from upload_staging.%I where geom is not null) g
+                 group by 1) s
+             where k is not null order by n desc, k limit 1',
             source_id)
         into geom_kind;
         if geom_kind is null then

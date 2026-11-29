@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::gdal::{self, Kind, RunError};
+use super::gdal::{self, RunError};
 use super::{Uploads, ids, store};
 
 /// Why an import failed: a code and GDAL's text when it has one.
@@ -38,55 +38,58 @@ impl Failure {
     }
 }
 
-/// What a published upload made.
-struct Made {
-    source: String,
-    view: Option<String>,
+/// A database call retried three times (5 s apart) before giving up.
+async fn retried<T, F, Fut>(what: &str, mut call: F) -> Option<T>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = sqlx::Result<T>>,
+{
+    for attempt in 1..=3 {
+        match call().await {
+            Ok(v) => return Some(v),
+            Err(e) => {
+                tracing::error!(error = %e, attempt, "upload: {what}");
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            }
+        }
+    }
+    None
 }
 
-/// Runs the import of upload `id` (queued), to its end.
+/// Runs the import of upload `id` (queued), to its end. A job lost to the
+/// database (the row stays queued or importing) is ended by the sweep.
 pub(super) async fn run(db: PgPool, uploads: Uploads, id: String) {
     let Ok(_permit) = uploads.imports.clone().acquire_owned().await else {
         return;
     };
-    match store::start(&db, &id).await {
-        Ok(true) => {}
-        Ok(false) => return,
-        Err(e) => {
-            tracing::error!(error = %e, "upload: start");
-            return;
-        }
-    }
-    let upload = match store::by_id(&db, &id).await {
-        Ok(Some(u)) => u,
-        Ok(None) => return,
-        Err(e) => {
-            tracing::error!(error = %e, "upload: read");
-            return;
-        }
+    let Some(Some(upload)) = retried("read", || store::by_id(&db, &id)).await else {
+        return;
     };
+    if retried("start", || store::start(&db, &id)).await != Some(true) {
+        return;
+    }
     let mut messages: Vec<Value> = Vec::new();
     let source_id = ids::source_id();
     let result = match source_id {
         Ok(ref sid) => import(&db, &uploads, &upload, sid, &mut messages).await,
         Err(_) => Err(Failure::code("internal")),
     };
-    let messages = Value::Array(messages);
-    let ended = match result {
-        Ok(made) => store::done(&db, &id, &made.source, made.view.as_deref(), &messages).await,
-        Err(f) => {
-            if let Ok(sid) = &source_id
-                && let Err(e) = sqlx::query!("select mapx_upload_discard($1)", sid)
-                    .execute(&db)
-                    .await
-            {
-                tracing::error!(error = %e, "upload: discard staged table");
-            }
-            store::failed(&db, &id, &f.json(), &messages).await
+    if let Err(f) = result {
+        if let Ok(sid) = &source_id
+            && let Err(e) = sqlx::query!("select mapx_upload_discard($1)", sid)
+                .execute(&db)
+                .await
+        {
+            tracing::error!(error = %e, "upload: discard staged table");
         }
-    };
-    if let Err(e) = ended {
-        tracing::error!(error = %e, "upload: end");
+        let messages = Value::Array(messages);
+        let error = f.json();
+        if retried("fail", || store::failed(&db, &id, &error, &messages))
+            .await
+            .is_none()
+        {
+            tracing::error!(id, "upload: failure not recorded");
+        }
     }
     uploads.remove_file(&upload.id, &upload.filename).await;
 }
@@ -97,12 +100,12 @@ async fn import(
     upload: &store::Upload,
     source_id: &str,
     messages: &mut Vec<Value>,
-) -> Result<Made, Failure> {
+) -> Result<(), Failure> {
     let ext = gdal::extension(&upload.filename).ok_or_else(|| Failure::code("no_layer"))?;
-    let kind = gdal::kind(&ext);
+    let drivers = gdal::drivers(&ext);
     let path = uploads.file_path(&upload.id, &upload.filename);
-    let source = gdal::source_path(&path, kind);
-    let info = gdal::ogrinfo(&source, uploads.timeout)
+    let source = gdal::source_path(&path, &ext);
+    let info = gdal::ogrinfo(&source, drivers, uploads.timeout)
         .await
         .map_err(|e| match e {
             RunError::Timeout => Failure::code("timeout"),
@@ -121,17 +124,20 @@ async fn import(
         .get("sourceSrs")
         .and_then(Value::as_u64)
         .and_then(|n| u32::try_from(n).ok());
-    if matches!(kind, Kind::Vector { .. }) && !picked.has_crs && srs.is_none() {
+    let tabular = !picked.spatial;
+    if !tabular && !picked.has_crs && srs.is_none() {
         return Err(Failure::code("no_crs"));
     }
-    let args = gdal::ogr2ogr_args(
-        uploads.target.conn(),
-        &source,
-        &picked.name,
-        source_id,
-        kind,
-        srs,
-    );
+    let args = gdal::ogr2ogr_args(&gdal::Conversion {
+        conn: uploads.target.conn(),
+        source: &source,
+        drivers,
+        layer: &picked.name,
+        table: source_id,
+        tabular,
+        source_srs: srs,
+        limit: uploads.max_features,
+    });
     // Progress written every 5 %, by a single writer.
     let (tx, mut rx) = tokio::sync::watch::channel(0u8);
     let writer = {
@@ -155,36 +161,61 @@ async fn import(
     drop(tx);
     let _ = writer.await;
     converted.map_err(Failure::gdal)?;
-    publish(db, upload, source_id, kind, messages).await
+    publish(
+        db,
+        upload,
+        source_id,
+        tabular,
+        uploads.max_features,
+        messages,
+    )
+    .await
 }
 
 /// One transaction: the checks and the move of the staged table, the source, the view.
+/// The upload is marked done in the same transaction: what it made is never
+/// reported as failed.
 async fn publish(
     db: &PgPool,
     upload: &store::Upload,
     source_id: &str,
-    kind: Kind,
+    tabular: bool,
+    max_features: u64,
     messages: &mut Vec<Value>,
-) -> Result<Made, Failure> {
+) -> Result<(), Failure> {
     let internal = |e: sqlx::Error| {
         tracing::error!(error = %e, "upload: publish");
         Failure::code("internal")
     };
-    let tabular = kind == Kind::Tabular;
     let mut tx = db.begin().await.map_err(internal)?;
-    let summary = sqlx::query_scalar!("select mapx_upload_publish($1, $2)", source_id, tabular)
-        .fetch_one(&mut *tx)
-        .await;
+    // The checks scan the whole table: bounded too.
+    sqlx::query!("set local statement_timeout = '15min'")
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?;
+    let max_rows = i64::try_from(max_features).unwrap_or(i64::MAX);
+    let summary = sqlx::query_scalar!(
+        "select mapx_upload_publish($1, $2, $3)",
+        source_id,
+        tabular,
+        max_rows
+    )
+    .fetch_one(&mut *tx)
+    .await;
     let summary = match summary {
         Ok(Some(s)) => s,
         Ok(None) => return Err(Failure::code("internal")),
         Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("MX001") => {
             return Err(match e.message() {
                 "no_rows" => Failure::code("no_rows"),
+                "too_many_features" => Failure::code("too_many_features"),
                 "no_attribute" => Failure::code("no_attribute"),
                 "no_geometry" => Failure::code("no_geometry"),
                 _ => Failure::code("internal"),
             });
+        }
+        Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("57014") => {
+            return Err(Failure::code("timeout"));
         }
         Err(e) => return Err(internal(e)),
     };
@@ -240,11 +271,15 @@ async fn publish(
         .map_err(internal)?;
         Some(view_id)
     };
+    let messages = Value::Array(std::mem::take(messages));
+    if !store::done(&mut tx, &upload.id, source_id, view.as_deref(), &messages)
+        .await
+        .map_err(internal)?
+    {
+        return Err(Failure::code("internal"));
+    }
     tx.commit().await.map_err(internal)?;
-    Ok(Made {
-        source: source_id.to_owned(),
-        view,
-    })
+    Ok(())
 }
 
 /// The title and its language: the given title, else the file name without extension.
@@ -300,24 +335,41 @@ fn stem(filename: &str) -> String {
         .to_owned()
 }
 
-/// At start and every hour: interrupted imports (start only), staged tables
-/// (start only), uploads left receiving, files of ended uploads.
-pub(super) async fn sweep(db: &PgPool, uploads: &Uploads, at_start: bool) -> sqlx::Result<()> {
-    if at_start {
-        let n = store::interrupt_running(db).await?;
-        if n > 0 {
-            tracing::warn!(n, "upload: imports interrupted by a restart");
-        }
-        for table in store::staged_tables(db).await? {
-            sqlx::query!("select mapx_upload_discard($1)", table)
-                .execute(db)
-                .await?;
+/// Before serving: imports cut by a restart end as interrupted, staged tables are dropped.
+pub(super) async fn recover(db: &PgPool) -> sqlx::Result<()> {
+    let n = store::interrupt(db, true, 0).await?;
+    if n > 0 {
+        tracing::warn!(n, "upload: imports interrupted by a restart");
+    }
+    for table in store::staged_tables(db).await? {
+        sqlx::query!("select mapx_upload_discard($1)", table)
+            .execute(db)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Every hour: imports idle past their limits, uploads left receiving, and
+/// files an hour old that no active upload needs (ended, canceled, deleted
+/// with their project or user, or never registered).
+pub(super) async fn sweep(db: &PgPool, uploads: &Uploads) -> sqlx::Result<()> {
+    // GDAL twice (inspection, conversion) and the publish checks.
+    let idle = uploads.timeout.as_secs() / 60 * 2 + 30;
+    store::interrupt(db, false, i32::try_from(idle).unwrap_or(i32::MAX)).await?;
+    store::expire_receiving(db).await?;
+    let old = uploads
+        .files_older_than(std::time::Duration::from_secs(3600))
+        .await;
+    for batch in old.chunks(1000) {
+        let ids: Vec<String> = batch.iter().map(|(id, _)| id.clone()).collect();
+        let active: std::collections::HashSet<String> =
+            store::active_among(db, &ids).await?.into_iter().collect();
+        for (id, path) in batch {
+            if !active.contains(id) {
+                let _ = tokio::fs::remove_file(path).await;
+            }
         }
     }
-    store::expire_receiving(db).await?;
-    let ended: std::collections::HashSet<String> =
-        store::ended_ids(db).await?.into_iter().collect();
-    uploads.remove_files_of(&ended).await;
     Ok(())
 }
 

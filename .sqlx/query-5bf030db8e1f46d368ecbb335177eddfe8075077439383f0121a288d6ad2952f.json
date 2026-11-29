@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set lease_until = now() + interval '10 minutes'\n         where id = $1 and project_id = $2 and user_id = $3 and state = 'receiving'\n           and received = $4 and (lease_until is null or lease_until < now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5bf030db8e1f46d368ecbb335177eddfe8075077439383f0121a288d6ad2952f"
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id from uploads where state in ('done', 'failed', 'canceled')",
+  "query": "select id from uploads where id = any($1) and state in ('receiving', 'queued', 'importing')",
   "describe": {
     "columns": [
       {
@@ -10,11 +10,13 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "TextArray"
+      ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "d34a965f2973f9f7d8c82ccef81c81f6dfdd4a679a24756011d8dfce3de176c1"
+  "hash": "445d46f4067e8c6da3304e8607b3e579a03bce6310ff85c15f31f1005187ff4b"
 }

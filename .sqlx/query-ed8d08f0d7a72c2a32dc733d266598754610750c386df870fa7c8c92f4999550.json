@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select coalesce(sum(size), 0)::bigint as \"bytes!\",\n                  count(*) filter (where user_id = $1) as \"mine!\"\n           from uploads where state in ('receiving', 'queued', 'importing')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bytes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "mine!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "ed8d08f0d7a72c2a32dc733d266598754610750c386df870fa7c8c92f4999550"
+}

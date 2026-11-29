@@ -8,9 +8,9 @@ mod ids;
 mod job;
 mod store;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
@@ -38,8 +38,16 @@ pub const CHUNK_MAX: u64 = 16 * 1024 * 1024;
 pub const DEFAULT_MAX_BYTES: u64 = 200 * 1024 * 1024;
 /// GDAL time limit by default.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// Features of one upload by default.
+pub const DEFAULT_MAX_FEATURES: u64 = 5_000_000;
+/// Active uploads per user by default.
+pub const DEFAULT_ACTIVE_PER_USER: i64 = 10;
+/// Bytes of all active uploads by default (the upload volume).
+pub const DEFAULT_DISK_BYTES: i64 = 20 * 1024 * 1024 * 1024;
 /// Imports at once.
 const IMPORTS_AT_ONCE: usize = 2;
+/// Time to send one chunk (within its ten-minute lease).
+const CHUNK_DEADLINE: Duration = Duration::from_secs(9 * 60);
 
 /// The upload service: where files go, the database for GDAL, the limits.
 #[derive(Debug, Clone)]
@@ -47,10 +55,10 @@ pub struct Uploads {
     dir: Arc<PathBuf>,
     target: gdal::Target,
     max_bytes: u64,
+    max_features: u64,
+    quotas: store::Quotas,
     timeout: Duration,
     imports: Arc<Semaphore>,
-    /// Uploads receiving a chunk now (one `PATCH` at a time per upload).
-    busy: Arc<Mutex<HashSet<String>>>,
 }
 
 impl Uploads {
@@ -63,10 +71,31 @@ impl Uploads {
             dir: Arc::new(dir.into()),
             target: gdal::Target::from_url(database_url)?,
             max_bytes: DEFAULT_MAX_BYTES,
+            max_features: DEFAULT_MAX_FEATURES,
+            quotas: store::Quotas {
+                per_user: DEFAULT_ACTIVE_PER_USER,
+                total_bytes: DEFAULT_DISK_BYTES,
+            },
             timeout: DEFAULT_TIMEOUT,
             imports: Arc::new(Semaphore::new(IMPORTS_AT_ONCE)),
-            busy: Arc::new(Mutex::new(HashSet::new())),
         })
+    }
+
+    /// Features of one upload at most.
+    #[must_use]
+    pub fn with_max_features(mut self, max: u64) -> Self {
+        self.max_features = max;
+        self
+    }
+
+    /// Active uploads per user, and bytes of all active uploads together.
+    #[must_use]
+    pub fn with_quotas(mut self, per_user: i64, total_bytes: i64) -> Self {
+        self.quotas = store::Quotas {
+            per_user,
+            total_bytes,
+        };
+        self
     }
 
     /// Largest file accepted.
@@ -83,17 +112,24 @@ impl Uploads {
         self
     }
 
-    /// Sweeps once now (imports cut by a restart, staged tables), then every hour.
-    /// One API instance runs imports: a second one would see the first one's imports as interrupted.
+    /// Before serving: imports cut by a restart end as interrupted and their
+    /// staged tables are dropped. One API instance runs imports: another one
+    /// would take this one's imports for interrupted.
+    ///
+    /// # Errors
+    /// A database error (the API should not start).
+    pub async fn recover(&self, db: &sqlx::PgPool) -> sqlx::Result<()> {
+        job::recover(db).await
+    }
+
+    /// Sweeps every hour (idle imports, old uploads, unneeded files).
     pub fn spawn_sweeper(&self, db: sqlx::PgPool) {
         let uploads = self.clone();
         tokio::spawn(async move {
-            let mut at_start = true;
             loop {
-                if let Err(e) = job::sweep(&db, &uploads, at_start).await {
+                if let Err(e) = job::sweep(&db, &uploads).await {
                     tracing::error!(error = %e, "upload: sweep");
                 }
-                at_start = false;
                 tokio::time::sleep(Duration::from_secs(3600)).await;
             }
         });
@@ -113,19 +149,29 @@ impl Uploads {
         }
     }
 
-    /// Removes the files of these uploads.
-    async fn remove_files_of(&self, ids: &HashSet<String>) {
+    /// Files of the upload directory not modified for `age`, with their upload id.
+    async fn files_older_than(&self, age: Duration) -> Vec<(String, PathBuf)> {
+        let mut out = Vec::new();
         let Ok(mut entries) = tokio::fs::read_dir(self.dir.as_path()).await else {
-            return;
+            return out;
         };
         while let Ok(Some(entry)) = entries.next_entry().await {
+            let old = entry
+                .metadata()
+                .await
+                .ok()
+                .filter(std::fs::Metadata::is_file)
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|e| e > age);
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
-            let id = name.split_once('.').map_or(name, |(id, _)| id);
-            if ids.contains(id) {
-                let _ = tokio::fs::remove_file(entry.path()).await;
+            if old {
+                let id = name.split_once('.').map_or(name, |(id, _)| id);
+                out.push((id.to_owned(), entry.path()));
             }
         }
+        out
     }
 }
 
@@ -270,22 +316,23 @@ async fn create(
     if let Err(e) = tokio::fs::File::create(uploads.file_path(&id, filename)).await {
         return internal(&e);
     }
-    match store::create(
-        auth.db(),
-        &id,
-        &project,
-        user.id,
+    let new = store::New {
+        id: &id,
+        project: &project,
+        user: user.id,
         filename,
-        input.size,
-        &options,
-    )
-    .await
-    {
-        Ok(u) => personal((StatusCode::CREATED, Json(u)).into_response()),
-        Err(e) => {
-            uploads.remove_file(&id, filename).await;
-            internal(&e)
-        }
+        size: input.size,
+        options: &options,
+    };
+    let created = store::create(auth.db(), &new, uploads.quotas).await;
+    if !matches!(created, Ok(store::Created::Done(_))) {
+        uploads.remove_file(&id, filename).await;
+    }
+    match created {
+        Ok(store::Created::Done(u)) => personal((StatusCode::CREATED, Json(u)).into_response()),
+        Ok(store::Created::TooMany) => error(StatusCode::TOO_MANY_REQUESTS, "too_many_uploads"),
+        Ok(store::Created::Full) => error(StatusCode::INSUFFICIENT_STORAGE, "storage_full"),
+        Err(e) => internal(&e),
     }
 }
 
@@ -348,33 +395,6 @@ async fn cancel(
     }
 }
 
-/// Marks an upload busy while one `PATCH` writes it.
-struct Busy {
-    set: Arc<Mutex<HashSet<String>>>,
-    id: String,
-}
-
-impl Busy {
-    fn take(set: &Arc<Mutex<HashSet<String>>>, id: &str) -> Option<Self> {
-        let mut s = set
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        s.insert(id.to_owned()).then(|| Self {
-            set: set.clone(),
-            id: id.to_owned(),
-        })
-    }
-}
-
-impl Drop for Busy {
-    fn drop(&mut self) {
-        self.set
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&self.id);
-    }
-}
-
 enum Written {
     /// Bytes written from the offset.
     Done(u64),
@@ -394,7 +414,13 @@ async fn write_at(path: &Path, offset: u64, room: u64, body: Body) -> std::io::R
     let mut written: u64 = 0;
     let mut stream = body.into_data_stream();
     let mut outcome = None;
-    while let Some(chunk) = stream.next().await {
+    let deadline = tokio::time::Instant::now() + CHUNK_DEADLINE;
+    loop {
+        let Ok(next) = tokio::time::timeout_at(deadline, stream.next()).await else {
+            outcome = Some(Written::Broken);
+            break;
+        };
+        let Some(chunk) = next else { break };
         let Ok(bytes) = chunk else {
             outcome = Some(Written::Broken);
             break;
@@ -434,28 +460,46 @@ async fn append(
     else {
         return error(StatusCode::BAD_REQUEST, "offset_required");
     };
-    let Some(_busy) = Busy::take(&uploads.busy, &id) else {
-        return error(StatusCode::CONFLICT, "busy");
-    };
+    // One writer at a time, across API instances: the lease of the row.
+    match store::claim(auth.db(), &id, &project, user.id, offset).await {
+        Ok(true) => {}
+        Ok(false) => {
+            return match store::one(auth.db(), &id, &project, user.id).await {
+                Ok(None) => error(StatusCode::NOT_FOUND, "not_found"),
+                Ok(Some(u)) if u.state != "receiving" => {
+                    with_upload(StatusCode::CONFLICT, "not_receiving", &u)
+                }
+                Ok(Some(u)) if u.offset != offset => {
+                    with_upload(StatusCode::CONFLICT, "offset_mismatch", &u)
+                }
+                Ok(Some(_)) => error(StatusCode::CONFLICT, "busy"),
+                Err(e) => internal(&e),
+            };
+        }
+        Err(e) => return internal(&e),
+    }
     let upload = match store::one(auth.db(), &id, &project, user.id).await {
         Ok(Some(u)) => u,
         Ok(None) => return error(StatusCode::NOT_FOUND, "not_found"),
         Err(e) => return internal(&e),
     };
-    if upload.state != "receiving" {
-        return with_upload(StatusCode::CONFLICT, "not_receiving", &upload);
-    }
-    if offset != upload.offset {
-        return with_upload(StatusCode::CONFLICT, "offset_mismatch", &upload);
-    }
     let path = uploads.file_path(&id, &upload.filename);
     // Both are non-negative (checked, and by the table).
     let (start, size) = (offset.unsigned_abs(), upload.size.unsigned_abs());
-    let written = match write_at(&path, start, size - start, body).await {
-        Ok(Written::Done(n)) => n,
-        Ok(Written::TooLarge) => return error(StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
-        Ok(Written::Broken) => return error(StatusCode::BAD_REQUEST, "broken"),
-        Err(e) => return internal(&e),
+    let refused = match write_at(&path, start, size - start, body).await {
+        Ok(Written::Done(n)) => Ok(n),
+        Ok(Written::TooLarge) => Err(error(StatusCode::PAYLOAD_TOO_LARGE, "too_large")),
+        Ok(Written::Broken) => Err(error(StatusCode::BAD_REQUEST, "broken")),
+        Err(e) => Err(internal(&e)),
+    };
+    let written = match refused {
+        Ok(n) => n,
+        Err(res) => {
+            if let Err(e) = store::release(auth.db(), &id).await {
+                tracing::error!(error = %e, "upload: release");
+            }
+            return res;
+        }
     };
     let to = offset + i64::try_from(written).unwrap_or(i64::MAX);
     match store::advance(auth.db(), &id, offset, to).await {

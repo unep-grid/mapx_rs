@@ -74,7 +74,9 @@ fn search_from_env() -> std::io::Result<Option<mapx_api::search::Search>> {
 
 /// Uploads need `MAPX_UPLOAD_DIR` (a writable directory) and `MAPX_DATABASE_URL`
 /// (GDAL writes there); without them uploads answer 503 (docs/uploads.md).
-/// `MAPX_UPLOAD_MAX_BYTES` (200 MiB) and `MAPX_UPLOAD_TIMEOUT_MIN` (30) are the limits.
+/// Limits: `MAPX_UPLOAD_MAX_BYTES` (200 MiB a file), `MAPX_UPLOAD_TIMEOUT_MIN` (30),
+/// `MAPX_UPLOAD_MAX_FEATURES` (5 000 000), `MAPX_UPLOAD_ACTIVE_PER_USER` (10) and
+/// `MAPX_UPLOAD_DISK_MAX_BYTES` (20 GiB of active uploads together).
 fn upload_from_env() -> std::io::Result<Option<mapx_api::upload::Uploads>> {
     let (Some(dir), Some(db_url)) = (var("MAPX_UPLOAD_DIR"), var("MAPX_DATABASE_URL")) else {
         tracing::warn!("MAPX_UPLOAD_DIR or MAPX_DATABASE_URL unset: uploads answer 503");
@@ -100,6 +102,17 @@ fn upload_from_env() -> std::io::Result<Option<mapx_api::upload::Uploads>> {
     if let Some(min) = number("MAPX_UPLOAD_TIMEOUT_MIN")? {
         uploads = uploads.with_timeout(std::time::Duration::from_secs(min * 60));
     }
+    if let Some(n) = number("MAPX_UPLOAD_MAX_FEATURES")? {
+        uploads = uploads.with_max_features(n);
+    }
+    let per_user = number("MAPX_UPLOAD_ACTIVE_PER_USER")?
+        .unwrap_or(mapx_api::upload::DEFAULT_ACTIVE_PER_USER.unsigned_abs());
+    let disk = number("MAPX_UPLOAD_DISK_MAX_BYTES")?
+        .unwrap_or(mapx_api::upload::DEFAULT_DISK_BYTES.unsigned_abs());
+    uploads = uploads.with_quotas(
+        i64::try_from(per_user).unwrap_or(i64::MAX),
+        i64::try_from(disk).unwrap_or(i64::MAX),
+    );
     Ok(Some(uploads))
 }
 
@@ -189,6 +202,11 @@ async fn main() -> std::io::Result<()> {
     config.search = search_from_env()?;
     config.upload = upload_from_env()?;
     if let (Some(auth), Some(upload)) = (&config.auth, &config.upload) {
+        // Before serving: a resumed upload must not race the recovery.
+        upload
+            .recover(auth.db())
+            .await
+            .map_err(|e| Error::other(format!("uploads: {e}")))?;
         upload.spawn_sweeper(auth.db().clone());
     }
     // The index of public views: rebuilt at start, then every `MAPX_SEARCH_EVERY_MIN` (15) minutes.

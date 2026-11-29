@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set state = 'importing', received = size where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b3fc01aad0ca7aceb02d6efe6589d93541a747debd0450f71224d4962cdd44d"
+}
