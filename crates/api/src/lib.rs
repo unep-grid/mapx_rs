@@ -21,6 +21,7 @@ mod tiles;
 pub mod upload;
 mod view_edit;
 mod view_meta;
+mod view_raster;
 mod view_source;
 mod view_table;
 mod views;

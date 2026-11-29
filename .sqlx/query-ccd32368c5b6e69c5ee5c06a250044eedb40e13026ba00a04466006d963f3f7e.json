@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id, editor_id, readers, editor_groups, data)\n           values ('R', 'rt', 'P', $1, '{public}', '{self}',\n                   '{\"title\": {\"en\": \"Cover\"},\n                     \"source\": {\"type\": \"raster\", \"tiles\": [\"https://old.org/t\", \"https://old.org/t\"],\n                                \"meta\": {\"text\": {\"title\": {\"en\": \"Inline\"}}}, \"other\": 1}}')\n           returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ccd32368c5b6e69c5ee5c06a250044eedb40e13026ba00a04466006d963f3f7e"
+}

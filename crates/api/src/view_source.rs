@@ -18,6 +18,23 @@ use sqlx::PgPool;
 
 use crate::authz::Role;
 
+/// The kinds of source an editor picks: a vector layer (vector views) or
+/// external metadata (raster and custom code views).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SourceKind {
+    Vector,
+    External,
+}
+
+impl SourceKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Vector => "vector",
+            Self::External => "external",
+        }
+    }
+}
+
 /// Reader groups that a role matches (legacy user groups).
 fn groups(role: Role) -> Vec<String> {
     let mut g = vec!["public"];
@@ -33,24 +50,38 @@ fn groups(role: Role) -> Vec<String> {
     g.into_iter().map(str::to_owned).collect()
 }
 
-/// `{id, title}` of the sources the caller may pick in `project`, whose id
-/// or title holds `text` (lower case; empty: any), or whose id is in `ids`
-/// (still readable): at most `limit`, by title.
+/// What to find among the sources a caller may pick.
+pub(crate) struct SourceQuery<'a> {
+    /// Held by the id or a title (lower case; empty: any).
+    pub text: &'a str,
+    /// Only these ids (still readable).
+    pub ids: Option<&'a [String]>,
+    pub limit: i64,
+    pub kind: SourceKind,
+}
+
+/// `{id, title}` of the sources the caller may pick in `project` that match
+/// `q`: at most `q.limit`, by title.
 pub(crate) async fn readable(
     db: &PgPool,
     project: &str,
     user: i64,
     role: Role,
-    text: &str,
-    ids: Option<&[String]>,
-    limit: i64,
+    q: SourceQuery<'_>,
 ) -> sqlx::Result<Vec<Value>> {
+    let SourceQuery {
+        text,
+        ids,
+        limit,
+        kind,
+    } = q;
     sqlx::query_scalar!(
         r#"select jsonb_build_object('id', s.source_id, 'title',
                     coalesce(s.data #> '{meta,text,title}', '{}'::jsonb)) as "s!"
            from sources_current s
-           where s.type = 'vector' and s.project_id = $1
-             and to_regclass(format('layers.%I', s.source_id)) is not null
+           where s.type = $7 and s.project_id = $1
+             -- a vector source draws its layer; an external one holds metadata only
+             and ($7 <> 'vector' or to_regclass(format('layers.%I', s.source_id)) is not null)
              and (s.editor_id = $2
                   or s.readers::text[] && $3::text[]
                   or s.editor_groups::text[] && $3::text[]
@@ -70,6 +101,7 @@ pub(crate) async fn readable(
         text,
         ids,
         limit,
+        kind.as_str(),
     )
     .fetch_all(db)
     .await

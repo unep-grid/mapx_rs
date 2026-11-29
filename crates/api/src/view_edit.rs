@@ -29,7 +29,8 @@ use crate::auth::Auth;
 use crate::auth::store::User;
 use crate::authz::{self, Refusal, Role};
 use crate::projects::{ProjectsState, internal, personal, unavailable};
-use crate::view_source::VectorSet;
+use crate::view_raster::RasterChoice;
+use crate::view_source::{SourceKind, SourceQuery, VectorSet};
 use crate::views::ViewRow;
 
 /// Legacy `validation.json`: `viewTitle` 1–300, `viewAbstract` up to 5000.
@@ -315,10 +316,39 @@ async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Value, Valu
         .collect();
     // Titles only of those the caller may read (the others keep their id).
     let own = e.view.project_id.as_deref().unwrap_or("");
-    let sources = Value::Array(
-        crate::view_source::readable(db, own, e.user.id, e.role, "", Some(&used), 2).await?,
-    );
-    Ok((editors, projects, sources))
+    let mut sources = crate::view_source::readable(
+        db,
+        own,
+        e.user.id,
+        e.role,
+        SourceQuery {
+            text: "",
+            ids: Some(&used),
+            limit: 2,
+            kind: SourceKind::Vector,
+        },
+    )
+    .await?;
+    // The metadata source of a raster or custom code view.
+    if let Some(meta) = e.view.data["source"]["metadataId"].as_str() {
+        let ids = [meta.to_owned()];
+        sources.extend(
+            crate::view_source::readable(
+                db,
+                own,
+                e.user.id,
+                e.role,
+                SourceQuery {
+                    text: "",
+                    ids: Some(&ids),
+                    limit: 1,
+                    kind: SourceKind::External,
+                },
+            )
+            .await?,
+        );
+    }
+    Ok((editors, projects, Value::Array(sources)))
 }
 
 /// Results of a picker search.
@@ -329,6 +359,9 @@ const QUERY_MAX: usize = 100;
 pub(crate) struct Search {
     #[serde(default)]
     q: String,
+    /// Sources only: `vector` (default) or `external` (metadata of raster and custom code views).
+    #[serde(default, rename = "type")]
+    kind: Option<String>,
 }
 
 fn query_text(s: &Search) -> Option<String> {
@@ -427,7 +460,7 @@ pub(crate) async fn search_members(
     }
 }
 
-/// `GET /projects/{project}/views/{view}/edit/sources?q=`: `{sources: [{id,
+/// `GET /projects/{project}/views/{view}/edit/sources?q=&type=`: `{sources: [{id,
 /// title}]}`, at most 20 sources the caller may pick for the view (module
 /// `view_source`), whose id or a title holds `q`.
 pub(crate) async fn search_sources(
@@ -446,14 +479,22 @@ pub(crate) async fn search_sources(
     let Some(q) = query_text(&search) else {
         return refuse(StatusCode::BAD_REQUEST, "too_long");
     };
+    let kind = match search.kind.as_deref() {
+        None | Some("vector") => SourceKind::Vector,
+        Some("external") => SourceKind::External,
+        Some(_) => return refuse(StatusCode::BAD_REQUEST, "bad_type"),
+    };
     match crate::view_source::readable(
         auth.db(),
         &project,
         e.user.id,
         e.role,
-        &q,
-        None,
-        SEARCH_LIMIT,
+        SourceQuery {
+            text: &q,
+            ids: None,
+            limit: SEARCH_LIMIT,
+            kind,
+        },
     )
     .await
     {
@@ -480,7 +521,20 @@ pub(crate) async fn source_info(
     };
     // Only a source the caller may pick now, even one the view uses.
     let ids = [source.clone()];
-    match crate::view_source::readable(db, &project, e.user.id, e.role, "", Some(&ids), 1).await {
+    match crate::view_source::readable(
+        db,
+        &project,
+        e.user.id,
+        e.role,
+        SourceQuery {
+            text: "",
+            ids: Some(&ids),
+            limit: 1,
+            kind: SourceKind::Vector,
+        },
+    )
+    .await
+    {
         Ok(found) if !found.is_empty() => {}
         Ok(_) => return personal(Refusal::NotFound.into_response()),
         Err(err) => return internal(&err),
@@ -543,7 +597,12 @@ pub(crate) async fn save(
         Err(Checked::Refused(code)) => return refuse(StatusCode::BAD_REQUEST, code),
         Err(Checked::Failed(e)) => return internal(&e),
     };
-    match write(db, &view, &user, &general, vector.as_ref()).await {
+    let raster = match raster_choice(db, &project, &user, role, &current, &body["raster"]).await {
+        Ok(r) => r,
+        Err(Checked::Refused(code)) => return refuse(StatusCode::BAD_REQUEST, code),
+        Err(Checked::Failed(e)) => return internal(&e),
+    };
+    match write(db, &view, &user, &general, vector.as_ref(), raster.as_ref()).await {
         Ok(Written::Saved(id)) => {
             personal(Json(json!({ "versionId": id.to_string() })).into_response())
         }
@@ -595,7 +654,19 @@ async fn vector_set(
         .flatten()
         .cloned()
         .collect();
-    let ok = crate::view_source::readable(db, project, user.id, role, "", Some(&picked), 2).await?;
+    let ok = crate::view_source::readable(
+        db,
+        project,
+        user.id,
+        role,
+        SourceQuery {
+            text: "",
+            ids: Some(&picked),
+            limit: 2,
+            kind: SourceKind::Vector,
+        },
+    )
+    .await?;
     if ok.len() != picked.len() {
         return Err(Checked::Refused("bad_source"));
     }
@@ -655,6 +726,45 @@ async fn vector_set(
     }))
 }
 
+/// The source of a raster view as sent, checked (None: not sent): raster
+/// views only; a metadata source is an external source the caller may pick
+/// now (legacy checked it at every save).
+async fn raster_choice(
+    db: &sqlx::PgPool,
+    project: &str,
+    user: &User,
+    role: Role,
+    current: &ViewRow,
+    sent: &Value,
+) -> Result<Option<RasterChoice>, Checked> {
+    let Some(choice) = crate::view_raster::parse_choice(sent).map_err(Checked::Refused)? else {
+        return Ok(None);
+    };
+    if current.kind != "rt" {
+        return Err(Checked::Refused("bad_raster"));
+    }
+    if let Some(id) = &choice.metadata_id {
+        let ids = [id.clone()];
+        let ok = crate::view_source::readable(
+            db,
+            project,
+            user.id,
+            role,
+            SourceQuery {
+                text: "",
+                ids: Some(&ids),
+                limit: 1,
+                kind: SourceKind::External,
+            },
+        )
+        .await?;
+        if ok.is_empty() {
+            return Err(Checked::Refused("bad_metadata"));
+        }
+    }
+    Ok(Some(choice))
+}
+
 /// Texts by language as sent, over the stored entries that are not texts
 /// (a legacy document may hold others: they stay as stored).
 fn texts_over(stored: &Value, sent: &Map<String, Value>) -> Value {
@@ -677,6 +787,7 @@ async fn write(
     user: &User,
     g: &General,
     vector: Option<&VectorSet>,
+    raster: Option<&RasterChoice>,
 ) -> sqlx::Result<Written> {
     let mut tx = db.begin().await?;
     sqlx::query!("select id from views where id = $1 for update", view)
@@ -727,6 +838,9 @@ async fn write(
     });
     if let (Some(v), Some(obj)) = (vector, set.as_object_mut()) {
         obj.extend(crate::view_source::vector_patch(&base.data, v));
+    }
+    if let (Some(r), Some(obj)) = (raster, set.as_object_mut()) {
+        obj.extend(crate::view_raster::raster_patch(&base.data, r));
     }
     let new_id = sqlx::query_scalar!(
         r#"insert into view_versions (view_id, type, project_id, editor_id, modified_at,

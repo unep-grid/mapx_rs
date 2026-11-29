@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into sources (id, type) values ($1, 'external')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d30a46b7521d6d0ffdb374f14f846c83d91aaca11a5aec3409eaea77a81e31e1"
+}
