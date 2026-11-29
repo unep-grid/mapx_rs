@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into uploads (id, project_id, user_id, filename, size, options)\n           values ($1, $2, $3, $4, $5, $6)\n           returning id, filename, size, received as \"offset\", state, progress, messages,\n                     source_id, view_id, error, to_json(created_at) #>> '{}' as \"created_at!\",\n                     options, project_id, user_id",
+  "query": "select id, filename, size, received as \"offset\", state, progress, messages,\n                  source_id, view_id, error, to_json(created_at) #>> '{}' as \"created_at!\", to_json(updated_at) #>> '{}' as \"updated_at!\",\n                  options, project_id, user_id\n           from uploads where id = $1",
   "describe": {
     "columns": [
       {
@@ -60,28 +60,28 @@
       },
       {
         "ordinal": 11,
+        "name": "updated_at!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
         "name": "options",
         "type_info": "Jsonb"
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "project_id",
         "type_info": "Text"
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "user_id",
         "type_info": "Int8"
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text",
-        "Int8",
-        "Text",
-        "Int8",
-        "Jsonb"
+        "Text"
       ]
     },
     "nullable": [
@@ -96,10 +96,11 @@
       true,
       true,
       null,
+      null,
       false,
       false,
       false
     ]
   },
-  "hash": "820117be3af40d834e3815552e529f3c0280fd20b96858d8a154c59d2df9b6d8"
+  "hash": "dd778f8097db2f0d11d88ae055d429151d96a0b40c194d703847c37409bc837a"
 }

@@ -1,132 +1,197 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createCenter, PAGE } from './center';
+import { BEAT_MS, createCenter, PAGE } from './center';
 import { HISTORY_MAX, memoryNotes } from './db';
 import type { Note } from './types';
 
 const flush = async () => {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
+  for (let i = 0; i < 60; i++) await Promise.resolve();
 };
 
+let clock = 1_000_000;
+let ids = 0;
 function setup(db = memoryNotes()) {
-  let t = 1_000_000;
-  const previews: Note[] = [];
-  const center = createCenter({ db, preview: (n) => previews.push(n), now: () => (t += 1) });
-  return { center, db, previews, titles: () => center.getSnapshot().notes.map((n) => n.title) };
+  const center = createCenter({ db, now: () => clock, newId: () => `id-${String(++ids).padStart(6, '0')}` });
+  return { center, db, titles: () => center.getSnapshot().notes.map((n) => n.title) };
 }
 
-beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  clock = 1_000_000;
+});
 afterEach(() => vi.useRealTimers());
 
 describe('notification center', () => {
-  it('lists what happened in the open project and in no project, newest first, unread until seen', async () => {
-    const { center, previews, titles } = setup();
-    center.setProject('P');
+  it('lists the notes of the open project and of no project, newest first, unread until seen', async () => {
+    const { center, titles } = setup();
+    center.setScope('u1', 'P');
     center.notify({ title: 'saved' });
     center.notify({ title: 'email changed', project: null });
-    center.notify({ title: 'hint', history: false, preview: true });
+    center.notify({ title: 'hint', history: false });
     expect(titles()).toEqual(['hint', 'email changed', 'saved']);
     expect(center.getSnapshot().unread).toBe(3);
-    expect(previews.map((n) => n.title)).toEqual(['saved', 'email changed', 'hint']);
     center.markRead();
     expect(center.getSnapshot().unread).toBe(0);
-    // Another project: its own, and those of no project.
-    center.setProject('Q');
+    center.setScope('u1', 'Q');
     await flush();
     expect(titles()).toEqual(['email changed']);
-    center.setProject('P');
+    center.setScope('u1', 'P');
     await flush();
-    // Kept in the history, read; not the passing hint.
+    // Kept, seen; not the passing hint.
     expect(titles()).toEqual(['email changed', 'saved']);
     expect(center.getSnapshot().unread).toBe(0);
   });
 
-  it('runs a job: progress and lines, written now and then, ended once, previewed at its end', async () => {
-    const { center, db, previews } = setup();
-    center.setProject('P');
+  it('keeps one user\'s notes from the next person in the browser', async () => {
+    const db = memoryNotes();
+    const { center, titles } = setup(db);
+    center.setScope('u1', 'P');
+    center.notify({ title: 'Your e-mail is now alice@x.org', project: null });
+    center.notify({ title: 'secret.geojson added' });
+    center.setScope('anon', 'P');
+    await flush();
+    expect(titles()).toEqual([]);
+    const other = setup(db);
+    other.center.setScope('u2', 'P');
+    await flush();
+    expect(other.titles()).toEqual([]);
+    // Nothing is made before a scope is set.
+    expect(createCenter({ db }).notify({ title: 'x' })).toBe('');
+  });
+
+  it('runs a job: progress and lines, written now and then, ended once and new again', async () => {
+    const { center, db } = setup();
+    center.setScope('u1', 'P');
     const job = center.task({ title: 'Adding 2 files' });
     expect(center.getSnapshot().running).toBe(1);
+    center.markRead();
     job.line('a', 'Reading a.geojson', { progress: 40 });
     job.update({ progress: 20 });
+    // Progress is no news: still seen.
+    expect(center.getSnapshot().unread).toBe(0);
     job.line('a', 'a.geojson: 3 features', { level: 'success' });
-    job.line('b', 'b.txt: not read', { level: 'error' });
     const note = () => center.getSnapshot().notes[0];
-    expect(note()?.lines.map((l) => l.text)).toEqual(['a.geojson: 3 features', 'b.txt: not read']);
     expect(note()?.progress).toBe(20);
-    // Progress reaches the history within a second, not at every step.
     expect(db.all()[0]?.lines).toEqual([]);
     vi.advanceTimersByTime(1000);
-    expect(db.all()[0]?.lines).toHaveLength(2);
+    expect(db.all()[0]?.lines).toHaveLength(1);
+    clock += 5;
     job.done({ title: '1 file added' });
     job.fail({ title: 'too late' });
     expect(note()).toMatchObject({ title: '1 file added', state: 'done', level: 'success', read: false });
     expect(center.getSnapshot().running).toBe(0);
-    expect(previews.map((n) => n.title)).toEqual(['1 file added']);
     expect(db.all()[0]?.state).toBe('done');
   });
 
-  it('marks a job left running by a closed page as interrupted', async () => {
+  it('opens the panel on new notes and job ends, never on progress, nor for another project', () => {
+    const { center } = setup();
+    center.setScope('u1', 'A');
+    const job = center.task({ title: 'Adding 2 files' });
+    const r = () => center.getSnapshot().reveals;
+    expect(r()).toBe(1);
+    job.update({ progress: 50 });
+    expect(r()).toBe(1);
+    expect(center.getSnapshot().announcement?.text).toBe('Adding 2 files');
+    center.setScope('u1', 'B');
+    job.done({ title: '2 files added' });
+    expect(r()).toBe(1);
+    center.notify({ title: 'Could not save', level: 'error', description: 'try again' });
+    expect(r()).toBe(2);
+    expect(center.getSnapshot().announcement).toMatchObject({ text: 'Could not save. try again', level: 'error' });
+    center.notify({ title: 'quiet', reveal: false });
+    expect(r()).toBe(2);
+  });
+
+  it('takes a job for stopped only when its page has gone quiet (another tab stays live)', async () => {
     const db = memoryNotes();
     const first = setup(db);
-    first.center.setProject('P');
+    first.center.setScope('u1', 'P');
     first.center.task({ title: 'Adding a big file' });
     const second = setup(db);
-    second.center.setProject('P');
+    second.center.setScope('u1', 'P');
     await flush();
-    expect(second.center.getSnapshot().notes[0]).toMatchObject({ title: 'Adding a big file', state: 'interrupted' });
-    expect(second.center.getSnapshot().running).toBe(0);
-    expect(db.all()[0]?.state).toBe('interrupted');
+    expect(second.center.getSnapshot().notes[0]?.state).toBe('running');
+    // The first page beats; the second never writes it.
+    clock += 2 * BEAT_MS;
+    vi.advanceTimersByTime(2 * BEAT_MS);
+    expect(db.all()[0]?.beat).toBe(clock);
+    // Closed (no more beats), the next page says it stopped, without writing it.
+    const dead = memoryNotes();
+    await dead.put({ ...(db.all()[0] as Note), beat: clock - 4 * BEAT_MS });
+    const third = setup(dead);
+    third.center.setScope('u1', 'P');
+    await flush();
+    expect(third.center.getSnapshot().notes[0]?.state).toBe('interrupted');
+    expect(dead.all()[0]?.state).toBe('running');
   });
 
-  it('shows PAGE notes, then older ones on request, and keeps at most HISTORY_MAX per scope', async () => {
+  it('pages each scope by its own cursor, running jobs aside, and keeps HISTORY_MAX per scope on open', async () => {
     const db = memoryNotes();
     const { center } = setup(db);
-    center.setProject('P');
-    for (let i = 0; i < HISTORY_MAX + 25; i++) center.notify({ title: `n${i}`, preview: false });
+    center.setScope('u1', 'P');
+    center.task({ title: 'old running job' });
+    for (let i = 0; i < 30; i++) {
+      clock += 1;
+      center.notify({ title: `n${i}` });
+    }
+    center.setScope('u1', 'Q');
+    center.setScope('u1', 'P');
     await flush();
-    expect(db.all().length).toBeLessThanOrEqual(HISTORY_MAX + 20);
-    const again = setup(db);
-    again.center.setProject('P');
+    await center.loadMore();
+    expect(center.getSnapshot().notes).toHaveLength(31);
+    expect(center.getSnapshot().more).toBe(false);
+    for (let i = 0; i < HISTORY_MAX + 10; i++) await db.put({ id: `x${i}`, owner: 'u1', title: 'x', level: 'info', at: i, changedAt: i, project: 'R', lines: [], source: 'local' });
+    center.setScope('u1', 'R');
     await flush();
-    expect(again.center.getSnapshot().notes).toHaveLength(PAGE);
-    expect(again.center.getSnapshot().more).toBe(true);
-    expect(again.titles()[0]).toBe(`n${HISTORY_MAX + 24}`);
-    await again.center.loadMore();
-    expect(again.center.getSnapshot().notes).toHaveLength(2 * PAGE);
-    expect(again.titles()[PAGE]).toBe(`n${HISTORY_MAX + 24 - PAGE}`);
+    expect(db.all().filter((n) => n.project === 'R')).toHaveLength(HISTORY_MAX);
   });
 
-  it('clears the history shown, but not a job still running', async () => {
-    const { center, db, titles } = setup();
-    center.setProject('P');
-    center.notify({ title: 'old' });
+  it('counts unread notes beyond the first page, until seen', async () => {
+    const db = memoryNotes();
+    const writer = setup(db);
+    writer.center.setScope('u1', 'P');
+    for (let i = 0; i < PAGE + 15; i++) writer.center.notify({ title: `n${i}` });
+    const { center } = setup(db);
+    center.setScope('u1', 'P');
+    await flush();
+    expect(center.getSnapshot().notes).toHaveLength(PAGE);
+    expect(center.getSnapshot().unread).toBe(PAGE + 15);
+    center.markRead();
+    const again = setup(db);
+    again.center.setScope('u1', 'P');
+    await flush();
+    expect(again.center.getSnapshot().unread).toBe(0);
+  });
+
+  it('clears the history shown, a pending page read included, but not a job still running', async () => {
+    const db = memoryNotes();
+    const writer = setup(db);
+    writer.center.setScope('u1', 'P');
+    for (let i = 0; i < PAGE + 5; i++) writer.center.notify({ title: `n${i}` });
+    const { center, titles } = setup(db);
+    center.setScope('u1', 'P');
+    await flush();
     center.task({ title: 'running' });
+    const pending = center.loadMore();
     await center.clear();
+    await pending;
     expect(titles()).toEqual(['running']);
     expect(db.all().map((n) => n.title)).toEqual(['running']);
   });
 
-  it('shows the server jobs of the open project, unread again when their state changes', () => {
+  it('shows the server jobs of the open project and opens on their end', () => {
     const { center, titles } = setup();
-    center.setProject('P');
-    const upload = (state: Note['state']): Note => ({ id: 'upload:1', title: 'rivers.gpkg', level: 'info', at: 5, project: 'P', state, lines: [], read: false, source: 'server' });
+    center.setScope('u1', 'P');
+    const upload = (state: Note['state'], changedAt = 5): Note => ({ id: 'upload:1', owner: 'u1', title: 'rivers.gpkg', level: 'info', at: 5, changedAt, project: 'P', state, lines: [], source: 'server' });
     center.setServerNotes('P', [upload('running')]);
     expect(titles()).toEqual(['rivers.gpkg']);
+    const before = center.getSnapshot().reveals;
     center.markRead();
-    center.setServerNotes('P', [upload('running')]);
-    expect(center.getSnapshot().unread).toBe(0);
-    center.setServerNotes('P', [upload('done')]);
+    center.setServerNotes('P', [upload('done', clock + 10)]);
+    expect(center.getSnapshot().reveals).toBe(before + 1);
     expect(center.getSnapshot().unread).toBe(1);
-    // Another project's jobs are not listed.
     center.setServerNotes('Q', [upload('running')]);
     expect(titles()).toEqual([]);
-  });
-
-  it('works without a history (no IndexedDB): this page only', () => {
-    const center = createCenter({ db: null });
-    center.setProject('P');
-    center.notify({ title: 'a' });
-    expect(center.getSnapshot().notes).toHaveLength(1);
   });
 });

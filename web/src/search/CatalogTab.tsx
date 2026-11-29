@@ -102,13 +102,13 @@ export function CatalogTab() {
       return next;
     });
     if (!view) {
-      notify({ title: t('app_catalog_activate_failed'), level: 'error' });
+      notify({ title: t('app_catalog_activate_failed'), level: 'error', project });
       return;
     }
     // Another project shown meanwhile: not added there.
     if (!temporary.add(project, view)) return;
     active.set(view.id, true);
-    notify({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }), level: 'success' });
+    notify({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }), level: 'success', project });
   };
   const projects = useOptionalProjectStore();
   const [query, setQuery] = useState('');

@@ -132,7 +132,7 @@ function SettingsForm({ projectId, onDone, onSaved, api: given }: { projectId: s
       setErrors({});
       setDraft(result.settings);
       setStatus('ready');
-      notify({ title: t('app_settings_saved'), level: 'success' });
+      notify({ title: t('app_settings_saved'), level: 'success', project: projectId });
       onSaved?.();
       onDone();
       return;

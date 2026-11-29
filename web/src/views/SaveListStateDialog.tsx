@@ -46,7 +46,7 @@ export function SaveListStateDialog({ projectId, open, onOpenChange, save = save
     }
     list.saved(state);
     onOpenChange(false);
-    notify({ title: t('app_list_state_saved'), level: 'success' });
+    notify({ title: t('app_list_state_saved'), level: 'success', project: projectId });
   };
 
   return (

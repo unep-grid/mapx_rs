@@ -2,8 +2,11 @@
 // The notification panel (board 05, region 4; legacy `notif_center`): the
 // bell handle with its unread count and a ring while a job runs, and, open,
 // the notes newest first (PAGE at a time, older ones on scroll), attached
-// above the handle. Opening marks everything listed as seen.
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+// above the handle. It is the one place notes show: a new note or a job's
+// end opens it on that note (highlighted), and says it through a live
+// region; opened so, it closes again after AUTO_CLOSE_MS when untouched and
+// nothing runs. Open, everything listed counts as seen.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { noteIcons, panelIcons } from '@/components/icons';
 import { PanelHandle } from '@/components/panel-handle';
@@ -12,7 +15,10 @@ import { useI18n } from '@/i18n/context';
 import { cn } from '@/lib/utils';
 
 import type { Center } from './center';
-import type { Note, NoteLine } from './types';
+import type { Note, NoteLine, ShownNote } from './types';
+
+/** An opening of its own closes after this long when untouched. */
+export const AUTO_CLOSE_MS = 10_000;
 
 const LEVEL_COLOR: Record<Note['level'], string> = {
   info: 'text-muted-foreground',
@@ -60,11 +66,17 @@ function Line({ line, running }: { line: NoteLine; running: boolean }) {
   );
 }
 
-function Entry({ note, time }: { note: Note; time: string }) {
+function Entry({ note, time, highlighted }: { note: ShownNote; time: string; highlighted: boolean }) {
   const { t } = useI18n();
   const state = note.state ? t(`app_nc_state_${note.state}`) : null;
   return (
-    <li data-slot="note" data-state={note.state} data-level={note.level} className="flex gap-2 rounded-md p-2 text-small">
+    <li
+      data-slot="note"
+      data-state={note.state}
+      data-level={note.level}
+      data-revealed={highlighted || undefined}
+      className={cn('flex gap-2 rounded-md p-2 text-small transition-colors', highlighted && 'bg-highlight')}
+    >
       <NoteIcon note={note} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline justify-between gap-2">
@@ -94,6 +106,36 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
   const { t, language } = useI18n();
   const snap = useSyncExternalStore(center.subscribe, center.getSnapshot, center.getSnapshot);
   const sentinel = useRef<HTMLLIElement>(null);
+  /** Opened by a reveal and not touched since. */
+  const [auto, setAuto] = useState(false);
+  const [held, setHeld] = useState(false);
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  // A reveal opens the panel on its note (from the center's news, not from rendering).
+  useEffect(() => {
+    let last = center.getSnapshot().reveals;
+    return center.subscribe(() => {
+      const now = center.getSnapshot().reveals;
+      if (now === last) return;
+      last = now;
+      if (!openRef.current) {
+        setAuto(true);
+        onOpenChange(true);
+      }
+    });
+  }, [center, onOpenChange]);
+  // Opened by itself: closes when nothing runs and the user is not on it.
+  useEffect(() => {
+    if (!open || !auto || held || snap.running > 0) return;
+    const timer = setTimeout(() => {
+      setAuto(false);
+      onOpenChange(false);
+    }, AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [open, auto, held, snap.running, snap.reveals, onOpenChange]);
 
   // Open, what is listed has been seen (new notes while open too).
   useEffect(() => {
@@ -116,10 +158,19 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
   const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' });
   const timeOf = (at: number) => (new Date(at).toDateString() === today ? timeFormat.format(at) : dateFormat.format(at));
 
+  const said = snap.announcement;
   return (
     <>
+      {/* The one way notes are said aloud (errors at once). */}
+      <div className="sr-only" role="status" aria-live="polite" data-slot="notification-status">
+        {said && said.level !== 'error' ? said.text : ''}
+      </div>
+      <div className="sr-only" role="alert" aria-live="assertive" data-slot="notification-alert">
+        {said && said.level === 'error' ? said.text : ''}
+      </div>
       <PanelHandle
         label={t('nc_button')}
+        busyLabel={t('app_nc_busy')}
         icon={panelIcons.notifications}
         attached
         above
@@ -127,7 +178,10 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
         count={open ? 0 : snap.unread}
         expanded={open}
         controls={id}
-        onClick={() => onOpenChange(!open)}
+        onClick={() => {
+          setAuto(false);
+          onOpenChange(!open);
+        }}
         className="pointer-events-auto"
       />
       {open && (
@@ -135,6 +189,14 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
           id={id}
           aria-label={t('nc_button')}
           data-slot="notification-panel"
+          // On it, it stays: the user reads or acts.
+          onPointerEnter={() => setHeld(true)}
+          onPointerLeave={() => setHeld(false)}
+          onFocus={() => {
+            setHeld(true);
+            setAuto(false);
+          }}
+          onPointerDown={() => setAuto(false)}
           className="pointer-events-auto flex max-h-[min(60svh,32rem)] w-[min(22rem,calc(100vw-30px))] flex-col gap-1 rounded-lg rounded-es-none bg-background p-[5px] text-foreground shadow-sm"
         >
           <div className="flex items-center justify-between gap-2 px-2 pt-1">
@@ -151,7 +213,7 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
           ) : (
             <ol className="flex min-h-0 flex-col overflow-y-auto" aria-label={t('nc_button')}>
               {snap.notes.map((n) => (
-                <Entry key={n.id} note={n} time={timeOf(n.at)} />
+                <Entry key={n.id} note={n} time={timeOf(n.at)} highlighted={auto && n.id === snap.revealed} />
               ))}
               {snap.more && (
                 <li ref={sentinel} className="flex justify-center p-1">

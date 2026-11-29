@@ -84,7 +84,6 @@ export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackg
       const job: TaskHandle = startTask({
         title: list.length === 1 && first ? t('app_local_batch_one', { file: first.name }) : t('app_local_batch', { count: list.length }),
         project,
-        preview: true,
       });
       const added: { title: string; kept: boolean }[] = [];
       const failed: string[] = [];
@@ -113,7 +112,8 @@ export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackg
           continue;
         }
         job.line(key, t('app_local_checking', { file: file.name }), { progress: null });
-        const parsed = await parse(file.name, bytes);
+        // A worker the browser refuses to start reads as a broken file: the batch goes on.
+        const parsed = await parse(file.name, bytes).catch((): Parsed => ({ ok: false, error: 'invalid_file' }));
         if (!parsed.ok) {
           refuse(parsed.error);
           continue;
@@ -121,7 +121,10 @@ export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackg
         job.line(key, t('app_local_saving', { file: file.name }), { progress: null });
         step(0.75);
         const r = await local.add(project, file.name, parsed.data);
-        if (!r) continue;
+        if (!r) {
+          refuse('project_changed');
+          continue;
+        }
         active.set(r.view.id, true);
         if (added.length === 0 && map) zoomToExtent(map, parsed.data.extent);
         added.push({ title: r.view.title.en ?? file.name, kept: r.kept });

@@ -1,32 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Notification history in this browser (legacy `notif_center`, localforage):
-// one record per notification, by scope (a project id, or '' for the
-// notifications of no project), newest first, at most HISTORY_MAX per scope.
+// one record per note, by scope (its owner and project, or no project),
+// newest first, at most HISTORY_MAX per scope; and per scope the time it was
+// last seen (unread notes are those changed later). Only the page that made
+// a note writes it.
 import type { Note } from './types';
 
-/** Notifications kept per scope. */
+/** Notes kept per scope. */
 export const HISTORY_MAX = 1000;
 
+/** A page position: notes strictly older than it. */
+export type Cursor = readonly [at: number, id: string];
+
 export interface NotesDb {
-  /** The `limit` newest notes of `scope` older than `before` (ms). */
-  list(scope: string, before: number, limit: number): Promise<Note[]>;
+  /** The `limit` newest notes of `scope` older than `before` (null: from the newest). */
+  list(scope: string, before: Cursor | null, limit: number): Promise<Note[]>;
+  /** Notes of `scope` changed after `since`. */
+  countChanged(scope: string, since: number): Promise<number>;
   put(note: Note): Promise<void>;
-  /** Removes the notes of `scope`. */
   clear(scope: string): Promise<void>;
   /** Keeps the HISTORY_MAX newest notes of `scope`. */
   prune(scope: string): Promise<void>;
+  seen(scope: string): Promise<number>;
+  setSeen(scope: string, at: number): Promise<void>;
 }
 
-export const scopeOf = (project: string | null): string => project ?? '';
+/** The history scope of an owner in a project (null: the notes of no project). */
+export const scopeOf = (owner: string, project: string | null): string => `${owner}|${project ?? ''}`;
 
 const NAME = 'mapx-notifications';
-const STORE = 'notes';
-const INDEX = 'scope_at';
+const NOTES = 'notes';
+const SEEN = 'seen';
+const BY_AT = 'scope_at_id';
+const BY_CHANGE = 'scope_changed';
 
 interface Stored extends Note {
   scope: string;
 }
 
+function request<T>(r: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error ?? new Error('indexeddb'));
+  });
+}
 
 function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -36,6 +53,11 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
+const strip = ({ scope: _scope, ...note }: Stored): Note => {
+  void _scope;
+  return note;
+};
+
 /** Notes in IndexedDB; null where the browser has none. */
 export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.indexedDB): NotesDb | null {
   if (!factory) return null;
@@ -43,7 +65,12 @@ export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.inde
   const open = (): Promise<IDBDatabase> => {
     opened ??= new Promise<IDBDatabase>((resolve, reject) => {
       const r = factory.open(NAME, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'id' }).createIndex(INDEX, ['scope', 'at']);
+      r.onupgradeneeded = () => {
+        const notes = r.result.createObjectStore(NOTES, { keyPath: 'id' });
+        notes.createIndex(BY_AT, ['scope', 'at', 'id']);
+        notes.createIndex(BY_CHANGE, ['scope', 'changedAt']);
+        r.result.createObjectStore(SEEN, { keyPath: 'scope' });
+      };
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(r.error ?? new Error('indexeddb'));
     }).catch((e: unknown) => {
@@ -52,12 +79,13 @@ export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.inde
     });
     return opened;
   };
-  /** Walks the notes of `scope` newest first, until `visit` says stop. */
-  const walk = async (scope: string, before: number, mode: IDBTransactionMode, visit: (c: IDBCursorWithValue) => boolean): Promise<void> => {
+  /** Walks the notes of `scope` newest first from `before`, until `visit` says stop. */
+  const walk = async (scope: string, before: Cursor | null, mode: IDBTransactionMode, visit: (c: IDBCursorWithValue) => boolean): Promise<void> => {
     const db = await open();
-    const tx = db.transaction(STORE, mode);
-    const range = IDBKeyRange.bound([scope, -Infinity], [scope, before], false, true);
-    const r = tx.objectStore(STORE).index(INDEX).openCursor(range, 'prev');
+    const tx = db.transaction(NOTES, mode);
+    const upper = before ? [scope, before[0], before[1]] : [scope, Infinity, ''];
+    const range = IDBKeyRange.bound([scope, -Infinity, ''], upper, false, before !== null);
+    const r = tx.objectStore(NOTES).index(BY_AT).openCursor(range, 'prev');
     await new Promise<void>((resolve, reject) => {
       r.onsuccess = () => {
         const c = r.result;
@@ -72,43 +100,61 @@ export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.inde
     async list(scope, before, limit) {
       const out: Note[] = [];
       await walk(scope, before, 'readonly', (c) => {
-        const { scope: _scope, ...note } = c.value as Stored;
-        void _scope;
-        out.push(note);
+        out.push(strip(c.value as Stored));
         return out.length < limit;
       });
       return out;
     },
+    async countChanged(scope, since) {
+      const db = await open();
+      const range = IDBKeyRange.bound([scope, since], [scope, Infinity], true, false);
+      return request(db.transaction(NOTES, 'readonly').objectStore(NOTES).index(BY_CHANGE).count(range));
+    },
     async put(note) {
       const db = await open();
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put({ ...note, scope: scopeOf(note.project) } satisfies Stored);
+      const tx = db.transaction(NOTES, 'readwrite');
+      tx.objectStore(NOTES).put({ ...note, scope: scopeOf(note.owner, note.project) } satisfies Stored);
       await done(tx);
     },
     async clear(scope) {
-      await walk(scope, Infinity, 'readwrite', (c) => {
+      await walk(scope, null, 'readwrite', (c) => {
         c.delete();
         return true;
       });
     },
     async prune(scope) {
       let n = 0;
-      await walk(scope, Infinity, 'readwrite', (c) => {
+      await walk(scope, null, 'readwrite', (c) => {
         n += 1;
         if (n > HISTORY_MAX) c.delete();
         return true;
       });
     },
+    async seen(scope) {
+      const db = await open();
+      const r = await request(db.transaction(SEEN, 'readonly').objectStore(SEEN).get(scope) as IDBRequest<{ at: number } | undefined>);
+      return r?.at ?? 0;
+    },
+    async setSeen(scope, at) {
+      const db = await open();
+      const tx = db.transaction(SEEN, 'readwrite');
+      tx.objectStore(SEEN).put({ scope, at });
+      await done(tx);
+    },
   };
 }
 
-/** Notes in memory (tests). */
+/** Notes in memory: tests, and browsers without IndexedDB (until the page closes). */
 export function memoryNotes(): NotesDb & { all(): Note[] } {
   const notes = new Map<string, Note>();
-  const of = (scope: string) => [...notes.values()].filter((n) => scopeOf(n.project) === scope).sort((a, b) => b.at - a.at);
+  const seen = new Map<string, number>();
+  const newer = (a: Note, b: Note) => b.at - a.at || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+  const of = (scope: string) => [...notes.values()].filter((n) => scopeOf(n.owner, n.project) === scope).sort(newer);
+  const older = (n: Note, c: Cursor) => n.at < c[0] || (n.at === c[0] && n.id < c[1]);
   return {
     all: () => [...notes.values()],
-    list: (scope, before, limit) => Promise.resolve(of(scope).filter((n) => n.at < before).slice(0, limit).map((n) => structuredClone(n))),
+    list: (scope, before, limit) => Promise.resolve(of(scope).filter((n) => !before || older(n, before)).slice(0, limit).map((n) => structuredClone(n))),
+    countChanged: (scope, since) => Promise.resolve(of(scope).filter((n) => n.changedAt > since).length),
     put: (note) => {
       notes.set(note.id, structuredClone(note));
       return Promise.resolve();
@@ -119,6 +165,11 @@ export function memoryNotes(): NotesDb & { all(): Note[] } {
     },
     prune: (scope) => {
       for (const n of of(scope).slice(HISTORY_MAX)) notes.delete(n.id);
+      return Promise.resolve();
+    },
+    seen: (scope) => Promise.resolve(seen.get(scope) ?? 0),
+    setSeen: (scope, at) => {
+      seen.set(scope, at);
       return Promise.resolve();
     },
   };

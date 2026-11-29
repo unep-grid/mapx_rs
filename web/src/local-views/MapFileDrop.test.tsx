@@ -3,11 +3,10 @@
 // becomes a local view of the open project, switched on; the others are told.
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { I18nContext, type I18n } from '@/i18n/context';
 import { translate } from '@/i18n/translate';
-import { dismissToast, getToasts } from '@/lib/toast';
 import { notificationCenter } from '@/notifications';
 import { createViewFilters } from '@/views/filter-store';
 import { createListStore } from '@/views/list-store';
@@ -21,7 +20,7 @@ import { createLocalViews } from './store';
 const i18n: I18n = { language: 'en', requestedLanguage: 'en', setLanguage: async () => {}, t: (k, p) => translate(k, {}, p) };
 
 function setup(project: string | null = 'P') {
-  notificationCenter.setProject(project);
+  notificationCenter.setScope('u1', project);
   const local = createLocalViews(memoryLocalViews());
   local.setProject(project);
   const active = createActiveViews();
@@ -59,9 +58,8 @@ function dragWith(type: string, target: Element, files: File[] = []) {
 }
 
 const settle = () => act(() => new Promise((r) => setTimeout(r, 20)));
-const toastTitles = () => getToasts().map((t) => t.title);
+const noteTitles = () => notificationCenter.getSnapshot().notes.map((n) => n.title);
 
-afterEach(() => dismissToast());
 
 describe('MapFileDrop', () => {
   it('shows what it reads while files are over the map, and adds the dropped ones as local views', async () => {
@@ -83,8 +81,8 @@ describe('MapFileDrop', () => {
     const views = local.getSnapshot();
     expect(views.map((v) => v.title.en)).toEqual(['places']);
     expect(active.getSnapshot()).toEqual([views[0]?.id]);
-    // One job: started, then ended, each previewed; the refused file said with its reason.
-    expect(toastTitles()).toEqual(['Adding 2 files to the map', 'places added to the map, kept in this browser only']);
+    // One job in the panel (the one place it shows), the refused file said with its reason.
+    expect(noteTitles()).toContain('places added to the map, kept in this browser only');
     const job = notificationCenter.getSnapshot().notes.find((n) => n.title.startsWith('places added'));
     expect(job).toMatchObject({ state: 'done', level: 'warning' });
     expect(job?.description).toContain('big.gpkg: not a GeoJSON');
@@ -116,7 +114,7 @@ describe('MapFileDrop', () => {
     dragWith('drop', screen.getByTestId('map'), [geojson('a.geojson'), geojson('b.geojson'), new File(['x'], 'c.txt'), new File(['{'], 'd.geojson')]);
     await settle();
     expect(local.getSnapshot()).toHaveLength(2);
-    const done = getToasts().find((t) => t.title === '2 files added to the map');
+    const done = notificationCenter.getSnapshot().notes.find((n) => n.title === '2 files added to the map');
     expect(done?.description).toContain('c.txt: not a GeoJSON');
     expect(done?.description).toContain('d.geojson: the file cannot be read');
   });
@@ -127,7 +125,7 @@ describe('MapFileDrop', () => {
     dragWith('drop', screen.getByTestId('map'), [geojson('a.geojson')]);
     await settle();
     expect(local.getSnapshot()).toEqual([]);
-    expect(toastTitles()).toContain('Open a project to add files to the map');
+    expect(noteTitles()).toContain('Open a project to add files to the map');
   });
 });
 

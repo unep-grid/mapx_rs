@@ -68,7 +68,9 @@ test('files dropped or picked become local views, kept in this browser until rem
   const lakes = card(page, 'Swiss lakes');
   await expect(lakes).toBeVisible();
   await expect(lakes.locator('[aria-pressed]').first()).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-slot="toast-title"]', { hasText: 'Swiss lakes added to the map, kept in this browser only' })).toBeVisible();
+  // Said in the notification panel, which opens on it (the one place notes show).
+  const notes = page.locator('[data-slot="notification-panel"] [data-slot="note"]');
+  await expect(notes.filter({ hasText: 'Swiss lakes added to the map, kept in this browser only' })).toBeVisible();
   await expect.poll(() => drawnLocal(page), { timeout: 20_000 }).toBeGreaterThan(0);
   // The map moves to the file (an animation).
   await expect.poll(async () => (await page.evaluate(() => window.__mapx_map?.getCenter()))?.lng ?? 0, { timeout: 10_000 }).toBeGreaterThan(6);
@@ -76,7 +78,7 @@ test('files dropped or picked become local views, kept in this browser until rem
 
   // Unreadable: told, nothing added.
   await drop(page, [{ name: 'notes.txt', body: 'x' }]);
-  await expect(page.locator('[data-slot="toast-title"]', { hasText: 'notes.txt: not a GeoJSON, KML, GPX or zipped shapefile' })).toBeVisible();
+  await expect(notes.filter({ hasText: 'notes.txt: not a GeoJSON, KML, GPX or zipped shapefile' }).first()).toBeVisible();
 
   // Picked in the Toolbox (the keyboard way).
   await page.getByRole('tab', { name: 'Toolbox' }).click();

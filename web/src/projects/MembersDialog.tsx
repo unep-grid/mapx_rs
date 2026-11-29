@@ -115,7 +115,7 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
     if (r.ok) {
       setSaved(r.members);
       setDraft(r.members);
-      notify({ title: t('project_roles_saved_successfully'), level: 'success' });
+      notify({ title: t('project_roles_saved_successfully'), level: 'success', project: projectId });
       onSaved?.();
     } else setMessage(t(memberErrorKey(r.error) as MessageKey));
   };

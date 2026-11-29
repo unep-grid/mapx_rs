@@ -18,6 +18,8 @@ export interface UploadRow {
   state: 'receiving' | 'queued' | 'importing' | 'done' | 'failed' | 'canceled';
   progress: number;
   createdAt: string;
+  /** Last change of the row (unread when later than the panel was seen). */
+  updatedAt?: string;
   error?: { code?: string; detail?: string } | null;
   messages?: { level?: string; code?: string; count?: number; names?: string[] }[];
 }
@@ -41,9 +43,21 @@ const ERRORS = new Set([
 ]);
 
 /** The note of an upload. */
-export function uploadNote(u: UploadRow, project: string, t: T): Note {
-  const at = Date.parse(u.createdAt);
-  const base = { id: `upload:${u.id}`, title: u.filename, at: Number.isFinite(at) ? at : 0, project, lines: [], read: false, source: 'server' as const };
+export function uploadNote(u: UploadRow, project: string, owner: string, t: T): Note {
+  const parsed = Date.parse(u.createdAt);
+  const at = Number.isFinite(parsed) ? parsed : 0;
+  const updated = u.updatedAt ? Date.parse(u.updatedAt) : NaN;
+  const base = {
+    id: `upload:${u.id}`,
+    owner,
+    title: u.filename,
+    at,
+    // Progress updates the row too: only an end makes the job news again.
+    changedAt: ACTIVE.has(u.state) ? at : Number.isFinite(updated) ? updated : at,
+    project,
+    lines: [],
+    source: 'server' as const,
+  };
   switch (u.state) {
     case 'receiving':
       return { ...base, level: 'info', state: 'running', progress: u.size > 0 ? (100 * u.offset) / u.size : null, description: t('app_upload_receiving') };
@@ -78,16 +92,24 @@ export function refreshServerJobs(): void {
   for (const l of listeners) l();
 }
 
+/** Retry delay after a failed read while jobs ran (doubles, up to a minute). */
+const RETRY_MS = [2000, 5000, 15_000, 60_000];
+
 /**
- * Keeps the server jobs of `project` in `center` while `allowed` (publisher
- * or more); returns the stop function.
+ * Keeps the server jobs of `project` in `center` for `owner` (publisher or
+ * more); returns the stop function. A refusal (401, 403: signed out, role
+ * taken away) clears them and stops; another failure tries again while jobs
+ * ran.
  */
 export function watchServerJobs(
   center: Center,
   project: string,
+  owner: string,
   t: T,
   fetchFn: typeof fetch = (...a) => fetch(...a),
 ): () => void {
+  let failures = 0;
+  let wasActive = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
   let abort: AbortController | null = null;
@@ -97,18 +119,30 @@ export function watchServerJobs(
     abort?.abort();
     abort = new AbortController();
     let rows: UploadRow[];
+    const retry = () => {
+      if (stopped || !wasActive) return;
+      timer = setTimeout(() => void read(), RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]);
+      failures += 1;
+    };
     try {
       const res = await fetchFn(`/api/projects/${encodeURIComponent(project)}/uploads`, { credentials: 'same-origin', signal: abort.signal });
-      if (!res.ok) return;
+      if (res.status === 401 || res.status === 403 || res.status === 404) {
+        if (!stopped) center.setServerNotes(project, []);
+        return;
+      }
+      if (!res.ok) return retry();
       const body: unknown = await res.json();
       rows = typeof body === 'object' && body !== null && Array.isArray((body as { uploads?: unknown }).uploads) ? (body as { uploads: UploadRow[] }).uploads : [];
-    } catch {
-      return;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      return retry();
     }
     if (stopped) return;
-    center.setServerNotes(project, rows.map((u) => uploadNote(u, project, t)));
+    failures = 0;
+    center.setServerNotes(project, rows.map((u) => uploadNote(u, project, owner, t)));
     // Read again only while a job runs (no polling otherwise).
-    if (rows.some((u) => ACTIVE.has(u.state))) timer = setTimeout(() => void read(), POLL_MS);
+    wasActive = rows.some((u) => ACTIVE.has(u.state));
+    if (wasActive) timer = setTimeout(() => void read(), POLL_MS);
   };
   const again = () => void read();
   listeners.add(again);

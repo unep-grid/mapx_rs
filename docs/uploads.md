@@ -28,7 +28,8 @@ An upload as answered:
 { "id": "…32 hex…", "filename": "rivers.gpkg", "size": 1048576, "offset": 1048576,
   "state": "done", "progress": 100,
   "messages": [{ "level": "warning", "code": "invalid_geometries", "count": 3 }],
-  "sourceId": "mx_…", "viewId": "MX-…", "error": null }
+  "sourceId": "mx_…", "viewId": "MX-…", "error": null,
+  "createdAt": "…", "updatedAt": "…" }
 ```
 
 - `state`: `receiving` → `queued` → `importing` → `done`, or `failed`,

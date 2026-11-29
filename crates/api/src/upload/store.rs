@@ -20,6 +20,8 @@ pub struct Upload {
     pub view_id: Option<String>,
     pub error: Option<Value>,
     pub created_at: String,
+    /// Last change: the app tells an upload ended while it was away.
+    pub updated_at: String,
     #[serde(skip)]
     pub options: Value,
     #[serde(skip)]
@@ -95,7 +97,7 @@ pub async fn create(db: &PgPool, new: &New<'_>, quotas: Quotas) -> sqlx::Result<
         r#"insert into uploads (id, project_id, user_id, filename, size, options)
            values ($1, $2, $3, $4, $5, $6)
            returning id, filename, size, received as "offset", state, progress, messages,
-                     source_id, view_id, error, to_json(created_at) #>> '{}' as "created_at!",
+                     source_id, view_id, error, to_json(created_at) #>> '{}' as "created_at!", to_json(updated_at) #>> '{}' as "updated_at!",
                      options, project_id, user_id"#,
         id,
         project,
@@ -123,7 +125,7 @@ pub async fn one(
     sqlx::query_as!(
         Upload,
         r#"select id, filename, size, received as "offset", state, progress, messages,
-                  source_id, view_id, error, to_json(created_at) #>> '{}' as "created_at!",
+                  source_id, view_id, error, to_json(created_at) #>> '{}' as "created_at!", to_json(updated_at) #>> '{}' as "updated_at!",
                   options, project_id, user_id
            from uploads where id = $1 and project_id = $2 and user_id = $3"#,
         id,
@@ -142,7 +144,7 @@ pub async fn by_id(db: impl PgExecutor<'_>, id: &str) -> sqlx::Result<Option<Upl
     sqlx::query_as!(
         Upload,
         r#"select id, filename, size, received as "offset", state, progress, messages,
-                  source_id, view_id, error, to_json(created_at) #>> '{}' as "created_at!",
+                  source_id, view_id, error, to_json(created_at) #>> '{}' as "created_at!", to_json(updated_at) #>> '{}' as "updated_at!",
                   options, project_id, user_id
            from uploads where id = $1"#,
         id
@@ -159,7 +161,7 @@ pub async fn list(db: impl PgExecutor<'_>, project: &str, user: i64) -> sqlx::Re
     sqlx::query_as!(
         Upload,
         r#"select id, filename, size, received as "offset", state, progress, messages,
-                  source_id, view_id, error, to_json(created_at) #>> '{}' as "created_at!",
+                  source_id, view_id, error, to_json(created_at) #>> '{}' as "created_at!", to_json(updated_at) #>> '{}' as "updated_at!",
                   options, project_id, user_id
            from uploads
            where project_id = $1 and user_id = $2 and created_at > now() - interval '24 hours'

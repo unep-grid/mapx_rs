@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, filename, size, received as \"offset\", state, progress, messages,\n                  source_id, view_id, error, to_json(created_at) #>> '{}' as \"created_at!\",\n                  options, project_id, user_id\n           from uploads where id = $1 and project_id = $2 and user_id = $3",
+  "query": "select id, filename, size, received as \"offset\", state, progress, messages,\n                  source_id, view_id, error, to_json(created_at) #>> '{}' as \"created_at!\", to_json(updated_at) #>> '{}' as \"updated_at!\",\n                  options, project_id, user_id\n           from uploads\n           where project_id = $1 and user_id = $2 and created_at > now() - interval '24 hours'\n           order by created_at desc, id\n           limit 100",
   "describe": {
     "columns": [
       {
@@ -60,23 +60,27 @@
       },
       {
         "ordinal": 11,
+        "name": "updated_at!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
         "name": "options",
         "type_info": "Jsonb"
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "project_id",
         "type_info": "Text"
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "user_id",
         "type_info": "Int8"
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
         "Text",
         "Int8"
       ]
@@ -93,10 +97,11 @@
       true,
       true,
       null,
+      null,
       false,
       false,
       false
     ]
   },
-  "hash": "965c6d312da8797580a5aac29b3ce8fb3d3ae0f37a8e118ab54ae4a1fc4fa61f"
+  "hash": "79d7265cf137bf5fc6eea1802fc72ab0bce839e56c04dee910f8bcbbb050ae11"
 }

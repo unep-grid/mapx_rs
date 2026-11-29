@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The notification center (docs/design.md, "Notifications"): a file dropped
-// on the map is one job, previewed, listed in the bell panel with its steps,
-// kept after a reload, cleared; axe on the open panel. Against the stack.
+// on the map is one job; the panel opens on it by itself (no toast), with its
+// steps, and closes again; kept after a reload, cleared; axe on the open
+// panel. Against the stack.
 import type { Page } from '@playwright/test';
 
 import { axeBuilder } from './lib/axe';
@@ -34,17 +35,20 @@ test('a dropped file is one job in the notification panel, kept after a reload, 
   await expect(page.getByRole('list', { name: "Project's views" })).toBeVisible({ timeout: 15_000 });
 
   await drop(page, 'Cities.geojson', POINTS);
-  await expect(page.locator('[data-slot="toast-title"]', { hasText: 'Cities added to the map, kept in this browser only' })).toBeVisible();
-  const bell = page.getByRole('button', { name: /^Notifications, \d+$/ });
-  await expect(bell).toBeVisible();
-  await bell.click();
-  const panel = page.getByRole('region', { name: 'Notifications' });
+  // No toast: the panel opens on the job by itself, highlighted, and says it.
+  const panel = page.getByRole('region', { name: 'Notifications', exact: true });
   const job = panel.locator('[data-slot="note"]').filter({ hasText: 'Cities added to the map' });
   await expect(job).toHaveAttribute('data-state', 'done');
+  await expect(job).toHaveAttribute('data-revealed', 'true');
   await expect(job).toContainText('Cities.geojson: 1 features added');
+  await expect(page.locator('[data-slot="toast-title"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="notification-status"]')).toContainText('Cities added to the map');
   await expect(page.getByRole('button', { name: 'Notifications' })).toHaveAttribute('data-attached', 'above');
   const results = await axeBuilder(page).include('[data-slot="notification-panel"]').analyze();
   expect(results.violations).toEqual([]);
+  // Untouched, it closes again.
+  await page.mouse.move(1200, 400);
+  await expect(panel).toHaveCount(0, { timeout: 15_000 });
 
   // Kept in this browser, seen.
   await page.reload();

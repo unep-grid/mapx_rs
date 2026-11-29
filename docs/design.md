@@ -183,75 +183,54 @@ Radix select does the same with no opt-out, and traps focus: the e2e test
 keeps `aria-hidden-focus` on and accepts it only on the nodes Radix marked
 `data-aria-hidden`, then checks after every key that focus stays inside.
 
-**Toasts.** Mount `<Toaster />` once (the app does). The app does not call
-`toast()` itself: toasts are the short previews of the notification center
-(below); the gallery shows them alone.
+**Toasts.** Mount `<Toaster />` once (the app does). The app itself does not
+call `toast()`: what happens is said in the notification panel (below); the
+component stays for the gallery and for later uses.
 
 ### Notifications
 
-One way to tell the user something (legacy `notif_center/`): `notify()` and
-`task()` from `web/src/notifications/` (`index.ts`, `center.ts`), callable
-from anywhere.
+One way to tell the user something (legacy `notif_center/`), and one place
+it shows: the notification panel. `notify()` and `task()` from
+`web/src/notifications/` (`index.ts`, `center.ts`) can be called from
+anywhere.
 
-- `notify({ title, description?, level?, project?, preview?, history? })`:
-  `level` info, success, warning or error; `project` defaults to the open one
-  (`null`: account and app notes, shown in every project); `history: false`
-  for passing hints ("coming soon", "copied").
-- `task({ title, project?, preview? })` returns a handle for a job:
+- `notify({ title, description?, level?, project?, reveal?, history? })`:
+  `level` info, success, warning or error; `project` defaults to the open
+  one (`null`: account and app notes, shown in every project of their
+  owner); a late answer passes the project it started in; `history: false`
+  for passing hints ("coming soon", "copied"); `reveal: false` does not open
+  the panel.
+- `task({ title, project?, reveal? })` returns a handle for a job:
   `update({ progress })` (0–100, or null while no percentage is known),
   `line(key, text, { level?, progress? })` for its steps or items (a file of
-  a drop), then `done()` or `fail()` once. Local files dropped on the map
-  report reading (a percentage), checking, saving, and their end.
-- **Panel:** the bell (board 05, region 4) with the unread count and a
-  turning ring while a job runs; open, the panel sits above it, attached
-  (`PanelHandle attached above`), with the notes newest first: icon by level
-  or state, time, description, lines, progress bars (`role=progressbar`,
-  `aria-valuenow` when known), 20 at first and older ones as the list
-  scrolls (or "Show older"), "Clear". Opening marks them seen.
-- **Previews:** a new note and the end of a job show a toast (errors in the
-  destructive variant); progress steps never do.
-- **History** in this browser (IndexedDB `mapx-notifications`): by project,
-  plus the notes of no project, at most 1000 each; a running job is written
-  at most once a second and at its end; a job left running by a closed page
-  shows as stopped. Without IndexedDB, the page keeps them until it closes.
+  a drop: reading with a percentage, checking, saving, its end), then
+  `done()` or `fail()` once.
+- **The one place:** a new note, a job's start and end, and the end of a
+  server job open the panel on that note (highlighted); progress never does.
+  Opened so, it closes again after 10 s unless the pointer or focus is on
+  it, or something it shows still runs. Notes are said aloud by the panel's
+  live regions (`role=status`, errors `role=alert`), never by toasts (the
+  app no longer calls `toast()`).
+- **Panel:** the bell (board 05, region 4) with the unread count and, while
+  a job runs, a turning ring (its name says "a job is running"); open, the
+  panel sits above it on the solid surface (`PanelHandle attached above`):
+  icon by level or state, time, description (or the job's lines), progress
+  bars (`role=progressbar`, `aria-valuenow` when known), 20 per scope at
+  first and older ones as the list scrolls (or "Show older"), "Clear".
+  Unread: notes changed (made, ended) after the scope was last seen; seeing
+  is written at once.
+- **History** in this browser (IndexedDB `mapx-notifications`), by owner
+  (the signed-in user, or anon) and project, plus each owner's notes of no
+  project: another person on the same browser sees none of them. At most
+  1000 per scope, pruned when a scope opens. Only the page that made a note
+  writes it (progress at most once a second, ends at once); a running job
+  beats every 10 s, and one quiet for 30 s (its page closed) shows as
+  stopped. Without IndexedDB, the history lasts until the page closes.
 - **Server jobs** (uploads, docs/uploads.md) come from their own rows: the
   caller's uploads of the open project for publishers and admins, read when
-  the project opens, every two seconds while one runs, and when
-  `refreshServerJobs()` says one started; never stored in the browser.
-
-### Gallery
-
-`/gallery` (a lazily loaded chunk, `web/src/gallery/`) shows every component
-in every state, in a light and a dark column side by side, plus the theme
-switch for the page. Labels are plain English: it is a developer page, not
-translated. Hover, active and focus are drawn at rest with
-`data-force-state="hover|active|focus-visible"` on a sample (it applies to
-its descendants too): `index.css` extends those variants to the attribute
-inside `[data-gallery]` only, so the samples use the components' own classes
-and the attribute does nothing in the product. Open surfaces (select, menu,
-dialog, popover, tooltip, toast) appear as inert static previews built from
-the components' exported classes, next to the live control that opens them.
-
-Every sample carries a `data-state-id` listed in `web/src/gallery/sections.ts`
-(`GALLERY_STATES`). The unit test and `web/e2e/gallery.spec.ts` check that
-each theme column renders exactly that inventory. The e2e test also checks the
-column tokens and shadcn aliases against the page theme, runs axe (colour
-contrast included) with the page in light and dark and with each floating
-component open, checks the switch in forced colours and a dialog on a short
-viewport, and attaches full-page screenshots to the test report.
-
-### Adding a component
-
-1. Write the test first in `web/src/components/<name>.test.tsx`: behaviour
-   plus `expect(await axeViolations()).toEqual([])`.
-2. shadcn/ui-derived: `web/src/components/ui/<name>.tsx` with the two-line
-   MIT header of `button.tsx`; MapX's own: `web/src/components/<name>.tsx`
-   with the GPL header.
-3. Use tokens only, `focusRing` for focus, `usePortalContainer()` for any
-   portal, translated texts (`t()`) for built-in labels.
-4. Add the section and its states to `web/src/gallery/sections.ts`, then a
-   sample per state in `web/src/gallery/Specimens.tsx` (`sid(...)`).
-5. A new npm package needs `node scripts/npm-licenses.mts --write`.
+  the project opens, every two seconds while one runs (again after a failed
+  read, cleared on 401 / 403), and when `refreshServerJobs()` says one
+  started; never stored in the browser.
 
 ## Layout
 

@@ -18,7 +18,8 @@ export type LocalError =
   | 'out_of_range'
   | 'shapefile_incomplete'
   | 'no_crs'
-  | 'timeout';
+  | 'timeout'
+  | 'project_changed';
 
 export interface LocalData {
   geojson: FeatureCollection;
