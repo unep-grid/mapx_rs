@@ -12,6 +12,8 @@
     "dev": "npm run dev -w web",
     "build": "cargo build --workspace --release && npm run build -w web",
     "check": "sh scripts/check.sh",
+    "format": "prettier --write --log-level warn .",
+    "format:check": "prettier --check --log-level warn .",
     "e2e": "npm run e2e -w web --",
     "e2e:install": "npm run e2e:install -w web",
     "stack:up": "docker compose -p mapx-rs -f docker/compose.yml up -d --build --wait",
@@ -23,5 +25,8 @@
     "legacy:files": "sh scripts/legacy-files.sh",
     "i18n:import": "node scripts/i18n-import.mts",
     "check:data": "MAPX_GATE_DATA=1 sh scripts/check.sh"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
   }
 }

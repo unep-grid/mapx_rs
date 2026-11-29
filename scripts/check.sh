@@ -24,6 +24,7 @@ step() {
 
 step "spdx headers" sh scripts/spdx.sh
 step "cargo fmt" cargo fmt --all -- --check
+step "prettier" npx --no-install prettier --check --log-level warn .
 step "cargo clippy" cargo clippy --workspace --all-targets --locked -- -D warnings
 # Data gate: the light-dump importer test (~5 min) runs only when the branch
 # touches data paths (committed vs main, staged, unstaged or untracked), or

@@ -37,3 +37,8 @@ move to the next item.
 - Read legacy code only from the local copy `_mapx/` (and docs from `_mapx_doc/`), never from `../mapx`; never modify or run either. The running legacy app (`*.mapx.localhost:8880`) may be looked at in a browser (screenshots, no changes); never touch its containers, secrets or env files; ask the user.
 - Ask before anything irreversible or outward: prod data, deleting data.
 - Context hygiene: never print dumps or large outputs; scripts output summaries; large data stays out of git.
+- Formatting: prettier is pinned (exact version, `.prettierrc.json`, `.prettierignore`) and the
+  gate checks it; format only with `npm run format` (Rust: `cargo fmt`). Never run an unpinned
+  `npx prettier`, another formatter, or other options.
+- Shell: use absolute paths in commands (the shell resets to the repo root); never `cd` into or
+  run anything in parent folders.

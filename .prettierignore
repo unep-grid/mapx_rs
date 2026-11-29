@@ -1,0 +1,25 @@
+# Legacy reference, design boards, local data: never formatted.
+_mapx/
+_mapx_doc/
+_design_ref/
+_legacy_data/
+# Build outputs, dependencies, caches.
+node_modules/
+target/
+**/dist/
+**/coverage/
+web/test-results/
+web/playwright-report/
+.sqlx/
+package-lock.json
+# Generated files (drift checked by tests).
+web/src/theme/themes.css
+# Formatted by other tools or by hand.
+*.md
+*.rs
+*.sql
+*.toml
+*.yml
+*.yaml
+# Upstream data kept verbatim (diffed against mapx-style).
+web/src/mapx-style/style.json
