@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select jsonb_build_object('id', s.source_id, 'title',\n                    coalesce(s.data #> '{meta,text,title}', '{}'::jsonb)) as \"s!\"\n           from sources_current s\n           where s.type = 'vector' and s.project_id = $1\n             and to_regclass(format('layers.%I', s.source_id)) is not null\n             and (s.editor_id = $2\n                  or s.readers::text[] && $3::text[]\n                  or s.editor_groups::text[] && $3::text[]\n                  or exists (select 1 from source_version_readers r\n                             where r.version_id = s.id and r.user_id = $2)\n                  or exists (select 1 from source_version_editors e\n                             where e.version_id = s.id and e.user_id = $2))\n             and ($5::text[] is null or s.source_id = any($5))\n             and ($4 = '' or strpos(lower(s.source_id), $4) > 0\n                  or exists (select 1 from jsonb_each_text(s.data #> '{meta,text,title}') t\n                             where strpos(lower(t.value), $4) > 0))\n           order by coalesce(nullif(s.data #>> '{meta,text,title,en}', ''), s.source_id), s.source_id\n           limit $6",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "s!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "TextArray",
+        "Text",
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ad85005906906c913e3b9ff95ae8ed8460d2854ddb414409f33785786142add9"
+}

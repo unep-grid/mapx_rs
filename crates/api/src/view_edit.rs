@@ -17,7 +17,7 @@
 //! - The caller becomes the version's editor and is among its editors by id,
 //!   as legacy.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -29,6 +29,7 @@ use crate::auth::Auth;
 use crate::auth::store::User;
 use crate::authz::{self, Refusal, Role};
 use crate::projects::{ProjectsState, internal, personal, unavailable};
+use crate::view_source::VectorSet;
 use crate::views::ViewRow;
 
 /// Legacy `validation.json`: `viewTitle` 1–300, `viewAbstract` up to 5000.
@@ -156,6 +157,8 @@ fn refuse(status: StatusCode, code: &str) -> Response {
 /// A view the caller edits in its own project.
 pub(crate) struct Editing {
     pub user: User,
+    /// The caller's role in the view's project (the sources it reads).
+    pub role: Role,
     pub view: ViewRow,
 }
 
@@ -188,13 +191,24 @@ pub(crate) async fn editing(
     if !row.editable || row.project_id.as_deref() != Some(project) {
         return Err(personal(Refusal::Forbidden.into_response()));
     }
-    Ok(Editing { user, view: row })
+    Ok(Editing {
+        user,
+        role,
+        view: row,
+    })
 }
 
 /// Keys of `data` the editor's sections read; the rest stays on the server
 /// (a story or a style can be large, and the save merges into the stored
 /// document).
-const FORM_KEYS: [&str; 3] = ["title", "abstract", "projects"];
+const FORM_KEYS: [&str; 6] = [
+    "title",
+    "abstract",
+    "projects",
+    "source",
+    "attribute",
+    "geometry",
+];
 
 fn form_view(row: &ViewRow) -> Value {
     let data: Map<String, Value> = FORM_KEYS
@@ -400,6 +414,79 @@ pub(crate) async fn search_members(
     }
 }
 
+/// `GET /projects/{project}/views/{view}/edit/sources?q=`: `{sources: [{id,
+/// title}]}`, at most 20 sources the caller may pick for the view (module
+/// `view_source`), whose id or a title holds `q`.
+pub(crate) async fn search_sources(
+    State(st): State<ProjectsState>,
+    Path((project, view)): Path<(String, String)>,
+    Query(search): Query<Search>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = st.auth() else {
+        return unavailable();
+    };
+    let e = match editing(auth, &headers, &project, &view, true).await {
+        Ok(e) => e,
+        Err(refusal) => return refusal,
+    };
+    let Some(q) = query_text(&search) else {
+        return refuse(StatusCode::BAD_REQUEST, "too_long");
+    };
+    match crate::view_source::readable(
+        auth.db(),
+        &project,
+        e.user.id,
+        e.role,
+        &q,
+        None,
+        SEARCH_LIMIT,
+    )
+    .await
+    {
+        Ok(s) => personal(Json(json!({ "sources": s })).into_response()),
+        Err(err) => internal(&err),
+    }
+}
+
+/// `GET /projects/{project}/views/{view}/edit/sources/{source}`: `{id,
+/// geometry: {kind, count} | null, attributes: [{name, type}]}` of a source
+/// the caller may pick, or the one the view uses; 404 otherwise.
+pub(crate) async fn source_info(
+    State(st): State<ProjectsState>,
+    Path((project, view, source)): Path<(String, String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = st.auth() else {
+        return unavailable();
+    };
+    let db = auth.db();
+    let e = match editing(auth, &headers, &project, &view, false).await {
+        Ok(e) => e,
+        Err(refusal) => return refusal,
+    };
+    let info = &e.view.data["source"]["layerInfo"];
+    let in_use = info["name"].as_str() == Some(source.as_str())
+        || info["maskName"].as_str() == Some(source.as_str());
+    if !in_use {
+        let ids = [source.clone()];
+        match crate::view_source::readable(db, &project, e.user.id, e.role, "", Some(&ids), 1).await
+        {
+            Ok(found) if !found.is_empty() => {}
+            Ok(_) => return personal(Refusal::NotFound.into_response()),
+            Err(err) => return internal(&err),
+        }
+    }
+    match crate::view_source::info(db, &source).await {
+        Ok(Some(mut v)) => {
+            v["id"] = json!(source);
+            personal(Json(v).into_response())
+        }
+        Ok(None) => personal(Refusal::NotFound.into_response()),
+        Err(err) => internal(&err),
+    }
+}
+
 /// `PUT /projects/{project}/views/{view}`: `{versionId, title, abstract,
 /// projects, readers, editorGroups, editors}` → `{versionId}`, the saved
 /// version.
@@ -415,6 +502,7 @@ pub(crate) async fn save(
     let db = auth.db();
     let Editing {
         user,
+        role,
         view: current,
     } = match editing(auth, &headers, &project, &view, false).await {
         Ok(e) => e,
@@ -442,7 +530,12 @@ pub(crate) async fn save(
             Err(e) => return internal(&e),
         }
     }
-    match write(db, &view, &user, &general).await {
+    let vector = match vector_set(db, &project, &user, role, &current, &body["source"]).await {
+        Ok(v) => v,
+        Err(Checked::Refused(code)) => return refuse(StatusCode::BAD_REQUEST, code),
+        Err(Checked::Failed(e)) => return internal(&e),
+    };
+    match write(db, &view, &user, &general, vector.as_ref()).await {
         Ok(Written::Saved(id)) => {
             personal(Json(json!({ "versionId": id.to_string() })).into_response())
         }
@@ -456,6 +549,90 @@ enum Written {
     Saved(i64),
     Stale,
     BadEditors,
+}
+
+enum Checked {
+    Refused(&'static str),
+    Failed(sqlx::Error),
+}
+
+impl From<sqlx::Error> for Checked {
+    fn from(e: sqlx::Error) -> Self {
+        Self::Failed(e)
+    }
+}
+
+/// The source of a vector view as sent, checked (None: not sent): a new
+/// layer or mask is one the caller may pick (the ones in use stay, as
+/// legacy listed them), the layer has a geometry MapX draws, the attributes
+/// are its columns; the attribute's type and the geometry kind are read
+/// from the layer, never taken from the body.
+async fn vector_set(
+    db: &sqlx::PgPool,
+    project: &str,
+    user: &User,
+    role: Role,
+    current: &ViewRow,
+    sent: &Value,
+) -> Result<Option<VectorSet>, Checked> {
+    let Some(choice) = crate::view_source::parse_choice(sent).map_err(Checked::Refused)? else {
+        return Ok(None);
+    };
+    if current.kind != "vt" {
+        return Err(Checked::Refused("bad_source"));
+    }
+    let info = &current.data["source"]["layerInfo"];
+    let new: Vec<String> = [Some(&choice.layer), choice.mask.as_ref()]
+        .into_iter()
+        .flatten()
+        .filter(|id| {
+            info["name"].as_str() != Some(id.as_str())
+                && info["maskName"].as_str() != Some(id.as_str())
+        })
+        .cloned()
+        .collect();
+    if !new.is_empty() {
+        let ok =
+            crate::view_source::readable(db, project, user.id, role, "", Some(&new), 2).await?;
+        if ok.len() != new.len() {
+            return Err(Checked::Refused("bad_source"));
+        }
+    }
+    let layer = crate::view_source::info(db, &choice.layer)
+        .await?
+        .ok_or(Checked::Refused("bad_source"))?;
+    let geometry = layer["geometry"]["kind"]
+        .as_str()
+        .ok_or(Checked::Refused("no_geometry"))?
+        .to_owned();
+    let types: BTreeMap<&str, &str> = layer["attributes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| Some((a["name"].as_str()?, a["type"].as_str()?)))
+        .collect();
+    let attribute_type = types
+        .get(choice.attribute.as_str())
+        .ok_or(Checked::Refused("bad_attribute"))?
+        .to_string();
+    if choice
+        .attributes
+        .iter()
+        .any(|a| !types.contains_key(a.as_str()))
+    {
+        return Err(Checked::Refused("bad_attribute"));
+    }
+    if let Some(mask) = &choice.mask {
+        let m = crate::view_source::info(db, mask).await?;
+        if m.is_none_or(|m| m["geometry"]["kind"].as_str().is_none()) {
+            return Err(Checked::Refused("bad_source"));
+        }
+    }
+    Ok(Some(VectorSet {
+        choice,
+        attribute_type,
+        geometry,
+    }))
 }
 
 /// Texts by language as sent, over the stored entries that are not texts
@@ -474,7 +651,13 @@ fn texts_over(stored: &Value, sent: &Map<String, Value>) -> Value {
 
 /// The new version in one transaction, the view row locked so two saves
 /// from the same version cannot both pass the check.
-async fn write(db: &sqlx::PgPool, view: &str, user: &User, g: &General) -> sqlx::Result<Written> {
+async fn write(
+    db: &sqlx::PgPool,
+    view: &str,
+    user: &User,
+    g: &General,
+    vector: Option<&VectorSet>,
+) -> sqlx::Result<Written> {
     let mut tx = db.begin().await?;
     sqlx::query!("select id from views where id = $1 for update", view)
         .fetch_one(&mut *tx)
@@ -517,11 +700,14 @@ async fn write(db: &sqlx::PgPool, view: &str, user: &User, g: &General) -> sqlx:
     if !editors.contains(&user.id) {
         editors.push(user.id);
     }
-    let set = json!({
+    let mut set = json!({
         "title": texts_over(&base.data["title"], &g.title),
         "abstract": texts_over(&base.data["abstract"], &g.abstract_),
         "projects": g.projects,
     });
+    if let (Some(v), Some(obj)) = (vector, set.as_object_mut()) {
+        obj.extend(crate::view_source::vector_patch(&base.data, v));
+    }
     let new_id = sqlx::query_scalar!(
         r#"insert into view_versions (view_id, type, project_id, editor_id, modified_at,
                                     readers, editor_groups, data)
