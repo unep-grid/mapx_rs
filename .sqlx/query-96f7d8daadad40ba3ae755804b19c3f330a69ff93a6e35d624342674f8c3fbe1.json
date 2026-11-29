@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_upload_staged_bytes($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_upload_staged_bytes",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "96f7d8daadad40ba3ae755804b19c3f330a69ff93a6e35d624342674f8c3fbe1"
+}

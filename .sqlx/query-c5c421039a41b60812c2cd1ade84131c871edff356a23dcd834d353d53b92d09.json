@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with before as (select case when lease_until >= now() then 'busy' else state end as state\n                           from uploads\n                           where id = $1 and project_id = $2 and user_id = $3 for update)\n           update uploads u\n           set state = case when b.state in ('receiving', 'queued') then 'canceled' else u.state end,\n               updated_at = now()\n           from before b where u.id = $1\n           returning b.state as \"before!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "before!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c5c421039a41b60812c2cd1ade84131c871edff356a23dcd834d353d53b92d09"
+}

@@ -20,7 +20,7 @@ fit the same routes.
 | `PATCH /projects/{p}/uploads/{u}` | appends bytes at `Upload-Offset` (header) → the upload; the last byte starts the import |
 | `GET /projects/{p}/uploads/{u}` | the upload: state, progress, messages, ids of what it made |
 | `GET /projects/{p}/uploads` | the caller's uploads of the last 24 hours, newest first |
-| `DELETE /projects/{p}/uploads/{u}` | cancels it and removes its file (409 while importing) |
+| `DELETE /projects/{p}/uploads/{u}` | cancels it and removes its file (409 `busy` while importing or while a chunk is written) |
 
 An upload as answered:
 
@@ -36,11 +36,15 @@ An upload as answered:
 - Resume: after a broken connection, `GET` gives `offset`; send the rest
   from there. A `PATCH` at another offset answers 409 with the current
   upload (its `offset`). One writer at a time: a `PATCH` holds the upload
-  (a lease in its row, ten minutes, across API instances) and another one
-  answers 409 `busy`; a chunk must arrive within nine minutes.
+  (a lease with a token in its row, ten minutes, across API instances) and
+  another one answers 409 `busy`; a chunk must be written within its lease.
+  Uploads left receiving for a day are canceled, never while a chunk is
+  written.
 - Limits: a chunk is at most 16 MiB; a file at most `MAPX_UPLOAD_MAX_BYTES`
   (200 MiB, as legacy; more than announced: 413) and
-  `MAPX_UPLOAD_MAX_FEATURES` (5 000 000); a user has at most
+  `MAPX_UPLOAD_MAX_FEATURES` (5 000 000), and converted at most
+  `MAPX_UPLOAD_MAX_TABLE_BYTES` (5 GiB in the database, indexes included:
+  GDAL is stopped past it, `too_large`); a user has at most
   `MAPX_UPLOAD_ACTIVE_PER_USER` (10) uploads receiving or importing (429
   `too_many_uploads`), and all of them together at most
   `MAPX_UPLOAD_DISK_MAX_BYTES` (20 GiB: 507 `storage_full`).
@@ -49,7 +53,7 @@ An upload as answered:
   `language`.
 - `error` (state `failed`) is a code with an optional `detail` (GDAL's own
   text): `no_layer` (nothing GDAL opens with the drivers of the extension),
-  `no_crs` (give `sourceSrs`), `no_rows`, `too_many_features`,
+  `no_crs` (give `sourceSrs`), `no_rows`, `too_many_features`, `too_large`,
   `no_attribute`, `no_geometry` (no point, line or polygon: geometry
   collections are not drawn), `conversion`, `timeout`, `interrupted` (the
   API stopped).
@@ -78,7 +82,9 @@ is a tabular source.
 
 The input boundary (GDAL security guidance): GDAL opens a file with the
 drivers of its extension only (`-if`), never one that reads other files or
-the network on the file's behalf (VRT, LIBKML network links, WFS…). The API
+the network on the file's behalf (VRT, LIBKML network links, WFS…), and
+GML neither downloads schemas nor resolves links (`GML_DOWNLOAD_SCHEMA=NO`,
+`GML_SKIP_RESOLVE_ELEMS=ALL`). The API
 container should also have no route to internal services it does not use.
 
 ## Pipeline

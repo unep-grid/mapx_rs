@@ -75,7 +75,8 @@ fn search_from_env() -> std::io::Result<Option<mapx_api::search::Search>> {
 /// Uploads need `MAPX_UPLOAD_DIR` (a writable directory) and `MAPX_DATABASE_URL`
 /// (GDAL writes there); without them uploads answer 503 (docs/uploads.md).
 /// Limits: `MAPX_UPLOAD_MAX_BYTES` (200 MiB a file), `MAPX_UPLOAD_TIMEOUT_MIN` (30),
-/// `MAPX_UPLOAD_MAX_FEATURES` (5 000 000), `MAPX_UPLOAD_ACTIVE_PER_USER` (10) and
+/// `MAPX_UPLOAD_MAX_FEATURES` (5 000 000), `MAPX_UPLOAD_MAX_TABLE_BYTES` (5 GiB
+/// in the database), `MAPX_UPLOAD_ACTIVE_PER_USER` (10) and
 /// `MAPX_UPLOAD_DISK_MAX_BYTES` (20 GiB of active uploads together).
 fn upload_from_env() -> std::io::Result<Option<mapx_api::upload::Uploads>> {
     let (Some(dir), Some(db_url)) = (var("MAPX_UPLOAD_DIR"), var("MAPX_DATABASE_URL")) else {
@@ -104,6 +105,9 @@ fn upload_from_env() -> std::io::Result<Option<mapx_api::upload::Uploads>> {
     }
     if let Some(n) = number("MAPX_UPLOAD_MAX_FEATURES")? {
         uploads = uploads.with_max_features(n);
+    }
+    if let Some(n) = number("MAPX_UPLOAD_MAX_TABLE_BYTES")? {
+        uploads = uploads.with_max_table_bytes(i64::try_from(n).unwrap_or(i64::MAX));
     }
     let per_user = number("MAPX_UPLOAD_ACTIVE_PER_USER")?
         .unwrap_or(mapx_api::upload::DEFAULT_ACTIVE_PER_USER.unsigned_abs());

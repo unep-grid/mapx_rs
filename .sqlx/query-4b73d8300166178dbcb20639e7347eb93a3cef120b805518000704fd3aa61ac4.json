@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set received = $4, lease_until = null, lease_token = null,\n                state = case when $4 = size then 'queued' else 'receiving' end,\n                updated_at = now()\n         where id = $1 and lease_token = $2 and lease_until >= now()\n           and received = $3 and state = 'receiving' and $4 <= size",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4b73d8300166178dbcb20639e7347eb93a3cef120b805518000704fd3aa61ac4"
+}

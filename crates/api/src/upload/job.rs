@@ -24,6 +24,7 @@ impl Failure {
     fn gdal(e: RunError) -> Self {
         match e {
             RunError::Timeout => Self::code("timeout"),
+            RunError::Stopped => Self::code("too_large"),
             RunError::Failed(text) => Self {
                 code: "conversion",
                 detail: Some(text),
@@ -94,6 +95,14 @@ pub(super) async fn run(db: PgPool, uploads: Uploads, id: String) {
     uploads.remove_file(&upload.id, &upload.filename).await;
 }
 
+/// Database bytes of the staged table.
+async fn staged_bytes(db: &PgPool, source_id: &str) -> sqlx::Result<i64> {
+    sqlx::query_scalar!("select mapx_upload_staged_bytes($1)", source_id)
+        .fetch_one(db)
+        .await
+        .map(Option::unwrap_or_default)
+}
+
 async fn import(
     db: &PgPool,
     uploads: &Uploads,
@@ -108,7 +117,7 @@ async fn import(
     let info = gdal::ogrinfo(&source, drivers, uploads.timeout)
         .await
         .map_err(|e| match e {
-            RunError::Timeout => Failure::code("timeout"),
+            RunError::Timeout | RunError::Stopped => Failure::code("timeout"),
             RunError::Failed(text) => Failure {
                 code: "no_layer",
                 detail: Some(text),
@@ -154,13 +163,39 @@ async fn import(
             }
         })
     };
-    let converted = gdal::ogr2ogr(&uploads.target, &args, uploads.timeout, |p| {
-        let _ = tx.send(p);
-    })
+    // The staged table, watched: GDAL stops past the database bytes allowed.
+    let watch = async {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            if staged_bytes(db, source_id)
+                .await
+                .is_ok_and(|b| b > uploads.max_table_bytes)
+            {
+                return;
+            }
+        }
+    };
+    let converted = gdal::ogr2ogr(
+        &uploads.target,
+        &args,
+        uploads.timeout,
+        |p| {
+            let _ = tx.send(p);
+        },
+        watch,
+    )
     .await;
     drop(tx);
     let _ = writer.await;
     converted.map_err(Failure::gdal)?;
+    // And once more at the end: a fast conversion ends between two looks.
+    let bytes = staged_bytes(db, source_id).await.map_err(|e| {
+        tracing::error!(error = %e, "upload: staged size");
+        Failure::code("internal")
+    })?;
+    if bytes > uploads.max_table_bytes {
+        return Err(Failure::code("too_large"));
+    }
     publish(
         db,
         upload,

@@ -646,3 +646,59 @@ async fn recovery_ends_imports_cut_by_a_restart(db: PgPool) {
     );
     assert_eq!(staged(&w.db).await, 0);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_chunk_being_written_is_neither_canceled_nor_expired(db: PgPool) {
+    let w = world(db, 1 << 20).await;
+    let (_, up) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.publisher),
+        &json!({ "filename": "a.geojson", "size": 10 }),
+    )
+    .await;
+    let id = up["id"].as_str().expect("id").to_owned();
+    let path = format!("/projects/P/uploads/{id}");
+    // Leased, and idle for more than a day.
+    sqlx::query!(
+        "update uploads set lease_until = now() + interval '1 minute', lease_token = 't',
+                updated_at = now() - interval '25 hours' where id = $1",
+        id
+    )
+    .execute(&w.db)
+    .await
+    .expect("lease");
+    let (status, r) = call(&w.app, "DELETE", &path, Some(&w.publisher)).await;
+    assert_eq!(
+        (status, r["error"].as_str()),
+        (StatusCode::CONFLICT, Some("busy"))
+    );
+    let canceled = sqlx::query_scalar!(
+        "update uploads set state = 'canceled' where state = 'receiving'
+           and updated_at < now() - interval '24 hours' and (lease_until is null or lease_until < now())
+         returning id"
+    )
+    .fetch_optional(&w.db)
+    .await
+    .expect("expiry rule");
+    assert!(canceled.is_none(), "the expiry rule spares a live lease");
+    let (_, up) = get(&w.app, &path, Some(&w.publisher)).await;
+    assert_eq!(up["state"], "receiving");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn conversion_stops_past_the_database_bytes_allowed(db: PgPool) {
+    let w = world_with(db, |u| u.with_max_table_bytes(1)).await;
+    let up = ended(
+        &w,
+        &upload(&w, "p.geojson", POINTS.as_bytes(), json!({})).await,
+    )
+    .await;
+    assert_eq!(
+        (up["state"].as_str(), up["error"]["code"].as_str()),
+        (Some("failed"), Some("too_large")),
+        "{up}"
+    );
+    assert_eq!(staged(&w.db).await, 0);
+}

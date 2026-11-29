@@ -20,8 +20,10 @@ create table uploads (
     error jsonb,
     source_id text,
     view_id text,
-    -- A PATCH writing the file holds it until then (one writer, across API instances).
+    -- A PATCH writing the file holds it until then, by its token (one writer,
+    -- across API instances).
     lease_until timestamptz,
+    lease_token text,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );
@@ -43,6 +45,21 @@ begin
         raise exception 'mapx_upload_discard: not an upload source id: %', source_id;
     end if;
     execute format('drop table if exists upload_staging.%I', source_id);
+end;
+$$;
+
+-- Bytes of the staged table of an upload (0 while GDAL has not created it).
+create or replace function mapx_upload_staged_bytes(source_id text) returns bigint
+language plpgsql
+as $$
+declare
+    t regclass;
+begin
+    if not mapx_is_upload_source_id(source_id) then
+        raise exception 'mapx_upload_staged_bytes: not an upload source id: %', source_id;
+    end if;
+    t := to_regclass(format('upload_staging.%I', source_id));
+    return case when t is null then 0 else pg_total_relation_size(t) end;
 end;
 $$;
 

@@ -40,6 +40,8 @@ pub const DEFAULT_MAX_BYTES: u64 = 200 * 1024 * 1024;
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// Features of one upload by default.
 pub const DEFAULT_MAX_FEATURES: u64 = 5_000_000;
+/// Database bytes of one converted upload by default (staged table, indexes included).
+pub const DEFAULT_MAX_TABLE_BYTES: i64 = 5 * 1024 * 1024 * 1024;
 /// Active uploads per user by default.
 pub const DEFAULT_ACTIVE_PER_USER: i64 = 10;
 /// Bytes of all active uploads by default (the upload volume).
@@ -56,6 +58,7 @@ pub struct Uploads {
     target: gdal::Target,
     max_bytes: u64,
     max_features: u64,
+    max_table_bytes: i64,
     quotas: store::Quotas,
     timeout: Duration,
     imports: Arc<Semaphore>,
@@ -72,6 +75,7 @@ impl Uploads {
             target: gdal::Target::from_url(database_url)?,
             max_bytes: DEFAULT_MAX_BYTES,
             max_features: DEFAULT_MAX_FEATURES,
+            max_table_bytes: DEFAULT_MAX_TABLE_BYTES,
             quotas: store::Quotas {
                 per_user: DEFAULT_ACTIVE_PER_USER,
                 total_bytes: DEFAULT_DISK_BYTES,
@@ -85,6 +89,13 @@ impl Uploads {
     #[must_use]
     pub fn with_max_features(mut self, max: u64) -> Self {
         self.max_features = max;
+        self
+    }
+
+    /// Database bytes of one converted upload at most (GDAL is stopped past it).
+    #[must_use]
+    pub fn with_max_table_bytes(mut self, max: i64) -> Self {
+        self.max_table_bytes = max;
         self
     }
 
@@ -385,7 +396,9 @@ async fn cancel(
         Err(e) => return internal(&e),
     };
     match store::cancel(auth.db(), &id, &project, user.id).await {
-        Ok(Some(before)) if before == "importing" => error(StatusCode::CONFLICT, "busy"),
+        Ok(Some(before)) if before == "importing" || before == "busy" => {
+            error(StatusCode::CONFLICT, "busy")
+        }
         Ok(Some(_)) => {
             uploads.remove_file(&id, &filename).await;
             personal(StatusCode::NO_CONTENT.into_response())
@@ -441,6 +454,51 @@ async fn write_at(path: &Path, offset: u64, room: u64, body: Body) -> std::io::R
     Ok(Written::Done(written))
 }
 
+/// One chunk written under the lease of `token`.
+struct Chunk<'a> {
+    db: &'a sqlx::PgPool,
+    uploads: &'a Uploads,
+    id: &'a str,
+    token: &'a str,
+    offset: i64,
+}
+
+impl Chunk<'_> {
+    /// Writes `body` and moves the offset; the new offset and the size, or the refusal.
+    async fn write(&self, body: Body) -> Result<(i64, i64), Response> {
+        let upload = match store::by_id(self.db, self.id).await {
+            Ok(Some(u)) => u,
+            Ok(None) => return Err(error(StatusCode::NOT_FOUND, "not_found")),
+            Err(e) => return Err(internal(&e)),
+        };
+        let path = self.uploads.file_path(self.id, &upload.filename);
+        // Both are non-negative (checked, and by the table).
+        let (start, size) = (self.offset.unsigned_abs(), upload.size.unsigned_abs());
+        // Within the lease (ten minutes), file work included.
+        let written = tokio::time::timeout(
+            CHUNK_DEADLINE + Duration::from_secs(30),
+            write_at(&path, start, size - start, body),
+        )
+        .await;
+        let written = match written {
+            Ok(Ok(Written::Done(n))) => n,
+            Ok(Ok(Written::TooLarge)) => {
+                return Err(error(StatusCode::PAYLOAD_TOO_LARGE, "too_large"));
+            }
+            Ok(Ok(Written::Broken)) | Err(_) => {
+                return Err(error(StatusCode::BAD_REQUEST, "broken"));
+            }
+            Ok(Err(e)) => return Err(internal(&e)),
+        };
+        let to = self.offset + i64::try_from(written).unwrap_or(i64::MAX);
+        match store::advance(self.db, self.id, self.token, self.offset, to).await {
+            Ok(true) => Ok((to, upload.size)),
+            Ok(false) => Err(error(StatusCode::CONFLICT, "busy")),
+            Err(e) => Err(internal(&e)),
+        }
+    }
+}
+
 /// `PATCH /projects/{p}/uploads/{u}` with `Upload-Offset`: the upload after the chunk.
 async fn append(
     State(state): State<UploadState>,
@@ -460,8 +518,11 @@ async fn append(
     else {
         return error(StatusCode::BAD_REQUEST, "offset_required");
     };
-    // One writer at a time, across API instances: the lease of the row.
-    match store::claim(auth.db(), &id, &project, user.id, offset).await {
+    // One writer at a time, across API instances: the lease of the row, by its token.
+    let Ok(token) = ids::upload_id() else {
+        return internal(&"no randomness");
+    };
+    match store::claim(auth.db(), &id, &project, user.id, offset, &token).await {
         Ok(true) => {}
         Ok(false) => {
             return match store::one(auth.db(), &id, &project, user.id).await {
@@ -478,36 +539,23 @@ async fn append(
         }
         Err(e) => return internal(&e),
     }
-    let upload = match store::one(auth.db(), &id, &project, user.id).await {
-        Ok(Some(u)) => u,
-        Ok(None) => return error(StatusCode::NOT_FOUND, "not_found"),
-        Err(e) => return internal(&e),
+    let chunk = Chunk {
+        db: auth.db(),
+        uploads: &uploads,
+        id: &id,
+        token: &token,
+        offset,
     };
-    let path = uploads.file_path(&id, &upload.filename);
-    // Both are non-negative (checked, and by the table).
-    let (start, size) = (offset.unsigned_abs(), upload.size.unsigned_abs());
-    let refused = match write_at(&path, start, size - start, body).await {
-        Ok(Written::Done(n)) => Ok(n),
-        Ok(Written::TooLarge) => Err(error(StatusCode::PAYLOAD_TOO_LARGE, "too_large")),
-        Ok(Written::Broken) => Err(error(StatusCode::BAD_REQUEST, "broken")),
-        Err(e) => Err(internal(&e)),
-    };
-    let written = match refused {
-        Ok(n) => n,
+    let (to, size) = match chunk.write(body).await {
+        Ok(done) => done,
         Err(res) => {
-            if let Err(e) = store::release(auth.db(), &id).await {
+            if let Err(e) = store::release(auth.db(), &id, &token).await {
                 tracing::error!(error = %e, "upload: release");
             }
             return res;
         }
     };
-    let to = offset + i64::try_from(written).unwrap_or(i64::MAX);
-    match store::advance(auth.db(), &id, offset, to).await {
-        Ok(true) => {}
-        Ok(false) => return error(StatusCode::CONFLICT, "offset_mismatch"),
-        Err(e) => return internal(&e),
-    }
-    if to == upload.size {
+    if to == size {
         tokio::spawn(job::run(auth.db().clone(), uploads.clone(), id.clone()));
     }
     match store::one(auth.db(), &id, &project, user.id).await {

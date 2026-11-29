@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set lease_until = null, lease_token = null where id = $1 and lease_token = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1aee6a01f678da0e5f609cce74a8ea17b44ffcb74f45c3885a647280c10bed2"
+}

@@ -54,6 +54,13 @@ const INFO_MAX: usize = 4 * 1024 * 1024;
 /// End of the error output kept.
 const ERRORS_TAIL: usize = 2000;
 
+/// GDAL settings of both commands: GML never fetches schemas nor resolves
+/// links (the other drivers allowed read the file only).
+const SAFE_CONFIG: [(&str, &str); 2] = [
+    ("GML_DOWNLOAD_SCHEMA", "NO"),
+    ("GML_SKIP_RESOLVE_ELEMS", "ALL"),
+];
+
 /// The extension of `filename`, lower case, when it is one MapX reads.
 #[must_use]
 pub fn extension(filename: &str) -> Option<String> {
@@ -280,6 +287,8 @@ pub enum RunError {
     Timeout,
     /// It failed: the end of its error output.
     Failed(String),
+    /// Stopped by its watcher (killed).
+    Stopped,
 }
 
 /// The end of `s`, at most `max` bytes, on a character boundary.
@@ -330,7 +339,8 @@ pub async fn ogrinfo(source: &str, drivers: &[&str], timeout: Duration) -> Resul
     for d in drivers {
         cmd.args(["-if", d]);
     }
-    cmd.arg(source)
+    cmd.envs(SAFE_CONFIG)
+        .arg(source)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -363,18 +373,21 @@ pub async fn ogrinfo(source: &str, drivers: &[&str], timeout: Duration) -> Resul
         .unwrap_or(Err(RunError::Timeout))
 }
 
-/// Runs `ogr2ogr` with `args` against `target`, calling `progress` with each new percentage.
+/// Runs `ogr2ogr` with `args` against `target`, calling `progress` with each
+/// new percentage; killed when `stop` ends first.
 ///
 /// # Errors
-/// A failed run (the end of its error output), or the timeout.
+/// A failed run (the end of its error output), the timeout, or stopped.
 pub async fn ogr2ogr(
     target: &Target,
     args: &[String],
     timeout: Duration,
     mut progress: impl FnMut(u8),
+    stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), RunError> {
     let mut cmd = Command::new("ogr2ogr");
     cmd.args(args)
+        .envs(SAFE_CONFIG)
         .env("PGAPPNAME", "mapx-upload")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -422,9 +435,10 @@ pub async fn ogr2ogr(
             Err(RunError::Failed(errors))
         }
     };
-    tokio::time::timeout(timeout, run)
-        .await
-        .unwrap_or(Err(RunError::Timeout))
+    tokio::select! {
+        r = tokio::time::timeout(timeout, run) => r.unwrap_or(Err(RunError::Timeout)),
+        () = stop => Err(RunError::Stopped),
+    }
 }
 
 #[cfg(test)]

@@ -173,7 +173,7 @@ pub async fn list(db: impl PgExecutor<'_>, project: &str, user: i64) -> sqlx::Re
 }
 
 /// Takes the write lease of the caller's upload, receiving at `offset`, for
-/// ten minutes; false when it is missing, elsewhere or leased.
+/// ten minutes, with `token`; false when it is missing, elsewhere or leased.
 ///
 /// # Errors
 /// A database error.
@@ -183,44 +183,60 @@ pub async fn claim(
     project: &str,
     user: i64,
     offset: i64,
+    token: &str,
 ) -> sqlx::Result<bool> {
     let r = sqlx::query!(
-        "update uploads set lease_until = now() + interval '10 minutes'
+        "update uploads set lease_until = now() + interval '10 minutes', lease_token = $5,
+                updated_at = now()
          where id = $1 and project_id = $2 and user_id = $3 and state = 'receiving'
            and received = $4 and (lease_until is null or lease_until < now())",
         id,
         project,
         user,
-        offset
+        offset,
+        token
     )
     .execute(db)
     .await?;
     Ok(r.rows_affected() == 1)
 }
 
-/// Gives the lease back without writing.
+/// Gives the lease of `token` back without writing.
 ///
 /// # Errors
 /// A database error.
-pub async fn release(db: impl PgExecutor<'_>, id: &str) -> sqlx::Result<()> {
-    sqlx::query!("update uploads set lease_until = null where id = $1", id)
-        .execute(db)
-        .await?;
+pub async fn release(db: impl PgExecutor<'_>, id: &str, token: &str) -> sqlx::Result<()> {
+    sqlx::query!(
+        "update uploads set lease_until = null, lease_token = null where id = $1 and lease_token = $2",
+        id,
+        token
+    )
+    .execute(db)
+    .await?;
     Ok(())
 }
 
-/// Moves the offset from `from` to `to` and gives the lease back; at the
-/// end, queued. False when the upload is no longer at `from` or receiving.
+/// Moves the offset from `from` to `to` and gives the lease of `token` back;
+/// at the end, queued. False when the lease is no longer this one's, or the
+/// upload no longer at `from` or receiving.
 ///
 /// # Errors
 /// A database error.
-pub async fn advance(db: impl PgExecutor<'_>, id: &str, from: i64, to: i64) -> sqlx::Result<bool> {
+pub async fn advance(
+    db: impl PgExecutor<'_>,
+    id: &str,
+    token: &str,
+    from: i64,
+    to: i64,
+) -> sqlx::Result<bool> {
     let r = sqlx::query!(
-        "update uploads set received = $3, lease_until = null,
-                state = case when $3 = size then 'queued' else 'receiving' end,
+        "update uploads set received = $4, lease_until = null, lease_token = null,
+                state = case when $4 = size then 'queued' else 'receiving' end,
                 updated_at = now()
-         where id = $1 and received = $2 and state = 'receiving' and $3 <= size",
+         where id = $1 and lease_token = $2 and lease_until >= now()
+           and received = $3 and state = 'receiving' and $4 <= size",
         id,
+        token,
         from,
         to
     )
@@ -306,7 +322,8 @@ pub async fn failed(
     Ok(())
 }
 
-/// Cancels an upload that is not importing; its state before, None when missing.
+/// Cancels an upload that is neither importing nor being written; its state
+/// before (`busy` while a chunk is written), None when missing.
 ///
 /// # Errors
 /// A database error.
@@ -317,10 +334,11 @@ pub async fn cancel(
     user: i64,
 ) -> sqlx::Result<Option<String>> {
     let row = sqlx::query!(
-        r#"with before as (select state from uploads
+        r#"with before as (select case when lease_until >= now() then 'busy' else state end as state
+                           from uploads
                            where id = $1 and project_id = $2 and user_id = $3 for update)
            update uploads u
-           set state = case when b.state in ('receiving', 'queued') then 'canceled' else b.state end,
+           set state = case when b.state in ('receiving', 'queued') then 'canceled' else u.state end,
                updated_at = now()
            from before b where u.id = $1
            returning b.state as "before!""#,
@@ -360,7 +378,8 @@ pub async fn interrupt(db: impl PgExecutor<'_>, all: bool, idle_minutes: i32) ->
 pub async fn expire_receiving(db: impl PgExecutor<'_>) -> sqlx::Result<u64> {
     let r = sqlx::query!(
         "update uploads set state = 'canceled', updated_at = now()
-         where state = 'receiving' and updated_at < now() - interval '24 hours'"
+         where state = 'receiving' and updated_at < now() - interval '24 hours'
+           and (lease_until is null or lease_until < now())"
     )
     .execute(db)
     .await?;

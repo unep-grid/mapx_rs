@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set state = 'canceled', updated_at = now()\n         where state = 'receiving' and updated_at < now() - interval '24 hours'\n           and (lease_until is null or lease_until < now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "2850c56a61236e85e0a3502850e5fe14a9a3093e97dfa0cf6f0c77c5a20260e0"
+}
