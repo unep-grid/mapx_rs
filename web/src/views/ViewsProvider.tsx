@@ -7,6 +7,7 @@ import { useMap } from '@/map/context';
 import { useOptionalProjects } from '@/projects/store';
 
 import { indexedDbLocalViews, type LocalViewsDb } from '@/local-views/db';
+import { connectLocalTiles } from '@/local-views/protocol';
 import { createLocalViews } from '@/local-views/store';
 import { onUploadDone } from '@/notifications/server-jobs';
 
@@ -164,7 +165,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   );
   return (
     <ViewsContext value={value}>
-      <ViewLayersSync views={views} active={active} filters={filters} project={shownProjectId} />
+      <ViewLayersSync views={views} active={active} filters={filters} project={shownProjectId} localData={local.data} />
       {children}
     </ViewsContext>
   );
@@ -199,8 +200,11 @@ function ViewLayersSync({
   active,
   filters,
   project,
+  localData,
 }: {
   views: readonly ViewItem[] | null;
+  /** A local view's features (local-views/store.ts), drawn as tiles made in a worker. */
+  localData: (id: string) => Promise<Blob | null>;
   active: ActiveViews;
   filters: ViewFilters;
   project: string | null;
@@ -212,13 +216,13 @@ function ViewLayersSync({
 
   useEffect(() => {
     if (!map) return;
-    const l = new ViewLayers(map, VIEW_PALETTE);
+    const l = new ViewLayers(map, VIEW_PALETTE, connectLocalTiles(localData));
     layers.current = l;
     return () => {
       l.dispose();
       if (layers.current === l) layers.current = null;
     };
-  }, [map]);
+  }, [map, localData]);
 
   useEffect(() => {
     layers.current?.setTiles(project ? tileUrl(project) : null);

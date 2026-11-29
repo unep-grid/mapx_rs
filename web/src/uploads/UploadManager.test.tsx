@@ -50,7 +50,7 @@ describe('UploadManager', () => {
 
   it('offers the attributes of a local view, and no coordinate system', () => {
     const { manager } = setup();
-    act(() => manager.addLocal({ id: 'MX-GJ-A', title: 'Lakes', geojson: { type: 'FeatureCollection', features: [] }, attributes: ['name', 'depth'] }));
+    act(() => manager.addLocal({ id: 'MX-GJ-A', title: 'Lakes', blob: new Blob(['{"type":"FeatureCollection","features":[]}']), attributes: ['name', 'depth'] }));
     fireEvent.click(screen.getByText('Settings'));
     const select = screen.getByRole('combobox', { name: 'Attribute of the view' });
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Picked by the server', 'name', 'depth']);

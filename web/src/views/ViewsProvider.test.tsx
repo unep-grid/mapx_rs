@@ -65,8 +65,8 @@ async function localDbWithP() {
     id: 'MX-GJ-LOCAL',
     project: 'P',
     title: 'dropped',
-    data: { geojson: { type: 'FeatureCollection', features: [] }, geometry: 'point', extent: [0, 0, 1, 1], attributes: [], count: 0, filename: 'dropped.geojson', addedAt: 1 },
-  });
+    data: { geometry: 'point', extent: [0, 0, 1, 1], attributes: [], count: 0, filename: 'dropped.geojson', addedAt: 1 },
+  }, new Blob(['{"type":"FeatureCollection","features":[]}']));
   return db;
 }
 

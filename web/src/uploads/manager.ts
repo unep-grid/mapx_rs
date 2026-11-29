@@ -74,8 +74,10 @@ export interface Manager {
   setScope(owner: string, project: string | null): void;
   setOpen(open: boolean): void;
   addFiles(files: readonly File[]): void;
-  /** A local view's data, as a GeoJSON file (its "Upload" tool). */
-  addLocal(view: { id: string; title: string; geojson: unknown; attributes: readonly string[] }): void;
+  /** A local view's data (its stored GeoJSON Blob), as a file (its "Upload" tool). */
+  /** The user and project datasets are added to now (a local view read before it is added keeps the one of its click). */
+  scope(): { owner: string; project: string | null };
+  addLocal(view: { id: string; title: string; blob: Blob; attributes: readonly string[] }, scope?: { owner: string; project: string | null }): void;
   /** Files dropped on a dataset: its missing parts join it, the rest are new datasets. */
   addParts(key: string, files: readonly File[]): void;
   update(key: string, patch: Partial<Pick<UploadItem, 'title'>> & { options?: Partial<ItemOptions> }): void;
@@ -185,11 +187,14 @@ export function createManager(
       open = true;
       emit();
     },
-    addLocal(view) {
+    scope: () => ({ owner, project }),
+    addLocal(view, at) {
+      // Another user or project since the click: not added there.
+      if (at && (at.owner !== owner || at.project !== project)) return;
       // Once: the same view twice is the same dataset.
       const existing = all.find((i) => mine(i) && i.localView === view.id && i.state !== 'sent');
       if (!existing) {
-        const file = new File([JSON.stringify(view.geojson)], `${view.title}.geojson`, { type: 'application/geo+json' });
+        const file = new File([view.blob], `${view.title}.geojson`, { type: 'application/geo+json' });
         const item = make({ files: [file], filename: file.name, spatial: true, issues: [] }, { title: view.title, attributes: view.attributes, localView: view.id });
         if (item) all = [...all, item];
       }

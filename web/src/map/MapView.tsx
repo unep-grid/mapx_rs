@@ -5,11 +5,12 @@
 // the existing map in place.
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { Map as MaplibreMap, setWorkerUrl } from 'maplibre-gl';
+import { addProtocol, Map as MaplibreMap, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { useI18n } from '@/i18n/context';
+import { LOCAL_PROTOCOL, localTilesProtocol } from '@/local-views/protocol';
 import { isExpectedDemMiss, MapxStyle } from '@/mapx-style/MapxStyle';
 import { registerPmtilesProtocol } from '@/mapx-style/protocol';
 import { ThemeContext } from '@/theme/context';
@@ -55,6 +56,8 @@ export default function MapView({ onMap }: MapViewProps) {
     if (!el || !controller) return;
     if (!workerSet) {
       setWorkerUrl(workerUrl);
+      // Local views: vector tiles made in a worker (local-views/tiles.ts).
+      addProtocol(LOCAL_PROTOCOL, localTilesProtocol);
       workerSet = true;
     }
     registerPmtilesProtocol();

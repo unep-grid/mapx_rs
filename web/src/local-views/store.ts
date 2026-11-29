@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Local views of the open project (legacy `gj` views): files dropped on the
-// map, kept in this browser (db.ts), listed first in the views list.
+// map, kept in this browser (db.ts), listed first in the views list. The
+// list holds no features: they are read when a view is shown (tiles made in
+// a worker, tiles.ts) or sent.
 import type { ViewItem } from '@/views/types';
 
 import type { LocalRecord, LocalViewsDb } from './db';
-import type { LocalData } from './parse';
+import type { LocalPacked } from './parse';
 
 export interface LocalViews {
   subscribe(listener: () => void): () => void;
@@ -13,7 +15,9 @@ export interface LocalViews {
   /** Shows the local views of `project` (none: null). */
   setProject(project: string | null): void;
   /** Adds a parsed file to `project` (the shown one); the view, and whether it is kept across reloads. */
-  add(project: string, filename: string, data: LocalData): Promise<{ view: ViewItem; kept: boolean } | null>;
+  add(project: string, filename: string, data: LocalPacked): Promise<{ view: ViewItem; kept: boolean } | null>;
+  /** A view's features (GeoJSON text); null when they are gone. */
+  data(id: string): Promise<Blob | null>;
   /** Removes a local view; false when this browser could not (it is listed again). */
   remove(id: string): Promise<boolean>;
 }
@@ -59,6 +63,9 @@ export function createLocalViews(db: LocalViewsDb | null, now: () => number = Da
   let shown: string | null = null;
   /** Views this browser could not keep, by project: shown again for the session. */
   const session = new Map<string, ViewItem[]>();
+  /** Features of the session views. */
+  const blobs = new Map<string, Blob>();
+  const dataOf = async (id: string): Promise<Blob | null> => blobs.get(id) ?? (db ? db.data(id).catch(() => null) : null);
   const listeners = new Set<() => void>();
   const set = (next: readonly ViewItem[]) => {
     views = next;
@@ -88,27 +95,33 @@ export function createLocalViews(db: LocalViewsDb | null, now: () => number = Da
     },
     async add(project, filename, data) {
       if (project !== shown) return null;
-      const record: LocalRecord = { id: localViewId(), project, title: titleOf(filename), data: { ...data, filename, addedAt: now() } };
+      const { blob, ...summary } = data;
+      const record: LocalRecord = { id: localViewId(), project, title: titleOf(filename), data: { ...summary, filename, addedAt: now() } };
       let kept = false;
       if (db) {
         try {
-          await db.put(record);
+          await db.put(record, blob);
           kept = true;
         } catch {
           // Quota or a private mode: shown for the session.
         }
       }
       const view = localViewItem(record);
-      if (!kept) session.set(project, [view, ...(session.get(project) ?? [])]);
+      if (!kept) {
+        session.set(project, [view, ...(session.get(project) ?? [])]);
+        blobs.set(view.id, blob);
+      }
       if (project !== shown) return null;
       set([view, ...views]);
       return { view, kept };
     },
+    data: dataOf,
     async remove(id) {
       const view = views.find((v) => v.id === id);
       for (const [project, list] of session) {
         if (list.some((v) => v.id === id)) {
           session.set(project, list.filter((v) => v.id !== id));
+          blobs.delete(id);
           set(views.filter((v) => v.id !== id));
           return true;
         }

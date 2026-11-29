@@ -95,7 +95,7 @@ const fake = vi.hoisted(() => {
   return { FakeMap, FakeStyle, setWorkerUrl: vi.fn(), registerPmtiles: vi.fn() };
 });
 
-vi.mock('maplibre-gl', () => ({ Map: fake.FakeMap, setWorkerUrl: fake.setWorkerUrl }));
+vi.mock('maplibre-gl', () => ({ Map: fake.FakeMap, setWorkerUrl: fake.setWorkerUrl, addProtocol: () => {} }));
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?url', () => ({ default: '/worker.mjs' }));
 vi.mock('@/mapx-style/protocol', () => ({ registerPmtilesProtocol: fake.registerPmtiles }));
 vi.mock('@/mapx-style/MapxStyle', () => ({ MapxStyle: fake.FakeStyle, isExpectedDemMiss: () => false }));

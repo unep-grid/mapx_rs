@@ -55,7 +55,7 @@ describe('upload manager', () => {
 
   it('takes a local view as a GeoJSON file, once, with its attributes and no coordinate system to give', async () => {
     const { m, send } = make();
-    const view = { id: 'MX-GJ-A', title: 'Lakes', geojson: { type: 'FeatureCollection', features: [] }, attributes: ['name', 'depth'] };
+    const view = { id: 'MX-GJ-A', title: 'Lakes', blob: new Blob(['{"type":"FeatureCollection","features":[]}']), attributes: ['name', 'depth'] };
     m.addLocal(view);
     m.addLocal(view);
     expect(m.getSnapshot().items).toHaveLength(1);
@@ -64,6 +64,18 @@ describe('upload manager', () => {
     m.update(item?.key ?? '', { options: { sourceSrs: 2056 } });
     await m.send(item?.key ?? '', 'en');
     expect((send.mock.calls[0] as unknown[])[3]).not.toHaveProperty('sourceSrs');
+  });
+
+  it('adds a local view read in another scope nowhere (the user or project changed since the click)', () => {
+    const { m } = make();
+    const at = m.scope();
+    m.setScope('u1', 'Q');
+    m.addLocal({ id: 'MX-GJ-A', title: 'Lakes', blob: new Blob(['{}']), attributes: [] }, at);
+    expect(m.getSnapshot().items).toEqual([]);
+    m.setScope('u1', 'P');
+    expect(m.getSnapshot().items).toEqual([]);
+    m.addLocal({ id: 'MX-GJ-A', title: 'Lakes', blob: new Blob(['{}']), attributes: [] }, at);
+    expect(m.getSnapshot().items).toHaveLength(1);
   });
 
   it('tries again with the same upload: resumed while receiving, done when the server has it all', async () => {

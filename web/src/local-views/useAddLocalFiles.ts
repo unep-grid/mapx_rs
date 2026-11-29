@@ -13,7 +13,7 @@ import type { TaskHandle } from '@/notifications';
 import { zoomToExtent } from '@/views/tools';
 import { ViewsContext } from '@/views/store';
 
-import { formatOf, maxBytesOf, parseLocalBytes, refusalOf, type Parsed } from './parse';
+import { formatOf, maxBytesOf, pack, parseLocalBytes, refusalOf, type Packed } from './parse';
 import type { LocalError } from './types';
 
 /** Time to check one file in the worker (a damaged archive must not hang a batch). */
@@ -33,18 +33,19 @@ export function readWithProgress(file: Blob, onProgress: (percent: number) => vo
 }
 
 /** Checks the bytes of a file: GeoJSON and zipped shapefiles in a worker (XML needs the page's DOM parser). */
-export function parseInBackground(name: string, bytes: ArrayBuffer, deadline = PARSE_DEADLINE_MS): Promise<Parsed> {
+export async function parseInBackground(name: string, bytes: ArrayBuffer, deadline = PARSE_DEADLINE_MS): Promise<Packed> {
   const format = formatOf(name);
-  if (typeof Worker === 'undefined' || format === 'kml' || format === 'gpx' || format === null) return parseLocalBytes(name, bytes);
+  // KML and GPX: on the page (small, 20 MB at most).
+  if (typeof Worker === 'undefined' || format === 'kml' || format === 'gpx' || format === null) return pack(await parseLocalBytes(name, bytes));
   return new Promise((resolve) => {
     const worker = new Worker(new URL('./parse.worker.ts', import.meta.url), { type: 'module' });
     const timer = setTimeout(() => end({ ok: false, error: 'timeout' }), deadline);
-    function end(r: Parsed) {
+    function end(r: Packed) {
       clearTimeout(timer);
       worker.terminate();
       resolve(r);
     }
-    worker.onmessage = (e: MessageEvent<Parsed>) => end(e.data);
+    worker.onmessage = (e: MessageEvent<Packed>) => end(e.data);
     worker.onerror = () => end({ ok: false, error: 'invalid_file' });
     // Handed over, not copied.
     worker.postMessage({ name, bytes }, [bytes]);
@@ -56,7 +57,7 @@ const megabytes = (bytes: number): string => `${Math.round(bytes / (1024 * 1024)
 
 export interface AddLocalFilesOptions {
   read?: typeof readWithProgress;
-  parse?: (name: string, bytes: ArrayBuffer) => Promise<Parsed>;
+  parse?: (name: string, bytes: ArrayBuffer) => Promise<Packed>;
 }
 
 /** Adds files as local views; returns how many were added. */
@@ -113,7 +114,7 @@ export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackg
         }
         job.line(key, t('app_local_checking', { file: file.name }), { progress: null });
         // A worker the browser refuses to start reads as a broken file: the batch goes on.
-        const parsed = await parse(file.name, bytes).catch((): Parsed => ({ ok: false, error: 'invalid_file' }));
+        const parsed = await parse(file.name, bytes).catch((): Packed => ({ ok: false, error: 'invalid_file' }));
         if (!parsed.ok) {
           refuse(parsed.error);
           continue;

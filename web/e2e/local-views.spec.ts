@@ -33,6 +33,33 @@ async function drop(page: Page, files: { name: string; body: string }[]): Promis
   }, files);
 }
 
+/** What this browser keeps: the light records (any features in them?) and the ids with features. */
+async function stored(page: Page): Promise<{ titles: string[]; withFeatures: number; data: string[] }> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const r = indexedDB.open('mapx-local-views');
+        r.onerror = () => reject(new Error('indexeddb'));
+        r.onsuccess = () => {
+          const db = r.result;
+          const tx = db.transaction(['views', 'data'], 'readonly');
+          const views = tx.objectStore('views').getAll();
+          const data = tx.objectStore('data').getAll();
+          tx.oncomplete = () => {
+            const records = views.result as { title: string; data: Record<string, unknown> }[];
+            const blobs = data.result as { id: string; blob: unknown }[];
+            db.close();
+            resolve({
+              titles: records.map((x) => x.title).sort(),
+              withFeatures: records.filter((x) => 'geojson' in x.data).length,
+              data: blobs.filter((b) => b.blob instanceof Blob).map((b) => b.id),
+            });
+          };
+        };
+      }),
+  );
+}
+
 const views = (page: Page) => page.getByRole('list', { name: "Project's views" });
 const card = (page: Page, title: string) => views(page).getByRole('article', { name: title });
 
@@ -86,11 +113,19 @@ test('files dropped or picked become local views, kept in this browser until rem
   await page.getByRole('tab', { name: "Project's views" }).click();
   await expect(card(page, 'walk')).toBeVisible();
 
+  // Kept as a light record and its features apart (read only when shown).
+  expect(await stored(page)).toMatchObject({ titles: ['Swiss lakes', 'walk'], withFeatures: 0 });
+  expect((await stored(page)).data).toHaveLength(2);
+
   // Kept across a reload, in this browser.
   await page.reload();
   await waitForMap(page);
   await expect(card(page, 'Swiss lakes')).toBeVisible({ timeout: 15_000 });
   await expect(card(page, 'walk')).toBeVisible();
+  // Shown after the reload: its features read from this browser, drawn.
+  const shownLakes = card(page, 'Swiss lakes').locator('[aria-pressed]').first();
+  if ((await shownLakes.getAttribute('aria-pressed')) !== 'true') await shownLakes.click();
+  await expect.poll(() => drawnLocal(page), { timeout: 20_000 }).toBeGreaterThan(0);
   const results = await axeBuilder(page).include('[data-slot="view-item"]').analyze();
   expect(results.violations).toEqual([]);
 
@@ -107,5 +142,64 @@ test('files dropped or picked become local views, kept in this browser until rem
   await lakesCard.locator('[aria-pressed]').first().click();
   await lakesCard.getByRole('button', { name: 'Remove from this browser' }).click();
   await expect(lakesCard).toHaveCount(0);
+  // Removed: its record and its features.
+  expect(await stored(page)).toEqual({ titles: [], withFeatures: 0, data: [] });
+  expect(errors).toEqual([]);
+});
+
+test('local views kept by an older version move their features apart, once, and still draw', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const project = 'MX-DEV-PUBLIC';
+  await page.goto(`/?project=${project}`);
+  await waitForMap(page);
+  await expect(views(page)).toBeVisible({ timeout: 15_000 });
+  // A version 1 store (the features in the record), written before the app opens it.
+  await page.evaluate(async (p) => {
+    await new Promise<void>((resolve, reject) => {
+      const del = indexedDB.deleteDatabase('mapx-local-views');
+      del.onsuccess = () => resolve();
+      del.onblocked = () => resolve();
+      del.onerror = () => reject(new Error('delete'));
+    });
+    await new Promise<void>((resolve, reject) => {
+      const r = indexedDB.open('mapx-local-views', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('views', { keyPath: 'id' }).createIndex('project', 'project');
+      r.onerror = () => reject(new Error('open'));
+      r.onsuccess = () => {
+        const db = r.result;
+        const tx = db.transaction('views', 'readwrite');
+        tx.objectStore('views').put({
+          id: 'MX-GJ-OLDVERSION',
+          project: p,
+          title: 'Old lakes',
+          data: {
+            geojson: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { name: 'Leman' }, geometry: { type: 'Polygon', coordinates: [[[6.1, 46.2], [6.9, 46.2], [6.9, 46.5], [6.1, 46.5], [6.1, 46.2]]] } }] },
+            geometry: 'polygon',
+            extent: [6.1, 46.2, 6.9, 46.5],
+            attributes: ['name'],
+            count: 1,
+            filename: 'Old lakes.geojson',
+            addedAt: Date.now(),
+          },
+        });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+      };
+    });
+  }, project);
+  await page.reload();
+  await waitForMap(page);
+  const old = card(page, 'Old lakes');
+  await expect(old).toBeVisible({ timeout: 15_000 });
+  expect(await stored(page)).toEqual({ titles: ['Old lakes'], withFeatures: 0, data: ['MX-GJ-OLDVERSION'] });
+  const toggle = old.locator('[aria-pressed]').first();
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  await expect.poll(() => drawnLocal(page), { timeout: 20_000 }).toBeGreaterThan(0);
+  await old.getByRole('button', { name: 'Remove from this browser' }).click();
+  await expect(old).toHaveCount(0);
+  expect(await stored(page)).toEqual({ titles: [], withFeatures: 0, data: [] });
   expect(errors).toEqual([]);
 });

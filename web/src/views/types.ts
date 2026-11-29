@@ -8,7 +8,7 @@
 // turns a row into a `ViewItem`, the only shape the panel and the map read.
 // types.test.ts ties these names to the documented tables.
 
-import type { LocalData } from '../local-views/types';
+import type { LocalSummary } from '../local-views/types';
 import type { RasterSpec } from '../map/raster';
 import type { VectorSpec } from '../map/vector-style';
 
@@ -110,7 +110,7 @@ export interface ViewItem {
 }
 
 /** The data of a local view (local-views/). */
-export interface LocalView extends LocalData {
+export interface LocalView extends LocalSummary {
   filename: string;
   /** When it was added, ms since the epoch. */
   addedAt: number;

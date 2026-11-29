@@ -33,6 +33,7 @@ move to the next item.
 - Legacy (`_mapx/`, `_mapx_doc/`) is reference only: never copy, wrap or run legacy code in the product.
 - The interface follows `_design_ref/` (D-15); the map follows the MapX style in `web/src/mapx-style/` (D-14). Never invent a palette, style or asset hosting.
 - SQL only through typed `sqlx` queries; never build SQL from strings.
+- Nothing long or blocking on the browser main thread (the reason MapX left R): large data is parsed, cloned and stringified in workers, kept as Blobs, read lazily (light records first, the payload when needed).
 - Read legacy code only from the local copy `_mapx/` (and docs from `_mapx_doc/`), never from `../mapx`; never modify or run either. The running legacy app (`*.mapx.localhost:8880`) may be looked at in a browser (screenshots, no changes); never touch its containers, secrets or env files; ask the user.
 - Ask before anything irreversible or outward: prod data, deleting data.
 - Context hygiene: never print dumps or large outputs; scripts output summaries; large data stays out of git.

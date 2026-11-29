@@ -519,9 +519,14 @@ export function ViewsPanel() {
           onUploadLocal={
             view.local && canPublish
               ? () => {
-                  const data = view.local;
-                  if (!data) return;
-                  uploadManager.addLocal({ id: view.id, title: row.entry.title, geojson: data.geojson, attributes: data.attributes });
+                  const attributes = view.local?.attributes ?? [];
+                  const title = row.entry.title;
+                  const at = uploadManager.scope();
+                  // The stored Blob is the file sent: never parsed or copied on the page.
+                  void local.data(view.id).then((blob) => {
+                    if (blob) uploadManager.addLocal({ id: view.id, title, blob, attributes }, at);
+                    else notify({ title: t('app_local_error_invalid_file', { file: title }), level: 'error' });
+                  });
                 }
               : undefined
           }

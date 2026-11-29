@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { cleanProperties, formatOf, LOCAL_MAX_BYTES, LOCAL_XML_MAX_BYTES, parseLocalFile, summarize } from './parse';
+import { cleanProperties, formatOf, LOCAL_MAX_BYTES, LOCAL_XML_MAX_BYTES, pack, parseLocalFile, summarize } from './parse';
 import { makeZip } from './test-zip';
 import { zipEntries, zipRead } from './zip';
 
@@ -159,5 +159,22 @@ describe('parseLocalFile', () => {
     const big = (name: string, size: number) => ({ name, size, text: () => Promise.reject(new Error('read')) }) as unknown as File;
     expect(await parseLocalFile(big('big.geojson', LOCAL_MAX_BYTES + 1))).toEqual({ ok: false, error: 'too_large' });
     expect(await parseLocalFile(big('big.kml', LOCAL_XML_MAX_BYTES + 1))).toEqual({ ok: false, error: 'too_large' });
+  });
+});
+
+describe('pack', () => {
+  it('hands the page a summary and the features as GeoJSON text in a Blob, never the objects', async () => {
+    const parsed = summarize({ type: 'Feature', properties: { a: 1 }, geometry: { type: 'Point', coordinates: [6, 46] } });
+    const packed = pack(parsed);
+    if (!packed.ok) throw new Error('packed');
+    expect(Object.keys(packed.data).sort()).toEqual(['attributes', 'blob', 'count', 'extent', 'geometry']);
+    expect(packed.data.blob.type).toBe('application/geo+json');
+    const text = await new Promise<string>((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result));
+      r.readAsText(packed.data.blob);
+    });
+    expect(JSON.parse(text)).toEqual({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { a: 1 }, geometry: { type: 'Point', coordinates: [6, 46] } }] });
+    expect(pack({ ok: false, error: 'no_features' })).toEqual({ ok: false, error: 'no_features' });
   });
 });

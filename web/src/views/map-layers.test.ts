@@ -359,14 +359,13 @@ describe('ViewLayers raster views', () => {
 });
 
 describe('ViewLayers local views', () => {
-  it('draws the data of a dropped file in its view colour, with or without a project, and its opacity', () => {
+  it('draws the data of a dropped file in its view colour (tiles made in a worker), with or without a project, and its opacity', () => {
     const map = new FakeMap();
     const polygon = localViewItem({
       id: 'MX-GJ-POLY',
       project: 'P',
       title: 'Lakes',
       data: {
-        geojson: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }] },
         geometry: 'polygon',
         extent: [0, 0, 1, 1],
         attributes: [],
@@ -375,19 +374,26 @@ describe('ViewLayers local views', () => {
         addedAt: 1,
       },
     });
-    const layers = new ViewLayers(map, VIEW_PALETTE);
+    const hidden: string[] = [];
+    const layers = new ViewLayers(map, VIEW_PALETTE, (id) => hidden.push(id));
     layers.sync([polygon]);
-    expect(map.sources.get(viewSourceId('MX-GJ-POLY'))).toMatchObject({ type: 'geojson', data: { type: 'FeatureCollection' } });
+    // Never the features on the page: a vector source on the worker's tiles.
+    expect(map.sources.get(viewSourceId('MX-GJ-POLY'))).toEqual({ type: 'vector', tiles: ['mxlocal://MX-GJ-POLY/{z}/{x}/{y}'], minzoom: 0, maxzoom: 14 });
+    expect(map.layers[1]?.spec).toMatchObject({ 'source-layer': 'features' });
     expect(map.layers.map((l) => l.id)).toEqual(['background', 'mx-view:MX-GJ-POLY:fill', 'mx-view:MX-GJ-POLY:outline', 'mxlayers']);
     const color = viewColor('MX-GJ-POLY', VIEW_PALETTE);
     expect(map.layers[1]?.spec).toMatchObject({ paint: { 'fill-color': color } });
     // In a project too (no tiles for it), and the opacity of its settings applies.
     layers.setTiles(tileUrl('P', 'http://app.test'));
     expect(map.layers.map((l) => l.id)).toContain('mx-view:MX-GJ-POLY:fill');
+    // Added again (in order) with its index kept.
+    expect(hidden).toEqual([]);
     layers.setFilters(new Map([['MX-GJ-POLY', { ...NO_FILTER, opacity: 0.5 }]]));
     expect(map.paint).toContainEqual(['mx-view:MX-GJ-POLY:fill', 'fill-opacity', 0.25]);
     layers.sync([]);
     expect(map.sources.size).toBe(0);
+    // Off the map: its tiles' index is freed.
+    expect(hidden).toEqual(['MX-GJ-POLY']);
     expect(localLayers('x', 'point', 's', 'c').map((l) => l.type)).toEqual(['circle']);
     expect(localLayers('x', 'line', 's', 'c').map((l) => l.type)).toEqual(['line']);
   });

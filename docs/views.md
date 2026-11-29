@@ -367,16 +367,33 @@ Code: `web/src/local-views/`.
   and one for the refused ones.
 - **A view per file:** `MX-GJ-` and ten characters, titled by the file name,
   listed first (never in the list state, not moved; when the project's list
-  fails, they alone stay listed), switched on, the map fitted to it. Drawn from a
-  GeoJSON source in its view colour (a circle, line, or fill and outline
-  layer), read by the feature popup; badge "local"; actions zoom, reset
-  (opacity) and "Remove from this browser" (said once the browser has let it
-  go; focus moves to the next row). Uploading one to the project is the
-  next item (docs/uploads.md).
+  fails, they alone stay listed), switched on, the map fitted to it. Drawn in its
+  view colour (a circle, line, or fill and outline layer), read by the
+  feature popup; badge "local"; actions zoom, reset (opacity), "Upload to
+  the project" (docs/uploads.md, the stored file sent as is) and "Remove
+  from this browser" (said once the browser has let it go; focus moves to
+  the next row).
 - **Kept in this browser** (IndexedDB `mapx-local-views`, by project), not
   on the server; only with the list of the current caller and project. A
   browser that cannot keep them (no IndexedDB, private mode, quota) shows
   them for the session, also after a project switch, and says so.
+- **Never on the main thread** (a large file must not freeze the page, the
+  reason MapX left R): the parse worker hands back a summary and the
+  features as GeoJSON text in a Blob (`pack`), never the objects. The store
+  has two parts (version 2): `views`, light records (title, extent,
+  geometry, attributes, count) read with the project, and `data`, each
+  view's Blob, read only when it is drawn or sent; both written and removed
+  together. A version 1 store (features in the record) is upgraded once in
+  a worker (`upgrade.worker.ts`); an open blocked by another tab gives up
+  after 5 s (views for the session). On the map, a view is a vector source
+  `mxlocal://<id>/{z}/{x}/{y}` (`tiles.ts`): a worker (`tiles.worker.ts`)
+  reads the Blob, indexes it with geojson-vt and encodes each tile as PBF
+  (`/vt-pbf`), handed to MapLibre without a copy; the index is
+  dropped when the view leaves the map. A GeoJSON source would not do:
+  MapLibre 6.18 fetches a `blob:` URL on the main thread and sends the
+  parsed features back to it. `e2e/local-views.perf.spec.ts` keeps it so:
+  60 MB of points, no long task over 300 ms while the project loads, 700 ms
+  while drawing (MapLibre taking dense tiles from its worker, about 350 ms).
 
 ## Badges
 

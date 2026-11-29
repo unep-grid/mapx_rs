@@ -5,10 +5,10 @@
 // checked, summarized. Large files go through the source uploader
 // (docs/uploads.md) instead.
 
-import type { Feature, Geometry, GeometryFamily, LocalError, LocalFormat, Parsed } from './types';
+import type { Feature, Geometry, GeometryFamily, LocalError, LocalFormat, Packed, Parsed } from './types';
 import { ZipError, zipEntries, zipRead } from './zip';
 
-export type { Feature, FeatureCollection, GeometryFamily, LocalData, LocalError, LocalExtent, LocalFormat, Parsed } from './types';
+export type { Feature, FeatureCollection, GeometryFamily, LocalData, LocalError, LocalExtent, LocalFormat, LocalPacked, LocalSummary, Packed, Parsed } from './types';
 
 /** Legacy `upload_size_max`. */
 export const LOCAL_MAX_BYTES = 200 * 1024 * 1024;
@@ -250,4 +250,11 @@ export async function parseLocalFile(file: File): Promise<Parsed> {
   const refused = refusalOf(file);
   if (refused) return { ok: false, error: refused };
   return parseLocalBytes(file.name, await file.arrayBuffer());
+}
+
+/** The checked features as GeoJSON text in a Blob, with their summary (done in the worker: the page never holds the objects). */
+export function pack(r: Parsed): Packed {
+  if (!r.ok) return r;
+  const { geojson, ...summary } = r.data;
+  return { ok: true, data: { ...summary, blob: new Blob([JSON.stringify(geojson)], { type: 'application/geo+json' }) } };
 }

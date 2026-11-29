@@ -69,7 +69,7 @@ describe('actionsOf, local views', () => {
       id: 'MX-GJ-A',
       project: 'P',
       title: 'a',
-      data: { geojson: { type: 'FeatureCollection', features: [] }, geometry: 'point', extent: [0, 0, 1, 1], attributes: [], count: 0, filename: 'a.geojson', addedAt: 1 },
+      data: { geometry: 'point', extent: [0, 0, 1, 1], attributes: [], count: 0, filename: 'a.geojson', addedAt: 1 },
     });
     const out = actionsOf({ view: v, project: 'P', settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, onRemoveLocal: () => {}, tools }, 'S', t, true);
     expect(out.map((a) => a.id)).toEqual(['zoom', 'reset', 'remove-local']);

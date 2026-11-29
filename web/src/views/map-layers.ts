@@ -15,6 +15,7 @@ import { filterExpressions, NO_FILTER, type ViewFilterState } from './filters';
 import type { ViewItem } from './types';
 import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
 
+import { LOCAL_TILE_LAYER, LOCAL_TILE_MAXZOOM, localTileUrl } from '../local-views/tiles';
 import type { GeometryFamily } from '../local-views/types';
 
 import { rasterLayer, rasterSource } from '../map/raster';
@@ -89,15 +90,16 @@ export const localLayerIds = (id: string): string[] => ['point', 'line', 'fill',
 /** Layers of a local view: its geometry family in one colour (legacy dropped files drew one colour too). */
 export function localLayers(id: string, geometry: GeometryFamily, source: string, color: string): LayerSpecification[] {
   const p = `mx-view:${id}:`;
+  const tiles = { source, 'source-layer': LOCAL_TILE_LAYER };
   switch (geometry) {
     case 'point':
-      return [{ id: `${p}point`, type: 'circle', source, paint: { 'circle-color': color, 'circle-radius': 5, 'circle-stroke-width': 1, 'circle-stroke-color': color, 'circle-opacity': 0.8 } }];
+      return [{ id: `${p}point`, type: 'circle', ...tiles, paint: { 'circle-color': color, 'circle-radius': 5, 'circle-stroke-width': 1, 'circle-stroke-color': color, 'circle-opacity': 0.8 } }];
     case 'line':
-      return [{ id: `${p}line`, type: 'line', source, paint: { 'line-color': color, 'line-width': 2, 'line-opacity': 1 }, layout: { 'line-join': 'round', 'line-cap': 'round' } }];
+      return [{ id: `${p}line`, type: 'line', ...tiles, paint: { 'line-color': color, 'line-width': 2, 'line-opacity': 1 }, layout: { 'line-join': 'round', 'line-cap': 'round' } }];
     case 'polygon':
       return [
-        { id: `${p}fill`, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': 0.5 } },
-        { id: `${p}outline`, type: 'line', source, paint: { 'line-color': color, 'line-width': 1, 'line-opacity': 1 } },
+        { id: `${p}fill`, type: 'fill', ...tiles, paint: { 'fill-color': color, 'fill-opacity': 0.5 } },
+        { id: `${p}outline`, type: 'line', ...tiles, paint: { 'line-color': color, 'line-width': 1, 'line-opacity': 1 } },
       ];
   }
 }
@@ -127,9 +129,15 @@ export class ViewLayers {
   private base = new Map<string, { filter: FilterSpecification | null; opacity: string | null; value: unknown }>();
   private waiting = false;
 
-  constructor(map: ViewLayerMap, chart: Palette) {
+  /** A local view left the map: its tiles' index is freed (local-views/tiles.ts). */
+  private readonly onLocalHidden: (id: string) => void;
+  /** Local views on the map now. */
+  private readonly localShown = new Set<string>();
+
+  constructor(map: ViewLayerMap, chart: Palette, onLocalHidden: (id: string) => void = () => {}) {
     this.map = map;
     this.chart = chart;
+    this.onLocalHidden = onLocalHidden;
   }
 
   private readonly onStyle = () => {
@@ -157,7 +165,8 @@ export class ViewLayers {
     if (tiles === this.tiles) return;
     this.tiles = tiles;
     if (!this.ready()) return;
-    for (const id of [...this.shown.keys()]) this.remove(id);
+    // All added again, in order; local views keep their index (not built again).
+    for (const id of [...this.shown.keys()]) this.remove(id, true);
     this.apply();
   }
 
@@ -213,6 +222,9 @@ export class ViewLayers {
     } catch {
       // The map was removed first: its layers went with it.
     }
+    // Their tiles' indexes are freed even when the map went first.
+    for (const id of this.localShown) this.onLocalHidden(id);
+    this.localShown.clear();
     this.shown.clear();
     this.placeholders.clear();
   }
@@ -355,7 +367,9 @@ export class ViewLayers {
     if (!view.local) return;
     const source = viewSourceId(view.id);
     const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
-    if (!this.map.getSource(source)) this.map.addSource(source, { type: 'geojson', data: view.local.geojson as GeoJSON.FeatureCollection });
+    this.localShown.add(view.id);
+    // Vector tiles made in a worker: never the features on the main thread.
+    if (!this.map.getSource(source)) this.map.addSource(source, { type: 'vector', tiles: [localTileUrl(view.id)], minzoom: 0, maxzoom: LOCAL_TILE_MAXZOOM });
     this.shown.set(view.id, this.addLayers(localLayers(view.id, view.local.geometry, source, viewColor(view.id, this.chart)), before));
   }
 
@@ -367,7 +381,9 @@ export class ViewLayers {
     this.shown.set(view.id, this.addLayers([rasterLayer(`mx-view:${view.id}:raster`, source)], before));
   }
 
-  private remove(id: string): void {
+  /** Removes a view from the map; `keepIndex`: a local view shown again at once keeps its tiles' index. */
+  private remove(id: string, keepIndex = false): void {
+    if (this.localShown.delete(id) && !keepIndex) this.onLocalHidden(id);
     for (const layer of this.shown.get(id) ?? viewLayerIds(id)) {
       if (this.map.getLayer(layer)) this.map.removeLayer(layer);
       this.base.delete(layer);
