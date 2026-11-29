@@ -313,14 +313,11 @@ async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Value, Valu
         .into_iter()
         .filter_map(|v| v.as_str().map(str::to_owned))
         .collect();
-    let sources = sqlx::query_scalar!(
-        r#"select coalesce(jsonb_agg(jsonb_build_object('id', s.source_id, 'title',
-                     coalesce(s.data #> '{meta,text,title}', '{}'::jsonb))), '[]') as "s!"
-           from sources_current s where s.source_id = any($1)"#,
-        &used,
-    )
-    .fetch_one(db)
-    .await?;
+    // Titles only of those the caller may read (the others keep their id).
+    let own = e.view.project_id.as_deref().unwrap_or("");
+    let sources = Value::Array(
+        crate::view_source::readable(db, own, e.user.id, e.role, "", Some(&used), 2).await?,
+    );
     Ok((editors, projects, sources))
 }
 
@@ -467,7 +464,7 @@ pub(crate) async fn search_sources(
 
 /// `GET /projects/{project}/views/{view}/edit/sources/{source}`: `{id,
 /// geometry: {kind, count} | null, attributes: [{name, type}]}` of a source
-/// the caller may pick, or the one the view uses; 404 otherwise.
+/// the caller may pick now (the view's own included); 404 otherwise.
 pub(crate) async fn source_info(
     State(st): State<ProjectsState>,
     Path((project, view, source)): Path<(String, String, String)>,
@@ -481,17 +478,12 @@ pub(crate) async fn source_info(
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
-    let info = &e.view.data["source"]["layerInfo"];
-    let in_use = info["name"].as_str() == Some(source.as_str())
-        || info["maskName"].as_str() == Some(source.as_str());
-    if !in_use {
-        let ids = [source.clone()];
-        match crate::view_source::readable(db, &project, e.user.id, e.role, "", Some(&ids), 1).await
-        {
-            Ok(found) if !found.is_empty() => {}
-            Ok(_) => return personal(Refusal::NotFound.into_response()),
-            Err(err) => return internal(&err),
-        }
+    // Only a source the caller may pick now, even one the view uses.
+    let ids = [source.clone()];
+    match crate::view_source::readable(db, &project, e.user.id, e.role, "", Some(&ids), 1).await {
+        Ok(found) if !found.is_empty() => {}
+        Ok(_) => return personal(Refusal::NotFound.into_response()),
+        Err(err) => return internal(&err),
     }
     match crate::view_source::info(db, &source).await {
         Ok(Some(mut v)) => {
@@ -578,11 +570,12 @@ impl From<sqlx::Error> for Checked {
     }
 }
 
-/// The source of a vector view as sent, checked (None: not sent): a new
-/// layer or mask is one the caller may pick (the ones in use stay, as
-/// legacy listed them), the layer has a geometry MapX draws, the attributes
-/// are its columns; the attribute's type and the geometry kind are read
-/// from the layer, never taken from the body.
+/// The source of a vector view as sent, checked (None: not sent, the client
+/// sends it only when it changed): the layer and the mask are ones the
+/// caller may pick now (legacy checked the selection at every save), the
+/// layer has a geometry MapX draws, the attributes are its columns; the
+/// attribute's type is read from the layer, the kind of geometry is the one
+/// asked, else the stored one, else the most frequent, always one present.
 async fn vector_set(
     db: &sqlx::PgPool,
     project: &str,
@@ -597,30 +590,41 @@ async fn vector_set(
     if current.kind != "vt" {
         return Err(Checked::Refused("bad_source"));
     }
-    let info = &current.data["source"]["layerInfo"];
-    let new: Vec<String> = [Some(&choice.layer), choice.mask.as_ref()]
+    let picked: Vec<String> = [Some(&choice.layer), choice.mask.as_ref()]
         .into_iter()
         .flatten()
-        .filter(|id| {
-            info["name"].as_str() != Some(id.as_str())
-                && info["maskName"].as_str() != Some(id.as_str())
-        })
         .cloned()
         .collect();
-    if !new.is_empty() {
-        let ok =
-            crate::view_source::readable(db, project, user.id, role, "", Some(&new), 2).await?;
-        if ok.len() != new.len() {
-            return Err(Checked::Refused("bad_source"));
-        }
+    let ok = crate::view_source::readable(db, project, user.id, role, "", Some(&picked), 2).await?;
+    if ok.len() != picked.len() {
+        return Err(Checked::Refused("bad_source"));
     }
     let layer = crate::view_source::info(db, &choice.layer)
         .await?
         .ok_or(Checked::Refused("bad_source"))?;
-    let geometry = layer["geometry"]["kind"]
+    let kinds: Vec<&str> = layer["geometry"]["kinds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|k| k["kind"].as_str())
+        .collect();
+    let same_layer =
+        current.data["source"]["layerInfo"]["name"].as_str() == Some(choice.layer.as_str());
+    let stored = current.data["geometry"]["type"]
         .as_str()
+        .filter(|_| same_layer);
+    let geometry = choice
+        .geometry
+        .as_deref()
+        .or(stored)
+        .filter(|k| kinds.contains(k))
+        .or_else(|| kinds.first().copied())
         .ok_or(Checked::Refused("no_geometry"))?
         .to_owned();
+    if choice.geometry.as_deref().is_some_and(|k| k != geometry) {
+        // Asked for a kind the layer does not hold.
+        return Err(Checked::Refused("bad_geometry"));
+    }
     let types: BTreeMap<&str, &str> = layer["attributes"]
         .as_array()
         .into_iter()

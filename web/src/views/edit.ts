@@ -62,7 +62,12 @@ export interface EditSource {
 /** The geometry and attributes of a source layer. */
 export interface SourceInfo {
   /** Null: no geometry MapX draws. */
-  geometry: { kind: 'point' | 'line' | 'polygon'; count: number } | null;
+  geometry: {
+    kind: 'point' | 'line' | 'polygon';
+    count: number;
+    /** Every kind present, most frequent first. */
+    kinds: { kind: 'point' | 'line' | 'polygon'; count: number }[];
+  } | null;
   attributes: { name: string; type: 'number' | 'string' }[];
 }
 
@@ -73,6 +78,8 @@ export interface SourceDraft {
   /** Secondary attributes (popup, table, dashboard). */
   attributes: string[];
   mask: EditSource | null;
+  /** The kind of geometry drawn (a layer may hold several); empty: as the API decides. */
+  geometry: string;
 }
 
 const TYPES: readonly ItemType[] = ['vt', 'rt', 'sm', 'cc'];
@@ -150,6 +157,8 @@ export function decodeSource(data: Record<string, unknown>): SourceDraft {
     attribute: name,
     attributes: strings(attribute.names).filter((n, i, all) => n !== name && all.indexOf(n) === i),
     mask: sourceRef(info.maskName),
+    geometry:
+      isObject(data.geometry) && typeof data.geometry.type === 'string' ? data.geometry.type : '',
   };
 }
 
@@ -160,12 +169,23 @@ export const decodeSources = (v: unknown): EditSource[] =>
 
 const KINDS = ['point', 'line', 'polygon'] as const;
 
+type Kind = (typeof KINDS)[number];
+const kindCount = (v: unknown): { kind: Kind; count: number } | null => {
+  if (!isObject(v) || typeof v.count !== 'number') return null;
+  const kind = KINDS.find((k) => k === v.kind);
+  return kind ? { kind, count: v.count } : null;
+};
+
 export function decodeSourceInfo(v: unknown): SourceInfo | null {
   if (!isObject(v)) return null;
   const g = isObject(v.geometry) ? v.geometry : null;
-  const kind = g ? KINDS.find((k) => k === g.kind) : undefined;
+  const geometry = kindCount(g);
+  const kinds = (Array.isArray(g?.kinds) ? g.kinds : []).flatMap((k) => {
+    const one = kindCount(k);
+    return one ? [one] : [];
+  });
   return {
-    geometry: kind && g && typeof g.count === 'number' ? { kind, count: g.count } : null,
+    geometry: geometry ? { ...geometry, kinds: kinds.length ? kinds : [geometry] } : null,
     attributes: (Array.isArray(v.attributes) ? v.attributes : []).flatMap((a) =>
       isObject(a) && typeof a.name === 'string'
         ? [{ name: a.name, type: a.type === 'number' ? ('number' as const) : ('string' as const) }]
@@ -174,15 +194,22 @@ export function decodeSourceInfo(v: unknown): SourceInfo | null {
   };
 }
 
-/** Errors of the Source section, by field. */
-export function sourceErrors(d: SourceDraft): Record<string, MessageKey> {
+/**
+ * Errors of the Source section, by field. `loaded`: the section as read; a
+ * layer in use cannot be cleared (a vector view draws a layer).
+ */
+export function sourceErrors(
+  d: SourceDraft,
+  loaded?: SourceDraft | null,
+): Record<string, MessageKey> {
   const out: Record<string, MessageKey> = {};
+  if (!d.layer && loaded?.layer) out['source.layer'] = 'app_view_edit_layer_required';
   if (d.layer && !d.attribute) out['source.attribute'] = 'app_view_edit_attribute_required';
   if (d.layer && d.mask?.id === d.layer.id) out['source.mask'] = 'app_view_edit_mask_same';
   return out;
 }
 
-/** The API body of the Source section; null when no layer is chosen (nothing sent). */
+/** The API body of the Source section; null when no layer is chosen. */
 export function sourceBody(d: SourceDraft): Record<string, unknown> | null {
   if (!d.layer) return null;
   return {
@@ -190,7 +217,18 @@ export function sourceBody(d: SourceDraft): Record<string, unknown> | null {
     attribute: d.attribute,
     attributes: d.attributes.filter((a) => a !== d.attribute),
     mask: d.mask?.id ?? null,
+    geometry: d.geometry || null,
   };
+}
+
+/** The source to send: only when it changed since read (a save of other fields leaves it alone). */
+export function changedSource(
+  d: SourceDraft | null,
+  loaded: SourceDraft | null,
+): Record<string, unknown> | null {
+  const now = d ? sourceBody(d) : null;
+  const was = loaded ? sourceBody(loaded) : null;
+  return now && JSON.stringify(now) !== JSON.stringify(was) ? now : null;
 }
 
 const trimmed = (t: Record<string, string>): Record<string, string> =>

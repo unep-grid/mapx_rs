@@ -36,7 +36,7 @@ import {
   generalBody,
   generalErrors,
   type SourceDraft,
-  sourceBody,
+  changedSource,
   sourceErrors,
   READER_GROUPS,
   type ViewEditApi,
@@ -56,6 +56,7 @@ const SAVE_ERRORS: Record<string, MessageKey> = {
   bad_source: 'app_view_edit_bad_source',
   bad_attribute: 'app_view_edit_bad_attribute',
   no_geometry: 'app_view_edit_no_geometry',
+  bad_geometry: 'app_view_edit_bad_geometry',
   title_required: 'app_view_edit_title_required',
   too_long: 'app_view_edit_too_long',
 };
@@ -248,7 +249,10 @@ function GeneralForm({
     setRefusal(null);
   };
   // Errors show once a save was tried, and follow the draft from then on.
-  const allErrors = () => ({ ...generalErrors(draft), ...(source ? sourceErrors(source) : {}) });
+  const allErrors = () => ({
+    ...generalErrors(draft),
+    ...(source ? sourceErrors(source, form.source) : {}),
+  });
   const errors = tried ? allErrors() : {};
   const error = (field: string) => (errors[field] ? t(errors[field]) : undefined);
 
@@ -299,7 +303,8 @@ function GeneralForm({
     }
     onSaving(true);
     const body = generalBody(form.versionId, draft);
-    const chosen = source ? sourceBody(source) : null;
+    // The source only when it changed: a rename leaves the layer alone.
+    const chosen = changedSource(source, form.source);
     if (chosen) body.source = chosen;
     const res = await api.save(project, form.id, body);
     onSaving(false);

@@ -119,7 +119,10 @@ async fn a_publisher_picks_among_the_sources_they_read(db: PgPool) {
     // A source's geometry and attributes (no gid, geometry, nor _mx columns).
     let (status, info) = get(&app, &format!("{base}/mx_rivers"), Some(&w.publisher)).await;
     assert_eq!(status, StatusCode::OK, "{info}");
-    assert_eq!(info["geometry"], json!({ "kind": "line", "count": 2 }));
+    assert_eq!(
+        info["geometry"],
+        json!({ "kind": "line", "count": 2, "kinds": [{ "kind": "line", "count": 2 }] })
+    );
     assert_eq!(
         info["attributes"],
         json!([{ "name": "name", "type": "string" }, { "name": "len", "type": "number" }])
@@ -287,4 +290,145 @@ async fn a_source_is_refused_when_the_caller_does_not_read_it_or_it_does_not_fit
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_source_in_use_is_checked_like_any_other(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
+    // The view masks with the secret layer (set elsewhere): its columns stay
+    // hidden, and it cannot become the main layer.
+    sqlx::query!(
+        r#"update view_versions set data = jsonb_set(data, '{source,layerInfo,maskName}', '"mx_secret"')
+           where id = $1"#,
+        w.version
+    )
+    .execute(&db)
+    .await
+    .expect("mask");
+    assert_eq!(
+        get(
+            &app,
+            "/projects/P/views/V/edit/sources/mx_secret",
+            Some(&w.publisher)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    let (_, form) = get(&app, "/projects/P/views/V/edit", Some(&w.publisher)).await;
+    assert_eq!(
+        form["sources"],
+        json!([{ "id": "mx_lakes", "title": { "en": "Lakes" } }])
+    );
+    for source in [
+        json!({ "layer": "mx_secret", "attribute": "name" }),
+        json!({ "layer": "mx_lakes", "attribute": "depth", "mask": "mx_secret" }),
+    ] {
+        let (status, body) = send(
+            &app,
+            "PUT",
+            "/projects/P/views/V",
+            Some(&w.publisher),
+            &save_body(w.version, &source),
+        )
+        .await;
+        assert_eq!(
+            (status, body["error"].clone()),
+            (StatusCode::BAD_REQUEST, json!("bad_source")),
+            "{source}"
+        );
+    }
+    // Attributes that are not a list.
+    let source = json!({ "layer": "mx_lakes", "attribute": "depth", "attributes": "name" });
+    let (status, body) = send(
+        &app,
+        "PUT",
+        "/projects/P/views/V",
+        Some(&w.publisher),
+        &save_body(w.version, &source),
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"].clone()),
+        (StatusCode::BAD_REQUEST, json!("bad_attribute"))
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_mixed_layer_keeps_the_kind_drawn(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
+    // Two polygons, one point, an empty point (not counted).
+    sqlx::raw_sql(
+        "create table layers.mx_mixed (gid serial primary key, name text, geom geometry);
+         insert into layers.mx_mixed (name, geom) values
+           ('a', ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))', 4326)),
+           ('b', ST_GeomFromText('POLYGON((0 0,2 0,2 2,0 0))', 4326)),
+           ('c', ST_GeomFromText('POINT(1 1)', 4326)),
+           ('d', ST_GeomFromText('POINT EMPTY', 4326));",
+    )
+    .execute(&db)
+    .await
+    .expect("mixed");
+    source(&db, "mx_mixed", &["publishers"], None, "Mixed").await;
+    let (_, info) = get(
+        &app,
+        "/projects/P/views/V/edit/sources/mx_mixed",
+        Some(&w.publisher),
+    )
+    .await;
+    assert_eq!(
+        info["geometry"],
+        json!({ "kind": "polygon", "count": 2,
+                "kinds": [{ "kind": "polygon", "count": 2 }, { "kind": "point", "count": 1 }] })
+    );
+    let put = |version: i64, source: Value| {
+        let app = app.clone();
+        let cookie = w.publisher.clone();
+        async move {
+            send(
+                &app,
+                "PUT",
+                "/projects/P/views/V",
+                Some(&cookie),
+                &save_body(version, &source),
+            )
+            .await
+        }
+    };
+    let current = |db: PgPool| async move {
+        sqlx::query!(r#"select id as "id!", data #>> '{geometry,type}' as kind from views_current where view_id = 'V'"#)
+            .fetch_one(&db)
+            .await
+            .expect("current")
+    };
+    // Asked: the points.
+    let (status, _) = put(
+        w.version,
+        json!({ "layer": "mx_mixed", "attribute": "name", "geometry": "point" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let v = current(db.clone()).await;
+    assert_eq!(v.kind.as_deref(), Some("point"));
+    // Not asked again: the stored kind stays (not the most frequent).
+    let (status, _) = put(
+        v.id,
+        json!({ "layer": "mx_mixed", "attribute": "name", "attributes": ["name"] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let v = current(db.clone()).await;
+    assert_eq!(v.kind.as_deref(), Some("point"));
+    // A kind the layer does not hold.
+    let (status, body) = put(
+        v.id,
+        json!({ "layer": "mx_mixed", "attribute": "name", "geometry": "line" }),
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"].clone()),
+        (StatusCode::BAD_REQUEST, json!("bad_geometry"))
+    );
 }

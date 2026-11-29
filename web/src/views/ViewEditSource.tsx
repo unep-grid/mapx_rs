@@ -70,6 +70,11 @@ export function SourceSection({
     known?.id === o.id ? known : { id: o.id, title: o.hint ? { [language]: o.label } : {} };
 
   const names = info?.attributes.map((a) => a.name) ?? [];
+  const kindText = (k: { kind: string; count: number }) =>
+    t('app_view_edit_geometry', {
+      kind: t(KIND_LABEL[k.kind] ?? 'app_geometry_point'),
+      count: k.count.toLocaleString(language),
+    });
   return (
     <>
       <ChipPicker
@@ -86,6 +91,7 @@ export function SourceSection({
             layer,
             attribute: same ? draft.attribute : '',
             attributes: same ? draft.attributes : [],
+            geometry: same ? draft.geometry : '',
           });
         }}
         search={search}
@@ -94,21 +100,39 @@ export function SourceSection({
       />
       {draft.layer && (
         <>
-          <div className="flex flex-col gap-1">
-            <span className="text-small text-muted-foreground">{t('source_select_geometry')}</span>
-            <p role="status" className="text-control">
-              {info === undefined
-                ? t('app_view_edit_source_reading')
-                : info === null
-                  ? t('app_view_edit_source_failed')
-                  : info.geometry
-                    ? t('app_view_edit_geometry', {
-                        kind: t(KIND_LABEL[info.geometry.kind] ?? 'app_geometry_point'),
-                        count: info.geometry.count.toLocaleString(language),
-                      })
-                    : t('app_view_edit_geometry_none')}
-            </p>
-          </div>
+          {info?.geometry && info.geometry.kinds.length > 1 ? (
+            // Several kinds in the layer: the one drawn is chosen (legacy).
+            <SelectField
+              label={t('source_select_geometry')}
+              value={
+                info.geometry.kinds.some((k) => k.kind === draft.geometry)
+                  ? draft.geometry
+                  : info.geometry.kind
+              }
+              onChange={(geometry) => onChange({ ...draft, geometry })}
+              error={error('source.geometry')}>
+              {info.geometry.kinds.map((k) => (
+                <option key={k.kind} value={k.kind}>
+                  {kindText(k)}
+                </option>
+              ))}
+            </SelectField>
+          ) : (
+            <div className="flex flex-col gap-1">
+              <span className="text-small text-muted-foreground">
+                {t('source_select_geometry')}
+              </span>
+              <p role="status" className="text-control">
+                {info === undefined
+                  ? t('app_view_edit_source_reading')
+                  : info === null
+                    ? t('app_view_edit_source_failed')
+                    : info.geometry
+                      ? kindText(info.geometry)
+                      : t('app_view_edit_geometry_none')}
+              </p>
+            </div>
+          )}
           <SelectField
             label={t('source_select_variable')}
             value={draft.attribute}

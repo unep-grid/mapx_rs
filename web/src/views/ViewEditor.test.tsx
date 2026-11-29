@@ -31,11 +31,22 @@ function fakeApi(save: (body: Record<string, unknown>) => Promise<SaveResult>): 
     sourceInfo: vi.fn(async (_p: string, _v: string, id: string) =>
       id === 'mx_rivers'
         ? {
-            geometry: { kind: 'line' as const, count: 2 },
+            geometry: {
+              kind: 'line' as const,
+              count: 2,
+              kinds: [{ kind: 'line' as const, count: 2 }],
+            },
             attributes: [{ name: 'name', type: 'string' as const }],
           }
         : {
-            geometry: { kind: 'polygon' as const, count: 1234 },
+            geometry: {
+              kind: 'polygon' as const,
+              count: 1234,
+              kinds: [
+                { kind: 'polygon' as const, count: 1234 },
+                { kind: 'point' as const, count: 5 },
+              ],
+            },
             attributes: [
               { name: 'depth', type: 'number' as const },
               { name: 'name', type: 'string' as const },
@@ -228,7 +239,13 @@ describe('ViewEditor source', () => {
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
-        source: { layer: 'mx_rivers', attribute: 'name', attributes: [], mask: null },
+        source: {
+          layer: 'mx_rivers',
+          attribute: 'name',
+          attributes: [],
+          mask: null,
+          geometry: null,
+        },
       }),
     );
   });

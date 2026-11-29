@@ -269,10 +269,13 @@ of projects and thousands of users), 20 at most, case-insensitive:
   picker, "readable"): vector sources of the view's project whose layer
   exists, that the caller edited or reads by a group of their role or by id,
   by id or title; `GET ./edit/sources/{source}`: `{id, geometry: {kind,
-  count}, attributes: [{name, type}]}` of one of them, or of the layer or
-  mask in use (`mapx_source_geometry`: the most frequent of point, line,
-  polygon; attributes without `gid`, geometry and `_mx…` columns). Join
-  sources come when tiles draw them.
+  count, kinds}, attributes: [{name, type}]}` of one of them (the layer or
+  mask in use too only while the caller may pick it: its columns are not
+  shown otherwise); `mapx_source_geometry`: point, line or polygon, the
+  most frequent first, empty geometries left out; attributes without
+  `gid`, geometry and `_mx…` columns. Join sources come when tiles draw
+  them; globally shared sources are not offered (as the legacy view
+  picker).
 
 | Field | Picker | Checks (form and API) |
 |---|---|---|
@@ -280,7 +283,7 @@ of projects and thousands of users), 20 at most, case-insensitive:
 | Other projects where the view is visible | projects, searched | a new project needs the caller to publish there |
 | Read access groups | myself, public, members, publishers, admins | |
 | Edit access groups | groups (myself, publishers, admins) and members, searched, in one field (legacy) | a new member is a member of the view's project |
-| Source layer (vector) | sources, searched, one; its geometry shown as read ("Polygon (n = 1,234)") | a new layer is one the caller may pick, with a geometry MapX draws |
+| Source layer (vector) | sources, searched, one; its geometry as read ("Polygon (n = 1,234)"), a choice when the layer holds several kinds | the layer and mask are ones the caller may pick now, checked at every save that sends them; the kind asked, else the stored one, else the most frequent; a layer in use cannot be cleared |
 | Source attribute, secondary attributes | the layer's attributes | columns of the layer; the type is read from it |
 | Add a mask, source layer mask | sources, searched, one | another readable layer with a geometry |
 
@@ -298,12 +301,15 @@ editors by id (as legacy). A source sets `source.layerInfo` (`name`,
 `maskName`), `attribute` (`name`, its type read from the layer, `names`:
 the attribute then the secondary ones) and `geometry.type`, keeping the
 other keys; another layer drops the stored extent and credits
-(`source.attribution`), another layer or attribute resets the style and
+(`source.attribution`; not rebuilt: the app reads credits from the
+source metadata), another layer or attribute resets the style and
 the value summary (`attribute.table`), as legacy; lines get
 `style.spriteEnable: false`. Roles are read before the write, as on every
 route. Errors: 400 `bad_version`, `title_required`, `too_long`,
 `bad_language`, `bad_text`, `bad_groups`, `bad_projects`, `bad_editors`,
-`bad_source`, `bad_attribute`, `no_geometry`, `too_many`.
+`bad_source`, `bad_attribute`, `bad_geometry`, `no_geometry`, `too_many`.
+The form sends `source` only when it changed: a rename leaves the layer
+alone even when its access or columns changed since.
 
 ## Filters
 

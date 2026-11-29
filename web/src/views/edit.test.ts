@@ -8,6 +8,7 @@ import {
   decodeSource,
   decodeSourceInfo,
   generalErrors,
+  changedSource,
   sourceBody,
   sourceErrors,
   type GeneralDraft,
@@ -180,8 +181,15 @@ describe('the source section', () => {
       attribute: 'depth',
       attributes: ['name'],
       mask: { id: 'mx_zone', title: {} },
+      geometry: '',
     });
-    expect(decodeSource({})).toEqual({ layer: null, attribute: '', attributes: [], mask: null });
+    expect(decodeSource({})).toEqual({
+      layer: null,
+      attribute: '',
+      attributes: [],
+      mask: null,
+      geometry: '',
+    });
     expect(decodeForm({ ...answer, view: { ...answer.view, type: 'rt' } })?.source).toBeNull();
     expect(decodeForm(answer)?.source).not.toBeNull();
     // Titles of the layer and mask in use come with the answer.
@@ -201,7 +209,7 @@ describe('the source section', () => {
         attributes: [{ name: 'n', type: 'number' }, { name: 'x' }, 4],
       }),
     ).toEqual({
-      geometry: { kind: 'line', count: 2 },
+      geometry: { kind: 'line', count: 2, kinds: [{ kind: 'line', count: 2 }] },
       attributes: [
         { name: 'n', type: 'number' },
         { name: 'x', type: 'string' },
@@ -217,6 +225,7 @@ describe('the source section', () => {
       attribute: '',
       attributes: ['x'],
       mask: { id: 'mx_a', title: {} },
+      geometry: '',
     };
     expect(sourceErrors(d)).toEqual({
       'source.attribute': 'app_view_edit_attribute_required',
@@ -227,6 +236,7 @@ describe('the source section', () => {
       attribute: 'x',
       attributes: [],
       mask: null,
+      geometry: null,
     });
     expect(sourceBody({ ...d, layer: null })).toBeNull();
     expect(sourceErrors({ ...d, layer: null })).toEqual({});
@@ -251,5 +261,32 @@ describe('the source section', () => {
       '/api/projects/P/views/V/edit/sources/mx_a',
       expect.anything(),
     );
+  });
+});
+
+describe('changedSource', () => {
+  const loaded = {
+    layer: { id: 'mx_a', title: {} },
+    attribute: 'x',
+    attributes: [],
+    mask: null,
+    geometry: 'point',
+  };
+  it('sends the source only when it changed, and never clears a layer in use', () => {
+    expect(changedSource(loaded, loaded)).toBeNull();
+    expect(
+      changedSource({ ...loaded, layer: { id: 'mx_a', title: { en: 'A' } } }, loaded),
+    ).toBeNull();
+    expect(changedSource({ ...loaded, attributes: ['y'] }, loaded)).toMatchObject({
+      layer: 'mx_a',
+      attributes: ['y'],
+      geometry: 'point',
+    });
+    expect(changedSource(null, null)).toBeNull();
+    expect(sourceErrors({ ...loaded, layer: null }, loaded)).toEqual({
+      'source.layer': 'app_view_edit_layer_required',
+    });
+    // A view that never had a layer may stay without one.
+    expect(sourceErrors({ ...loaded, layer: null }, { ...loaded, layer: null })).toEqual({});
   });
 });

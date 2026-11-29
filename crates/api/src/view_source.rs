@@ -129,9 +129,13 @@ pub(crate) struct SourceChoice {
     /// Secondary attributes (popup, table, dashboard), in order.
     pub attributes: Vec<String>,
     pub mask: Option<String>,
+    /// The kind of geometry drawn (point, line, polygon); None: as stored or the most frequent.
+    pub geometry: Option<String>,
 }
 
 const MAX_ATTRIBUTES: usize = 200;
+/// Kinds of geometry MapX views draw.
+pub(crate) const KINDS: [&str; 3] = ["point", "line", "polygon"];
 
 /// The `source` part of a save body: absent (not changed) or checked.
 pub(crate) fn parse_choice(v: &Value) -> Result<Option<SourceChoice>, &'static str> {
@@ -145,7 +149,11 @@ pub(crate) fn parse_choice(v: &Value) -> Result<Option<SourceChoice>, &'static s
         .filter(|s| !s.is_empty() && s.len() <= 63)
         .ok_or("bad_attribute")?
         .to_owned();
-    let list = v["attributes"].as_array().map_or(&[][..], Vec::as_slice);
+    let list = match &v["attributes"] {
+        Value::Null => &[][..],
+        Value::Array(a) => a.as_slice(),
+        _ => return Err("bad_attribute"),
+    };
     if list.len() > MAX_ATTRIBUTES {
         return Err("too_many");
     }
@@ -167,11 +175,21 @@ pub(crate) fn parse_choice(v: &Value) -> Result<Option<SourceChoice>, &'static s
     if mask.as_deref() == Some(layer.as_str()) {
         return Err("bad_source");
     }
+    let geometry = match &v["geometry"] {
+        Value::Null => None,
+        g => Some(
+            g.as_str()
+                .filter(|k| KINDS.contains(k))
+                .ok_or("bad_geometry")?
+                .to_owned(),
+        ),
+    };
     Ok(Some(SourceChoice {
         layer,
         attribute,
         attributes,
         mask,
+        geometry,
     }))
 }
 
@@ -252,6 +270,7 @@ mod tests {
             attribute: "depth".into(),
             attributes: vec!["name".into()],
             mask: None,
+            geometry: None,
         }
     }
 
