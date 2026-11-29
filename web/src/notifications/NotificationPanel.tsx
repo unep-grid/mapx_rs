@@ -75,7 +75,7 @@ function Entry({ note, time, highlighted }: { note: ShownNote; time: string; hig
       data-state={note.state}
       data-level={note.level}
       data-revealed={highlighted || undefined}
-      className={cn('flex gap-2 rounded-md p-2 text-small transition-colors', highlighted && 'bg-highlight')}
+      className={cn('flex gap-2 rounded-md border-s-2 border-transparent p-2 text-small transition-colors', highlighted && 'border-primary bg-muted')}
     >
       <NoteIcon note={note} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
