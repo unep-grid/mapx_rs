@@ -35,6 +35,8 @@ export interface ChipPickerProps {
   placeholder?: string;
   /** One choice at most: picking replaces it (a source layer). */
   single?: boolean;
+  /** At most this many matches listed (a long fixed list: type to narrow). */
+  maxShown?: number;
 }
 
 const DEBOUNCE_MS = 200;
@@ -52,6 +54,7 @@ export function ChipPicker({
   error,
   placeholder,
   single = false,
+  maxShown = 50,
 }: ChipPickerProps) {
   const { t, language } = useI18n();
   const id = useId();
@@ -95,12 +98,14 @@ export function ChipPicker({
     // Only the answer to the text shown: an older one is never listed nor picked.
     const found = fresh ? remote.options : [];
     const seen = new Set<string>();
-    return [...fixed, ...found].filter((o) => {
-      if (chosen.has(o.id) || seen.has(o.id)) return false;
-      seen.add(o.id);
-      return true;
-    });
-  }, [options, remote, fresh, text, chosen, language]);
+    return [...fixed, ...found]
+      .filter((o) => {
+        if (chosen.has(o.id) || seen.has(o.id)) return false;
+        seen.add(o.id);
+        return true;
+      })
+      .slice(0, maxShown);
+  }, [options, remote, fresh, text, chosen, language, maxShown]);
   const current = Math.min(active, Math.max(matches.length - 1, 0));
   const optionId = (i: number) => `${id}-option-${i}`;
   // The active option stays in sight as the arrows move it.
@@ -110,6 +115,8 @@ export function ChipPicker({
 
   const pick = (o: PickerOption) => {
     onChange(single ? [o] : [...value, o]);
+    // One choice made: the list closes (nothing moves under the pointer).
+    if (single) setOpen(false);
     setText('');
     setActive(0);
     inputRef.current?.focus();
@@ -253,7 +260,9 @@ export function ChipPicker({
       <p
         role="status"
         className={
-          open && (busy || matches.length === 0) ? 'text-meta text-muted-foreground' : 'sr-only'
+          open && (busy || (matches.length === 0 && text.trim() !== ''))
+            ? 'text-meta text-muted-foreground'
+            : 'sr-only'
         }>
         {status}
       </p>

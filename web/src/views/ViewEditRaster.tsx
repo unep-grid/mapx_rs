@@ -15,6 +15,7 @@ import { useI18n } from '@/i18n/context';
 
 import { type EditSource, type RasterDraft, sampleTile, urlOk, type ViewEditApi } from './edit';
 import { resolveText } from './model';
+import { WmsHelper } from './ViewEditWms';
 
 type Probe = 'loading' | 'ok' | 'failed';
 
@@ -100,6 +101,12 @@ export function RasterSection({
         <option value="256">256</option>
         <option value="512">512</option>
       </SelectField>
+      <WmsHelper
+        tileSize={draft.tileSize}
+        onGenerate={({ tiles: generated, legend: legendGenerated }) =>
+          set({ tiles: generated, legend: legendGenerated })
+        }
+      />
       <CheckRow
         label={t('tool_mirror_enable')}
         hint={t('app_view_edit_mirror_hint')}

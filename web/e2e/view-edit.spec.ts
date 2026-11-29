@@ -134,6 +134,29 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await expect(rt.getByLabel('URL of tiles endpoint')).toHaveValue(
     'https://tiles.mapx.test/{z}/{x}/{y}.png',
   );
+  // The WMS configurator: the browser reads the service's layers (answered here, with CORS).
+  // The context: the worker's requests too (page.route does not see them).
+  await page.context().route('https://wms.mapx.test/**', (route) =>
+    route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/xml', 'access-control-allow-origin': '*' },
+      body: `<WMT_MS_Capabilities version="1.1.1"><Capability><Layer><Title>Root</Title>
+        <BoundingBox SRS="EPSG:4326" minx="-180" miny="-90" maxx="180" maxy="90"/>
+        <Layer><Name>dev:cover</Name><Title>Dev cover</Title></Layer>
+      </Layer></Capability></WMT_MS_Capabilities>`,
+    }),
+  );
+  await rt.getByText('WMS configurator').click();
+  await rt.getByLabel('WMS service address (https)').fill('https://wms.mapx.test/wms');
+  await rt.getByRole('button', { name: 'Get the layers' }).click();
+  await expect(rt.getByText('WMS layers loaded: 1')).toBeVisible();
+  await rt.getByRole('combobox', { name: 'WMS layer' }).fill('cover');
+  await rt.getByRole('option', { name: /Dev cover/ }).click();
+  await rt.getByRole('button', { name: 'Generate URLs' }).click();
+  await expect(rt.getByLabel('URL of tiles endpoint')).toHaveValue(/layers=dev%3Acover/);
+  // Back to the seeded tiles for the image test.
+  await rt.getByLabel('URL of tiles endpoint').fill('https://tiles.mapx.test/{z}/{x}/{y}.png');
+  await rt.getByLabel('URL of the legend (png)').fill('https://tiles.mapx.test/legend.png');
   await rt.getByRole('button', { name: 'Test' }).click();
   await expect(rt.getByText('Sample tile (zoom 0): Loaded')).toBeVisible();
   await expect(rt.getByText('Legend: Loaded')).toBeVisible();
