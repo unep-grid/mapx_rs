@@ -179,8 +179,8 @@ async fn the_dev_seed_reruns_without_touching_other_members(db: PgPool) {
     .expect("count");
     assert_eq!(
         rows,
-        Some(6),
-        "publisher and member in both projects, the e2e admin, and the other member"
+        Some(7),
+        "publisher and member in both projects, the e2e admin and editor, and the other member"
     );
 }
 
