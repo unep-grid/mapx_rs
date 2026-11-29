@@ -36,21 +36,21 @@ async function drop(page: Page, files: { name: string; body: string }[]): Promis
 const views = (page: Page) => page.getByRole('list', { name: "Project's views" });
 const card = (page: Page, title: string) => views(page).getByRole('article', { name: title });
 
-/** Ids of the local views on the map, with their drawn feature count. */
-async function drawnLocal(page: Page): Promise<Record<string, number>> {
+/** Features drawn by local view layers, counted after the next frame (not at idle: tiles may keep the map busy). */
+async function drawnLocal(page: Page): Promise<number> {
   return page.evaluate(
     () =>
-      new Promise<Record<string, number>>((resolve) => {
+      new Promise<number>((resolve) => {
         const map = window.__mapx_map;
         if (!map) throw new Error('no map');
-        map.once('idle', () => {
-          const out: Record<string, number> = {};
+        const count = () => {
+          let n = 0;
           for (const layer of map.getStyle().layers) {
-            const m = /^mx-view:(MX-GJ-[A-Z0-9]+):/.exec(layer.id);
-            if (m?.[1]) out[m[1]] = (out[m[1]] ?? 0) + map.queryRenderedFeatures({ layers: [layer.id] }).length;
+            if (/^mx-view:MX-GJ-[A-Z0-9]+:/.test(layer.id)) n += map.queryRenderedFeatures({ layers: [layer.id] }).length;
           }
-          resolve(out);
-        });
+          resolve(n);
+        };
+        map.once('render', count);
         map.triggerRepaint();
       }),
   );
@@ -69,7 +69,7 @@ test('files dropped or picked become local views, kept in this browser until rem
   await expect(lakes).toBeVisible();
   await expect(lakes.locator('[aria-pressed]').first()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-slot="toast-title"]', { hasText: 'Swiss lakes added to the map, kept in this browser only' })).toBeVisible();
-  await expect.poll(async () => Object.values(await drawnLocal(page)).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+  await expect.poll(() => drawnLocal(page), { timeout: 20_000 }).toBeGreaterThan(0);
   const center = await page.evaluate(() => window.__mapx_map?.getCenter());
   expect(center?.lng).toBeGreaterThan(6);
   expect(center?.lng).toBeLessThan(7.1);
