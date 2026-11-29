@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "truncate users, projects, project_members, project_contacts, themes, sources, source_versions, source_version_editors, source_version_readers, views, view_versions, view_version_editors, view_version_readers, project_external_views, translations, countries, gemet_terms, config, importer.quarantine, sessions, auth_codes, email_changes, project_invitations, uploads restart identity",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "07e831e743e0d9ade95e87f4e5e6ae0067e2311086ae09d0503f1739d748af1e"
+}
