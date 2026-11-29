@@ -19,6 +19,7 @@ const FORM = {
   },
   editors: [{ id: '9', email: 'bob@mapx.test' }],
   projects: [{ id: 'Q', title: { en: 'Quiet' } }],
+  pickSources: true,
 };
 
 function fakeApi(save: (body: Record<string, unknown>) => Promise<SaveResult>): ViewEditApi {
@@ -321,5 +322,35 @@ describe('ViewEditor raster', () => {
     expect(save.mock.calls[1]?.[0]).toMatchObject({
       raster: { tiles: 'https://y.org/{z}/{x}/{y}.png', tileSize: 512, metadataId: null },
     });
+  });
+});
+
+describe('ViewEditor for a member who edits', () => {
+  it('shows the source without letting it change', async () => {
+    const api = fakeApi(async () => ({ ok: true, versionId: '13' }));
+    api.load = vi.fn(async () =>
+      decodeForm({
+        ...FORM,
+        pickSources: false,
+        view: {
+          ...FORM.view,
+          data: { ...FORM.view.data, source: { layerInfo: { name: 'mx_lakes' } } },
+        },
+      }),
+    );
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      editors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
+      </ViewsContext>,
+    );
+    expect(await screen.findByRole('combobox', { name: 'Source layer' })).toBeDisabled();
+    expect(screen.getByLabelText('Source attribute')).toBeDisabled();
+    // The other fields stay open.
+    expect(screen.getByLabelText('View title (English)')).toBeEnabled();
   });
 });

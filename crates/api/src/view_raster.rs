@@ -25,18 +25,45 @@ pub(crate) struct RasterChoice {
 
 /// An http(s) URL, placeholders (`{bbox-epsg-3857}`, `{x}`…) allowed, no
 /// user or password, no spaces or control characters.
+/// Parsed as browsers do (WHATWG, the `url` crate), placeholders filled in
+/// first; backslashes refused outright (browsers read them as slashes).
 pub(crate) fn url_ok(url: &str) -> bool {
-    if url.len() > URL_MAX || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+    if url.len() > URL_MAX
+        || url
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+    {
         return false;
     }
-    let Some((scheme, rest)) = url.split_once("://") else {
+    let filled = fill_placeholders(url);
+    let Ok(parsed) = url::Url::parse(&filled) else {
         return false;
     };
-    if !scheme.eq_ignore_ascii_case("https") && !scheme.eq_ignore_ascii_case("http") {
-        return false;
+    matches!(parsed.scheme(), "http" | "https")
+        && parsed.host_str().is_some_and(|h| !h.is_empty())
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+        // The scheme as typed: a template always starts with it.
+        && (url.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("https://"))
+            || url.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("http://")))
+}
+
+/// `{name}` placeholders (`{bbox-epsg-3857}`, `{z}`…) as `0`, for parsing.
+fn fill_placeholders(url: &str) -> String {
+    let mut out = String::with_capacity(url.len());
+    let mut rest = url;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        if let Some(close) = rest[open..].find('}') {
+            out.push('0');
+            rest = &rest[open + close + 1..];
+        } else {
+            out.push_str(&rest[open..]);
+            rest = "";
+        }
     }
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    !authority.is_empty() && !authority.contains('@')
+    out.push_str(rest);
+    out
 }
 
 /// The `raster` part of a save body: absent (not changed) or checked.
@@ -56,9 +83,10 @@ pub(crate) fn parse_choice(v: &Value) -> Result<Option<RasterChoice>, &'static s
         Value::String(s) if url_ok(s.trim()) => Some(s.trim().to_owned()),
         _ => return Err("bad_legend"),
     };
-    let tile_size = match v["tileSize"].as_u64() {
-        Some(256) => 256,
-        Some(512) | None => 512,
+    let tile_size = match &v["tileSize"] {
+        Value::Null => 512,
+        n if n.as_u64() == Some(256) => 256,
+        n if n.as_u64() == Some(512) => 512,
         _ => return Err("bad_tile_size"),
     };
     let use_mirror = match &v["useMirror"] {
@@ -107,8 +135,11 @@ pub(crate) fn parse_choice(v: &Value) -> Result<Option<RasterChoice>, &'static s
 pub(crate) fn raster_patch(base: &Value, c: &RasterChoice) -> Map<String, Value> {
     let mut source = base["source"].as_object().cloned().unwrap_or_default();
     source.insert("type".into(), json!("raster"));
-    // Legacy repeats the template (two "servers" for the same URL).
-    source.insert("tiles".into(), json!([c.tiles, c.tiles]));
+    // The same first template: the stored list stays (other servers kept);
+    // another one: twice, as legacy (two "servers" for the same URL).
+    if base["source"]["tiles"][0].as_str() != Some(c.tiles.as_str()) {
+        source.insert("tiles".into(), json!([c.tiles, c.tiles]));
+    }
     source.insert("legend".into(), json!(c.legend.as_deref().unwrap_or("")));
     source.insert("tileSize".into(), json!(c.tile_size));
     source.insert("useMirror".into(), json!(c.use_mirror));
@@ -147,9 +178,13 @@ mod tests {
             "javascript:alert(1)",
             "ftp://x.org/a",
             "https://user:pw@x.org/a",
-            "https:///nohost",
+            // (`https:///host` is `https://host/` to a browser too: accepted.)
             "https://x.org/a b",
             "x.org/a",
+            "https:\\\\x.org/a",
+            "https://x.org\\@evil.org/a",
+            "https://:80/a",
+            "//x.org/a",
         ] {
             assert!(!url_ok(bad), "{bad}");
         }
@@ -178,6 +213,9 @@ mod tests {
             ("tiles", json!("ftp://x"), "bad_tiles"),
             ("legend", json!("nope"), "bad_legend"),
             ("tileSize", json!(300), "bad_tile_size"),
+            ("tileSize", json!(-1), "bad_tile_size"),
+            ("tileSize", json!("256"), "bad_tile_size"),
+            ("tileSize", json!(256.5), "bad_tile_size"),
             ("useMirror", json!("yes"), "bad_mirror"),
             ("metadataId", json!("../x"), "bad_metadata"),
             ("legendTitles", json!("x"), "bad_text"),

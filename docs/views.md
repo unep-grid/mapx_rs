@@ -289,7 +289,7 @@ of projects and thousands of users), 20 at most, case-insensitive:
 | Source attribute, secondary attributes | the layer's attributes | columns of the layer; the type is read from it |
 | Add a mask, source layer mask | sources, searched, one | another readable layer with a geometry |
 | Raster tile links (raster) | tiles endpoint (WMS GetMap with `{bbox-epsg-3857}`, or a `{z}/{x}/{y}` template), legend image, tile size (256, 512), mirror flag, legend titles by language; "Test" loads the zoom 0 tile and the legend as images in the browser, only when asked (the server never fetches these URLs) | http(s) URLs without user or password, at most 4000 characters |
-| Metadata source (raster) | external sources, searched, one | an external source of the view's project the caller may pick now; not required, so legacy views save back (legacy required it; the metadata badge says when it is missing) |
+| Metadata source (raster) | external sources, searched, one | a new link: publishers, to an external source of the view's project they may pick now (global ones are not offered, as the legacy view picker); a link kept as it is needs no check; an established link is replaced, never removed; not required for a view without one, so legacy views save back (the metadata badge says it is missing) |
 
 `PUT /projects/{p}/views/{v}` takes `{versionId, title, abstract,
 projects, readers, editorGroups, editors, source?, raster?}` (`source`: `{layer,
@@ -318,7 +318,11 @@ A raster source sets `source.tiles` (the template twice, as legacy),
 `legend`, `tileSize`, `useMirror`, `legendTitles` and `metadataId`, keeping
 the other keys; a metadata source drops the inline `source.meta` (legacy).
 Errors there: `bad_tiles`, `bad_legend`, `bad_tile_size`, `bad_mirror`,
-`bad_metadata`, `bad_raster`. The form sends `source` and `raster` only when they changed: a rename leaves the layer
+`bad_metadata`, `bad_raster`. Choosing sources (layer, mask, metadata) is for publishers, as the legacy
+source picker: a member granted edit on a view sees them read-only
+(`pickSources` in the form answer) and the source searches answer 403.
+URLs are parsed as browsers do (WHATWG; backslashes refused). An untouched
+template keeps the stored tile list. The form sends `source` and `raster` only when they changed: a rename leaves the layer
 alone even when its access or columns changed since.
 
 ## Filters

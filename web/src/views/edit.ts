@@ -53,6 +53,8 @@ export interface EditForm {
   source: SourceDraft | null;
   /** The source of a raster view (null for the other types). */
   raster: RasterDraft | null;
+  /** The caller may choose sources (publishers); else they are shown, not changed. */
+  pickSources: boolean;
 }
 
 /** A source as its picker shows it. */
@@ -137,6 +139,7 @@ export function decodeForm(body: unknown): EditForm | null {
     },
     source: type === 'vt' ? withTitles(decodeSource(data), decodeSources(body.sources)) : null,
     raster: type === 'rt' ? decodeRaster(data, decodeSources(body.sources)) : null,
+    pickSources: body.pickSources === true,
   };
 }
 
@@ -381,7 +384,8 @@ export function decodeRaster(data: Record<string, unknown>, known: EditSource[] 
   return {
     tiles,
     legend: typeof s.legend === 'string' ? s.legend : '',
-    tileSize: s.tileSize === 256 ? 256 : 512,
+    // Stored as a number or a string, as the map reads it.
+    tileSize: Number(s.tileSize) === 256 ? 256 : 512,
     useMirror: s.useMirror === true,
     legendTitles: texts(s.legendTitles),
     metadata: meta ? (known.find((k) => k.id === meta) ?? { id: meta, title: {} }) : null,
@@ -390,14 +394,23 @@ export function decodeRaster(data: Record<string, unknown>, known: EditSource[] 
 
 /** An http(s) URL without credentials (placeholders allowed), as the API checks. */
 export function urlOk(url: string): boolean {
-  if (url.length > 4000 || /[\s\p{Cc}]/u.test(url)) return false;
-  const m = /^(https?):\/\/([^/?#]*)/i.exec(url);
-  return Boolean(m?.[2] && !m[2].includes('@'));
+  if (url.length > 4000 || /[\s\p{Cc}\\]/u.test(url) || !/^https?:\/\//i.test(url)) return false;
+  try {
+    // Placeholders filled in, parsed as the browser will.
+    const u = new URL(url.replace(/\{[^}]*\}/g, '0'));
+    return /^https?:$/.test(u.protocol) && Boolean(u.hostname) && !u.username && !u.password;
+  } catch {
+    return false;
+  }
 }
 
-/** Errors of the Raster section, by field. */
-export function rasterErrors(d: RasterDraft): Record<string, MessageKey> {
+/** Errors of the Raster section, by field; `loaded`: as read (an established metadata link stays). */
+export function rasterErrors(
+  d: RasterDraft,
+  loaded?: RasterDraft | null,
+): Record<string, MessageKey> {
   const out: Record<string, MessageKey> = {};
+  if (loaded?.metadata && !d.metadata) out['raster.metadata'] = 'app_view_edit_metadata_required';
   if (!d.tiles.trim()) out['raster.tiles'] = 'app_view_edit_tiles_required';
   else if (!urlOk(d.tiles.trim())) out['raster.tiles'] = 'app_view_edit_bad_url';
   if (d.legend.trim() && !urlOk(d.legend.trim())) out['raster.legend'] = 'app_view_edit_bad_url';

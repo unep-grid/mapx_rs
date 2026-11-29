@@ -19,6 +19,7 @@ import { resolveText } from './model';
 type Probe = 'loading' | 'ok' | 'failed';
 
 export function RasterSection({
+  pickMetadata = true,
   api,
   project,
   view,
@@ -26,6 +27,8 @@ export function RasterSection({
   onChange,
   error,
 }: {
+  /** The caller may choose the metadata source (publishers). */
+  pickMetadata?: boolean;
   api: ViewEditApi;
   project: string;
   view: string;
@@ -36,6 +39,8 @@ export function RasterSection({
   const { t, language } = useI18n();
   /** The URLs tested last, and how each loaded. */
   const [test, setTest] = useState<{
+    /** A new run each click: fresh images, fresh load events. */
+    run: number;
     tile: string;
     legend: string;
     tileState: Probe;
@@ -108,17 +113,18 @@ export function RasterSection({
           size="sm"
           disabled={!canTest}
           onClick={() =>
-            setTest({
+            setTest((p) => ({
+              run: (p?.run ?? 0) + 1,
               tile: sampleTile(tiles),
               legend,
               tileState: 'loading',
               legendState: legend ? 'loading' : 'ok',
-            })
+            }))
           }>
           {t('app_view_edit_test')}
         </Button>
         {test && (
-          <div className="flex w-full flex-wrap gap-4" data-slot="raster-test">
+          <div key={test.run} className="flex w-full flex-wrap gap-4" data-slot="raster-test">
             <figure className="flex flex-col gap-1">
               <img
                 src={test.tile}
@@ -157,25 +163,27 @@ export function RasterSection({
         onChange={(v) => set({ legendTitles: v })}
         error={error}
       />
-      <ChipPicker
-        label={t('app_view_edit_metadata')}
-        hint={t('app_view_edit_metadata_hint')}
-        single
-        value={draft.metadata ? [option(draft.metadata)] : []}
-        onChange={(next) => {
-          const o = next[0];
-          set({
-            metadata: o
-              ? draft.metadata?.id === o.id
-                ? draft.metadata
-                : { id: o.id, title: o.hint ? { [language]: o.label } : {} }
-              : null,
-          });
-        }}
-        search={search}
-        placeholder={t('app_view_edit_search_metadata')}
-        error={error('raster.metadata')}
-      />
+      <fieldset disabled={!pickMetadata} className="flex min-w-0 flex-col">
+        <ChipPicker
+          label={t('app_view_edit_metadata')}
+          hint={t('app_view_edit_metadata_hint')}
+          single
+          value={draft.metadata ? [option(draft.metadata)] : []}
+          onChange={(next) => {
+            const o = next[0];
+            set({
+              metadata: o
+                ? draft.metadata?.id === o.id
+                  ? draft.metadata
+                  : { id: o.id, title: o.hint ? { [language]: o.label } : {} }
+                : null,
+            });
+          }}
+          search={search}
+          placeholder={t('app_view_edit_search_metadata')}
+          error={error('raster.metadata')}
+        />
+      </fieldset>
     </>
   );
 }

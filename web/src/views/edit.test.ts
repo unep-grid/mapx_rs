@@ -323,7 +323,13 @@ describe('the raster section', () => {
 
   it('checks URLs as the API does, and sends only a change', () => {
     expect(urlOk('https://x.org/{z}/{x}/{y}.png')).toBe(true);
-    for (const bad of ['javascript:x', 'https://u:p@x.org', 'https:///x', 'https://x.org/a b'])
+    for (const bad of [
+      'javascript:x',
+      'https://u:p@x.org',
+      'https://x.org/a b',
+      'https:\\\\x.org/a',
+      '//x.org/a',
+    ])
       expect(urlOk(bad)).toBe(false);
     const d = decodeRaster(data);
     expect(rasterErrors(d)).toEqual({});
@@ -334,6 +340,12 @@ describe('the raster section', () => {
       'raster.legend': 'app_view_edit_bad_url',
     });
     expect(changedRaster(d, d)).toBeNull();
+    expect(rasterErrors({ ...d, metadata: null }, d)).toEqual({
+      'raster.metadata': 'app_view_edit_metadata_required',
+    });
+    expect(decodeRaster({ source: { tiles: ['https://x.org/t'], tileSize: '256' } }).tileSize).toBe(
+      256,
+    );
     expect(changedRaster({ ...d, tileSize: 512 }, d)).toMatchObject({
       tileSize: 512,
       metadataId: 'mx_meta',

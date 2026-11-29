@@ -234,7 +234,8 @@ fn form_view(row: &ViewRow) -> Value {
 /// project (legacy listed members to its editors; members who edit see ids).
 /// `projects`: `{id, title}` of the projects the view lists, `title` empty
 /// for those the caller does not see. `sources`: `{id, title}` of the layer
-/// and mask a vector view uses. Other choices come from the searches
+/// and mask a vector view uses. `pickSources`: the caller may choose
+/// sources (publishers; legacy source picker). Other choices come from the searches
 /// below: the lists can be long (hundreds of projects, thousands of users).
 pub(crate) async fn form(
     State(st): State<ProjectsState>,
@@ -255,6 +256,8 @@ pub(crate) async fn form(
                 "editors": editors,
                 "projects": projects,
                 "sources": sources,
+                // Choosing sources (layer, mask, metadata) is for publishers.
+                "pickSources": e.role >= Role::Publisher,
             }))
             .into_response(),
         ),
@@ -476,6 +479,10 @@ pub(crate) async fn search_sources(
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
+    // Sources are for publishers to choose (legacy source picker).
+    if e.role < Role::Publisher {
+        return personal(Refusal::Forbidden.into_response());
+    }
     let Some(q) = query_text(&search) else {
         return refuse(StatusCode::BAD_REQUEST, "too_long");
     };
@@ -519,6 +526,10 @@ pub(crate) async fn source_info(
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
+    // Sources are for publishers to choose (legacy source picker).
+    if e.role < Role::Publisher {
+        return personal(Refusal::Forbidden.into_response());
+    }
     // Only a source the caller may pick now, even one the view uses.
     let ids = [source.clone()];
     match crate::view_source::readable(
@@ -649,6 +660,11 @@ async fn vector_set(
     if current.kind != "vt" {
         return Err(Checked::Refused("bad_source"));
     }
+    // Choosing sources is for publishers (legacy source picker); a member
+    // granted edit on a view edits its other fields.
+    if role < Role::Publisher {
+        return Err(Checked::Refused("bad_source"));
+    }
     let picked: Vec<String> = [Some(&choice.layer), choice.mask.as_ref()]
         .into_iter()
         .flatten()
@@ -743,7 +759,19 @@ async fn raster_choice(
     if current.kind != "rt" {
         return Err(Checked::Refused("bad_raster"));
     }
+    let stored = current.data["source"]["metadataId"].as_str();
+    match (&choice.metadata_id, stored) {
+        // A link kept as it is: nothing new is exposed.
+        (Some(id), Some(s)) if id == s => return Ok(Some(choice)),
+        // An established link is not removed (legacy required one).
+        (None, Some(_)) => return Err(Checked::Refused("bad_metadata")),
+        _ => {}
+    }
     if let Some(id) = &choice.metadata_id {
+        // A new link: publishers only (legacy), to a source they may pick now.
+        if role < Role::Publisher {
+            return Err(Checked::Refused("bad_metadata"));
+        }
         let ids = [id.clone()];
         let ok = crate::view_source::readable(
             db,

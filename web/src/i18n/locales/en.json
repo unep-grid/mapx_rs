@@ -331,6 +331,7 @@
   "app_view_edit_mask_same": "The mask is another layer than the source.",
   "app_view_edit_metadata": "Metadata source",
   "app_view_edit_metadata_hint": "An external source holding the metadata of this view.",
+  "app_view_edit_metadata_required": "A linked metadata source stays: choose another one to replace it.",
   "app_view_edit_mirror_hint": "For servers without HTTPS or CORS (the mirror comes in a later version).",
   "app_view_edit_no_geometry": "The source layer has no geometry MapX draws.",
   "app_view_edit_reload": "Reload the view",

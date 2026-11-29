@@ -194,3 +194,99 @@ async fn a_raster_source_is_refused_when_it_does_not_fit(db: PgPool) {
         (StatusCode::BAD_REQUEST, json!("bad_raster"))
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_metadata_link_is_kept_and_set_by_publishers_only(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
+    let ok = "https://tiles.example.org/{z}/{x}/{y}.png";
+    let raster = |meta: Value| json!({ "tiles": ok, "metadataId": meta });
+    let (status, res) = send(
+        &app,
+        "PUT",
+        "/projects/P/views/R",
+        Some(&w.publisher),
+        &body(w.raster, &raster(json!("mx_meta"))),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{res}");
+    let version: i64 = res["versionId"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .expect("id");
+    // The link cannot be removed.
+    let (status, res) = send(
+        &app,
+        "PUT",
+        "/projects/P/views/R",
+        Some(&w.publisher),
+        &body(version, &raster(Value::Null)),
+    )
+    .await;
+    assert_eq!(
+        (status, res["error"].clone()),
+        (StatusCode::BAD_REQUEST, json!("bad_metadata"))
+    );
+    // Kept as it is, it stays even when its source is no longer readable.
+    sqlx::query!("update source_versions set readers = '{self}' where source_id = 'mx_meta'")
+        .execute(&db)
+        .await
+        .expect("readers");
+    let (status, res) = send(
+        &app,
+        "PUT",
+        "/projects/P/views/R",
+        Some(&w.publisher),
+        &body(version, &raster(json!("mx_meta"))),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{res}");
+    // A member granted edit on the view edits it, but neither links metadata nor searches sources.
+    let mem = user(&db, "member@mapx.test").await;
+    member(&db, "P", mem, "member").await;
+    let version: i64 = res["versionId"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .expect("id");
+    sqlx::query!(
+        "insert into view_version_editors (version_id, user_id) values ($1, $2)",
+        version,
+        mem
+    )
+    .execute(&db)
+    .await
+    .expect("grant");
+    let cookie = session(&db, mem).await;
+    assert_eq!(
+        get(
+            &app,
+            "/projects/P/views/R/edit/sources?type=external",
+            Some(&cookie)
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    external(&db, "mx_other", &["members"], "Other").await;
+    let (status, res) = send(
+        &app,
+        "PUT",
+        "/projects/P/views/R",
+        Some(&cookie),
+        &body(version, &raster(json!("mx_other"))),
+    )
+    .await;
+    assert_eq!(
+        (status, res["error"].clone()),
+        (StatusCode::BAD_REQUEST, json!("bad_metadata"))
+    );
+    let (status, res) = send(
+        &app,
+        "PUT",
+        "/projects/P/views/R",
+        Some(&cookie),
+        &body(version, &raster(json!("mx_meta"))),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{res}");
+}

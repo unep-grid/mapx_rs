@@ -259,8 +259,11 @@ function GeneralForm({
   // Errors show once a save was tried, and follow the draft from then on.
   const allErrors = () => ({
     ...generalErrors(draft),
-    ...(source ? sourceErrors(source, form.source) : {}),
-    ...(raster ? rasterErrors(raster) : {}),
+    // A section is checked only when it changed: a rename never fails on an old source.
+    ...(source && (changedSource(source, form.source) || (!source.layer && form.source?.layer))
+      ? sourceErrors(source, form.source)
+      : {}),
+    ...(raster && changedRaster(raster, form.raster) ? rasterErrors(raster, form.raster) : {}),
   });
   const errors = tried ? allErrors() : {};
   const error = (field: string) => (errors[field] ? t(errors[field]) : undefined);
@@ -422,20 +425,24 @@ function GeneralForm({
           placeholder={t('app_view_edit_search_members')}
         />
         {source && (
-          <SourceSection
-            api={api}
-            project={project}
-            view={form.id}
-            draft={source}
-            onChange={(next) => {
-              setSource(next);
-              setRefusal(null);
-            }}
-            error={error}
-          />
+          // Members who edit see the source; publishers choose it.
+          <fieldset disabled={!form.pickSources} className="flex min-w-0 flex-col gap-4">
+            <SourceSection
+              api={api}
+              project={project}
+              view={form.id}
+              draft={source}
+              onChange={(next) => {
+                setSource(next);
+                setRefusal(null);
+              }}
+              error={error}
+            />
+          </fieldset>
         )}
         {raster && (
           <RasterSection
+            pickMetadata={form.pickSources}
             api={api}
             project={project}
             view={form.id}
