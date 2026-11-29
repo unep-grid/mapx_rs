@@ -27,7 +27,6 @@ import { createListStore } from './list-store';
 import {
   type ActiveViews,
   createActiveViews,
-  createOpenTable,
   createOpenWindows,
   createTemporaryViews,
   ViewsContext,
@@ -75,8 +74,8 @@ export function ViewsProvider({
   const [load] = useState(() => given ?? devFixture());
   const [active] = useState(() => createActiveViews());
   const [filters] = useState(() => createViewFilters());
-  const [table] = useState(() => createOpenTable());
-  const [metadata] = useState(() => createOpenTable());
+  const [table] = useState(() => createOpenWindows());
+  const [metadata] = useState(() => createOpenWindows());
   const [editors] = useState(() => createOpenWindows());
   const [list] = useState(() => createListStore());
   const [temporary] = useState(() => createTemporaryViews());
@@ -94,8 +93,8 @@ export function ViewsProvider({
   // Another caller (sign-in, sign-out, another account): what the last one
   // opened (a table, metadata) closes; their answers are not this caller's.
   useEffect(() => {
-    table.close();
-    metadata.close();
+    table.closeAll();
+    metadata.closeAll();
     editors.closeAll();
   }, [caller, table, metadata, editors]);
   // What to show: null waits (the project store is loading), "" is no

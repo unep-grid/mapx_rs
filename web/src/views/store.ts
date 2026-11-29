@@ -44,35 +44,9 @@ export function createActiveViews(initial: readonly string[] = []): ActiveViews 
   };
 }
 
-/** The view whose attribute table is open (one at a time, as legacy), or null. */
-export interface OpenTable {
-  subscribe(listener: () => void): () => void;
-  getSnapshot(): string | null;
-  open(id: string): void;
-  close(): void;
-}
-
-export function createOpenTable(): OpenTable {
-  let id: string | null = null;
-  const listeners = new Set<() => void>();
-  const set = (next: string | null) => {
-    if (next === id) return;
-    id = next;
-    for (const l of listeners) l();
-  };
-  return {
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    getSnapshot: () => id,
-    open: (next) => set(next),
-    close: () => set(null),
-  };
-}
-
 /**
- * Windows open at once, by key (one per item: the editor of a view); the
+ * Windows open at once, by key (one per item: a view's table, metadata or
+ * editor; legacy had one at a time, a Shiny limit); the
  * same key opened again asks its window for the focus (`request` grows).
  */
 export interface OpenWindows {
@@ -172,16 +146,16 @@ export interface ViewsState {
   active: ActiveViews;
   /** Filters and opacity of the active views. */
   filters: ViewFilters;
-  /** The open attribute table. */
-  table: OpenTable;
+  /** The open attribute tables, by view id. */
+  table: OpenWindows;
   /** The order of the list (list-store.ts). */
   list: ListStore;
   /** Views added from the catalog for the session. */
   temporary: TemporaryViews;
   /** Files dropped on the map, kept in this browser per project (local-views/). */
   local: LocalViews;
-  /** The open metadata window: `metaKey(project, view)` (a catalog view may be of another project). */
-  metadata: OpenTable;
+  /** The open metadata windows: `metaKey(project, view)` (a catalog view may be of another project). */
+  metadata: OpenWindows;
   /** The project the list belongs to; null for a fixed list. */
   project: string | null;
   /** The open view editors: `metaKey(project, view)`, several at once. */

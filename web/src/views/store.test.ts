@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fetchProjectViews, saveViewsState, viewsFixture, viewsOpenParam } from './source';
-import { createActiveViews, createTemporaryViews } from './store';
+import { createActiveViews, createOpenWindows, createTemporaryViews } from './store';
 import type { ViewItem } from './types';
 
 describe('createActiveViews', () => {
@@ -127,5 +127,32 @@ describe('createTemporaryViews', () => {
     expect(tmp.add('P', v('C'))).toBe(false);
     expect(tmp.getSnapshot()).toEqual([]);
     expect(calls).toBe(4);
+  });
+});
+
+describe('createOpenWindows', () => {
+  it('keeps several windows, and asks an open one for the focus when opened again', () => {
+    const w = createOpenWindows();
+    const seen: number[] = [];
+    w.subscribe(() => seen.push(w.getSnapshot().length));
+    w.open('A');
+    w.open('B');
+    expect(w.getSnapshot()).toEqual([
+      { key: 'A', request: 0 },
+      { key: 'B', request: 0 },
+    ]);
+    w.open('A');
+    expect(w.getSnapshot()).toEqual([
+      { key: 'A', request: 1 },
+      { key: 'B', request: 0 },
+    ]);
+    w.close('A');
+    w.close('nope');
+    expect(w.getSnapshot().map((x) => x.key)).toEqual(['B']);
+    w.closeAll();
+    w.closeAll();
+    expect(w.getSnapshot()).toEqual([]);
+    // No change, no notice.
+    expect(seen).toEqual([1, 2, 2, 1, 0]);
   });
 });

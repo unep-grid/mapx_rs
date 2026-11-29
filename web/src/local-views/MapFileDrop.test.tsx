@@ -12,7 +12,6 @@ import { createViewFilters } from '@/views/filter-store';
 import { createListStore } from '@/views/list-store';
 import {
   createActiveViews,
-  createOpenTable,
   createOpenWindows,
   createTemporaryViews,
   ViewsContext,
@@ -41,8 +40,8 @@ function setup(project: string | null = 'P') {
     error: false,
     project,
     filters: createViewFilters(),
-    table: createOpenTable(),
-    metadata: createOpenTable(),
+    table: createOpenWindows(),
+    metadata: createOpenWindows(),
     list: createListStore(null),
     temporary: createTemporaryViews(),
     local,

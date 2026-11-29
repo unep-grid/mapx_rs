@@ -19,33 +19,38 @@ import { parseMetaKey, useViews } from './store';
 import { viewSummary, type ViewSummary } from './summary';
 import type { I18nText } from './types';
 
-/** The open metadata window, or nothing. */
+/** The open metadata windows: one per view, several at once (docs/design.md, "Windows"). */
 export function ViewMetadataWindow() {
   const { views, metadata } = useViews();
-  const key = useSyncExternalStore(metadata.subscribe, metadata.getSnapshot);
-  const at = key ? parseMetaKey(key) : null;
-  if (!at || !key) return null;
-  const known = views?.find((v) => v.id === at.view)?.title ?? null;
-  return (
-    <MetaWindow
-      key={key}
-      project={at.project}
-      view={at.view}
-      knownTitle={known}
-      onClose={() => metadata.close()}
-    />
-  );
+  const open = useSyncExternalStore(metadata.subscribe, metadata.getSnapshot);
+  return open.map(({ key, request }) => {
+    const at = parseMetaKey(key);
+    if (!at) return null;
+    const known = views?.find((v) => v.id === at.view)?.title ?? null;
+    return (
+      <MetaWindow
+        key={key}
+        project={at.project}
+        view={at.view}
+        knownTitle={known}
+        focusRequest={request}
+        onClose={() => metadata.close(key)}
+      />
+    );
+  });
 }
 
 function MetaWindow({
   project,
   view,
   knownTitle,
+  focusRequest,
   onClose,
 }: {
   project: string;
   view: string;
   knownTitle: I18nText | null;
+  focusRequest: number;
   onClose: () => void;
 }) {
   const { t, language } = useI18n();
@@ -73,6 +78,7 @@ function MetaWindow({
   return (
     <FloatingWindow
       data-slot="view-metadata"
+      focusRequest={focusRequest}
       title={
         <>
           {t('meta_view_modal_title')} <span className="text-muted-foreground italic">{title}</span>

@@ -63,16 +63,27 @@ function decodePage(body: unknown): Page | null {
   };
 }
 
-/** The open table, or nothing. */
+/** The open tables: a window per view, several at once (docs/design.md, "Windows"). */
 export default function AttributeTable() {
   const { views, table } = useViews();
-  const id = useSyncExternalStore(table.subscribe, table.getSnapshot);
-  const view = id ? (views?.find((v) => v.id === id) ?? null) : null;
-  // A window per view: another view starts a new one.
-  return view ? <TableWindow key={view.id} view={view} onClose={() => table.close()} /> : null;
+  const open = useSyncExternalStore(table.subscribe, table.getSnapshot);
+  return open.map(({ key, request }) => {
+    const view = views?.find((v) => v.id === key);
+    return view ? (
+      <TableWindow key={key} view={view} focusRequest={request} onClose={() => table.close(key)} />
+    ) : null;
+  });
 }
 
-function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void }) {
+function TableWindow({
+  view,
+  focusRequest,
+  onClose,
+}: {
+  view: ViewItem;
+  focusRequest: number;
+  onClose: () => void;
+}) {
   const { t, language } = useI18n();
   const { project, filters } = useViews();
   const states = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
@@ -252,6 +263,7 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
   return (
     <FloatingWindow
       data-slot="attribute-table"
+      focusRequest={focusRequest}
       title={
         <>
           {t('btn_opt_attribute_table')}{' '}

@@ -324,8 +324,9 @@ Redis): TODO follow-up.
 The "Attribute table" action of a vector view with an attribute opens its
 table (`web/src/views/AttributeTable.tsx`, legacy
 `viewToTableAttributeModal`), in a floating window (move, resize, maximize;
-`components/floating-window.tsx`): the map and the card stay usable, one
-table at a time. Tabulator (D-8, MIT) scrolls through the rows, loading
+`components/floating-window.tsx`): the map and the card stay usable; a
+window per view, several at once, the same view again brings its table to
+the front (docs/design.md, "Windows"; legacy showed one at a time). Tabulator (D-8, MIT) scrolls through the rows, loading
 blocks of 100 from the API as the scroll nears the end, sorted by the API;
 row numbers first and long text wrapped, as legacy; `gid` is hidden. The table follows the filters of the view
 (a change reloads it from the first page), as the map filters: legend

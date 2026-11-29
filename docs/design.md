@@ -105,7 +105,7 @@ UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
 #### Windows
 
 Every editor (view, style, code, dashboard, story…) and every large
-reading (attribute table, metadata, upload manager) opens in its own
+reading (attribute tables, metadata, the upload manager) opens in its own
 `FloatingWindow`, over the map, never inline in the views list (user,
 2026-11-29). Windows are independent, as in a desktop app
 (`web/src/components/window-stack.ts`): several open at once; the one used
