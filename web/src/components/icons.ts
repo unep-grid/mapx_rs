@@ -18,6 +18,7 @@ import {
   ChevronRight,
   CircleCheck,
   CircleSlash,
+  CircleStop,
   CircleUser,
   CircleX,
   CloudDownload,
@@ -72,6 +73,7 @@ import {
   RotateCw,
   Scan,
   Search,
+  Send,
   Settings,
   Share2,
   Shield,
@@ -94,6 +96,7 @@ import {
   UserPlus,
   Users,
   Waves,
+  X,
 } from 'lucide-react';
 
 export type { LucideIcon };
@@ -120,6 +123,14 @@ export const controlIcons = {
   docs: BookOpen,
   source: CodeXml,
   about: Info,
+} satisfies Record<string, LucideIcon>;
+
+/** Upload manager (uploads/). */
+export const uploadIcons = {
+  send: Send,
+  remove: X,
+  cancel: CircleStop,
+  file: File,
 } satisfies Record<string, LucideIcon>;
 
 /** Notifications (notifications/): level and state of a note. */

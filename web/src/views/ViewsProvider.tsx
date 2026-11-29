@@ -8,6 +8,7 @@ import { useOptionalProjects } from '@/projects/store';
 
 import { indexedDbLocalViews, type LocalViewsDb } from '@/local-views/db';
 import { createLocalViews } from '@/local-views/store';
+import { onUploadDone } from '@/notifications/server-jobs';
 
 import { decodeViews } from './decode';
 import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
@@ -61,6 +62,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const [local] = useState(() => createLocalViews(localDb === undefined ? indexedDbLocalViews() : localDb));
   const localViews = useSyncExternalStore(local.subscribe, local.getSnapshot);
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
+  /** Bumped when an upload of the project ends: its new view is read. */
+  const [reloads, setReloads] = useState(0);
   const projects = useOptionalProjects();
   const caller = useCallerKey();
   // Another caller (sign-in, sign-out, another account): what the last one
@@ -108,6 +111,7 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     }
     if (!wanted) return;
     const abort = new AbortController();
+    void reloads;
     loadProject(project, abort.signal).then(
       (body) => {
         if (abort.signal.aborted) return;
@@ -130,7 +134,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
       },
     );
     return () => abort.abort();
-  }, [load, project, wanted, loadProject, active, list, temporary, local]);
+  }, [load, project, wanted, loadProject, active, list, temporary, local, reloads]);
+  useEffect(() => onUploadDone((p) => p === project && setReloads((n) => n + 1)), [project]);
 
   // The project store failed: keep the list only if it is this caller's.
   const kept = project === undefined && loaded.key?.startsWith(`${caller}|`);

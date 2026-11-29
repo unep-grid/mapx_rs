@@ -229,11 +229,13 @@ async fn publish(
         .await
         .map_err(internal)?;
     let max_rows = i64::try_from(max_features).unwrap_or(i64::MAX);
+    let wanted = upload.options.get("attribute").and_then(Value::as_str);
     let summary = sqlx::query_scalar!(
-        "select mapx_upload_publish($1, $2, $3)",
+        "select mapx_upload_publish($1, $2, $3, $4)",
         source_id,
         tabular,
-        max_rows
+        max_rows,
+        wanted
     )
     .fetch_one(&mut *tx)
     .await;
@@ -254,6 +256,9 @@ async fn publish(
         }
         Err(e) => return Err(internal(e)),
     };
+    if summary.get("attributeMissing").and_then(Value::as_bool) == Some(true) {
+        messages.push(json!({ "level": "warning", "code": "attribute_missing", "name": wanted }));
+    }
     let invalid = summary.get("invalid").and_then(Value::as_i64).unwrap_or(0);
     if invalid > 0 {
         messages
@@ -283,7 +288,8 @@ async fn publish(
     .execute(&mut *tx)
     .await
     .map_err(internal)?;
-    let view = if tabular {
+    let create_view = upload.options.get("createView").and_then(Value::as_bool) != Some(false);
+    let view = if tabular || !create_view {
         None
     } else {
         let view_id = ids::view_id().map_err(|_| Failure::code("internal"))?;

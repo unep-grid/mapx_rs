@@ -16,10 +16,11 @@ fit the same routes.
 
 | Route | Does |
 |---|---|
-| `POST /projects/{p}/uploads` | starts an upload: `{ filename, size, title?, language?, sourceSrs?, enableDownload?, enableWms? }` → 201 and the upload |
+| `POST /projects/{p}/uploads` | starts an upload: `{ filename, size, title?, language?, sourceSrs?, enableDownload?, enableWms?, createView?, attribute? }` → 201 and the upload |
 | `PATCH /projects/{p}/uploads/{u}` | appends bytes at `Upload-Offset` (header) → the upload; the last byte starts the import |
 | `GET /projects/{p}/uploads/{u}` | the upload: state, progress, messages, ids of what it made |
-| `GET /projects/{p}/uploads` | the caller's uploads of the last 24 hours, newest first |
+| `GET /projects/{p}/uploads` | `{ uploads, userId }`: the caller's last 100 uploads of the last 24 hours, newest first, and whose they are |
+| `GET /epsg?q=` | EPSG coordinate systems of PostGIS by code or name, 20 at most (public, cached a day) |
 | `DELETE /projects/{p}/uploads/{u}` | cancels it and removes its file (409 `busy` while importing or while a chunk is written) |
 
 An upload as answered:
@@ -58,7 +59,12 @@ An upload as answered:
   `no_attribute`, `no_geometry` (no point, line or polygon: geometry
   collections are not drawn), `conversion`, `timeout`, `interrupted` (the
   API stopped).
-- Warning codes: `invalid_geometries` (`count`, kept, as legacy),
+- `createView` (default true): a view with a vector source; false, the
+  source alone. `attribute`: the view's attribute by its name in the file
+  (GDAL lowercases names and turns other characters into `_`: both match);
+  absent, or without values, the server picks one and warns
+  `attribute_missing`.
+- Warning codes: `attribute_missing` (`name`), `invalid_geometries` (`count`, kept, as legacy),
   `layers_ignored` (`names`: only the first layer with features is read).
 
 A script with curl:
@@ -124,3 +130,37 @@ first column with a value; values read on the first 10 000 rows.
 
 Not yet (legacy did it): a mail when a long import ends; image upload (with
 the story editor).
+
+## Upload manager
+
+Toolbox → Sources → "Add a source layer" (publishers and admins of the open
+project), the legacy uploader in the MapX 2 grammar (`web/src/uploads/`):
+
+- **Datasets:** files dropped on the window or added with "Add files…";
+  a shapefile's parts dropped together are one dataset, zipped in the
+  browser (stored, CRC-32) since the API takes one file; a missing part is
+  said on its card and can be dropped there. Each card: the source title,
+  its files and sizes (and the total), what is wrong (format, size, a
+  missing part), then settings: create a view, with its attribute (picked
+  from the file's attributes when known, else typed, else left to the
+  server), WMS, download, and the EPSG code (searched by code or name,
+  `GET /api/epsg`) when the file's own is missing or wrong.
+- **Sending** (`transport.ts`): created, then 8 MiB chunks read from the
+  file as they go (nothing held whole in memory), with their progress
+  (`XMLHttpRequest` upload events); a failed chunk is tried again after 1,
+  3, 10 and 30 seconds, from the offset the server reports (a broken
+  connection resumes); a refusal stops at once and is said on the card;
+  cancel removes the upload on the server. One dataset at a time. A
+  dataset's Send keeps its card ("Sent"); "Upload all" sends each and takes
+  it off the list once the server has it (a failed one stays, to send
+  again). Sending goes on when the window closes.
+- **Then** the import is a server job: its end opens the notification
+  panel, and the project's views list reloads with the new view.
+- **Local views:** "Upload to the project" on a local view's card (publishers)
+  opens the manager on it: its GeoJSON as the file, its title, its
+  attributes to pick from, no coordinate system to give (WGS 84).
+
+Checked live: a 137 MB GeoJSON through the app, one chunk cut on purpose,
+sent in 5 s and imported in 20 s (`web/e2e/upload-manager.spec.ts` sends
+20 MB in three chunks and a local view).
+

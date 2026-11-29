@@ -19,6 +19,8 @@ import type { LegendEntry, ViewBadge } from '@/components/view-item';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
 import { notificationCenter, notify } from '@/notifications';
+import { uploadManager } from '@/uploads/manager';
+import { useCanPublish } from '@/uploads/UploadManagerHost';
 import { cn } from '@/lib/utils';
 
 import { vectorLegend } from '../map/vector-style';
@@ -60,6 +62,7 @@ export function ViewsPanel() {
     stats: t('btn_opt_stats'),
   };
   const { views, active, error, project, filters, table, metadata, list: listStore, temporary, local } = useViews();
+  const { canPublish } = useCanPublish();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
@@ -510,6 +513,15 @@ export function ViewsPanel() {
                   focusAfterLeaving(view.id);
                   temporary.remove(view.id);
                   setNotice(t('app_view_temporary_removed', { title: row.entry.title }));
+                }
+              : undefined
+          }
+          onUploadLocal={
+            view.local && canPublish
+              ? () => {
+                  const data = view.local;
+                  if (!data) return;
+                  uploadManager.addLocal({ id: view.id, title: row.entry.title, geojson: data.geojson, attributes: data.attributes });
                 }
               : undefined
           }

@@ -23,6 +23,7 @@ import { useProjects, useProjectStore } from '@/projects/store';
 import { resolveText } from '@/views/model';
 import { ViewsProvider } from '@/views/ViewsProvider';
 import { MapFileDrop } from '@/local-views/MapFileDrop';
+import { UploadManagerHost } from '@/uploads/UploadManagerHost';
 import { notificationCenter } from '@/notifications';
 import { NotificationAnnouncer, NotificationPanel } from '@/notifications/NotificationPanel';
 import { NotificationSync } from '@/notifications/NotificationSync';
@@ -171,6 +172,7 @@ export function Shell() {
             <Suspense fallback={null}>
               <AttributeTable />
               <ViewMetadataWindow />
+              <UploadManagerHost />
             </Suspense>
 
             {/* 5 · feature popup, above the attribution line */}

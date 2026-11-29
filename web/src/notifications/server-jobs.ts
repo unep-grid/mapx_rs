@@ -87,6 +87,12 @@ export function uploadNote(u: UploadRow, project: string, owner: string, t: T): 
 }
 
 const listeners = new Set<() => void>();
+const doneListeners = new Set<(project: string) => void>();
+/** An upload of `project` ended well (its source and view exist): the views list reloads. */
+export function onUploadDone(listener: (project: string) => void): () => void {
+  doneListeners.add(listener);
+  return () => doneListeners.delete(listener);
+}
 /** An upload started or changed here: read the jobs again. */
 export function refreshServerJobs(): void {
   for (const l of listeners) l();
@@ -111,6 +117,7 @@ export function watchServerJobs(
   let failures = 0;
   let wasActive = false;
   let first = true;
+  let running = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
   let abort: AbortController | null = null;
@@ -145,6 +152,9 @@ export function watchServerJobs(
     }
     if (stopped) return;
     failures = 0;
+    // Ended since the last read: what it made is in the project now.
+    if (rows.some((u) => u.state === 'done' && running.has(u.id))) for (const l of doneListeners) l(project);
+    running = new Set(rows.filter((u) => ACTIVE.has(u.state)).map((u) => u.id));
     first = false;
     center.setServerNotes(project, rows.map((u) => uploadNote(u, project, owner, t)));
     // Read again only while a job runs (no polling otherwise).

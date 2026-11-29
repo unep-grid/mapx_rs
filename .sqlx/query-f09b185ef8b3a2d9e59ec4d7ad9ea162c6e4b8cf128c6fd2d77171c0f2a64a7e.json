@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select srid as \"srid!\", name as \"name!\" from (\n               select srid, substring(srtext from '^[A-Z_]+\\[\"([^\"]*)\"') as name\n               from spatial_ref_sys where auth_name = 'EPSG') s\n           where name is not null\n             and ($1 = '' or srid::text = $1 or strpos(lower(name), lower($1)) > 0)\n           order by srid::text = $1 desc, srid = 4326 desc, srid\n           limit 20",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "srid!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "f09b185ef8b3a2d9e59ec4d7ad9ea162c6e4b8cf128c6fd2d77171c0f2a64a7e"
+}

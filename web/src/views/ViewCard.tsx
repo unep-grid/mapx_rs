@@ -51,6 +51,8 @@ export interface ViewCardProps {
   onRemoveTemporary?: () => void;
   /** A local view: removes it from this browser. */
   onRemoveLocal?: () => void;
+  /** A local view: opens the upload manager on it (publishers). */
+  onUploadLocal?: () => void;
   tools: ToolsState;
   /** The toggle as the list's roving tab stop (tabIndex, focus, keys). */
   toggleProps: React.ComponentProps<'button'> & { 'data-nav': string };

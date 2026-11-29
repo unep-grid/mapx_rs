@@ -196,6 +196,7 @@ struct UploadState {
 pub fn routes(auth: Option<Auth>, uploads: Option<Uploads>) -> Router {
     Router::new()
         .route("/projects/{p}/uploads", get(list).post(create))
+        .route("/epsg", get(epsg))
         .route(
             "/projects/{p}/uploads/{u}",
             get(one).patch(append).delete(cancel),
@@ -240,6 +241,10 @@ struct CreateInput {
     source_srs: Option<i64>,
     enable_download: Option<bool>,
     enable_wms: Option<bool>,
+    /// A view with the source (default true; vector sources only).
+    create_view: Option<bool>,
+    /// The view's attribute, by its name in the file; else the server picks one.
+    attribute: Option<String>,
 }
 
 /// Field errors, or the options to store.
@@ -268,6 +273,10 @@ fn check(input: &CreateInput) -> Result<Value, BTreeMap<&'static str, &'static s
     {
         fields.insert("sourceSrs", "invalid");
     }
+    let attribute = input.attribute.as_deref().map(str::trim).filter(|a| !a.is_empty());
+    if attribute.is_some_and(|a| a.chars().count() > 255 || a.contains('\0')) {
+        fields.insert("attribute", "invalid");
+    }
     if !fields.is_empty() {
         return Err(fields);
     }
@@ -275,7 +284,11 @@ fn check(input: &CreateInput) -> Result<Value, BTreeMap<&'static str, &'static s
         "language": language,
         "enableDownload": input.enable_download.unwrap_or(false),
         "enableWms": input.enable_wms.unwrap_or(false),
+        "createView": input.create_view.unwrap_or(true),
     });
+    if let Some(a) = attribute {
+        options["attribute"] = json!(a);
+    }
     if let Some(t) = title {
         options["title"] = json!(t);
     }
@@ -343,6 +356,43 @@ async fn create(
         Ok(store::Created::Done(u)) => personal((StatusCode::CREATED, Json(u)).into_response()),
         Ok(store::Created::TooMany) => error(StatusCode::TOO_MANY_REQUESTS, "too_many_uploads"),
         Ok(store::Created::Full) => error(StatusCode::INSUFFICIENT_STORAGE, "storage_full"),
+        Err(e) => internal(&e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct EpsgQuery {
+    q: Option<String>,
+}
+
+/// `GET /epsg?q=`: EPSG coordinate systems of PostGIS (`spatial_ref_sys`) by
+/// code or name, 20 at most (the upload manager's picker); public, cached.
+async fn epsg(State(state): State<UploadState>, axum::extract::Query(query): axum::extract::Query<EpsgQuery>) -> Response {
+    let Some(auth) = state.auth.as_ref() else {
+        return unavailable();
+    };
+    let q: String = query.q.unwrap_or_default().trim().chars().take(100).collect();
+    let rows = sqlx::query!(
+        r#"select srid as "srid!", name as "name!" from (
+               select srid, substring(srtext from '^[A-Z_]+\["([^"]*)"') as name
+               from spatial_ref_sys where auth_name = 'EPSG') s
+           where name is not null
+             and ($1 = '' or srid::text = $1 or strpos(lower(name), lower($1)) > 0)
+           order by srid::text = $1 desc, srid = 4326 desc, srid
+           limit 20"#,
+        q
+    )
+    .fetch_all(auth.db())
+    .await;
+    match rows {
+        Ok(rows) => {
+            let codes: Vec<Value> = rows.iter().map(|r| json!({ "srid": r.srid, "name": r.name })).collect();
+            (
+                [(axum::http::header::CACHE_CONTROL, "public, max-age=86400")],
+                Json(json!({ "codes": codes })),
+            )
+                .into_response()
+        }
         Err(e) => internal(&e),
     }
 }

@@ -23,6 +23,7 @@ import { SearchApiDialog } from '@/search/SearchApiDialog';
 import { useTheme } from '@/theme/useTheme';
 import { SaveListStateDialog } from '@/views/SaveListStateDialog';
 import { AddLocalFilesButton } from '@/local-views/AddLocalFilesButton';
+import { uploadManager } from '@/uploads/manager';
 
 export interface ToolboxTabProps {
   /** Puts the panels back to their default sizes. */
@@ -119,7 +120,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         <ListButton icon={I.table} reason={reason('publisher')}>
           {t('btn_edit_source_attributes_table')}
         </ListButton>
-        <ListButton icon={I.upload} reason={reason('publisher')}>
+        <ListButton icon={I.upload} reason={reason('publisher', true)} onClick={() => uploadManager.setOpen(true)}>
           {t('btn_add_source')}
         </ListButton>
         <ListButton icon={I.rebuild} reason={reason('root')}>

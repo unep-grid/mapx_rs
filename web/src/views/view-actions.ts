@@ -21,6 +21,8 @@ export interface ActionsInput {
   onRemoveTemporary?: () => void;
   /** Removes a local view (a dropped file) from this browser. */
   onRemoveLocal?: () => void;
+  /** Opens the upload manager on a local view (publishers of the project). */
+  onUploadLocal?: () => void;
   tools: ToolsState;
 }
 
@@ -33,10 +35,11 @@ type T = ReturnType<typeof useI18n>['t'];
 export function actionsOf(p: ActionsInput, settingsId: string, t: T, signedIn: boolean): ViewAction[] {
   const { view } = p;
   const later = t('app_coming_soon');
-  // A local view (legacy gj): zoom, reset, and removal from this browser; uploading it comes next.
+  // A local view (legacy gj): zoom, reset, upload to the project (publishers), removal from this browser.
   if (view.local) {
     const out: ViewAction[] = [{ id: 'zoom', icon: I.zoomAll, label: t('btn_opt_zoom_all'), onSelect: () => void p.tools.zoom(view) }];
     out.push({ id: 'reset', icon: I.reset, label: t('btn_opt_reset'), onSelect: p.onReset });
+    if (p.onUploadLocal) out.push({ id: 'upload', icon: I.upload, label: t('btn_upload'), onSelect: p.onUploadLocal });
     if (p.onRemoveLocal) out.push({ id: 'remove-local', icon: I.remove, label: t('app_local_remove'), onSelect: p.onRemoveLocal });
     return out;
   }
