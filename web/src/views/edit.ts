@@ -51,6 +51,8 @@ export interface EditForm {
   draft: GeneralDraft;
   /** The source of a vector view (null for the other types). */
   source: SourceDraft | null;
+  /** The source of a raster view (null for the other types). */
+  raster: RasterDraft | null;
 }
 
 /** A source as its picker shows it. */
@@ -134,6 +136,7 @@ export function decodeForm(body: unknown): EditForm | null {
       editors: decodeUsers(body.editors),
     },
     source: type === 'vt' ? withTitles(decodeSource(data), decodeSources(body.sources)) : null,
+    raster: type === 'rt' ? decodeRaster(data, decodeSources(body.sources)) : null,
   };
 }
 
@@ -284,12 +287,13 @@ export interface ViewEditApi {
     text: string,
     signal: AbortSignal,
   ): Promise<EditUser[]>;
-  /** Sources the caller may pick for the view, matching `text` (a few). */
+  /** Sources the caller may pick for the view, matching `text` (a few): vector layers, or external metadata. */
   searchSources(
     project: string,
     view: string,
     text: string,
     signal: AbortSignal,
+    kind?: 'vector' | 'external',
   ): Promise<EditSource[]>;
   /** A source's geometry and attributes; null when it cannot be read. */
   sourceInfo(
@@ -326,8 +330,9 @@ export function createViewEditApi(fetchFn: typeof fetch = (...a) => fetch(...a))
       const body = await read(`${path(project, view)}/edit/members${q(text)}`, signal);
       return decodeUsers(field(body, 'members'));
     },
-    async searchSources(project, view, text, signal) {
-      const body = await read(`${path(project, view)}/edit/sources${q(text)}`, signal);
+    async searchSources(project, view, text, signal, kind = 'vector') {
+      const type = kind === 'external' ? '&type=external' : '';
+      const body = await read(`${path(project, view)}/edit/sources${q(text)}${type}`, signal);
       return decodeSources(field(body, 'sources'));
     },
     async sourceInfo(project, view, source, signal) {
@@ -355,4 +360,78 @@ export function createViewEditApi(fetchFn: typeof fetch = (...a) => fetch(...a))
       }
     },
   };
+}
+
+/** What the Raster section of a raster view edits (legacy raster source). */
+export interface RasterDraft {
+  tiles: string;
+  legend: string;
+  tileSize: 256 | 512;
+  useMirror: boolean;
+  legendTitles: Record<string, string>;
+  /** The external source holding its metadata. */
+  metadata: EditSource | null;
+}
+
+/** The Raster section of a stored raster document. */
+export function decodeRaster(data: Record<string, unknown>, known: EditSource[] = []): RasterDraft {
+  const s = isObject(data.source) ? data.source : {};
+  const tiles = strings(s.tiles)[0] ?? '';
+  const meta = typeof s.metadataId === 'string' && s.metadataId ? s.metadataId : null;
+  return {
+    tiles,
+    legend: typeof s.legend === 'string' ? s.legend : '',
+    tileSize: s.tileSize === 256 ? 256 : 512,
+    useMirror: s.useMirror === true,
+    legendTitles: texts(s.legendTitles),
+    metadata: meta ? (known.find((k) => k.id === meta) ?? { id: meta, title: {} }) : null,
+  };
+}
+
+/** An http(s) URL without credentials (placeholders allowed), as the API checks. */
+export function urlOk(url: string): boolean {
+  if (url.length > 4000 || /[\s\p{Cc}]/u.test(url)) return false;
+  const m = /^(https?):\/\/([^/?#]*)/i.exec(url);
+  return Boolean(m?.[2] && !m[2].includes('@'));
+}
+
+/** Errors of the Raster section, by field. */
+export function rasterErrors(d: RasterDraft): Record<string, MessageKey> {
+  const out: Record<string, MessageKey> = {};
+  if (!d.tiles.trim()) out['raster.tiles'] = 'app_view_edit_tiles_required';
+  else if (!urlOk(d.tiles.trim())) out['raster.tiles'] = 'app_view_edit_bad_url';
+  if (d.legend.trim() && !urlOk(d.legend.trim())) out['raster.legend'] = 'app_view_edit_bad_url';
+  return out;
+}
+
+export function rasterBody(d: RasterDraft): Record<string, unknown> {
+  return {
+    tiles: d.tiles.trim(),
+    legend: d.legend.trim() || null,
+    tileSize: d.tileSize,
+    useMirror: d.useMirror,
+    legendTitles: trimmed(d.legendTitles),
+    metadataId: d.metadata?.id ?? null,
+  };
+}
+
+/** The raster source to send: only when it changed since read. */
+export function changedRaster(
+  d: RasterDraft | null,
+  loaded: RasterDraft | null,
+): Record<string, unknown> | null {
+  if (!d) return null;
+  const now = rasterBody(d);
+  return loaded && JSON.stringify(now) === JSON.stringify(rasterBody(loaded)) ? null : now;
+}
+
+/** World extent in Web Mercator: the sample tile of a test (zoom 0). */
+const WORLD_3857 = '-20037508.34,-20037508.34,20037508.34,20037508.34';
+
+/** The zoom 0 tile of a template (WMS `{bbox-epsg-3857}`, or `{z}/{x}/{y}`). */
+export function sampleTile(template: string): string {
+  return template
+    .replace('{bbox-epsg-3857}', WORLD_3857)
+    .replace(/\{z\}|\{x\}|\{y\}/g, '0')
+    .replace('{quadkey}', '0');
 }

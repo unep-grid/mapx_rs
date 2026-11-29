@@ -36,12 +36,16 @@ import {
   generalBody,
   generalErrors,
   type SourceDraft,
+  changedRaster,
   changedSource,
+  type RasterDraft,
+  rasterErrors,
   sourceErrors,
   READER_GROUPS,
   type ViewEditApi,
 } from './edit';
 import { resolveText } from './model';
+import { RasterSection } from './ViewEditRaster';
 import { SourceSection } from './ViewEditSource';
 import { parseMetaKey, useViews } from './store';
 
@@ -57,6 +61,9 @@ const SAVE_ERRORS: Record<string, MessageKey> = {
   bad_attribute: 'app_view_edit_bad_attribute',
   no_geometry: 'app_view_edit_no_geometry',
   bad_geometry: 'app_view_edit_bad_geometry',
+  bad_tiles: 'app_view_edit_bad_tiles',
+  bad_legend: 'app_view_edit_bad_legend',
+  bad_metadata: 'app_view_edit_bad_metadata',
   title_required: 'app_view_edit_title_required',
   too_long: 'app_view_edit_too_long',
 };
@@ -240,6 +247,7 @@ function GeneralForm({
   const { t, language } = useI18n();
   const [draft, setDraft] = useState<GeneralDraft>(form.draft);
   const [source, setSource] = useState<SourceDraft | null>(form.source);
+  const [raster, setRaster] = useState<RasterDraft | null>(form.raster);
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<MessageKey | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -252,6 +260,7 @@ function GeneralForm({
   const allErrors = () => ({
     ...generalErrors(draft),
     ...(source ? sourceErrors(source, form.source) : {}),
+    ...(raster ? rasterErrors(raster) : {}),
   });
   const errors = tried ? allErrors() : {};
   const error = (field: string) => (errors[field] ? t(errors[field]) : undefined);
@@ -306,6 +315,8 @@ function GeneralForm({
     // The source only when it changed: a rename leaves the layer alone.
     const chosen = changedSource(source, form.source);
     if (chosen) body.source = chosen;
+    const tiles = changedRaster(raster, form.raster);
+    if (tiles) body.raster = tiles;
     const res = await api.save(project, form.id, body);
     onSaving(false);
     if (res.ok) {
@@ -418,6 +429,19 @@ function GeneralForm({
             draft={source}
             onChange={(next) => {
               setSource(next);
+              setRefusal(null);
+            }}
+            error={error}
+          />
+        )}
+        {raster && (
+          <RasterSection
+            api={api}
+            project={project}
+            view={form.id}
+            draft={raster}
+            onChange={(next) => {
+              setRaster(next);
               setRefusal(null);
             }}
             error={error}

@@ -258,3 +258,22 @@ insert into source_versions (source_id, type, project_id, readers, data) values
         '{"meta": {"text": {"title": {"en": "Dev lakes"}}}}'),
     ('mx_dev_edit_rivers', 'vector', 'MX-DEV-EDIT', '{publishers}',
         '{"meta": {"text": {"title": {"en": "Dev rivers"}}}}');
+
+-- A raster view of MX-DEV-EDIT and an external metadata source for it: the
+-- e2e view editor spec tests its tiles (tiles.mapx.test, answered by the
+-- spec) and links the metadata. Back to one version at every seed.
+insert into sources (id, type) values ('mx_dev_edit_meta', 'external') on conflict (id) do nothing;
+delete from source_versions where source_id = 'mx_dev_edit_meta';
+insert into source_versions (source_id, type, project_id, readers, data)
+values ('mx_dev_edit_meta', 'external', 'MX-DEV-EDIT', '{publishers}',
+    '{"meta": {"text": {"title": {"en": "Dev raster metadata"}}}}');
+insert into views (id, type) values ('MX-DEV-V-EDIT-RT', 'rt') on conflict (id) do nothing;
+delete from view_versions where view_id = 'MX-DEV-V-EDIT-RT';
+insert into view_versions (view_id, type, project_id, editor_id, modified_at, readers, editor_groups, data)
+values ('MX-DEV-V-EDIT-RT', 'rt', 'MX-DEV-EDIT', 910006, now(), '{self,members}', '{self}', '{
+    "title": {"en": "Dev edit raster"},
+    "collections": ["Dev"],
+    "source": {"type": "raster", "tileSize": 256,
+               "tiles": ["https://tiles.mapx.test/{z}/{x}/{y}.png"],
+               "legend": "https://tiles.mapx.test/legend.png"}
+}');

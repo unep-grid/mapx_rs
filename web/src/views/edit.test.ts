@@ -8,7 +8,12 @@ import {
   decodeSource,
   decodeSourceInfo,
   generalErrors,
+  changedRaster,
   changedSource,
+  decodeRaster,
+  rasterErrors,
+  sampleTile,
+  urlOk,
   sourceBody,
   sourceErrors,
   type GeneralDraft,
@@ -288,5 +293,57 @@ describe('changedSource', () => {
     });
     // A view that never had a layer may stay without one.
     expect(sourceErrors({ ...loaded, layer: null }, { ...loaded, layer: null })).toEqual({});
+  });
+});
+
+describe('the raster section', () => {
+  const data = {
+    source: {
+      tiles: ['https://x.org/wms?bbox={bbox-epsg-3857}', 'https://x.org/wms?bbox={bbox-epsg-3857}'],
+      legend: 'https://x.org/l.png',
+      tileSize: 256,
+      useMirror: true,
+      legendTitles: { en: 'Cover', fr: 3 },
+      metadataId: 'mx_meta',
+    },
+  };
+  it('reads a stored raster source, the metadata titled from the answer', () => {
+    expect(decodeRaster(data, [{ id: 'mx_meta', title: { en: 'Meta' } }])).toEqual({
+      tiles: 'https://x.org/wms?bbox={bbox-epsg-3857}',
+      legend: 'https://x.org/l.png',
+      tileSize: 256,
+      useMirror: true,
+      legendTitles: { en: 'Cover' },
+      metadata: { id: 'mx_meta', title: { en: 'Meta' } },
+    });
+    expect(decodeRaster({})).toMatchObject({ tiles: '', tileSize: 512, metadata: null });
+    expect(decodeForm({ ...answer, view: { ...answer.view, type: 'rt' } })?.raster).not.toBeNull();
+    expect(decodeForm(answer)?.raster).toBeNull();
+  });
+
+  it('checks URLs as the API does, and sends only a change', () => {
+    expect(urlOk('https://x.org/{z}/{x}/{y}.png')).toBe(true);
+    for (const bad of ['javascript:x', 'https://u:p@x.org', 'https:///x', 'https://x.org/a b'])
+      expect(urlOk(bad)).toBe(false);
+    const d = decodeRaster(data);
+    expect(rasterErrors(d)).toEqual({});
+    expect(rasterErrors({ ...d, tiles: ' ' })).toEqual({
+      'raster.tiles': 'app_view_edit_tiles_required',
+    });
+    expect(rasterErrors({ ...d, legend: 'nope' })).toEqual({
+      'raster.legend': 'app_view_edit_bad_url',
+    });
+    expect(changedRaster(d, d)).toBeNull();
+    expect(changedRaster({ ...d, tileSize: 512 }, d)).toMatchObject({
+      tileSize: 512,
+      metadataId: 'mx_meta',
+    });
+  });
+
+  it('makes the zoom 0 tile of a template', () => {
+    expect(sampleTile('https://x.org/wms?bbox={bbox-epsg-3857}&w=256')).toBe(
+      'https://x.org/wms?bbox=-20037508.34,-20037508.34,20037508.34,20037508.34&w=256',
+    );
+    expect(sampleTile('https://x.org/{z}/{x}/{y}.png')).toBe('https://x.org/0/0/0.png');
   });
 });

@@ -267,3 +267,59 @@ describe('ViewEditor source', () => {
     expect(screen.queryByRole('combobox', { name: 'Source layer' })).toBeNull();
   });
 });
+
+describe('ViewEditor raster', () => {
+  it('edits the tiles, tests them as images, and saves only what changed', async () => {
+    const save = vi.fn<(body: Record<string, unknown>) => Promise<SaveResult>>(async () => ({
+      ok: true,
+      versionId: '13',
+    }));
+    const api = fakeApi(save);
+    api.load = vi.fn(async () =>
+      decodeForm({
+        ...FORM,
+        view: {
+          ...FORM.view,
+          type: 'rt',
+          data: {
+            ...FORM.view.data,
+            source: { tiles: ['https://x.org/{z}/{x}/{y}.png'], tileSize: 512 },
+          },
+        },
+      }),
+    );
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      editors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
+      </ViewsContext>,
+    );
+    const tiles = await screen.findByLabelText('URL of tiles endpoint');
+    expect(tiles).toHaveValue('https://x.org/{z}/{x}/{y}.png');
+    // A rename alone sends no raster part.
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty('raster');
+    await screen.findByLabelText('URL of tiles endpoint');
+    // A bad address is said; a good one is tested as an image.
+    const field = screen.getByLabelText('URL of tiles endpoint');
+    fireEvent.change(field, { target: { value: 'ftp://x' } });
+    expect(screen.getByRole('button', { name: 'Test' })).toBeDisabled();
+    fireEvent.change(field, { target: { value: 'https://y.org/{z}/{x}/{y}.png' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
+    const tile = screen.getByRole('img', { name: 'Sample tile (zoom 0)' });
+    expect(tile).toHaveAttribute('src', 'https://y.org/0/0/0.png');
+    expect(tile).toHaveAttribute('referrerpolicy', 'no-referrer');
+    fireEvent.load(tile);
+    expect(screen.getByText(/Sample tile \(zoom 0\): Loaded/)).toBeInTheDocument();
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.calls[1]?.[0]).toMatchObject({
+      raster: { tiles: 'https://y.org/{z}/{x}/{y}.png', tileSize: 512, metadataId: null },
+    });
+  });
+});

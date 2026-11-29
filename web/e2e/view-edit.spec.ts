@@ -118,6 +118,32 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   // The footer's Close (the title bar has its own).
   await again.getByRole('button', { name: 'Close' }).last().click();
   await expect(again).toBeHidden();
+
+  // A raster view: its tiles tested as images (answered here), its metadata linked.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await page.route('https://tiles.mapx.test/**', (route) =>
+    route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: png }),
+  );
+  const rtCard = page.locator('[data-slot="view-item"][data-view-id="MX-DEV-V-EDIT-RT"]');
+  await rtCard.locator('[aria-pressed]').first().click();
+  await rtCard.getByRole('button', { name: 'Edit this view' }).click();
+  const rt = page.getByRole('dialog', { name: /^Edit view : Dev edit raster/ });
+  await expect(rt.getByLabel('URL of tiles endpoint')).toHaveValue(
+    'https://tiles.mapx.test/{z}/{x}/{y}.png',
+  );
+  await rt.getByRole('button', { name: 'Test' }).click();
+  await expect(rt.getByText('Sample tile (zoom 0): Loaded')).toBeVisible();
+  await expect(rt.getByText('Legend: Loaded')).toBeVisible();
+  await rt.getByRole('combobox', { name: 'Metadata source' }).fill('raster');
+  await rt.getByRole('option', { name: /Dev raster metadata/ }).click();
+  await rt.getByRole('button', { name: 'Save' }).click();
+  await expect(rt.getByText(/^Saved at /)).toBeVisible();
+  await expect(rt.getByRole('list', { name: 'Metadata source: chosen' })).toContainText(
+    'Dev raster metadata',
+  );
   // The 409 of the stale save is an expected answer, not an app error.
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
