@@ -148,6 +148,7 @@ the stories (moved up from M6) and the toolbox tools. Projections are parked
 - Rust crate notices for the API binary at the first release build.
 - Production import needs a dedicated read-only legacy role (D-13).
 - Upload manager (review P3, kept): a reload after an upload clears the list's undo history; the public EPSG search reads the PostGIS catalog on each uncached query (cached a day per query).
+- Main thread at start (measured 2026-11-29, app.mapx.rs, no local view): one long task of 550–620 ms while the app and map start; to profile and split (rule: nothing long on the main thread). Local views: no KML/GPX worker (DOMParser is page-only; 20 MB cap); in a browser without workers, GeoJSON and zips are still read on the page.
 - Views list size: the World project sends about 0.5 MB of JSON to a guest (124 kB gzipped since the vector tiles item). Serve a list shape (title, abstract, collections, extent, rights) with the full document on demand.
 - Vector tiles: no tile cache (legacy Redis); the browser refetches tiles (`no-store`). Measure on the prod-scale rehearsal (M7).
 - Sessions across tabs: a sign-out or sign-in in another tab is not seen by this one (project, views) until it reloads; broadcast session changes (BroadcastChannel) and refresh.
