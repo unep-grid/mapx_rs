@@ -273,7 +273,11 @@ fn check(input: &CreateInput) -> Result<Value, BTreeMap<&'static str, &'static s
     {
         fields.insert("sourceSrs", "invalid");
     }
-    let attribute = input.attribute.as_deref().map(str::trim).filter(|a| !a.is_empty());
+    let attribute = input
+        .attribute
+        .as_deref()
+        .map(str::trim)
+        .filter(|a| !a.is_empty());
     if attribute.is_some_and(|a| a.chars().count() > 255 || a.contains('\0')) {
         fields.insert("attribute", "invalid");
     }
@@ -367,11 +371,20 @@ struct EpsgQuery {
 
 /// `GET /epsg?q=`: EPSG coordinate systems of PostGIS (`spatial_ref_sys`) by
 /// code or name, 20 at most (the upload manager's picker); public, cached.
-async fn epsg(State(state): State<UploadState>, axum::extract::Query(query): axum::extract::Query<EpsgQuery>) -> Response {
+async fn epsg(
+    State(state): State<UploadState>,
+    axum::extract::Query(query): axum::extract::Query<EpsgQuery>,
+) -> Response {
     let Some(auth) = state.auth.as_ref() else {
         return unavailable();
     };
-    let q: String = query.q.unwrap_or_default().trim().chars().take(100).collect();
+    let q: String = query
+        .q
+        .unwrap_or_default()
+        .trim()
+        .chars()
+        .take(100)
+        .collect();
     let rows = sqlx::query!(
         r#"select srid as "srid!", name as "name!" from (
                select srid, substring(srtext from '^[A-Z_]+\["([^"]*)"') as name
@@ -386,7 +399,10 @@ async fn epsg(State(state): State<UploadState>, axum::extract::Query(query): axu
     .await;
     match rows {
         Ok(rows) => {
-            let codes: Vec<Value> = rows.iter().map(|r| json!({ "srid": r.srid, "name": r.name })).collect();
+            let codes: Vec<Value> = rows
+                .iter()
+                .map(|r| json!({ "srid": r.srid, "name": r.name }))
+                .collect();
             (
                 [(axum::http::header::CACHE_CONTROL, "public, max-age=86400")],
                 Json(json!({ "codes": codes })),

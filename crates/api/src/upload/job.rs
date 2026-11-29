@@ -256,14 +256,7 @@ async fn publish(
         }
         Err(e) => return Err(internal(e)),
     };
-    if summary.get("attributeMissing").and_then(Value::as_bool) == Some(true) {
-        messages.push(json!({ "level": "warning", "code": "attribute_missing", "name": wanted }));
-    }
-    let invalid = summary.get("invalid").and_then(Value::as_i64).unwrap_or(0);
-    if invalid > 0 {
-        messages
-            .push(json!({ "level": "warning", "code": "invalid_geometries", "count": invalid }));
-    }
+    warnings(&summary, wanted, messages);
     let (services, meta) = source_document(&upload.options, &upload.filename, &summary);
     let source_type = if tabular { "tabular" } else { "vector" };
     sqlx::query!(
@@ -321,6 +314,18 @@ async fn publish(
     }
     tx.commit().await.map_err(internal)?;
     Ok(())
+}
+
+/// Warnings of the publish checks: the attribute asked for is missing, invalid geometries kept.
+fn warnings(summary: &Value, wanted: Option<&str>, messages: &mut Vec<Value>) {
+    if summary.get("attributeMissing").and_then(Value::as_bool) == Some(true) {
+        messages.push(json!({ "level": "warning", "code": "attribute_missing", "name": wanted }));
+    }
+    let invalid = summary.get("invalid").and_then(Value::as_i64).unwrap_or(0);
+    if invalid > 0 {
+        messages
+            .push(json!({ "level": "warning", "code": "invalid_geometries", "count": invalid }));
+    }
 }
 
 /// The title and its language: the given title, else the file name without extension.

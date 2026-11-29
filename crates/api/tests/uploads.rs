@@ -707,12 +707,32 @@ async fn conversion_stops_past_the_database_bytes_allowed(db: PgPool) {
 async fn the_view_can_be_left_out_or_given_its_attribute(db: PgPool) {
     let w = world(db, 1 << 20).await;
     // No view asked: the source alone.
-    let up = ended(&w, &upload(&w, "a.geojson", POINTS.as_bytes(), json!({ "createView": false })).await).await;
+    let up = ended(
+        &w,
+        &upload(
+            &w,
+            "a.geojson",
+            POINTS.as_bytes(),
+            json!({ "createView": false }),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(up["state"], "done", "{up}");
     assert!(up["viewId"].is_null());
     assert!(up["sourceId"].is_string());
     // The attribute asked for, named as in the file.
-    let up = ended(&w, &upload(&w, "b.geojson", POINTS.as_bytes(), json!({ "attribute": "pop" })).await).await;
+    let up = ended(
+        &w,
+        &upload(
+            &w,
+            "b.geojson",
+            POINTS.as_bytes(),
+            json!({ "attribute": "pop" }),
+        )
+        .await,
+    )
+    .await;
     let attr = sqlx::query_scalar!(
         "select data -> 'attribute' from views_current where view_id = $1",
         up["viewId"].as_str()
@@ -723,9 +743,22 @@ async fn the_view_can_be_left_out_or_given_its_attribute(db: PgPool) {
     .expect("attribute");
     assert_eq!(attr, json!({ "name": "pop", "type": "number" }));
     // One the file does not have: picked by the server, and said.
-    let up = ended(&w, &upload(&w, "c.geojson", POINTS.as_bytes(), json!({ "attribute": "Nope" })).await).await;
+    let up = ended(
+        &w,
+        &upload(
+            &w,
+            "c.geojson",
+            POINTS.as_bytes(),
+            json!({ "attribute": "Nope" }),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(up["state"], "done", "{up}");
-    assert_eq!(up["messages"], json!([{ "level": "warning", "code": "attribute_missing", "name": "Nope" }]));
+    assert_eq!(
+        up["messages"],
+        json!([{ "level": "warning", "code": "attribute_missing", "name": "Nope" }])
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -733,13 +766,28 @@ async fn epsg_codes_are_found_by_code_or_name(db: PgPool) {
     let w = world(db, 1 << 20).await;
     let (status, r) = get(&w.app, "/epsg?q=2056", None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(r["codes"][0], json!({ "srid": 2056, "name": "CH1903+ / LV95" }));
+    assert_eq!(
+        r["codes"][0],
+        json!({ "srid": 2056, "name": "CH1903+ / LV95" })
+    );
     let (_, r) = get(&w.app, "/epsg?q=lv95", None).await;
-    assert!(r["codes"].as_array().expect("codes").iter().any(|c| c["srid"] == 2056));
+    assert!(
+        r["codes"]
+            .as_array()
+            .expect("codes")
+            .iter()
+            .any(|c| c["srid"] == 2056)
+    );
     let (_, r) = get(&w.app, "/epsg", None).await;
     assert_eq!(r["codes"][0]["srid"], 4326);
     assert_eq!(r["codes"].as_array().map(Vec::len), Some(20));
     // A pattern character is a character.
     let (_, r) = get(&w.app, "/epsg?q=%25", None).await;
-    assert!(r["codes"].as_array().expect("codes").iter().all(|c| c["name"].as_str().is_some_and(|n| n.contains('%'))));
+    assert!(
+        r["codes"]
+            .as_array()
+            .expect("codes")
+            .iter()
+            .all(|c| c["name"].as_str().is_some_and(|n| n.contains('%')))
+    );
 }
