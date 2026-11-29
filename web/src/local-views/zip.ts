@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A bounded reader of the zip archives dropped on the map: the central
-// directory (bounded loops, a cap on entries), then only the members asked
-// for, inflated as a stream within a byte budget. A zip bomb, a damaged
-// archive or an archive of thousands of members stops early.
+// directory (bounded loops, a cap on members, every record inside the
+// directory), then only the members asked for, inflated from small input
+// chunks within a byte budget, their length and CRC-32 checked. A zip bomb,
+// a damaged archive or an archive of thousands of members stops early.
 
 /** Members read at most. */
 export const ZIP_MAX_ENTRIES = 1000;
+/** Compressed bytes fed to the inflater at a time (deflate expands 1 KiB to 1 MiB at most). */
+const INPUT_CHUNK = 16 * 1024;
 
 export interface ZipEntry {
   name: string;
   method: number;
+  crc: number;
   compressedSize: number;
   size: number;
   offset: number;
@@ -36,27 +40,55 @@ export function zipEntries(bytes: Uint8Array): ZipEntry[] {
   const cdSize = u32(d, eocd + 12);
   const cdOffset = u32(d, eocd + 16);
   if (count > ZIP_MAX_ENTRIES) throw new ZipError('too many members');
-  if (cdOffset + cdSize > eocd) throw new ZipError('bad central directory');
+  const cdEnd = cdOffset + cdSize;
+  if (cdEnd > eocd) throw new ZipError('bad central directory');
   const entries: ZipEntry[] = [];
   const decoder = new TextDecoder();
   let at = cdOffset;
   for (let n = 0; n < count; n++) {
-    if (at + 46 > eocd || u32(d, at) !== 0x02014b50) throw new ZipError('bad central directory');
+    if (at + 46 > cdEnd || u32(d, at) !== 0x02014b50) throw new ZipError('bad central directory');
     const method = u16(d, at + 10);
+    const crc = u32(d, at + 16);
     const compressedSize = u32(d, at + 20);
     const size = u32(d, at + 24);
     const nameLength = u16(d, at + 28);
     const extraLength = u16(d, at + 30);
     const commentLength = u16(d, at + 32);
     const offset = u32(d, at + 42);
-    if (at + 46 + nameLength > eocd) throw new ZipError('bad central directory');
+    const next = at + 46 + nameLength + extraLength + commentLength;
+    if (next > cdEnd) throw new ZipError('bad central directory');
     // Zip64 is not read (no 4 GiB members here).
     if (compressedSize === 0xffffffff || size === 0xffffffff || offset === 0xffffffff) throw new ZipError('zip64');
+    // Member data lies before the directory.
+    if (offset + 30 + compressedSize > cdOffset) throw new ZipError('bad member');
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
-    entries.push({ name, method, compressedSize, size, offset });
-    at += 46 + nameLength + extraLength + commentLength;
+    entries.push({ name, method, crc, compressedSize, size, offset });
+    at = next;
   }
   return entries;
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+/** CRC-32 (zip). */
+export function crc32(data: Uint8Array): number {
+  let c = 0xffffffff;
+  for (const byte of data) c = (CRC_TABLE[(c ^ byte) & 0xff] as number) ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** Checks the inflated bytes of `entry`: the declared length and CRC-32. */
+function checked(entry: ZipEntry, out: Uint8Array): Uint8Array {
+  if (out.byteLength !== entry.size || crc32(out) !== entry.crc) throw new ZipError('bad member');
+  return out;
 }
 
 /** The content of `entry`, at most `budget` bytes once inflated (stored or deflated members). */
@@ -71,17 +103,26 @@ export async function zipRead(bytes: Uint8Array, entry: ZipEntry, budget: number
   const data = bytes.subarray(start, end);
   if (entry.method === 0) {
     if (data.byteLength > budget) throw new ZipError('too large');
-    return data;
+    return checked(entry, data);
   }
   if (entry.method !== 8) throw new ZipError('unsupported compression');
-  // Inflated as a stream, counted: a member that says less than it holds stops at the budget.
-  const source = new ReadableStream<Uint8Array<ArrayBuffer>>({
-    start(controller) {
-      // A copy of the compressed member (its own buffer, as the stream types want).
-      controller.enqueue(new Uint8Array(data));
-      controller.close();
+  // Small input chunks, pulled one at a time: the inflater never holds the
+  // output of a whole member, and the budget stops a member that says less
+  // than it holds.
+  let fed = 0;
+  const source = new ReadableStream<Uint8Array<ArrayBuffer>>(
+    {
+      pull(controller) {
+        if (fed >= data.byteLength) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(new Uint8Array(data.subarray(fed, fed + INPUT_CHUNK)));
+        fed += INPUT_CHUNK;
+      },
     },
-  });
+    { highWaterMark: 1 },
+  );
   const reader = source.pipeThrough(new DecompressionStream('deflate-raw')).getReader();
   const parts: Uint8Array[] = [];
   let total = 0;
@@ -106,5 +147,5 @@ export async function zipRead(bytes: Uint8Array, entry: ZipEntry, budget: number
     out.set(p, pos);
     pos += p.byteLength;
   }
-  return out;
+  return checked(entry, out);
 }

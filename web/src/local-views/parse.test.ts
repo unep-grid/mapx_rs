@@ -91,6 +91,8 @@ describe('summarize', () => {
     expect(Object.keys(p)).toEqual(['___proto__', '_hasOwnProperty', '__hasOwnProperty', 'nested', 'n', 'z']);
     expect(p).toMatchObject({ ___proto__: 'p', _hasOwnProperty: 'h', __hasOwnProperty: 'u', nested: '{"a":[1,2]}', n: 1, z: null });
     expect(typeof p.hasOwnProperty).toBe('function');
+    // MapLibre keeps `$` names for itself.
+    expect(Object.keys(cleanProperties({ $name: 'x', $type: 'y', a$: 1 }))).toEqual(['_$name', '_$type', 'a$']);
   });
 
   it('drops features without geometry and keeps the others', () => {

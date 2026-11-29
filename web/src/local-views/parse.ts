@@ -92,11 +92,13 @@ function validGeometry(type: string, c: unknown, visit: (lng: number, lat: numbe
 
 /** Names of the built-in object members: a property named so would shadow them in the renderer. */
 const RESERVED = new Set(Object.getOwnPropertyNames(Object.prototype));
+/** A key the renderer keeps for itself: the built-in members, and `$` names (MapLibre's own, `$name` in its worker transfers). */
+const reserved = (key: string): boolean => RESERVED.has(key) || key.startsWith('$');
 
 /**
  * Properties as the map and the store can hold them: primitive values (an
  * object or array becomes its JSON text, as vector tiles do), keys that
- * would shadow built-in members renamed with a leading underscore.
+ * would shadow built-in members, or start with `$`, renamed with a leading underscore.
  */
 export function cleanProperties(p: unknown): Record<string, unknown> {
   if (!isObject(p)) return {};
@@ -104,7 +106,7 @@ export function cleanProperties(p: unknown): Record<string, unknown> {
   const used = new Set<string>();
   for (const [k, v] of Object.entries(p)) {
     let key = k;
-    while (RESERVED.has(key) || used.has(key)) key = `_${key}`;
+    while (reserved(key) || used.has(key)) key = `_${key}`;
     used.add(key);
     entries.push([key, v === null || typeof v !== 'object' ? v : JSON.stringify(v)]);
   }

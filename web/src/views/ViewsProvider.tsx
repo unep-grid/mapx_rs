@@ -138,17 +138,20 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const listProject = loaded.key && loaded.key !== FIXED ? loaded.key.slice(loaded.key.indexOf('|') + 1) || null : null;
   const shown: Pick<Loaded, 'views' | 'error'> =
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
-  const shownProjectId = load ? null : project === undefined ? listProject : project || null;
-  // Local views join only the list of this caller and project (not a list being
-  // replaced, nor another caller's failed one: an earlier caller's must not show).
-  const ownList = !load && shown === loaded && loaded.key === wanted;
+  // The list on screen is this caller's for its project: the one asked for, or
+  // the one kept while the project store reports an error. Local and temporary
+  // views, and adding to the project, go only with it.
+  const ownList = !load && shown === loaded && (loaded.key === wanted || Boolean(kept));
+  const shownProjectId = load ? null : project === undefined ? (kept ? listProject : null) : project || null;
   // The list with the local views first, then the temporary ones (those already in the project left out).
   const views = useMemo(() => {
     const locals = ownList ? localViews : [];
-    if (!shown.views || (temporaryViews.length === 0 && locals.length === 0)) return shown.views;
+    // A fixed list (tests, the fixture) has no caller to check.
+    const temps = load || ownList ? temporaryViews : [];
+    if (!shown.views || (temps.length === 0 && locals.length === 0)) return shown.views;
     const listed = new Set(shown.views.map((v) => v.id));
-    return [...locals, ...temporaryViews.filter((v) => !listed.has(v.id)), ...shown.views];
-  }, [shown.views, temporaryViews, localViews, ownList]);
+    return [...locals, ...temps.filter((v) => !listed.has(v.id)), ...shown.views];
+  }, [shown.views, temporaryViews, localViews, ownList, load]);
   const value = useMemo<ViewsState>(
     () => ({ views, error: shown.error, active, filters, table, metadata, list, temporary, local, project: shownProjectId }),
     [views, shown.error, active, filters, table, metadata, list, temporary, local, shownProjectId],

@@ -111,8 +111,10 @@ export function ViewsPanel() {
     const shownIds = new Set(filtered.map((e) => e.view.id));
     // While searching, matching groups start open; otherwise the stored folding, then the user's.
     const isFolded = (id: string, stored: boolean) => (searching ? (folded.get(id) ?? false) : (folded.get(id) ?? stored));
-    return treeRows(tree, byId, shownIds, isFolded, filtering);
-  }, [tree, byId, filtered, folded, searching, filtering]);
+    const all = treeRows(tree, byId, shownIds, isFolded, filtering);
+    // The list failed: only the local views of this browser (no group or view of a list that may be another caller's).
+    return error ? all.filter((r) => r.kind === 'view' && r.entry.view.local !== undefined) : all;
+  }, [tree, byId, filtered, folded, searching, filtering, error]);
   const shown = filtered.length;
   /** The order can change: not on a filtered or groupless list (positions would be ambiguous). */
   const canReorder = !filtering && !listState.groupless;
@@ -356,7 +358,12 @@ export function ViewsPanel() {
     const rest = rows.filter((r) => !(r.kind === 'view' && r.entry.view.id === id));
     if (!rest.some((r) => r.kind === 'view')) {
       setFocusKey(null);
-      queueMicrotask(() => filterRef.current?.focus());
+      queueMicrotask(() => {
+        // The "activated views" button, or the search box when it is disabled (no view left on).
+        const button = filterRef.current;
+        if (button && !button.disabled) button.focus();
+        else button?.closest('[data-slot="views-filter-bar"]')?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+      });
       return;
     }
     const next = rest[Math.min(index, rest.length - 1)];

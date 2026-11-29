@@ -2,6 +2,8 @@
 // Zip archives built in tests (never imported by the app).
 import { deflateRawSync } from 'node:zlib';
 
+import { crc32 } from './zip';
+
 export interface Member {
   name: string;
   data: Uint8Array;
@@ -24,12 +26,13 @@ export function makeZip(members: Member[]): Uint8Array<ArrayBuffer> {
     const name = enc.encode(m.name);
     const offset = locals.length;
     const size = m.declared ?? m.data.byteLength;
+    const crc = crc32(m.data);
     u32(locals, 0x04034b50);
     u16(locals, 20);
     u16(locals, 0);
     u16(locals, method);
     u32(locals, 0);
-    u32(locals, 0);
+    u32(locals, crc);
     u32(locals, body.byteLength);
     u32(locals, size);
     u16(locals, name.length);
@@ -41,7 +44,7 @@ export function makeZip(members: Member[]): Uint8Array<ArrayBuffer> {
     u16(central, 0);
     u16(central, method);
     u32(central, 0);
-    u32(central, 0);
+    u32(central, crc);
     u32(central, body.byteLength);
     u32(central, size);
     u16(central, name.length);

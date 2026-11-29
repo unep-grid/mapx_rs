@@ -353,19 +353,21 @@ Code: `web/src/local-views/`.
   `upload_size_max`), 20 MB for KML and GPX (read on the page). A zip is read
   by `zip.ts`: its central directory (1000 members at most), then only the
   first `.shp` with its `.dbf`, `.prj` (required, read by proj4; the
-  shapefile is reprojected from it, `shpjs`) and `.cpg`, inflated as a
-  stream within 400 MB: a zip bomb or a damaged archive stops there.
+  shapefile is reprojected from it, `shpjs`) and `.cpg`, inflated from 16 KiB
+  input chunks within 400 MB, each checked against its length and CRC-32: a
+  zip bomb or a damaged archive stops there.
 - **Checked:** points, lines (two positions or more) and polygons (closed
   rings of four positions or more), finite coordinates within longitude and
   latitude; one family per file (as legacy); features without geometry or
   with collections left out. Properties are made safe to draw and keep:
   objects and arrays become their JSON text, keys named like built-in
-  object members (`hasOwnProperty`, `__proto__`…) get a leading underscore.
+  object members (`hasOwnProperty`, `__proto__`…) or starting with `$`
+  (MapLibre's own) get a leading underscore.
   Refusals say why, per file; a batch gives one message for the added files
   and one for the refused ones.
 - **A view per file:** `MX-GJ-` and ten characters, titled by the file name,
-  listed first (never in the list state, not moved, still listed when the
-  project's list fails), switched on, the map fitted to it. Drawn from a
+  listed first (never in the list state, not moved; when the project's list
+  fails, they alone stay listed), switched on, the map fitted to it. Drawn from a
   GeoJSON source in its view colour (a circle, line, or fill and outline
   layer), read by the feature popup; badge "local"; actions zoom, reset
   (opacity) and "Remove from this browser" (said once the browser has let it

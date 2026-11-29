@@ -260,6 +260,14 @@ describe('ViewsProvider and the caller', () => {
     expect(text('views')).toBe('');
   });
 
+  it('keeps the local views with the list kept when the same caller\'s project store fails', async () => {
+    const { store } = await setupSigned(await localDbWithP());
+    vi.mocked(store.api.get).mockRejectedValue(new Error('HTTP 500'));
+    await act(() => store.refresh());
+    expect(store.getSnapshot().status).toBe('error');
+    expect(text('views')).toBe('MX-GJ-LOCAL,V1,SECRET');
+  });
+
   it('loads even when the session never answered', async () => {
     const store = await projectStore([project('P')], 'http://app.test/?project=P');
     const api = deferredApi();

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { makeZip } from './test-zip';
-import { ZIP_MAX_ENTRIES, zipEntries, zipRead } from './zip';
+import { crc32, ZIP_MAX_ENTRIES, zipEntries, zipRead } from './zip';
 
 const text = (s: string) => new TextEncoder().encode(s);
 const at = <T>(list: readonly T[], i: number): T => {
@@ -28,6 +28,17 @@ describe('zip reader', () => {
         await expect(zipRead(zip, at(zipEntries(zip), 0), 64 * 1024)).rejects.toThrow('too large');
     const honest = makeZip([{ name: 'big.shp', data: new Uint8Array(1_000_000) }]);
     await expect(zipRead(honest, at(zipEntries(honest), 0), 64 * 1024)).rejects.toThrow('too large');
+  });
+
+  it('refuses a member whose bytes do not match its CRC or length', async () => {
+    const zip = makeZip([{ name: 'a.dbf', data: text('attribute value'), method: 0 }]);
+    const entry = at(zipEntries(zip), 0);
+    await expect(zipRead(zip, entry, 100)).resolves.toBeDefined();
+    const damaged = zip.slice();
+    const pos = 30 + 'a.dbf'.length + 3;
+    damaged[pos] = (damaged[pos] ?? 0) ^ 0xff;
+    await expect(zipRead(damaged, entry, 100)).rejects.toThrow('bad member');
+    expect(crc32(text('The quick brown fox jumps over the lazy dog'))).toBe(0x414fa339);
   });
 
   it('refuses damaged archives and too many members, without looping', () => {
