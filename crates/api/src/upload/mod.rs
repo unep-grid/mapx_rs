@@ -375,7 +375,8 @@ async fn list(
         Err(res) => return res,
     };
     match store::list(auth.db(), &project, user.id).await {
-        Ok(u) => personal(Json(json!({ "uploads": u })).into_response()),
+        // Whose they are: a page signed in as someone else in another tab drops them.
+        Ok(u) => personal(Json(json!({ "uploads": u, "userId": user.id })).into_response()),
         Err(e) => internal(&e),
     }
 }

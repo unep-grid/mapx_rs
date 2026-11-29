@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { deleteUser, listUsers, setUserDisabled, type UserRow } from './users';
@@ -96,25 +96,29 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
 
   const toggle = (u: UserRow) =>
     void withBusy(u.id, async () => {
+      // Who acted: the answer is theirs even if someone else signs in meanwhile.
+      const by = notificationCenter.owner() ?? undefined;
       const r = await setUserDisabled(u.id, !u.isDisabled);
       if (!r.ok) {
-        notify({ title: t(REFUSED[r.error] ?? 'app_login_unavailable'), level: 'error', project: null });
+        notify({ title: t(REFUSED[r.error] ?? 'app_login_unavailable'), level: 'error', project: null, owner: by });
         return;
       }
       setRows((all) => all.map((x) => (x.id === u.id ? { ...x, isDisabled: r.value } : x)));
-      notify({ title: t(r.value ? 'app_users_disabled' : 'app_users_enabled', { email: u.email }), level: 'success', project: null });
+      notify({ title: t(r.value ? 'app_users_disabled' : 'app_users_enabled', { email: u.email }), level: 'success', project: null, owner: by });
     });
 
   const remove = (u: UserRow) =>
     void withBusy(u.id, async () => {
+      // Who acted: the answer is theirs even if someone else signs in meanwhile.
+      const by = notificationCenter.owner() ?? undefined;
       const r = await deleteUser(u.id);
       setConfirming(null);
       if (!r.ok) {
         const text = t(REFUSED[r.error] ?? 'app_login_unavailable');
-        notify({ title: r.projects?.length ? `${text} ${r.projects.join(', ')}` : text, level: 'error', project: null });
+        notify({ title: r.projects?.length ? `${text} ${r.projects.join(', ')}` : text, level: 'error', project: null, owner: by });
         return;
       }
-      notify({ title: t('app_users_deleted', { email: u.email }), level: 'success', project: null });
+      notify({ title: t('app_users_deleted', { email: u.email }), level: 'success', project: null, owner: by });
       // Out of the list where it was (pages loaded kept); focus to the next row.
       const at = rows.findIndex((x) => x.id === u.id);
       const next = rows[at + 1] ?? rows[at - 1];

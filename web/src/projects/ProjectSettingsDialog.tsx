@@ -14,7 +14,7 @@ import { useI18n } from '@/i18n/context';
 import { LANGUAGE_NAMES, isLanguage } from '@/i18n/languages';
 import type { MessageKey } from '@/i18n/translate';
 import { fieldClass, roundButtonClass, selectFieldClass } from '@/lib/form';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { useMap } from '@/map/context';
 import { getTheme, THEME_IDS } from '@/mapx-style/themes';
@@ -117,6 +117,8 @@ function SettingsForm({ projectId, onDone, onSaved, api: given }: { projectId: s
   };
 
   const save = async (e: React.FormEvent) => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     e.preventDefault();
     const local = localErrors(draft);
     if (Object.keys(local).length > 0) {
@@ -132,7 +134,7 @@ function SettingsForm({ projectId, onDone, onSaved, api: given }: { projectId: s
       setErrors({});
       setDraft(result.settings);
       setStatus('ready');
-      notify({ title: t('app_settings_saved'), level: 'success', project: projectId });
+      notify({ title: t('app_settings_saved'), level: 'success', project: projectId, owner: by });
       onSaved?.();
       onDone();
       return;

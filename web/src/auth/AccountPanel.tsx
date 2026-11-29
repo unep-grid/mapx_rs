@@ -14,7 +14,7 @@ import { useI18n } from '@/i18n/context';
 import { LANGUAGE_NAMES, LANGUAGES } from '@/i18n/languages';
 import type { MessageKey } from '@/i18n/translate';
 import { selectFieldClass } from '@/lib/form';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { ROLE_LABEL } from '@/projects/roles';
 import { resolveText } from '@/views/model';
@@ -207,6 +207,8 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
     } else setStatus({ ok: false, text: t(errorText(r.error)) });
   };
   const confirm = async (e: FormEvent) => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     e.preventDefault();
     if (!sentTo) return;
     setBusy(true);
@@ -217,7 +219,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
       swap(null);
       setNext('');
       setCode('');
-      notify({ title: t('app_account_email_changed', { email: r.value }), level: 'success', project: null });
+      notify({ title: t('app_account_email_changed', { email: r.value }), level: 'success', project: null, owner: by });
       onChanged();
     } else setStatus({ ok: false, text: t(errorText(r.error)) });
   };
@@ -280,13 +282,15 @@ function DeleteAccount({ email, titles, onDeleted }: { email: string; titles: Re
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     e.preventDefault();
     setBusy(true);
     setError(null);
     const r = await deleteAccount(typed.trim());
     setBusy(false);
     if (r.ok) {
-      notify({ title: t('app_account_deleted'), level: 'success', project: null });
+      notify({ title: t('app_account_deleted'), level: 'success', project: null, owner: by });
       onDeleted();
       return;
     }

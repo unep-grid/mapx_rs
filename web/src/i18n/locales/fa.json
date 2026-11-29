@@ -29,6 +29,7 @@
   "app_local_saving": "{{file}}: در حال ذخیره در این مرورگر",
   "app_nc_busy": "یک کار در حال اجراست",
   "app_nc_clear": "پاک کردن",
+  "app_nc_new": "جدید",
   "app_nc_older": "نمایش قدیمی‌تر",
   "app_nc_state_done": "انجام شد",
   "app_nc_state_failed": "ناموفق",

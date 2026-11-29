@@ -42,4 +42,6 @@ export interface Note {
 /** A note as listed: with its read state. */
 export interface ShownNote extends Note {
   read: boolean;
+  /** Unread when the panel opened, or arrived since: marked "New" while it stays open. */
+  fresh: boolean;
 }

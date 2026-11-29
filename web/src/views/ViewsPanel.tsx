@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import type { LegendEntry, ViewBadge } from '@/components/view-item';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { vectorLegend } from '../map/vector-style';
@@ -521,10 +521,11 @@ export function ViewsPanel() {
                   filters.reset(view.id);
                   focusAfterLeaving(view.id);
                   // Said once this browser has let it go (else it is listed again).
+                  const by = notificationCenter.owner() ?? undefined;
                   void local.remove(view.id).then((removed) => {
                     const title = row.entry.title;
                     if (removed) setNotice(t('app_local_removed', { title }));
-                    else notify({ title: t('app_local_remove_failed', { title }), level: 'error' });
+                    else notify({ title: t('app_local_remove_failed', { title }), level: 'error', project: view.projectId, owner: by });
                   });
                 }
               : undefined

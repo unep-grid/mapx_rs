@@ -21,6 +21,8 @@ export interface NotesDb {
   clear(scope: string): Promise<void>;
   /** Keeps the HISTORY_MAX newest notes of `scope`. */
   prune(scope: string): Promise<void>;
+  /** One note by id (a running job of another page, read again). */
+  get(id: string): Promise<Note | null>;
   seen(scope: string): Promise<number>;
   setSeen(scope: string, at: number): Promise<void>;
 }
@@ -64,8 +66,10 @@ export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.inde
   let opened: Promise<IDBDatabase> | null = null;
   const open = (): Promise<IDBDatabase> => {
     opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const r = factory.open(NAME, 1);
+      const r = factory.open(NAME, 2);
       r.onupgradeneeded = () => {
+        // Version 1 (a development build) kept notes without an owner: dropped, never shown to anyone.
+        for (const name of Array.from(r.result.objectStoreNames)) r.result.deleteObjectStore(name);
         const notes = r.result.createObjectStore(NOTES, { keyPath: 'id' });
         notes.createIndex(BY_AT, ['scope', 'at', 'id']);
         notes.createIndex(BY_CHANGE, ['scope', 'changedAt']);
@@ -130,6 +134,11 @@ export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.inde
         return true;
       });
     },
+    async get(id) {
+      const db = await open();
+      const r = await request(db.transaction(NOTES, 'readonly').objectStore(NOTES).get(id) as IDBRequest<Stored | undefined>);
+      return r ? strip(r) : null;
+    },
     async seen(scope) {
       const db = await open();
       const r = await request(db.transaction(SEEN, 'readonly').objectStore(SEEN).get(scope) as IDBRequest<{ at: number } | undefined>);
@@ -167,6 +176,7 @@ export function memoryNotes(): NotesDb & { all(): Note[] } {
       for (const n of of(scope).slice(HISTORY_MAX)) notes.delete(n.id);
       return Promise.resolve();
     },
+    get: (id) => Promise.resolve(notes.has(id) ? structuredClone(notes.get(id) as Note) : null),
     seen: (scope) => Promise.resolve(seen.get(scope) ?? 0),
     setSeen: (scope, at) => {
       seen.set(scope, at);

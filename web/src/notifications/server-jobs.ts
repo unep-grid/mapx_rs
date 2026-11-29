@@ -110,6 +110,7 @@ export function watchServerJobs(
 ): () => void {
   let failures = 0;
   let wasActive = false;
+  let first = true;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
   let abort: AbortController | null = null;
@@ -120,7 +121,7 @@ export function watchServerJobs(
     abort = new AbortController();
     let rows: UploadRow[];
     const retry = () => {
-      if (stopped || !wasActive) return;
+      if (stopped || (!wasActive && !first)) return;
       timer = setTimeout(() => void read(), RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]);
       failures += 1;
     };
@@ -131,14 +132,20 @@ export function watchServerJobs(
         return;
       }
       if (!res.ok) return retry();
-      const body: unknown = await res.json();
-      rows = typeof body === 'object' && body !== null && Array.isArray((body as { uploads?: unknown }).uploads) ? (body as { uploads: UploadRow[] }).uploads : [];
+      const body = (await res.json()) as { uploads?: unknown; userId?: unknown } | null;
+      // The cookie is the browser's: another tab may have signed someone else in. Not theirs to show here.
+      if (!body || `u${String(body.userId)}` !== owner) {
+        if (!stopped) center.setServerNotes(project, []);
+        return;
+      }
+      rows = Array.isArray(body.uploads) ? (body.uploads as UploadRow[]) : [];
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return;
       return retry();
     }
     if (stopped) return;
     failures = 0;
+    first = false;
     center.setServerNotes(project, rows.map((u) => uploadNote(u, project, owner, t)));
     // Read again only while a job runs (no polling otherwise).
     wasActive = rows.some((u) => ACTIVE.has(u.state));

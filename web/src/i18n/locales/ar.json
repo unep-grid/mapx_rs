@@ -29,6 +29,7 @@
   "app_local_saving": "{{file}}: جارٍ الحفظ في هذا المتصفح",
   "app_nc_busy": "مهمة قيد التنفيذ",
   "app_nc_clear": "مسح",
+  "app_nc_new": "جديد",
   "app_nc_older": "عرض الأقدم",
   "app_nc_state_done": "تم",
   "app_nc_state_failed": "فشل",

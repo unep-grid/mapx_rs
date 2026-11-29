@@ -29,6 +29,7 @@
   "app_local_saving": "{{file}}：正在保存到此浏览器",
   "app_nc_busy": "有任务正在进行",
   "app_nc_clear": "清除",
+  "app_nc_new": "新",
   "app_nc_older": "显示更早的",
   "app_nc_state_done": "已完成",
   "app_nc_state_failed": "失败",

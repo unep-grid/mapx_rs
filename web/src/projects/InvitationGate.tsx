@@ -14,7 +14,7 @@ import { useSession } from '@/auth/session';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { resolveText } from '@/views/model';
 
@@ -75,6 +75,8 @@ export function InvitationGate({
   const me = state.status === 'signed_in' ? state.user.email : null;
 
   const accept = async () => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     setBusy(true);
     setError(null);
     const r = await api.accept(token);
@@ -85,7 +87,7 @@ export function InvitationGate({
     }
     done();
     await store.switchTo(r.value.projectId);
-    notify({ title: t('app_invite_joined', { project }), level: 'success', project: null });
+    notify({ title: t('app_invite_joined', { project }), level: 'success', project: null, owner: by });
   };
 
   const switchAccount = async () => {

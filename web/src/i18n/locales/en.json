@@ -176,6 +176,7 @@
   "app_meta_value": "Value",
   "app_nc_busy": "a job is running",
   "app_nc_clear": "Clear",
+  "app_nc_new": "New",
   "app_nc_older": "Show older",
   "app_nc_state_done": "Done",
   "app_nc_state_failed": "Failed",

@@ -20,7 +20,7 @@ import { cardClass, cardPadding } from '@/lib/surface';
 import { cn } from '@/lib/utils';
 import { PROJECT_PARAM } from '@/projects/store';
 import { useOptionalProjectStore } from '@/projects/store';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { decodeView } from '@/views/decode';
 import { fetchProjectView } from '@/views/source';
 import { metaKey, useViews } from '@/views/store';
@@ -85,6 +85,8 @@ export function CatalogTab() {
    * in the project: the API allows a view of the catalog there); off again.
    */
   const activate = async (hit: CatalogHit) => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     if (!project) return;
     if (activeIds.includes(hit.id)) {
       active.set(hit.id, false);
@@ -102,13 +104,13 @@ export function CatalogTab() {
       return next;
     });
     if (!view) {
-      notify({ title: t('app_catalog_activate_failed'), level: 'error', project });
+      notify({ title: t('app_catalog_activate_failed'), level: 'error', project, owner: by });
       return;
     }
     // Another project shown meanwhile: not added there.
     if (!temporary.add(project, view)) return;
     active.set(view.id, true);
-    notify({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }), level: 'success', project });
+    notify({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }), level: 'success', project, owner: by });
   };
   const projects = useOptionalProjectStore();
   const [query, setQuery] = useState('');

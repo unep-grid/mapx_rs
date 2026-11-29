@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { roundButtonClass } from '@/lib/form';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { changesOf, type Column, COLUMNS, createMembersApi, type Member, memberErrorKey, type MembersApi, rebase, ticked, toggle } from './members';
@@ -108,6 +108,8 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
       .join('; ');
 
   const save = async () => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     setBusy(true);
     setMessage(null);
     const r = await api.update(projectId, changes);
@@ -115,7 +117,7 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
     if (r.ok) {
       setSaved(r.members);
       setDraft(r.members);
-      notify({ title: t('project_roles_saved_successfully'), level: 'success', project: projectId });
+      notify({ title: t('project_roles_saved_successfully'), level: 'success', project: projectId, owner: by });
       onSaved?.();
     } else setMessage(t(memberErrorKey(r.error) as MessageKey));
   };

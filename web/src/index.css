@@ -85,6 +85,8 @@
   --color-input: var(--mx_ui_border);
   --color-ring: var(--mx_ui_input_accent);
   --color-link: var(--mx_ui_link);
+  /* MapX blue, faint: the "New" mark of notifications. */
+  --color-link-soft: color-mix(in srgb, var(--mx_ui_link) 18%, transparent);
   --color-brand: var(--mx_ui_link);
   --color-highlight: var(--mx_ui_highlighter);
   --color-surface-accent: var(--mx_ui_background_accent);

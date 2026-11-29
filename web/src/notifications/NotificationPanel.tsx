@@ -3,7 +3,7 @@
 // bell handle with its unread count and a ring while a job runs, and, open,
 // the notes newest first (PAGE at a time, older ones on scroll), attached
 // above the handle. It is the one place notes show: a new note or a job's
-// end opens it on that note (highlighted), and says it through a live
+// end opens it on that note (brought into view, marked "New"), and says it through a live
 // region; opened so, it closes again after AUTO_CLOSE_MS when untouched and
 // nothing runs. Open, everything listed counts as seen.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -66,21 +66,33 @@ function Line({ line, running }: { line: NoteLine; running: boolean }) {
   );
 }
 
-function Entry({ note, time, highlighted }: { note: ShownNote; time: string; highlighted: boolean }) {
+function Entry({ note, time, revealed }: { note: ShownNote; time: string; revealed: boolean }) {
   const { t } = useI18n();
   const state = note.state ? t(`app_nc_state_${note.state}`) : null;
+  const ref = useRef<HTMLLIElement>(null);
+  // Revealed: brought into view (an older job ending below newer notes).
+  useEffect(() => {
+    if (revealed) ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [revealed]);
   return (
     <li
       data-slot="note"
       data-state={note.state}
       data-level={note.level}
-      data-revealed={highlighted || undefined}
-      className={cn('flex gap-2 rounded-md border-s-2 border-transparent p-2 text-small transition-colors', highlighted && 'border-primary bg-muted')}
+      data-revealed={revealed || undefined}
+      data-fresh={note.fresh || undefined}
+      ref={ref}
+      className="flex gap-2 rounded-md p-2 text-small"
     >
       <NoteIcon note={note} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="min-w-0 break-words text-foreground">{note.title}</span>
+        <div className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 break-words text-foreground">{note.title}</span>
+          {note.fresh && (
+            <span data-slot="note-new" className="shrink-0 rounded-full bg-link-soft px-1.5 text-meta text-link">
+              {t('app_nc_new')}
+            </span>
+          )}
           <time className="shrink-0 text-meta text-muted-foreground" dateTime={new Date(note.at).toISOString()}>
             {time}
           </time>
@@ -100,9 +112,30 @@ export interface NotificationPanelProps {
   id: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Behind a sheet (narrow screens): it does not open by itself, and nothing counts as seen. */
+  covered?: boolean;
 }
 
-export function NotificationPanel({ center, id, open, onOpenChange }: NotificationPanelProps) {
+/**
+ * The one way notes are said aloud (errors at once). Mounted outside any
+ * inert region: heard even while a sheet covers the panel.
+ */
+export function NotificationAnnouncer({ center }: { center: Center }) {
+  const snap = useSyncExternalStore(center.subscribe, center.getSnapshot, center.getSnapshot);
+  const said = snap.announcement;
+  return (
+    <>
+      <div className="sr-only" role="status" aria-live="polite" data-slot="notification-status">
+        {said && said.level !== 'error' ? said.text : ''}
+      </div>
+      <div className="sr-only" role="alert" aria-live="assertive" data-slot="notification-alert">
+        {said && said.level === 'error' ? said.text : ''}
+      </div>
+    </>
+  );
+}
+
+export function NotificationPanel({ center, id, open, onOpenChange, covered = false }: NotificationPanelProps) {
   const { t, language } = useI18n();
   const snap = useSyncExternalStore(center.subscribe, center.getSnapshot, center.getSnapshot);
   const sentinel = useRef<HTMLLIElement>(null);
@@ -110,9 +143,11 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
   const [auto, setAuto] = useState(false);
   const [held, setHeld] = useState(false);
   const openRef = useRef(open);
+  const coveredRef = useRef(covered);
   useEffect(() => {
     openRef.current = open;
-  }, [open]);
+    coveredRef.current = covered;
+  }, [open, covered]);
 
   // A reveal opens the panel on its note (from the center's news, not from rendering).
   useEffect(() => {
@@ -121,7 +156,7 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
       const now = center.getSnapshot().reveals;
       if (now === last) return;
       last = now;
-      if (!openRef.current) {
+      if (!openRef.current && !coveredRef.current) {
         setAuto(true);
         onOpenChange(true);
       }
@@ -137,10 +172,14 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
     return () => clearTimeout(timer);
   }, [open, auto, held, snap.running, snap.reveals, onOpenChange]);
 
-  // Open, what is listed has been seen (new notes while open too).
+  // Open, what is listed has been seen (new notes while open too); what was unread stays "New" until it closes.
+  const visible = open && !covered;
   useEffect(() => {
-    if (open) center.markRead();
-  }, [open, snap, center]);
+    center.viewing(visible);
+  }, [visible, center]);
+  useEffect(() => {
+    if (visible) center.markRead();
+  }, [visible, snap, center]);
 
   // Older notes as the end of the list scrolls in.
   useEffect(() => {
@@ -158,16 +197,8 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
   const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' });
   const timeOf = (at: number) => (new Date(at).toDateString() === today ? timeFormat.format(at) : dateFormat.format(at));
 
-  const said = snap.announcement;
   return (
     <>
-      {/* The one way notes are said aloud (errors at once). */}
-      <div className="sr-only" role="status" aria-live="polite" data-slot="notification-status">
-        {said && said.level !== 'error' ? said.text : ''}
-      </div>
-      <div className="sr-only" role="alert" aria-live="assertive" data-slot="notification-alert">
-        {said && said.level === 'error' ? said.text : ''}
-      </div>
       <PanelHandle
         label={t('nc_button')}
         busyLabel={t('app_nc_busy')}
@@ -213,7 +244,7 @@ export function NotificationPanel({ center, id, open, onOpenChange }: Notificati
           ) : (
             <ol className="flex min-h-0 flex-col overflow-y-auto" aria-label={t('nc_button')}>
               {snap.notes.map((n) => (
-                <Entry key={n.id} note={n} time={timeOf(n.at)} highlighted={auto && n.id === snap.revealed} />
+                <Entry key={n.id} note={n} time={timeOf(n.at)} revealed={n.id === snap.revealed} />
               ))}
               {snap.more && (
                 <li ref={sentinel} className="flex justify-center p-1">

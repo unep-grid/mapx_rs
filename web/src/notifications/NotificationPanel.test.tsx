@@ -9,15 +9,16 @@ import { axeViolations } from '@/test/axe';
 
 import { type Center, createCenter, PAGE } from './center';
 import { memoryNotes } from './db';
-import { AUTO_CLOSE_MS, NotificationPanel } from './NotificationPanel';
+import { AUTO_CLOSE_MS, NotificationAnnouncer, NotificationPanel } from './NotificationPanel';
 
 const i18n: I18n = { language: 'en', requestedLanguage: 'en', setLanguage: async () => {}, t: (k, p) => translate(k, {}, p) };
 
-function Harness({ center }: { center: Center }) {
+function Harness({ center, covered = false }: { center: Center; covered?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <I18nContext value={i18n}>
-      <NotificationPanel center={center} id="nc" open={open} onOpenChange={setOpen} />
+      <NotificationAnnouncer center={center} />
+      <NotificationPanel center={center} id="nc" open={open} onOpenChange={setOpen} covered={covered} />
     </I18nContext>
   );
 }
@@ -45,6 +46,8 @@ describe('NotificationPanel', () => {
     const panel = screen.getByRole('region', { name: 'Notifications' });
     expect(within(panel).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent)).toEqual(['Could not save', 'Settings saved']);
     expect(within(panel).getByText('Try again')).toBeInTheDocument();
+    // Unread when it opened: marked "New" (MapX blue), no other emphasis, while it stays open.
+    expect(within(panel).getAllByText('New')).toHaveLength(2);
     expect(center.getSnapshot().unread).toBe(0);
     expect(bell).toHaveAttribute('data-attached', 'above');
     expect(await axeViolations()).toEqual([]);
@@ -111,5 +114,14 @@ describe('NotificationPanel', () => {
     await flush();
     expect(screen.getByText('No notifications')).toBeInTheDocument();
     expect(db.all()).toHaveLength(0);
+  });
+
+  it('behind a sheet, does not open by itself nor count notes as seen, but still says them', () => {
+    const center = scoped();
+    render(<Harness center={center} covered />);
+    act(() => void center.notify({ title: 'Settings saved' }));
+    expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Settings saved');
+    expect(center.getSnapshot().unread).toBe(1);
   });
 });

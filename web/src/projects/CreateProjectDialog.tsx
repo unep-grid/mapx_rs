@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { roundButtonClass } from '@/lib/form';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { createErrorKey, createProject, type CreateResult } from './create';
@@ -30,6 +30,8 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
   const ids = { name: useId(), error: useId(), form: useId() };
 
   const submit = async (e: React.FormEvent) => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     e.preventDefault();
     const value = name.trim();
     if (!value || busy) return;
@@ -50,11 +52,11 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
     onOpenChange(false);
     const opened = await store.switchTo(r.project.id);
     if (!opened) {
-      notify({ title: t('app_project_created_not_opened', { name: value }), level: 'success', project: null });
+      notify({ title: t('app_project_created_not_opened', { name: value }), level: 'success', project: null, owner: by });
       return;
     }
     if (store.getSnapshot().listStatus !== 'idle') void store.loadList();
-    notify({ title: t('app_project_created', { name: value }), level: 'success', project: null });
+    notify({ title: t('app_project_created', { name: value }), level: 'success', project: null, owner: by });
   };
 
   return (

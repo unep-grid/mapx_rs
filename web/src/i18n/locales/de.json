@@ -29,6 +29,7 @@
   "app_local_saving": "{{file}}: wird in diesem Browser gespeichert",
   "app_nc_busy": "ein Vorgang läuft",
   "app_nc_clear": "Leeren",
+  "app_nc_new": "Neu",
   "app_nc_older": "Ältere anzeigen",
   "app_nc_state_done": "Fertig",
   "app_nc_state_failed": "Fehlgeschlagen",

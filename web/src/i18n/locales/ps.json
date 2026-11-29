@@ -29,6 +29,7 @@
   "app_local_saving": "{{file}}: په دې براوزر کې خوندي کېږي",
   "app_nc_busy": "یوه دنده روانه ده",
   "app_nc_clear": "پاکول",
+  "app_nc_new": "نوی",
   "app_nc_older": "زاړه وښیاست",
   "app_nc_state_done": "بشپړ شو",
   "app_nc_state_failed": "ناکام شو",

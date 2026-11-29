@@ -194,4 +194,20 @@ describe('notification center', () => {
     center.setServerNotes('Q', [upload('running')]);
     expect(titles()).toEqual([]);
   });
+
+  it('says what ends together at once, forgets it for the next person, and files late answers under who acted', async () => {
+    const { center } = setup();
+    center.setScope('u1', 'P');
+    const up = (id: string, state: Note['state'], level: Note['level']): Note => ({ id, owner: 'u1', title: id, level, at: 5, changedAt: 5, project: 'P', state, lines: [], source: 'server' });
+    center.setServerNotes('P', [up('a.gpkg', 'running', 'info'), up('b.gpkg', 'running', 'info')]);
+    center.setServerNotes('P', [up('a.gpkg', 'failed', 'error'), up('b.gpkg', 'done', 'success')]);
+    expect(center.getSnapshot().announcement).toMatchObject({ text: 'a.gpkg · b.gpkg', level: 'error' });
+    const by = center.owner() ?? undefined;
+    center.setScope('anon', 'P');
+    const reveals = center.getSnapshot().reveals;
+    expect(center.getSnapshot().announcement).toBeNull();
+    center.notify({ title: 'alice@x.org disabled', owner: by });
+    expect(center.getSnapshot().notes).toHaveLength(0);
+    expect(center.getSnapshot().reveals).toBe(reveals);
+  });
 });

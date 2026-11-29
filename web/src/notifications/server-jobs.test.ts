@@ -42,7 +42,7 @@ describe('upload notes', () => {
     const center = createCenter({ db: memoryNotes() });
     center.setScope('u1', 'P');
     let rows: UploadRow[] = [row({ state: 'importing', progress: 10 })];
-    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ uploads: rows })));
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ uploads: rows, userId: 1 })));
     const stop = watchServerJobs(center, 'P', 'u1', t, fetchFn as never);
     await vi.waitFor(() => expect(center.getSnapshot().notes).toHaveLength(1));
     expect(fetchFn).toHaveBeenCalledWith('/api/projects/P/uploads', expect.anything());
@@ -64,9 +64,9 @@ describe('upload notes', () => {
     const center = createCenter({ db: memoryNotes() });
     center.setScope('u1', 'P');
     const answers: (() => Response)[] = [
-      () => new Response(JSON.stringify({ uploads: [row({ state: 'importing' })] })),
+      () => new Response(JSON.stringify({ uploads: [row({ state: 'importing' })], userId: 1 })),
       () => new Response('', { status: 503 }),
-      () => new Response(JSON.stringify({ uploads: [row({ state: 'done' })] })),
+      () => new Response(JSON.stringify({ uploads: [row({ state: 'done' })], userId: 1 })),
       () => new Response('', { status: 403 }),
     ];
     const fetchFn = vi.fn(async () => (answers.shift() ?? (() => new Response('', { status: 500 })))());
@@ -79,6 +79,17 @@ describe('upload notes', () => {
     await vi.waitFor(() => expect(center.getSnapshot().notes[0]?.state).toBe('done'));
     refreshServerJobs();
     await vi.waitFor(() => expect(center.getSnapshot().notes).toHaveLength(0));
+    stop();
+  });
+
+  it('drop the uploads of another account (signed in in another tab)', async () => {
+    const center = createCenter({ db: memoryNotes() });
+    center.setScope('u1', 'P');
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ uploads: [row({ state: 'importing' })], userId: 2 })));
+    const stop = watchServerJobs(center, 'P', 'u1', t, fetchFn as never);
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(center.getSnapshot().notes).toHaveLength(0);
     stop();
   });
 });

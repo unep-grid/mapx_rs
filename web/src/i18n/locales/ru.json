@@ -29,6 +29,7 @@
   "app_local_saving": "{{file}}: сохранение в этом браузере",
   "app_nc_busy": "выполняется задача",
   "app_nc_clear": "Очистить",
+  "app_nc_new": "Новое",
   "app_nc_older": "Показать более ранние",
   "app_nc_state_done": "Готово",
   "app_nc_state_failed": "Ошибка",

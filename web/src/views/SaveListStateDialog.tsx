@@ -7,7 +7,7 @@ import { useContext, useState, useSyncExternalStore } from 'react';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import type { ListStore } from './list-store';
@@ -34,6 +34,8 @@ export function SaveListStateDialog({ projectId, open, onOpenChange, save = save
   const items = (snapshot?.state.length ?? 0) - groups;
 
   const submit = async () => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     if (!list || !snapshot || busy) return;
     setBusy(true);
     setFailed(false);
@@ -46,7 +48,7 @@ export function SaveListStateDialog({ projectId, open, onOpenChange, save = save
     }
     list.saved(state);
     onOpenChange(false);
-    notify({ title: t('app_list_state_saved'), level: 'success', project: projectId });
+    notify({ title: t('app_list_state_saved'), level: 'success', project: projectId, owner: by });
   };
 
   return (

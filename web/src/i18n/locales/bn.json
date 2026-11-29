@@ -29,6 +29,7 @@
   "app_local_saving": "{{file}}: এই ব্রাউজারে সংরক্ষণ হচ্ছে",
   "app_nc_busy": "একটি কাজ চলছে",
   "app_nc_clear": "মুছুন",
+  "app_nc_new": "নতুন",
   "app_nc_older": "পুরোনোগুলো দেখান",
   "app_nc_state_done": "সম্পন্ন",
   "app_nc_state_failed": "ব্যর্থ",

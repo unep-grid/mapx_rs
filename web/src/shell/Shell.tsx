@@ -24,7 +24,7 @@ import { resolveText } from '@/views/model';
 import { ViewsProvider } from '@/views/ViewsProvider';
 import { MapFileDrop } from '@/local-views/MapFileDrop';
 import { notificationCenter } from '@/notifications';
-import { NotificationPanel } from '@/notifications/NotificationPanel';
+import { NotificationAnnouncer, NotificationPanel } from '@/notifications/NotificationPanel';
 import { NotificationSync } from '@/notifications/NotificationSync';
 
 import { FeatureInfo } from './FeatureInfo';
@@ -162,8 +162,9 @@ export function Shell() {
 
             {/* 4 · notifications: the bell, and its panel above it (one surface, open) */}
             <NotificationSync center={notificationCenter} />
+            <NotificationAnnouncer center={notificationCenter} />
             <div className="pointer-events-none absolute start-[15px] bottom-[15px] z-20 flex flex-col-reverse items-start" inert={covered}>
-              <NotificationPanel center={notificationCenter} id={IDS.notifications} open={notificationsOpen} onOpenChange={setNotificationsOpen} />
+              <NotificationPanel center={notificationCenter} id={IDS.notifications} open={notificationsOpen} onOpenChange={setNotificationsOpen} covered={covered} />
             </div>
 
             {/* The attribute table of a view: a floating window (docs/views.md). */}

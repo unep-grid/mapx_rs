@@ -19,7 +19,7 @@ import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { focusRing } from '@/lib/focus';
 import { roundButtonClass, selectFieldClass } from '@/lib/form';
-import { notify } from '@/notifications';
+import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { PROJECT_ROLES } from './api';
@@ -87,6 +87,8 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
     default_project: 'app_project_default_not_archived',
   };
   const change = async (id: string, title: string, run: () => Promise<{ ok: boolean; error?: string }>, done: MessageKey, failed: MessageKey) => {
+    // Who acted: the answer is theirs even if someone else signs in meanwhile.
+    const by = notificationCenter.owner() ?? undefined;
     setBusy((b) => new Set(b).add(id));
     const r = await run();
     setBusy((b) => {
@@ -94,8 +96,8 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
       next.delete(id);
       return next;
     });
-    if (r.ok) notify({ title: t(done, { title }), project: null });
-    else notify({ title: t((r.error && REFUSED[r.error]) || failed), level: 'error', project: null });
+    if (r.ok) notify({ title: t(done, { title }), project: null, owner: by });
+    else notify({ title: t((r.error && REFUSED[r.error]) || failed), level: 'error', project: null, owner: by });
     await store.loadList();
     if (id === store.getSnapshot().current?.id) await store.reloadProject(id);
     // The row may have left the list (a filter): focus goes back to the search box.
