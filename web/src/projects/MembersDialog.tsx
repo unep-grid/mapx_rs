@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { roundButtonClass } from '@/lib/form';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { changesOf, type Column, COLUMNS, createMembersApi, type Member, memberErrorKey, type MembersApi, rebase, ticked, toggle } from './members';
@@ -115,7 +115,7 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
     if (r.ok) {
       setSaved(r.members);
       setDraft(r.members);
-      toast({ title: t('project_roles_saved_successfully') });
+      notify({ title: t('project_roles_saved_successfully'), level: 'success' });
       onSaved?.();
     } else setMessage(t(memberErrorKey(r.error) as MessageKey));
   };

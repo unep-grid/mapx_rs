@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import type { LegendEntry, ViewBadge } from '@/components/view-item';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { vectorLegend } from '../map/vector-style';
@@ -345,8 +345,8 @@ export function ViewsPanel() {
     const leaving = activeOnly && wasOn;
     // Story maps and custom code views read in a later version (M6): said, not drawn.
     const view = allEntries.find((e) => e.view.id === id)?.view;
-    if (!wasOn && (view?.type === 'sm' || view?.type === 'cc')) toast({ title: t(view.type === 'sm' ? 'app_view_story_later' : 'app_view_code_later') });
-    if (!wasOn && view?.raster?.mirror) toast({ title: t('app_view_mirror_later') });
+    if (!wasOn && (view?.type === 'sm' || view?.type === 'cc')) notify({ title: t(view.type === 'sm' ? 'app_view_story_later' : 'app_view_code_later'), history: false });
+    if (!wasOn && view?.raster?.mirror) notify({ title: t('app_view_mirror_later'), history: false });
     if (wasOn) setSettingsOpen((s) => withOut(s, id));
     active.toggle(id);
     if (leaving) focusAfterLeaving(id);
@@ -524,7 +524,7 @@ export function ViewsPanel() {
                   void local.remove(view.id).then((removed) => {
                     const title = row.entry.title;
                     if (removed) setNotice(t('app_local_removed', { title }));
-                    else toast({ title: t('app_local_remove_failed', { title }), variant: 'destructive' });
+                    else notify({ title: t('app_local_remove_failed', { title }), level: 'error' });
                   });
                 }
               : undefined

@@ -15,8 +15,7 @@ import { PanelHandle } from '@/components/panel-handle';
 import { useI18n } from '@/i18n/context';
 import { MapContext, type MaplibreMap, MapStyleContext, type MapxStyle } from '@/map/context';
 import { parseMapHash } from '@/map/hash';
-import { cardClass } from '@/lib/surface';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { InvitationGate } from '@/projects/InvitationGate';
 import { ProjectMapSync } from '@/projects/ProjectMapSync';
@@ -24,6 +23,9 @@ import { useProjects, useProjectStore } from '@/projects/store';
 import { resolveText } from '@/views/model';
 import { ViewsProvider } from '@/views/ViewsProvider';
 import { MapFileDrop } from '@/local-views/MapFileDrop';
+import { notificationCenter } from '@/notifications';
+import { NotificationPanel } from '@/notifications/NotificationPanel';
+import { NotificationSync } from '@/notifications/NotificationSync';
 
 import { FeatureInfo } from './FeatureInfo';
 
@@ -54,12 +56,12 @@ export function Shell() {
   // project is open instead).
   useEffect(() => {
     if (!projects.missing) return;
-    toast({ title: t('project_access_denied') });
+    notify({ title: t('project_access_denied'), project: null });
     store.clearMissing();
   }, [projects.missing, store, t]);
   // The API failed (not a 404): the URL is kept; say so.
   useEffect(() => {
-    if (projects.status === 'error') toast({ title: t('project_list_error') });
+    if (projects.status === 'error') notify({ title: t('project_list_error'), project: null });
   }, [projects.status, t]);
   const narrow = useMediaQuery(NARROW_QUERY);
   const viewport = useViewportWidth();
@@ -158,25 +160,10 @@ export function Shell() {
               {controlsOpen && <MapControls id={IDS.controls} className="rounded-se-none" />}
             </div>
 
-            {/* 4 · notifications */}
-            <div className="pointer-events-none absolute start-[15px] bottom-[15px] z-20 flex flex-col-reverse items-start gap-2" inert={covered}>
-              <PanelHandle
-                label={t('nc_button')}
-                icon={panelIcons.notifications}
-                expanded={notificationsOpen}
-                controls={IDS.notifications}
-                onClick={() => setNotificationsOpen((o) => !o)}
-                className="pointer-events-auto"
-              />
-              {notificationsOpen && (
-                <section
-                  id={IDS.notifications}
-                  aria-label={t('nc_button')}
-                  className={cn(cardClass, 'pointer-events-auto w-72 p-4 text-small text-muted-foreground')}
-                >
-                  {t('app_notifications_empty')}
-                </section>
-              )}
+            {/* 4 · notifications: the bell, and its panel above it (one surface, open) */}
+            <NotificationSync center={notificationCenter} />
+            <div className="pointer-events-none absolute start-[15px] bottom-[15px] z-20 flex flex-col-reverse items-start" inert={covered}>
+              <NotificationPanel center={notificationCenter} id={IDS.notifications} open={notificationsOpen} onOpenChange={setNotificationsOpen} />
             </div>
 
             {/* The attribute table of a view: a floating window (docs/views.md). */}

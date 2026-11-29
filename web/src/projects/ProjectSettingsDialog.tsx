@@ -14,7 +14,7 @@ import { useI18n } from '@/i18n/context';
 import { LANGUAGE_NAMES, isLanguage } from '@/i18n/languages';
 import type { MessageKey } from '@/i18n/translate';
 import { fieldClass, roundButtonClass, selectFieldClass } from '@/lib/form';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { useMap } from '@/map/context';
 import { getTheme, THEME_IDS } from '@/mapx-style/themes';
@@ -132,7 +132,7 @@ function SettingsForm({ projectId, onDone, onSaved, api: given }: { projectId: s
       setErrors({});
       setDraft(result.settings);
       setStatus('ready');
-      toast({ title: t('app_settings_saved') });
+      notify({ title: t('app_settings_saved'), level: 'success' });
       onSaved?.();
       onDone();
       return;

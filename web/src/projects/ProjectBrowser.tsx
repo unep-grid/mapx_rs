@@ -19,7 +19,7 @@ import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { focusRing } from '@/lib/focus';
 import { roundButtonClass, selectFieldClass } from '@/lib/form';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { PROJECT_ROLES } from './api';
@@ -94,8 +94,8 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
       next.delete(id);
       return next;
     });
-    if (r.ok) toast({ title: t(done, { title }) });
-    else toast({ title: t((r.error && REFUSED[r.error]) || failed), variant: 'destructive' });
+    if (r.ok) notify({ title: t(done, { title }), project: null });
+    else notify({ title: t((r.error && REFUSED[r.error]) || failed), level: 'error', project: null });
     await store.loadList();
     if (id === store.getSnapshot().current?.id) await store.reloadProject(id);
     // The row may have left the list (a filter): focus goes back to the search box.
@@ -144,7 +144,7 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
             pending={state.pendingFavorites.has(entry.project.id)}
             onFavorite={(on) =>
               void store.setFavorite(entry.project.id, on).then((ok) => {
-                if (!ok && !store.getSnapshot().pendingFavorites.has(entry.project.id)) toast({ title: t('project_favorite_error') });
+                if (!ok && !store.getSnapshot().pendingFavorites.has(entry.project.id)) notify({ title: t('project_favorite_error'), project: null });
               })
             }
           />
@@ -178,7 +178,7 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
           onClose={() => setDeleting(null)}
           onDeleted={(title) => {
             setDeleting(null);
-            toast({ title: t('app_project_deleted', { title }) });
+            notify({ title: t('app_project_deleted', { title }), level: 'success', project: null });
             void store.loadList();
           }}
         />

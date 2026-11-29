@@ -14,7 +14,7 @@ import { useI18n } from '@/i18n/context';
 import { LANGUAGE_NAMES, LANGUAGES } from '@/i18n/languages';
 import type { MessageKey } from '@/i18n/translate';
 import { selectFieldClass } from '@/lib/form';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { ROLE_LABEL } from '@/projects/roles';
 import { resolveText } from '@/views/model';
@@ -116,7 +116,7 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
                     if (r.ok || asked !== languageAsked.current) return;
                     // Refused: back to what is stored.
                     setAccount((a) => (a ? { ...a, language: before } : a));
-                    toast({ title: t('app_login_unavailable'), variant: 'destructive' });
+                    notify({ title: t('app_login_unavailable'), level: 'error', project: null });
                   });
                 }}
               >
@@ -217,7 +217,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
       swap(null);
       setNext('');
       setCode('');
-      toast({ title: t('app_account_email_changed', { email: r.value }) });
+      notify({ title: t('app_account_email_changed', { email: r.value }), level: 'success', project: null });
       onChanged();
     } else setStatus({ ok: false, text: t(errorText(r.error)) });
   };
@@ -286,7 +286,7 @@ function DeleteAccount({ email, titles, onDeleted }: { email: string; titles: Re
     const r = await deleteAccount(typed.trim());
     setBusy(false);
     if (r.ok) {
-      toast({ title: t('app_account_deleted') });
+      notify({ title: t('app_account_deleted'), level: 'success', project: null });
       onDeleted();
       return;
     }

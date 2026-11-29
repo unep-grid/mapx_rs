@@ -8,7 +8,7 @@ import type * as React from 'react';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
 import { isMessageKey } from '@/i18n/translate';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { useMap } from '@/map/context';
 import { useOptionalProjects } from '@/projects/store';
 
@@ -39,7 +39,7 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
     async zoom(view) {
       const extent = await viewExtent(view, current?.id ?? null);
       if (!extent) {
-        toast({ title: t('app_view_no_extent') });
+        notify({ title: t('app_view_no_extent'), history: false });
         return;
       }
       if (map) zoomToExtent(map, extent);

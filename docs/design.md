@@ -123,7 +123,7 @@ of inverting the shape. To reuse for (user, 2026-11-27):
 
 - legends of static pages (story maps, dashboards shown read-only);
 - dashboard widgets in app mode;
-- notifications.
+- notifications (done: the panel above its bell, `above`).
 
 ### Base components
 
@@ -183,9 +183,41 @@ Radix select does the same with no opt-out, and traps focus: the e2e test
 keeps `aria-hidden-focus` on and accepts it only on the nodes Radix marked
 `data-aria-hidden`, then checks after every key that focus stays inside.
 
-**Toasts.** Mount `<Toaster />` once (the app does); call
-`toast({ title, description?, variant?, action?, duration? })` from
-anywhere; `dismissToast(id?)` closes one or all.
+**Toasts.** Mount `<Toaster />` once (the app does). The app does not call
+`toast()` itself: toasts are the short previews of the notification center
+(below); the gallery shows them alone.
+
+### Notifications
+
+One way to tell the user something (legacy `notif_center/`): `notify()` and
+`task()` from `web/src/notifications/` (`index.ts`, `center.ts`), callable
+from anywhere.
+
+- `notify({ title, description?, level?, project?, preview?, history? })`:
+  `level` info, success, warning or error; `project` defaults to the open one
+  (`null`: account and app notes, shown in every project); `history: false`
+  for passing hints ("coming soon", "copied").
+- `task({ title, project?, preview? })` returns a handle for a job:
+  `update({ progress })` (0–100, or null while no percentage is known),
+  `line(key, text, { level?, progress? })` for its steps or items (a file of
+  a drop), then `done()` or `fail()` once. Local files dropped on the map
+  report reading (a percentage), checking, saving, and their end.
+- **Panel:** the bell (board 05, region 4) with the unread count and a
+  turning ring while a job runs; open, the panel sits above it, attached
+  (`PanelHandle attached above`), with the notes newest first: icon by level
+  or state, time, description, lines, progress bars (`role=progressbar`,
+  `aria-valuenow` when known), 20 at first and older ones as the list
+  scrolls (or "Show older"), "Clear". Opening marks them seen.
+- **Previews:** a new note and the end of a job show a toast (errors in the
+  destructive variant); progress steps never do.
+- **History** in this browser (IndexedDB `mapx-notifications`): by project,
+  plus the notes of no project, at most 1000 each; a running job is written
+  at most once a second and at its end; a job left running by a closed page
+  shows as stopped. Without IndexedDB, the page keeps them until it closes.
+- **Server jobs** (uploads, docs/uploads.md) come from their own rows: the
+  caller's uploads of the open project for publishers and admins, read when
+  the project opens, every two seconds while one runs, and when
+  `refreshServerJobs()` says one started; never stored in the browser.
 
 ### Gallery
 
@@ -233,7 +265,7 @@ corners, 15 px from the edges, so nothing reflows the map. Map details:
 | 1 Side panel, top left | `shell/MainPanel.tsx` | 470 px card: HOME (project title, upper case) and project button; Login and language; tabs Project's views ([views.md](views.md)), Toolbox (`ToolboxTab.tsx`), Catalog |
 | 2 Map controls, top right | `shell/MapControls.tsx` | 2-column circle grid: zoom, rotate, north, fullscreen, geocoder, dark / vegetation / water, terrain, aerial, globe, composer, draw, share, report, docs, source, about |
 | 3 Panel handles | `components/panel-handle.tsx` | 40 px handles showing or hiding the side panel and the controls |
-| 4 Notifications, bottom left | `shell/Shell.tsx` | bell handle and its panel |
+| 4 Notifications, bottom left | `notifications/NotificationPanel.tsx` | bell handle and its panel above it ("Notifications") |
 | 5 Feature popup, bottom right | `shell/FeatureInfo.tsx` | after a map click, one block per active view |
 | 6 Attribution, bottom right | `map/MapView.tsx` | single 12 px line on a translucent surface |
 

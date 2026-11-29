@@ -20,7 +20,7 @@ import { cardClass, cardPadding } from '@/lib/surface';
 import { cn } from '@/lib/utils';
 import { PROJECT_PARAM } from '@/projects/store';
 import { useOptionalProjectStore } from '@/projects/store';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { decodeView } from '@/views/decode';
 import { fetchProjectView } from '@/views/source';
 import { metaKey, useViews } from '@/views/store';
@@ -102,13 +102,13 @@ export function CatalogTab() {
       return next;
     });
     if (!view) {
-      toast({ title: t('app_catalog_activate_failed'), variant: 'destructive' });
+      notify({ title: t('app_catalog_activate_failed'), level: 'error' });
       return;
     }
     // Another project shown meanwhile: not added there.
     if (!temporary.add(project, view)) return;
     active.set(view.id, true);
-    toast({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }) });
+    notify({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }), level: 'success' });
   };
   const projects = useOptionalProjectStore();
   const [query, setQuery] = useState('');

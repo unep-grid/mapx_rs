@@ -25,6 +25,10 @@ export interface PanelHandleProps extends Omit<React.ComponentProps<'button'>, '
    * bottom, and a curved join on its inner side (index.css).
    */
   attached?: boolean;
+  /** Attached, the panel opens above the handle (bottom corners: notifications). */
+  above?: boolean;
+  /** A job runs: a turning ring around the handle (still in reduced motion). */
+  busy?: boolean;
 }
 
 const panelHandleClass = cn(
@@ -34,7 +38,7 @@ const panelHandleClass = cn(
   focusRing,
 );
 
-export function PanelHandle({ label, icon: Icon, expanded, controls, count, attached, className, type = 'button', ...props }: PanelHandleProps) {
+export function PanelHandle({ label, icon: Icon, expanded, controls, count, attached, above, busy, className, type = 'button', ...props }: PanelHandleProps) {
   const merged = attached && expanded;
   return (
     <button
@@ -45,16 +49,24 @@ export function PanelHandle({ label, icon: Icon, expanded, controls, count, atta
       title={label}
       aria-expanded={expanded}
       aria-controls={controls}
-      data-attached={merged || undefined}
+      data-attached={merged ? (above ? 'above' : 'true') : undefined}
       className={cn(
         panelHandleClass,
         // Merged: the panel surface; hover fades the icon instead of inverting the shape.
-        merged && 'rounded-b-none bg-surface-transparent shadow-none hover:bg-surface-transparent hover:text-foreground hover:[&_svg]:opacity-70',
+        merged && 'bg-surface-transparent shadow-none hover:bg-surface-transparent hover:text-foreground hover:[&_svg]:opacity-70',
+        merged && (above ? 'rounded-t-none' : 'rounded-b-none'),
         className,
       )}
       {...props}
     >
       <Icon aria-hidden="true" className="size-5" />
+      {busy && (
+        <span
+          aria-hidden="true"
+          data-slot="panel-handle-busy"
+          className="pointer-events-none absolute inset-0.5 animate-spin rounded-lg border-2 border-transparent border-t-primary motion-reduce:animate-none motion-reduce:border-dashed motion-reduce:border-primary"
+        />
+      )}
       {count !== undefined && count > 0 && (
         <span
           aria-hidden="true"

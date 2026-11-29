@@ -7,7 +7,7 @@ import { useContext, useState, useSyncExternalStore } from 'react';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import type { ListStore } from './list-store';
@@ -46,7 +46,7 @@ export function SaveListStateDialog({ projectId, open, onOpenChange, save = save
     }
     list.saved(state);
     onOpenChange(false);
-    toast({ title: t('app_list_state_saved') });
+    notify({ title: t('app_list_state_saved'), level: 'success' });
   };
 
   return (

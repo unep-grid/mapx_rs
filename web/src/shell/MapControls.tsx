@@ -10,7 +10,7 @@ import { ControlGroup, MapControlButton } from '@/components/map-control';
 import { useI18n } from '@/i18n/context';
 import { useMap, useMapStyle } from '@/map/context';
 import type { MapxStyle } from '@/mapx-style/MapxStyle';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { ThemeToggleButtons } from '@/theme/ThemeToggle';
 import { DEFAULT_PROJECT_MAP, globeAllowed } from '@/projects/map-settings';
 import { useOptionalProjects } from '@/projects/store';
@@ -38,7 +38,7 @@ export function MapControls({ id, className }: { id: string; className?: string 
   const state = useStyleState(style) ?? off;
   const { current } = useOptionalProjects();
   const ready = map !== null;
-  const later = () => toast({ title: t('app_coming_soon') });
+  const later = () => notify({ title: t('app_coming_soon'), history: false });
   const open = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();

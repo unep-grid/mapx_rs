@@ -9,7 +9,7 @@ import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHea
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 
 export interface SearchConfig {
   url: string;
@@ -56,7 +56,7 @@ export function SearchApiDialog({ open, onOpenChange, fetchFn = (...a) => fetch(
 
   const copy = (text: string) =>
     void navigator.clipboard?.writeText(text).then(
-      () => toast({ title: t('app_copied') }),
+      () => notify({ title: t('app_copied'), history: false }),
       () => undefined,
     );
   const field = (id: string, label: string, value: string) => (

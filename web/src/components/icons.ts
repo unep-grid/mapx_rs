@@ -17,7 +17,9 @@ import {
   ChevronDown,
   ChevronRight,
   CircleCheck,
+  CircleSlash,
   CircleUser,
+  CircleX,
   CloudDownload,
   CloudUpload,
   CodeXml,
@@ -48,6 +50,7 @@ import {
   Lightbulb,
   Link2,
   ListTree,
+  LoaderCircle,
   Lock,
   LockOpen,
   Map as MapIcon,
@@ -117,6 +120,17 @@ export const controlIcons = {
   docs: BookOpen,
   source: CodeXml,
   about: Info,
+} satisfies Record<string, LucideIcon>;
+
+/** Notifications (notifications/): level and state of a note. */
+export const noteIcons = {
+  info: Info,
+  success: CircleCheck,
+  warning: TriangleAlert,
+  error: CircleX,
+  running: LoaderCircle,
+  interrupted: CircleSlash,
+  clear: Trash2,
 } satisfies Record<string, LucideIcon>;
 
 /** View badges (board 03): state of a view, coloured by meaning. */

@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { deleteUser, listUsers, setUserDisabled, type UserRow } from './users';
@@ -98,11 +98,11 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
     void withBusy(u.id, async () => {
       const r = await setUserDisabled(u.id, !u.isDisabled);
       if (!r.ok) {
-        toast({ title: t(REFUSED[r.error] ?? 'app_login_unavailable'), variant: 'destructive' });
+        notify({ title: t(REFUSED[r.error] ?? 'app_login_unavailable'), level: 'error', project: null });
         return;
       }
       setRows((all) => all.map((x) => (x.id === u.id ? { ...x, isDisabled: r.value } : x)));
-      toast({ title: t(r.value ? 'app_users_disabled' : 'app_users_enabled', { email: u.email }) });
+      notify({ title: t(r.value ? 'app_users_disabled' : 'app_users_enabled', { email: u.email }), level: 'success', project: null });
     });
 
   const remove = (u: UserRow) =>
@@ -111,10 +111,10 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
       setConfirming(null);
       if (!r.ok) {
         const text = t(REFUSED[r.error] ?? 'app_login_unavailable');
-        toast({ title: r.projects?.length ? `${text} ${r.projects.join(', ')}` : text, variant: 'destructive' });
+        notify({ title: r.projects?.length ? `${text} ${r.projects.join(', ')}` : text, level: 'error', project: null });
         return;
       }
-      toast({ title: t('app_users_deleted', { email: u.email }) });
+      notify({ title: t('app_users_deleted', { email: u.email }), level: 'success', project: null });
       // Out of the list where it was (pages loaded kept); focus to the next row.
       const at = rows.findIndex((x) => x.id === u.id);
       const next = rows[at + 1] ?? rows[at - 1];

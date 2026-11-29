@@ -14,7 +14,7 @@ import { useSession } from '@/auth/session';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { resolveText } from '@/views/model';
 
@@ -85,7 +85,7 @@ export function InvitationGate({
     }
     done();
     await store.switchTo(r.value.projectId);
-    toast({ title: t('app_invite_joined', { project }) });
+    notify({ title: t('app_invite_joined', { project }), level: 'success', project: null });
   };
 
   const switchAccount = async () => {

@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { roundButtonClass } from '@/lib/form';
-import { toast } from '@/lib/toast';
+import { notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
 import { createErrorKey, createProject, type CreateResult } from './create';
@@ -50,11 +50,11 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
     onOpenChange(false);
     const opened = await store.switchTo(r.project.id);
     if (!opened) {
-      toast({ title: t('app_project_created_not_opened', { name: value }) });
+      notify({ title: t('app_project_created_not_opened', { name: value }), level: 'success', project: null });
       return;
     }
     if (store.getSnapshot().listStatus !== 'idle') void store.loadList();
-    toast({ title: t('app_project_created', { name: value }) });
+    notify({ title: t('app_project_created', { name: value }), level: 'success', project: null });
   };
 
   return (

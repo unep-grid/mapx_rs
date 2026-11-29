@@ -221,18 +221,33 @@ async function fromZip(buffer: ArrayBuffer): Promise<unknown> {
   return combine([parseShp(shpBytes, prjText), parseDbf(dbfBytes, cpgText)]);
 }
 
-/** Reads, checks and summarizes a dropped file. */
-export async function parseLocalFile(file: File): Promise<Parsed> {
-  const format = formatOf(file.name);
+/** Checks and summarizes the bytes of a file named `name` (already read, within its limit). */
+export async function parseLocalBytes(name: string, bytes: ArrayBuffer): Promise<Parsed> {
+  const format = formatOf(name);
   if (!format) return { ok: false, error: 'unsupported_format' };
-  if (file.size > maxBytesOf(format)) return { ok: false, error: 'too_large' };
   let value: unknown;
   try {
-    if (format === 'zip') value = await fromZip(await file.arrayBuffer());
-    else if (format === 'geojson') value = JSON.parse(await file.text());
-    else value = await fromXml(await file.text(), format);
+    if (format === 'zip') value = await fromZip(bytes);
+    else {
+      const text = new TextDecoder().decode(bytes);
+      value = format === 'geojson' ? JSON.parse(text) : await fromXml(text, format);
+    }
   } catch (e) {
     return { ok: false, error: e instanceof Refused ? e.code : 'invalid_file' };
   }
   return summarize(value);
+}
+
+/** A refusal before reading: the format and the size limit; null when the file may be read. */
+export function refusalOf(file: Pick<File, 'name' | 'size'>): LocalError | null {
+  const format = formatOf(file.name);
+  if (!format) return 'unsupported_format';
+  return file.size > maxBytesOf(format) ? 'too_large' : null;
+}
+
+/** Reads, checks and summarizes a dropped file. */
+export async function parseLocalFile(file: File): Promise<Parsed> {
+  const refused = refusalOf(file);
+  if (refused) return { ok: false, error: refused };
+  return parseLocalBytes(file.name, await file.arrayBuffer());
 }

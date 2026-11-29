@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { I18nContext, type I18n } from '@/i18n/context';
 import { translate } from '@/i18n/translate';
 import { dismissToast, getToasts } from '@/lib/toast';
+import { notificationCenter } from '@/notifications';
 import { createViewFilters } from '@/views/filter-store';
 import { createListStore } from '@/views/list-store';
 import { createActiveViews, createOpenTable, createTemporaryViews, ViewsContext, type ViewsState } from '@/views/store';
@@ -20,6 +21,7 @@ import { createLocalViews } from './store';
 const i18n: I18n = { language: 'en', requestedLanguage: 'en', setLanguage: async () => {}, t: (k, p) => translate(k, {}, p) };
 
 function setup(project: string | null = 'P') {
+  notificationCenter.setProject(project);
   const local = createLocalViews(memoryLocalViews());
   local.setProject(project);
   const active = createActiveViews();
@@ -81,9 +83,12 @@ describe('MapFileDrop', () => {
     const views = local.getSnapshot();
     expect(views.map((v) => v.title.en)).toEqual(['places']);
     expect(active.getSnapshot()).toEqual([views[0]?.id]);
-    expect(toastTitles()).toEqual(
-      expect.arrayContaining([expect.stringContaining('places added to the map'), expect.stringContaining('big.gpkg: not a GeoJSON')]),
-    );
+    // One job: started, then ended, each previewed; the refused file said with its reason.
+    expect(toastTitles()).toEqual(['Adding 2 files to the map', 'places added to the map, kept in this browser only']);
+    const job = notificationCenter.getSnapshot().notes.find((n) => n.title.startsWith('places added'));
+    expect(job).toMatchObject({ state: 'done', level: 'warning' });
+    expect(job?.description).toContain('big.gpkg: not a GeoJSON');
+    expect(job?.lines.map((l) => l.text)).toEqual(['places.geojson: 1 features added', expect.stringContaining('big.gpkg: not a GeoJSON')]);
   });
 
   it('ignores drags without files (text, a view row)', () => {
@@ -111,11 +116,9 @@ describe('MapFileDrop', () => {
     dragWith('drop', screen.getByTestId('map'), [geojson('a.geojson'), geojson('b.geojson'), new File(['x'], 'c.txt'), new File(['{'], 'd.geojson')]);
     await settle();
     expect(local.getSnapshot()).toHaveLength(2);
-    const toasts = getToasts();
-    expect(toasts.map((t) => t.title)).toEqual(expect.arrayContaining(['2 files added to the map', '2 files not added']));
-    const errors = toasts.find((t) => t.title === '2 files not added');
-    expect(errors?.description).toContain('c.txt: not a GeoJSON');
-    expect(errors?.description).toContain('d.geojson: the file cannot be read');
+    const done = getToasts().find((t) => t.title === '2 files added to the map');
+    expect(done?.description).toContain('c.txt: not a GeoJSON');
+    expect(done?.description).toContain('d.geojson: the file cannot be read');
   });
 
   it('says a project is needed', async () => {
