@@ -20,7 +20,7 @@
 use std::collections::BTreeSet;
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Value, json};
@@ -212,13 +212,13 @@ fn form_view(row: &ViewRow) -> Value {
 }
 
 /// `GET /projects/{project}/views/{view}/edit`: what the editor needs:
-/// `{view, editors, members, projects}`. `view`: the stored view with the
-/// keys of `data` the sections read. `editors`: ids granted edit on the
-/// current version (decimal strings). `members`: `{id, email}` of the
-/// view's project, for publishers and admins there only (legacy listed them
-/// to its editors; members who edit see ids only). `projects`: `{id,
-/// title}`: the active projects where the caller publishes, and those the
-/// view already lists (titles only of projects the caller sees).
+/// `{view, editors, projects}`. `view`: the stored view with the keys of
+/// `data` the sections read. `editors`: `{id, email}` granted edit on the
+/// current version, `email` null unless the caller publishes in the view's
+/// project (legacy listed members to its editors; members who edit see ids).
+/// `projects`: `{id, title}` of the projects the view lists, `title` empty
+/// for those the caller does not see. Other choices come from the searches
+/// below: the lists can be long (hundreds of projects, thousands of users).
 pub(crate) async fn form(
     State(st): State<ProjectsState>,
     Path((project, view)): Path<(String, String)>,
@@ -232,11 +232,10 @@ pub(crate) async fn form(
         Err(refusal) => return refusal,
     };
     match form_lists(auth.db(), &e).await {
-        Ok((editors, members, projects)) => personal(
+        Ok((editors, projects)) => personal(
             Json(json!({
                 "view": form_view(&e.view),
                 "editors": editors,
-                "members": members,
                 "projects": projects,
             }))
             .into_response(),
@@ -245,41 +244,33 @@ pub(crate) async fn form(
     }
 }
 
-async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Vec<String>, Value, Value)> {
-    let version: i64 = e.view.version_id.parse().unwrap_or(0);
-    let editors = sqlx::query_scalar!(
-        "select user_id from view_version_editors where version_id = $1 order by user_id",
-        version
-    )
-    .fetch_all(db)
-    .await?
-    .into_iter()
-    .map(|id| id.to_string())
-    .collect();
+/// The caller publishes in the view's own project (sees its members).
+async fn sees_members(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<bool> {
     let own = e.view.project_id.as_deref().unwrap_or("");
-    let own_role = authz::project_role(db, Some(&e.user), own).await?;
-    let members = if own_role >= Some(Role::Publisher) {
-        sqlx::query_scalar!(
-            r#"select coalesce(jsonb_agg(jsonb_build_object('id', u.id::text, 'email', u.email)
-                                         order by u.email), '[]') as "m!"
-               from project_members m join users u on u.id = m.user_id
-               where m.project_id = $1 and not u.is_hidden"#,
-            own
-        )
-        .fetch_one(db)
-        .await?
-    } else {
-        json!([])
-    };
+    Ok(authz::project_role(db, Some(&e.user), own).await? >= Some(Role::Publisher))
+}
+
+async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Value, Value)> {
+    let version: i64 = e.view.version_id.parse().unwrap_or(0);
+    let named = sees_members(db, e).await?;
+    let editors = sqlx::query_scalar!(
+        r#"select coalesce(jsonb_agg(jsonb_build_object(
+                     'id', g.user_id::text,
+                     'email', case when $2 then u.email::text end)
+                   order by u.email), '[]') as "e!"
+           from view_version_editors g join users u on u.id = g.user_id
+           where g.version_id = $1"#,
+        version,
+        named,
+    )
+    .fetch_one(db)
+    .await?;
     let listed: Vec<String> = e.view.data["projects"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|p| p.as_str().map(str::to_owned))
         .collect();
-    // Offered: active projects where the caller publishes (as the save
-    // checks them; root: its memberships). Listed ones the caller does not
-    // see keep their id, without a title.
     let projects = sqlx::query_scalar!(
         r#"select coalesce(jsonb_agg(jsonb_build_object(
                      'id', p.id,
@@ -288,15 +279,120 @@ async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Vec<String>
                    order by p.id), '[]') as "p!"
            from projects p
            left join project_members m on m.project_id = p.id and m.user_id = $1
-           where p.id = any($2)
-              or (p.is_active and m.role in ('publisher', 'admin'))"#,
+           where p.id = any($2)"#,
         e.user.id,
         &listed,
         e.user.is_root,
     )
     .fetch_one(db)
     .await?;
-    Ok((editors, members, projects))
+    Ok((editors, projects))
+}
+
+/// Results of a picker search.
+const SEARCH_LIMIT: i64 = 20;
+const QUERY_MAX: usize = 100;
+
+#[derive(serde::Deserialize)]
+pub(crate) struct Search {
+    #[serde(default)]
+    q: String,
+}
+
+fn query_text(s: &Search) -> Option<String> {
+    let q = s.q.trim();
+    (q.chars().count() <= QUERY_MAX).then(|| q.to_lowercase())
+}
+
+/// `GET /projects/{project}/views/{view}/edit/projects?q=`: `{projects:
+/// [{id, title}]}`, at most 20 active projects where the caller may show
+/// the view (publishes there; root: any), its own project left out, whose
+/// id or a title holds `q` (case-insensitive; empty: the first ones).
+pub(crate) async fn search_projects(
+    State(st): State<ProjectsState>,
+    Path((project, view)): Path<(String, String)>,
+    Query(search): Query<Search>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = st.auth() else {
+        return unavailable();
+    };
+    let e = match editing(auth, &headers, &project, &view).await {
+        Ok(e) => e,
+        Err(refusal) => return refusal,
+    };
+    let Some(q) = query_text(&search) else {
+        return refuse(StatusCode::BAD_REQUEST, "too_long");
+    };
+    let found = sqlx::query_scalar!(
+        r#"select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title)), '[]') as "p!"
+           from (select p.id, p.title
+                 from projects p
+                 where p.is_active and p.id <> $2
+                   and ($3 or exists (select 1 from project_members m
+                                      where m.project_id = p.id and m.user_id = $1
+                                        and m.role in ('publisher', 'admin')))
+                   and ($4 = '' or strpos(lower(p.id), $4) > 0
+                        or exists (select 1 from jsonb_each_text(p.title) t
+                                   where strpos(lower(t.value), $4) > 0))
+                 order by coalesce(p.title ->> 'en', p.id), p.id
+                 limit $5) x"#,
+        e.user.id,
+        e.view.project_id.as_deref().unwrap_or(""),
+        e.user.is_root,
+        q,
+        SEARCH_LIMIT,
+    )
+    .fetch_one(auth.db())
+    .await;
+    match found {
+        Ok(p) => personal(Json(json!({ "projects": p })).into_response()),
+        Err(err) => internal(&err),
+    }
+}
+
+/// `GET /projects/{project}/views/{view}/edit/members?q=`: `{members: [{id,
+/// email}]}`, at most 20 members of the view's project whose address holds
+/// `q`, for publishers and admins there (403 otherwise).
+pub(crate) async fn search_members(
+    State(st): State<ProjectsState>,
+    Path((project, view)): Path<(String, String)>,
+    Query(search): Query<Search>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(auth) = st.auth() else {
+        return unavailable();
+    };
+    let e = match editing(auth, &headers, &project, &view).await {
+        Ok(e) => e,
+        Err(refusal) => return refusal,
+    };
+    let Some(q) = query_text(&search) else {
+        return refuse(StatusCode::BAD_REQUEST, "too_long");
+    };
+    match sees_members(auth.db(), &e).await {
+        Ok(true) => {}
+        Ok(false) => return personal(Refusal::Forbidden.into_response()),
+        Err(err) => return internal(&err),
+    }
+    let found = sqlx::query_scalar!(
+        r#"select coalesce(jsonb_agg(jsonb_build_object('id', x.id::text, 'email', x.email)), '[]') as "m!"
+           from (select u.id, u.email::text as email
+                 from project_members m join users u on u.id = m.user_id
+                 where m.project_id = $1 and not u.is_hidden
+                   and ($2 = '' or strpos(lower(u.email::text), $2) > 0)
+                 order by u.email
+                 limit $3) x"#,
+        e.view.project_id.as_deref().unwrap_or(""),
+        q,
+        SEARCH_LIMIT,
+    )
+    .fetch_one(auth.db())
+    .await;
+    match found {
+        Ok(m) => personal(Json(json!({ "members": m })).into_response()),
+        Err(err) => internal(&err),
+    }
 }
 
 /// `PUT /projects/{project}/views/{view}`: `{versionId, title, abstract,

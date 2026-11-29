@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The view editor's client (docs/views.md, "Editing a view"): reads what
-// the editor needs (`GET .../edit`), checks a draft as the API does, and
-// saves a section (`PUT`) with the version it was made from. Answers are
-// decoded defensively; the API is the authority.
+// the editor needs (`GET .../edit`: the stored view and its current
+// choices), searches the choices that can be many (projects, members) as
+// the user types, checks a draft as the API does, and saves it (`PUT`)
+// with the version it was read at. Answers are decoded defensively; the
+// API is the authority.
 import type { MessageKey } from '@/i18n/translate';
 
 import type { ItemType } from './types';
@@ -11,30 +13,32 @@ import type { ItemType } from './types';
 export const TITLE_MAX = 300;
 export const ABSTRACT_MAX = 5000;
 
-/** Reader groups the form offers (`self` is always kept: the editors read their view). */
-export const READER_GROUPS = ['public', 'members', 'publishers', 'admins'] as const;
-/** Editor groups (`self`: the view's last editor). */
+/** Read access groups, legacy order (`self`: its editors). */
+export const READER_GROUPS = ['self', 'public', 'members', 'publishers', 'admins'] as const;
+/** Edit access groups (`self`: its last editor). */
 export const EDITOR_GROUPS = ['self', 'publishers', 'admins'] as const;
+
+/** A project or a user as the pickers show them. */
+export interface EditProject {
+  id: string;
+  /** Empty for a project the caller does not see. */
+  title: Record<string, string>;
+}
+
+export interface EditUser {
+  id: string;
+  /** Null: the caller does not see the project's members. */
+  email: string | null;
+}
 
 /** What the General section edits. */
 export interface GeneralDraft {
   title: Record<string, string>;
   abstract: Record<string, string>;
-  projects: string[];
+  projects: EditProject[];
   readers: string[];
   editorGroups: string[];
-  /** Users granted edit, ids as decimal strings. */
-  editors: string[];
-}
-
-export interface EditMember {
-  id: string;
-  email: string;
-}
-
-export interface EditProject {
-  id: string;
-  title: Record<string, string>;
+  editors: EditUser[];
 }
 
 export interface EditForm {
@@ -42,13 +46,9 @@ export interface EditForm {
   type: ItemType;
   versionId: string;
   projectId: string | null;
-  /** The stored document, as read (the sections read their parts from it). */
+  /** The keys of the stored document the sections read. */
   data: Record<string, unknown>;
   draft: GeneralDraft;
-  /** Members of the view's project (publishers and admins only see them). */
-  members: EditMember[];
-  /** Projects the view may be shown in. */
-  projects: EditProject[];
 }
 
 const TYPES: readonly ItemType[] = ['vt', 'rt', 'sm', 'cc'];
@@ -66,6 +66,18 @@ const texts = (v: unknown): Record<string, string> =>
 const only = (list: readonly string[], v: unknown): string[] =>
   list.filter((g) => strings(v).includes(g));
 
+export const decodeProjects = (v: unknown): EditProject[] =>
+  (Array.isArray(v) ? v : []).flatMap((p) =>
+    isObject(p) && typeof p.id === 'string' ? [{ id: p.id, title: texts(p.title) }] : [],
+  );
+
+export const decodeUsers = (v: unknown): EditUser[] =>
+  (Array.isArray(v) ? v : []).flatMap((u) =>
+    isObject(u) && typeof u.id === 'string'
+      ? [{ id: u.id, email: typeof u.email === 'string' ? u.email : null }]
+      : [],
+  );
+
 /** The editor's answer, or null when it is not one. */
 export function decodeForm(body: unknown): EditForm | null {
   if (!isObject(body) || !isObject(body.view)) return null;
@@ -74,6 +86,8 @@ export function decodeForm(body: unknown): EditForm | null {
   if (typeof v.id !== 'string' || typeof v.versionId !== 'string' || !v.versionId || !type)
     return null;
   const data = isObject(v.data) ? v.data : {};
+  // The listed projects, in the stored order (ids the answer misses keep their place).
+  const known = new Map(decodeProjects(body.projects).map((p) => [p.id, p]));
   return {
     id: v.id,
     type,
@@ -83,19 +97,11 @@ export function decodeForm(body: unknown): EditForm | null {
     draft: {
       title: texts(data.title),
       abstract: texts(data.abstract),
-      projects: strings(data.projects),
+      projects: strings(data.projects).map((id) => known.get(id) ?? { id, title: {} }),
       readers: only(READER_GROUPS, v.readers),
       editorGroups: only(EDITOR_GROUPS, v.editorGroups),
-      editors: strings(body.editors),
+      editors: decodeUsers(body.editors),
     },
-    members: (Array.isArray(body.members) ? body.members : []).flatMap((m) =>
-      isObject(m) && typeof m.id === 'string' && typeof m.email === 'string'
-        ? [{ id: m.id, email: m.email }]
-        : [],
-    ),
-    projects: (Array.isArray(body.projects) ? body.projects : []).flatMap((p) =>
-      isObject(p) && typeof p.id === 'string' ? [{ id: p.id, title: texts(p.title) }] : [],
-    ),
   };
 }
 
@@ -125,10 +131,10 @@ export function generalBody(versionId: string, d: GeneralDraft): Record<string, 
     versionId,
     title: trimmed(d.title),
     abstract: trimmed(d.abstract),
-    projects: d.projects,
-    readers: ['self', ...READER_GROUPS.filter((g) => d.readers.includes(g))],
+    projects: d.projects.map((p) => p.id),
+    readers: READER_GROUPS.filter((g) => d.readers.includes(g)),
     editorGroups: EDITOR_GROUPS.filter((g) => d.editorGroups.includes(g)),
-    editors: d.editors,
+    editors: d.editors.map((u) => u.id),
   };
 }
 
@@ -138,23 +144,47 @@ export type SaveResult = { ok: true; versionId: string } | { ok: false; error: S
 export interface ViewEditApi {
   load(project: string, view: string, signal: AbortSignal): Promise<EditForm | null>;
   save(project: string, view: string, body: Record<string, unknown>): Promise<SaveResult>;
+  /** Projects where the view may be shown, matching `text` (a few). */
+  searchProjects(
+    project: string,
+    view: string,
+    text: string,
+    signal: AbortSignal,
+  ): Promise<EditProject[]>;
+  /** Members of the view's project, matching `text` (a few; none when not allowed). */
+  searchMembers(
+    project: string,
+    view: string,
+    text: string,
+    signal: AbortSignal,
+  ): Promise<EditUser[]>;
 }
 
 const path = (project: string, view: string) =>
   `/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view)}`;
 
 export function createViewEditApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ViewEditApi {
+  const read = async (url: string, signal: AbortSignal): Promise<unknown> => {
+    try {
+      const res = await fetchFn(url, { credentials: 'same-origin', signal });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  };
+  const field = (body: unknown, key: string): unknown => (isObject(body) ? body[key] : null);
+  const q = (text: string) => `?q=${encodeURIComponent(text)}`;
   return {
     async load(project, view, signal) {
-      try {
-        const res = await fetchFn(`${path(project, view)}/edit`, {
-          credentials: 'same-origin',
-          signal,
-        });
-        return res.ok ? decodeForm(await res.json()) : null;
-      } catch {
-        return null;
-      }
+      return decodeForm(await read(`${path(project, view)}/edit`, signal));
+    },
+    async searchProjects(project, view, text, signal) {
+      const body = await read(`${path(project, view)}/edit/projects${q(text)}`, signal);
+      return decodeProjects(field(body, 'projects'));
+    },
+    async searchMembers(project, view, text, signal) {
+      const body = await read(`${path(project, view)}/edit/members${q(text)}`, signal);
+      return decodeUsers(field(body, 'members'));
     },
     async save(project, view, body) {
       try {

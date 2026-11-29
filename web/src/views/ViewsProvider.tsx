@@ -28,6 +28,7 @@ import {
   type ActiveViews,
   createActiveViews,
   createOpenTable,
+  createOpenWindows,
   createTemporaryViews,
   ViewsContext,
   type ViewsState,
@@ -76,6 +77,7 @@ export function ViewsProvider({
   const [filters] = useState(() => createViewFilters());
   const [table] = useState(() => createOpenTable());
   const [metadata] = useState(() => createOpenTable());
+  const [editors] = useState(() => createOpenWindows());
   const [list] = useState(() => createListStore());
   const [temporary] = useState(() => createTemporaryViews());
   const temporaryViews = useSyncExternalStore(temporary.subscribe, temporary.getSnapshot);
@@ -94,7 +96,8 @@ export function ViewsProvider({
   useEffect(() => {
     table.close();
     metadata.close();
-  }, [caller, table, metadata]);
+    editors.closeAll();
+  }, [caller, table, metadata, editors]);
   // What to show: null waits (the project store is loading), "" is no
   // project, undefined keeps what is shown (the project store failed).
   const project = load
@@ -232,6 +235,7 @@ export function ViewsProvider({
       filters,
       table,
       metadata,
+      editors,
       list,
       temporary,
       local,
@@ -245,6 +249,7 @@ export function ViewsProvider({
       filters,
       table,
       metadata,
+      editors,
       list,
       temporary,
       local,

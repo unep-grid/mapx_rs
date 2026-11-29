@@ -219,7 +219,7 @@ The metadata issue badge is a button (dialog of the failed tests).
 | Reset the view | all but story maps | clears its filters and transparency |
 | Settings | vector, raster | shows the settings section ("Filters") |
 | Download, code template, attribute table | vector with an attribute (download: raster, custom code too) | later (M4, M5) |
-| Edit | editors of the view, in its own project | opens the editor in the card ("Editing a view") |
+| Edit | editors of the view, in its own project | opens the view's editor window ("Editing a view") |
 | Dashboard, edit code, style, remove | editors of the view, in its own project (style: declared geometry) | later (M5) |
 | Share in another project | signed in | later |
 | Open original project | shared views | later |
@@ -240,42 +240,50 @@ of tile builds: four at a time, 15 s at most.
 ## Editing a view
 
 "Edit this view" (editors of the view, in its own project; not for local
-or temporary views) opens the editor in the card, below the action bar
-(`ViewEditor.tsx`, `edit.ts`; board 08: one column of labelled fields,
-footer Cancel / Save; legacy `view_edit.R`, "edit config"). Turning the
-view off closes it. Saved, the list reads the project's views again and
-the editor closes, focus back on its button; the note goes to the
-notification panel without opening it.
+or temporary views) opens the view's editor in its own window
+(`ViewEditor.tsx`, `edit.ts`; legacy "Edit view" panel, `view_edit.R`
+"edit config"; board 08: one column of labelled fields, footer Close /
+Save). Several editors can be open at once, one per view, with the other
+windows (docs/design.md, "Windows"); the same view again brings its window
+to the front. Saved, the list reads the project's views again and the
+window stays open on the new version ("Saved at 14:02", as legacy); the
+note goes to the notification panel without opening it.
 
 The editor reads `GET /projects/{p}/views/{v}/edit` (401, 404 as for the
 view, 403 when the caller does not edit it, or reads it in another project
 than its own: a view is edited in its own project only, as legacy):
-`{view, editors, members, projects}`: the stored view with only the `data`
-keys the sections read (a story or a style stays on the server), the ids
-granted edit on its version, the members of its project as `{id, email}`
-(only for publishers and admins of that project: a member made editor sees
-ids), and the projects it may be shown in (the active ones where the caller
-publishes, plus those it lists; a listed project the caller does not see
-keeps its id, without its title).
+`{view, editors, projects}`: the stored view with only the `data` keys
+the sections read (a story or a style stays on the server), the users
+granted edit as `{id, email}` (`email` null unless the caller publishes in
+the view's project: a member made editor sees ids), and the projects it
+lists as `{id, title}` (no title for one the caller does not see).
 
-Sections:
+Other choices are searched as one types (`ChipPicker`; there are hundreds
+of projects and thousands of users), 20 at most, case-insensitive:
 
-| Section | Fields | Checks (form and API) |
+- `GET .../edit/projects?q=`: active projects where the caller publishes
+  (root: any), the view's own left out, by id or a title in any language;
+- `GET .../edit/members?q=`: members of the view's project by address,
+  for its publishers and admins (403 otherwise).
+
+| Field | Picker | Checks (form and API) |
 |---|---|---|
-| General | title and abstract by language (English and the interface language shown, others folded; legacy tags kept) | English title required, 1–300 characters; abstracts up to 5000 (legacy `validation.json`); no English abstract required, so legacy views save back |
-| Access | other projects, read groups (public, members, publishers, admins; its editors always read it: `self`), edit groups (self, publishers, admins), editors by id | a new project needs the caller to publish there; editors by id are members of the view's project |
+| Title, abstract | by language (English and the interface language shown, others folded; legacy tags kept) | English title required, 1–300 characters; abstracts up to 5000 (legacy `validation.json`, counted in characters); no English abstract required, so legacy views save back |
+| Other projects where the view is visible | projects, searched | a new project needs the caller to publish there |
+| Read access groups | myself, public, members, publishers, admins | |
+| Edit access groups | groups (myself, publishers, admins) and members, searched, in one field (legacy) | a new member is a member of the view's project |
 
 `PUT /projects/{p}/views/{v}` takes `{versionId, title, abstract,
 projects, readers, editorGroups, editors}` and answers `{versionId}`, the
-version it wrote. It writes a new `view_versions` row
-in one transaction, the `views` row locked: another version saved since
-`versionId` gives 409 `stale` (legacy only warned); the form says so and
-reads the view again on request. The new version keeps every other key
-of `data` as stored, title and abstract entries that are not texts, the
-type and project, and the readers granted by id; editors already granted
-stay (a new one must be a member of the project); the caller becomes its
-editor and is among its editors by id (as legacy). Roles are read before
-the write, as on every route. Errors: 400 `bad_version`, `title_required`, `too_long`,
+version it wrote. It writes a new `view_versions` row in one transaction,
+the `views` row locked: another version saved since `versionId` gives 409
+`stale` (legacy only warned); the form says so and reads the view again on
+request. The new version keeps every other key of `data` as stored, title
+and abstract entries that are not texts, the type and project, and the
+readers granted by id; editors already granted stay (a new one must be a
+member of the project); the caller becomes its editor and is among its
+editors by id (as legacy). Roles are read before the write, as on every
+route. Errors: 400 `bad_version`, `title_required`, `too_long`,
 `bad_language`, `bad_text`, `bad_groups`, `bad_projects`, `bad_editors`,
 `too_many`.
 

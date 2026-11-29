@@ -101,7 +101,7 @@ export function ViewsPanel() {
     list: listStore,
     temporary,
     local,
-    reload,
+    editors,
   } = useViews();
   const { canPublish } = useCanPublish();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
@@ -119,8 +119,6 @@ export function ViewsPanel() {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   /** Views whose settings section is open. */
   const [settingsOpen, setSettingsOpen] = useState<ReadonlySet<string>>(() => new Set());
-  /** Views whose editor is open. */
-  const [editOpen, setEditOpen] = useState<ReadonlySet<string>>(() => new Set());
   // Legend images that did not load (a source down, a URL gone): not shown.
   const [brokenLegends, setBrokenLegends] = useState<ReadonlySet<string>>(new Set());
   const baseId = useId();
@@ -451,10 +449,7 @@ export function ViewsPanel() {
       });
     if (!wasOn && view?.raster?.mirror)
       notify({ title: t('app_view_mirror_later'), history: false });
-    if (wasOn) {
-      setSettingsOpen((s) => withOut(s, id));
-      setEditOpen((s) => withOut(s, id));
-    }
+    if (wasOn) setSettingsOpen((s) => withOut(s, id));
     active.toggle(id);
     if (leaving) focusAfterLeaving(id);
   };
@@ -650,19 +645,11 @@ export function ViewsPanel() {
           onSettings={() =>
             setSettingsOpen((s) => (s.has(view.id) ? withOut(s, view.id) : new Set(s).add(view.id)))
           }
-          editOpen={editOpen.has(view.id)}
           onEdit={
-            view.local || view.temporary
+            view.local || view.temporary || !project
               ? undefined
-              : () =>
-                  setEditOpen((s) =>
-                    s.has(view.id) ? withOut(s, view.id) : new Set(s).add(view.id),
-                  )
+              : () => editors.open(metaKey(project, view.id))
           }
-          onEditClose={(saved) => {
-            setEditOpen((s) => withOut(s, view.id));
-            if (saved) reload();
-          }}
           onToggle={() => {
             setFocusKey(row.key);
             toggleView(view.id);

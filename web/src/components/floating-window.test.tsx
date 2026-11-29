@@ -129,3 +129,42 @@ describe('FloatingWindow', () => {
     expect(screen.queryByRole('group', { name: /Resize the window/ })).toBeNull();
   });
 });
+
+describe('several windows', () => {
+  function Two({ request, second = true }: { request: number; second?: boolean }) {
+    const rect = { x: 100, y: 100, width: 400, height: 300 };
+    return (
+      <ThemeProvider>
+        <FloatingWindow title="First" onClose={() => {}} initial={rect} focusRequest={request}>
+          <button type="button">In first</button>
+        </FloatingWindow>
+        {second && (
+          <FloatingWindow title="Second" onClose={() => {}} initial={rect}>
+            <button type="button">In second</button>
+          </FloatingWindow>
+        )}
+      </ThemeProvider>
+    );
+  }
+  const z = (name: string) => Number(screen.getByRole('dialog', { name }).style.zIndex);
+
+  it('opens the next one aside and above; the one used comes to the front', () => {
+    // Opened one after the other, as from the app.
+    const view = render(<Two request={0} second={false} />);
+    view.rerender(<Two request={0} />);
+    const first = screen.getByRole('dialog', { name: 'First' });
+    const second = screen.getByRole('dialog', { name: 'Second' });
+    expect(box(second).x - box(first).x).toBe(24);
+    expect(z('Second')).toBeGreaterThan(z('First'));
+    fireEvent.pointerDown(within(first).getByRole('button', { name: 'In first' }));
+    expect(z('First')).toBeGreaterThan(z('Second'));
+    act(() => within(second).getByRole('button', { name: 'In second' }).focus());
+    expect(z('Second')).toBeGreaterThan(z('First'));
+    // The same item opened again: its window to the front, focused.
+    view.rerender(<Two request={1} />);
+    expect(z('First')).toBeGreaterThan(z('Second'));
+    expect(first).toHaveFocus();
+    // Every window stays under menus and popovers (z-50).
+    expect(Math.max(z('First'), z('Second'))).toBeLessThan(50);
+  });
+});

@@ -246,60 +246,6 @@ async fn projects_and_editors_are_checked(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_editor_reads_its_lists(db: PgPool) {
-    let w = world(&db).await;
-    let app = app(db.clone());
-    let path = "/projects/P/views/V/edit";
-    let (status, body) = get(&app, path, Some(&w.publisher)).await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["view"]["data"]["title"]["en"], "Old");
-    assert_eq!(body["editors"], json!([]));
-    // Members of P with their address, for a publisher of P.
-    let emails: Vec<&str> = body["members"]
-        .as_array()
-        .expect("members")
-        .iter()
-        .filter_map(|m| m["email"].as_str())
-        .collect();
-    assert_eq!(emails, ["member@mapx.test", "publisher@mapx.test"]);
-    // Projects: where the publisher publishes (P, R), and M, already listed.
-    let ids: Vec<&str> = body["projects"]
-        .as_array()
-        .expect("projects")
-        .iter()
-        .filter_map(|p| p["id"].as_str())
-        .collect();
-    assert_eq!(ids, ["M", "P", "R"]);
-    // Others: as for the save.
-    assert_eq!(
-        get(&app, path, Some(&w.member)).await.0,
-        StatusCode::FORBIDDEN
-    );
-    assert_eq!(get(&app, path, None).await.0, StatusCode::UNAUTHORIZED);
-    // A member made editor sees ids, not addresses.
-    let mut body = general(w.version);
-    body["editors"] = json!([w.member_id.to_string()]);
-    assert_eq!(
-        send(
-            &app,
-            "PUT",
-            "/projects/P/views/V",
-            Some(&w.publisher),
-            &body
-        )
-        .await
-        .0,
-        StatusCode::OK
-    );
-    let (status, body) = get(&app, path, Some(&w.member)).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["members"], json!([]));
-    let mut ids: Vec<String> = vec![w.member_id.to_string(), w.publisher_id.to_string()];
-    ids.sort();
-    assert_eq!(body["editors"], json!(ids));
-}
-
-#[sqlx::test(migrations = "../../migrations")]
 async fn a_view_is_edited_in_its_own_project_only(db: PgPool) {
     let w = world(&db).await;
     let app = app(db.clone());
@@ -417,11 +363,145 @@ async fn stored_entries_the_form_does_not_show_are_kept(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_editor_lists_hide_what_the_caller_does_not_see(db: PgPool) {
+async fn the_editor_reads_the_selection_only(db: PgPool) {
     let w = world(&db).await;
     let app = app(db.clone());
-    // M is private and the publisher a member: its title shows. A private
-    // project the publisher is not in, already listed: its id only.
+    let path = "/projects/P/views/V/edit";
+    let (status, body) = get(&app, path, Some(&w.publisher)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["view"]["data"]["title"]["en"], "Old");
+    assert_eq!(body["editors"], json!([]));
+    // Only the projects the view lists (M), with their title.
+    assert_eq!(body["projects"], json!([{ "id": "M", "title": {} }]));
+    assert!(body.get("members").is_none());
+    // Only the keys the form reads leave the server.
+    let keys: Vec<&String> = body["view"]["data"]
+        .as_object()
+        .expect("data")
+        .keys()
+        .collect();
+    assert_eq!(keys, ["projects", "title"]);
+    assert_eq!(
+        get(&app, path, Some(&w.member)).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(get(&app, path, None).await.0, StatusCode::UNAUTHORIZED);
+    // A member made editor: read with an address by a publisher, by id by the member.
+    let mut body = general(w.version);
+    body["editors"] = json!([w.member_id.to_string()]);
+    assert_eq!(
+        send(
+            &app,
+            "PUT",
+            "/projects/P/views/V",
+            Some(&w.publisher),
+            &body
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let (_, by_publisher) = get(&app, path, Some(&w.publisher)).await;
+    let emails: Vec<Value> = by_publisher["editors"]
+        .as_array()
+        .expect("editors")
+        .iter()
+        .map(|e| e["email"].clone())
+        .collect();
+    assert_eq!(
+        emails,
+        [json!("member@mapx.test"), json!("publisher@mapx.test")]
+    );
+    let (status, by_member) = get(&app, path, Some(&w.member)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        by_member["editors"]
+            .as_array()
+            .expect("editors")
+            .iter()
+            .all(|e| e["email"].is_null())
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_pickers_search_the_server(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
+    sqlx::query!(
+        r#"update projects set title = '{"en": "Rivers", "fr": "Rivières"}' where id = 'R'"#
+    )
+    .execute(&db)
+    .await
+    .expect("title");
+    // Projects: where the publisher publishes (R; not P, the view's own; not
+    // M, a member there), by id or any title, case-insensitive.
+    let projects = |body: &Value| -> Vec<String> {
+        body["projects"]
+            .as_array()
+            .expect("projects")
+            .iter()
+            .filter_map(|p| p["id"].as_str().map(str::to_owned))
+            .collect()
+    };
+    let base = "/projects/P/views/V/edit/projects";
+    let (status, body) = get(&app, base, Some(&w.publisher)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(projects(&body), ["R"]);
+    let (_, body) = get(&app, &format!("{base}?q=RIVI%C3%88"), Some(&w.publisher)).await;
+    assert_eq!(projects(&body), ["R"]);
+    let (_, body) = get(&app, &format!("{base}?q=lakes"), Some(&w.publisher)).await;
+    assert_eq!(projects(&body), Vec::<String>::new());
+    // Many projects: 20 at most.
+    for i in 0..25 {
+        let id = format!("X{i:02}");
+        project(&db, &id, false).await;
+        member(&db, &id, w.publisher_id, "admin").await;
+    }
+    let (_, body) = get(&app, base, Some(&w.publisher)).await;
+    assert_eq!(projects(&body).len(), 20);
+    let long = "x".repeat(101);
+    assert_eq!(
+        get(&app, &format!("{base}?q={long}"), Some(&w.publisher))
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    // Members of P, by address, for its publishers only.
+    let base = "/projects/P/views/V/edit/members";
+    let (status, body) = get(&app, &format!("{base}?q=MEM"), Some(&w.publisher)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["members"],
+        json!([{ "id": w.member_id.to_string(), "email": "member@mapx.test" }])
+    );
+    let mut body = general(w.version);
+    body["editors"] = json!([w.member_id.to_string()]);
+    assert_eq!(
+        send(
+            &app,
+            "PUT",
+            "/projects/P/views/V",
+            Some(&w.publisher),
+            &body
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        get(&app, base, Some(&w.member)).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        get(&app, base, Some(&w.outsider)).await.0,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn listed_projects_the_caller_does_not_see_keep_no_title(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
     project(&db, "S", false).await;
     sqlx::query!("update projects set title = '{\"en\": \"Secret\"}' where id in ('S', 'M')")
         .execute(&db)
@@ -434,6 +514,11 @@ async fn the_editor_lists_hide_what_the_caller_does_not_see(db: PgPool) {
     .execute(&db)
     .await
     .expect("projects");
+    let (_, body) = get(&app, "/projects/P/views/V/edit", Some(&w.publisher)).await;
+    assert_eq!(
+        body["projects"],
+        json!([{ "id": "M", "title": { "en": "Secret" } }, { "id": "S", "title": {} }])
+    );
     // An inactive project where the publisher publishes is not offered.
     project(&db, "Z", false).await;
     member(&db, "Z", w.publisher_id, "publisher").await;
@@ -441,17 +526,11 @@ async fn the_editor_lists_hide_what_the_caller_does_not_see(db: PgPool) {
         .execute(&db)
         .await
         .expect("inactive");
-    let (_, body) = get(&app, "/projects/P/views/V/edit", Some(&w.publisher)).await;
-    let projects = body["projects"].as_array().expect("projects");
-    let by = |id: &str| projects.iter().find(|p| p["id"] == id).cloned();
-    assert_eq!(by("M").expect("M")["title"], json!({ "en": "Secret" }));
-    assert_eq!(by("S").expect("S")["title"], json!({}));
-    assert!(by("Z").is_none());
-    // Only the keys the form reads leave the server.
-    let keys: Vec<&String> = body["view"]["data"]
-        .as_object()
-        .expect("data")
-        .keys()
-        .collect();
-    assert_eq!(keys, ["projects", "title"]);
+    let (_, body) = get(
+        &app,
+        "/projects/P/views/V/edit/projects?q=z",
+        Some(&w.publisher),
+    )
+    .await;
+    assert_eq!(body["projects"], json!([]));
 }

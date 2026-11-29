@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects set title = '{\"en\": \"Rivers\", \"fr\": \"Rivières\"}' where id = 'R'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "31ef82f0659e4000bd8ab69bf14eba0b5ac01182132682211b062a03989cc23a"
+}

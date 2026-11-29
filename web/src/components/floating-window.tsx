@@ -18,6 +18,8 @@ import type * as React from 'react';
 
 import { useI18n } from '@/i18n/context';
 import { cardClass } from '@/lib/surface';
+
+import { useWindowLayer } from './window-stack';
 import { clampRect, type WindowRect } from '@/lib/window-rect';
 import { cn } from '@/lib/utils';
 
@@ -36,6 +38,8 @@ export interface FloatingWindowProps {
   children: React.ReactNode;
   className?: string;
   'data-slot'?: string;
+  /** Changed by the opener when the same item is opened again: the window comes to the front, focused. */
+  focusRequest?: number;
 }
 
 const MARGIN = 15;
@@ -55,15 +59,18 @@ export function FloatingWindow({
   children,
   className,
   'data-slot': slot = 'floating-window',
+  focusRequest,
 }: FloatingWindowProps) {
   const { t } = useI18n();
   const id = useId();
+  const layer = useWindowLayer(id);
   const titleId = `${id}-title`;
   const ref = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
   const [rect, setRect] = useState<WindowRect>(() => {
     const { vw, vh } = viewport();
-    return clampRect(initial, vw, vh, minWidth, minHeight);
+    const at = { ...initial, x: initial.x + layer.offset, y: initial.y + layer.offset };
+    return clampRect(at, vw, vh, minWidth, minHeight);
   });
   /** The size before "Maximize", to restore. */
   const [restore, setRestore] = useState<WindowRect | null>(null);
@@ -94,6 +101,15 @@ export function FloatingWindow({
       if (el instanceof HTMLElement && el.isConnected) el.focus();
     };
   }, []);
+
+  // Opened again: to the front, focused (not on mount: the effect above focuses).
+  const requests = useRef(focusRequest);
+  useEffect(() => {
+    if (focusRequest === requests.current) return;
+    requests.current = focusRequest;
+    layer.raise();
+    ref.current?.focus();
+  }, [focusRequest, layer]);
 
   // The viewport shrinks: the window follows.
   useEffect(() => {
@@ -195,14 +211,23 @@ export function FloatingWindow({
       aria-labelledby={titleId}
       tabIndex={-1}
       data-slot={slot}
+      // The window used comes to the front.
+      onPointerDownCapture={layer.raise}
+      onFocusCapture={layer.raise}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.stopPropagation();
           onClose();
         }
       }}
-      className={cn(cardClass, 'pointer-events-auto fixed z-30 outline-hidden', className)}
-      style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
+      className={cn(cardClass, 'pointer-events-auto fixed outline-hidden', className)}
+      style={{
+        left: rect.x,
+        top: rect.y,
+        width: rect.width,
+        height: rect.height,
+        zIndex: layer.z,
+      }}>
       {/* The content, clipped to the rounded card (clip-path: Chromium can
           paint a long composited scroller past overflow: hidden); the shadow
           stays on the outer box. */}

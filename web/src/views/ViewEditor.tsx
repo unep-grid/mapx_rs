@@ -1,29 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The view editor (docs/views.md, "Editing a view"; board 08: long forms as
-// one scrolling column of labelled fields, footer actions). It opens in the
-// view card, below the action bar, from "Edit this view": no window, no
-// layout shift above it. It reads the stored view (`GET .../edit`), edits
-// its sections and saves them at once with the version it was read at; a
-// view saved meanwhile is refused (409) and said, with a way to read it
-// again. Saved, the list reads the new version and the editor closes.
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+// The view editor (docs/views.md, "Editing a view"; legacy "Edit view"
+// panel; board 08: one column of labelled fields, footer actions). Each
+// view edited has its own window, several at once (window-stack.ts); "Edit
+// this view" on a view already open brings its window to the front. It
+// reads the stored view (`GET .../edit`), edits its fields and saves them
+// at once with the version it was read at; a view saved meanwhile is
+// refused (409) and said, with a way to read it again. Saved, the list
+// reads the new version and the window stays open on it ("Saved at").
+// Choices that can be many (projects, members) are searched as one types.
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
-import { CheckList, FormSection, I18nField } from '@/components/form-fields';
+import { ChipPicker, type PickerOption } from '@/components/chip-picker';
+import { FloatingWindow } from '@/components/floating-window';
+import { I18nField } from '@/components/form-fields';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { roundButtonClass } from '@/lib/form';
 import { notify } from '@/notifications';
 
 import {
   createViewEditApi,
   EDITOR_GROUPS,
   type EditForm,
+  type EditProject,
+  type EditUser,
   type GeneralDraft,
   generalBody,
   generalErrors,
   READER_GROUPS,
   type ViewEditApi,
 } from './edit';
+import { resolveText } from './model';
+import { parseMetaKey, useViews } from './store';
 
 const defaultApi = createViewEditApi();
 
@@ -37,16 +53,45 @@ const SAVE_ERRORS: Record<string, MessageKey> = {
   too_long: 'app_view_edit_too_long',
 };
 
+const GROUP_LABEL: Record<string, MessageKey> = {
+  self: 'self',
+  public: 'public',
+  members: 'members',
+  publishers: 'publishers',
+  admins: 'admins',
+};
+
+/** The open editor windows (one per view), from the views store. */
+export function ViewEditorWindows({ api = defaultApi }: { api?: ViewEditApi }) {
+  const { views, editors } = useViews();
+  const { language } = useI18n();
+  const open = useSyncExternalStore(editors.subscribe, editors.getSnapshot);
+  return open.map(({ key, request }) => {
+    const at = parseMetaKey(key);
+    if (!at) return null;
+    const known = views?.find((v) => v.id === at.view)?.title;
+    const title = known ? resolveText(known, language).text || at.view : at.view;
+    return (
+      <ViewEditor
+        key={key}
+        project={at.project}
+        viewId={at.view}
+        title={title}
+        focusRequest={request}
+        onClose={() => editors.close(key)}
+        api={api}
+      />
+    );
+  });
+}
+
 export interface ViewEditorProps {
-  /** The project the card is in. */
   project: string;
   viewId: string;
-  /** The view's title as the list shows it (messages). */
+  /** The view's title as the list shows it. */
   title: string;
-  /** The id of the editor's region (the Edit button controls it). */
-  id: string;
-  /** Closes the editor; `saved`: after a save (the list then reads the view again). */
-  onClose: (saved: boolean) => void;
+  focusRequest?: number;
+  onClose: () => void;
   api?: ViewEditApi;
 }
 
@@ -56,13 +101,17 @@ export function ViewEditor({
   project,
   viewId,
   title,
-  id,
+  focusRequest,
   onClose,
   api = defaultApi,
 }: ViewEditorProps) {
   const { t } = useI18n();
+  const { reload } = useViews();
+  const formId = useId();
   const [load, setLoad] = useState<Loading>({ state: 'loading' });
   const [reads, setReads] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
   const readAgain = () => {
     setLoad({ state: 'loading' });
     setReads((n) => n + 1);
@@ -74,62 +123,115 @@ export function ViewEditor({
     });
     return () => abort.abort();
   }, [api, project, viewId, reads]);
+
+  const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
+  const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
   return (
-    <section
-      id={id}
-      aria-label={`${t('view_edit_current')}: ${title}`}
+    <FloatingWindow
       data-slot="view-editor"
-      className="flex flex-col gap-3 rounded-[10px] bg-surface-faded p-2">
-      {load.state === 'loading' && (
-        <p role="status" className="p-2 text-small text-muted-foreground">
-          {t('app_view_edit_loading')}
-        </p>
-      )}
-      {load.state === 'failed' && (
-        <div className="flex flex-col gap-2 p-2">
-          <p role="alert" className="text-small text-destructive">
-            {t('app_view_edit_load_failed')}
+      title={
+        <>
+          {t('view_edit_current')} : <span className="text-muted-foreground">{title}</span>
+        </>
+      }
+      onClose={onClose}
+      focusRequest={focusRequest}
+      // Beside the side panel, tall and narrow as the legacy panel.
+      initial={{
+        x: Math.min(500, Math.max(15, vw - 495)),
+        y: 60,
+        width: Math.min(480, vw - 30),
+        height: Math.round(vh * 0.85),
+      }}
+      minWidth={340}
+      footer={
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            {t('btn_close')}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="secondary"
+            size="sm"
+            disabled={load.state !== 'ready' || saving}>
+            {t('btn_save')}
+          </Button>
+          <p role="status" className="text-small text-muted-foreground">
+            {saving
+              ? t('app_view_edit_saving')
+              : savedAt
+                ? t('app_view_edit_saved_at', {
+                    time: savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                  })
+                : ''}
           </p>
-          <div className="flex justify-end gap-2">
-            <FooterButton onClick={() => onClose(false)}>{t('btn_cancel')}</FooterButton>
-            <FooterButton onClick={readAgain}>{t('app_view_edit_reload')}</FooterButton>
-          </div>
         </div>
-      )}
-      {load.state === 'ready' && (
-        <EditorForm
-          // A new read starts a new draft.
-          key={load.form.versionId}
-          form={load.form}
-          project={project}
-          title={title}
-          api={api}
-          onClose={onClose}
-          onReload={readAgain}
-        />
-      )}
-    </section>
+      }>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        {load.state === 'loading' && (
+          <p role="status" className="text-small text-muted-foreground">
+            {t('app_view_edit_loading')}
+          </p>
+        )}
+        {load.state === 'failed' && (
+          <div className="flex flex-col items-start gap-2">
+            <p role="alert" className="text-small text-destructive">
+              {t('app_view_edit_load_failed')}
+            </p>
+            <Button variant="secondary" size="sm" onClick={readAgain}>
+              {t('app_view_edit_reload')}
+            </Button>
+          </div>
+        )}
+        {load.state === 'ready' && (
+          <GeneralForm
+            // A new read starts a new draft.
+            key={load.form.versionId}
+            id={formId}
+            form={load.form}
+            project={project}
+            title={title}
+            api={api}
+            saving={saving}
+            onSaving={setSaving}
+            onSaved={() => {
+              setSavedAt(new Date());
+              reload();
+              readAgain();
+            }}
+            onReload={readAgain}
+          />
+        )}
+      </div>
+    </FloatingWindow>
   );
 }
 
-function EditorForm({
+function GeneralForm({
+  id,
   form,
   project,
   title,
   api,
-  onClose,
+  saving,
+  onSaving,
+  onSaved,
   onReload,
 }: {
+  id: string;
   form: EditForm;
   project: string;
   title: string;
   api: ViewEditApi;
-  onClose: (saved: boolean) => void;
+  saving: boolean;
+  onSaving: (on: boolean) => void;
+  onSaved: () => void;
   onReload: () => void;
 }) {
   const { t, language } = useI18n();
   const [draft, setDraft] = useState<GeneralDraft>(form.draft);
-  const [saving, setSaving] = useState(false);
+  const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<MessageKey | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const issuesId = useId();
@@ -138,46 +240,60 @@ function EditorForm({
     setRefusal(null);
   };
   // Errors show once a save was tried, and follow the draft from then on.
-  const [tried, setTried] = useState(false);
   const errors = tried ? generalErrors(draft) : {};
   const error = (field: string) => (errors[field] ? t(errors[field]) : undefined);
 
-  const projectItems = useMemo(
-    () =>
-      form.projects
-        .filter((p) => p.id !== form.projectId)
-        .map((p) => ({ id: p.id, label: p.title[language] ?? p.title.en ?? p.id })),
-    [form.projects, form.projectId, language],
+  const projectOption = useCallback(
+    (p: EditProject): PickerOption => {
+      const text = resolveText(p.title, language).text;
+      return { id: p.id, label: text || p.id, hint: text ? p.id : undefined };
+    },
+    [language],
   );
-  const editorItems = useMemo(() => {
-    const members = form.members.map((m) => ({ id: m.id, label: m.email }));
-    const known = new Set(members.map((m) => m.id));
-    // Granted users the caller cannot name (a member editing sees ids only).
-    const others = draft.editors
-      .filter((id) => !known.has(id))
-      .map((id) => ({ id, label: t('app_view_edit_user', { id }) }));
-    return [...members, ...others];
-    // The list of granted ids is read once: unchecking one keeps its row.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.members, t]);
+  const userOption = useCallback(
+    (u: EditUser): PickerOption => ({
+      id: `user:${u.id}`,
+      label: u.email ?? t('app_view_edit_user', { id: u.id }),
+    }),
+    [t],
+  );
+  const group = useCallback(
+    (g: string): PickerOption => ({ id: g, label: GROUP_LABEL[g] ? t(GROUP_LABEL[g]) : g }),
+    [t],
+  );
+  const searchProjects = useCallback(
+    async (text: string, signal: AbortSignal) =>
+      (await api.searchProjects(project, form.id, text, signal)).map(projectOption),
+    [api, project, form.id, projectOption],
+  );
+  const searchMembers = useCallback(
+    async (text: string, signal: AbortSignal) =>
+      (await api.searchMembers(project, form.id, text, signal)).map(userOption),
+    [api, project, form.id, userOption],
+  );
+  // Edit access, as legacy: groups and members in one field.
+  const editAccess = useMemo(
+    () => [...draft.editorGroups.map(group), ...draft.editors.map(userOption)],
+    [draft.editorGroups, draft.editors, group, userOption],
+  );
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setTried(true);
-    const local = generalErrors(draft);
-    if (Object.keys(local).length > 0) {
+    if (Object.keys(generalErrors(draft)).length > 0) {
       // The first field in error takes the focus.
       requestAnimationFrame(() =>
         formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
       );
       return;
     }
-    setSaving(true);
+    onSaving(true);
     const res = await api.save(project, form.id, generalBody(form.versionId, draft));
-    setSaving(false);
+    onSaving(false);
     if (res.ok) {
       notify({ title: t('app_view_edit_saved', { title }), level: 'success', reveal: false });
-      onClose(true);
+      onSaved();
       return;
     }
     const key = SAVE_ERRORS[res.error];
@@ -189,11 +305,12 @@ function EditorForm({
   const hasIssues = tried && Object.keys(errors).length > 0;
   return (
     <form
+      id={id}
       ref={formRef}
       noValidate
       aria-describedby={hasIssues || refusal ? issuesId : undefined}
       onSubmit={(e) => void save(e)}
-      className="flex flex-col gap-3">
+      className="flex flex-col gap-4">
       <div id={issuesId} role="alert" className="empty:hidden">
         {(hasIssues || refusal) && (
           <p className="rounded-[5px] bg-destructive px-3 py-2 text-small text-background">
@@ -202,87 +319,81 @@ function EditorForm({
         )}
       </div>
       {refusal === 'app_view_edit_stale' && (
-        <div className="flex justify-end">
-          <FooterButton onClick={onReload}>{t('app_view_edit_reload')}</FooterButton>
+        <div>
+          <Button variant="secondary" size="sm" onClick={onReload}>
+            {t('app_view_edit_reload')}
+          </Button>
         </div>
       )}
-      <fieldset disabled={saving} className="flex min-w-0 flex-col gap-3">
-        <FormSection title={t('app_view_edit_general')}>
-          <I18nField
-            label={t('view_title')}
-            field="title"
-            values={draft.title}
-            onChange={(v) => set('title', v)}
-            error={error}
-            required
-          />
-          <I18nField
-            label={t('view_abstract')}
-            field="abstract"
-            multiline
-            values={draft.abstract}
-            onChange={(v) => set('abstract', v)}
-            error={error}
-          />
-        </FormSection>
-        <FormSection title={t('app_view_edit_access')}>
-          {projectItems.length > 0 && (
-            <CheckList
-              legend={t('view_projects')}
-              items={projectItems}
-              value={draft.projects}
-              onChange={(v) => set('projects', v)}
-              searchLabel={t('app_view_edit_search_projects')}
-            />
-          )}
-          <CheckList
-            legend={t('view_target_readers')}
-            hint={t('app_view_edit_self_reader')}
-            items={READER_GROUPS.map((g) => ({ id: g, label: t(g) }))}
-            value={draft.readers}
-            onChange={(v) => set('readers', v)}
-            searchLabel=""
-            ordered
-          />
-          <CheckList
-            legend={t('view_target_editors')}
-            items={EDITOR_GROUPS.map((g) => ({
-              id: g,
-              label: g === 'self' ? t('app_view_edit_self_editor') : t(g),
-            }))}
-            value={draft.editorGroups}
-            onChange={(v) => set('editorGroups', v)}
-            searchLabel=""
-            ordered
-          />
-          {editorItems.length > 0 && (
-            <CheckList
-              legend={t('app_view_edit_editors')}
-              hint={form.members.length === 0 ? t('app_view_edit_editors_ids') : undefined}
-              items={editorItems}
-              value={draft.editors}
-              onChange={(v) => set('editors', v)}
-              searchLabel={t('app_view_edit_search_members')}
-            />
-          )}
-        </FormSection>
+      <fieldset disabled={saving} className="flex min-w-0 flex-col gap-4">
+        <I18nField
+          label={t('view_title')}
+          field="title"
+          values={draft.title}
+          onChange={(v) => set('title', v)}
+          error={error}
+          required
+        />
+        <I18nField
+          label={t('view_abstract')}
+          field="abstract"
+          multiline
+          values={draft.abstract}
+          onChange={(v) => set('abstract', v)}
+          error={error}
+        />
+        <ChipPicker
+          label={t('view_projects')}
+          value={draft.projects.map(projectOption)}
+          onChange={(next) =>
+            set(
+              'projects',
+              next.map(
+                (o) =>
+                  draft.projects.find((p) => p.id === o.id) ?? {
+                    id: o.id,
+                    title: o.hint ? { [language]: o.label } : {},
+                  },
+              ),
+            )
+          }
+          search={searchProjects}
+          placeholder={t('app_view_edit_search_projects')}
+        />
+        <ChipPicker
+          label={t('view_target_readers')}
+          value={draft.readers.map(group)}
+          onChange={(next) =>
+            set(
+              'readers',
+              next.map((o) => o.id),
+            )
+          }
+          options={READER_GROUPS.map(group)}
+        />
+        <ChipPicker
+          label={t('view_target_editors')}
+          value={editAccess}
+          onChange={(next) => {
+            const users = new Map(draft.editors.map((u) => [`user:${u.id}`, u]));
+            setDraft((d) => ({
+              ...d,
+              editorGroups: next
+                .map((o) => o.id)
+                .filter((g) => (EDITOR_GROUPS as readonly string[]).includes(g)),
+              editors: next.flatMap((o) =>
+                o.id.startsWith('user:')
+                  ? [users.get(o.id) ?? { id: o.id.slice('user:'.length), email: o.label }]
+                  : [],
+              ),
+            }));
+            setRefusal(null);
+          }}
+          options={EDITOR_GROUPS.map(group)}
+          search={searchMembers}
+          placeholder={t('app_view_edit_search_members')}
+        />
       </fieldset>
-      {/* Footer actions (board 08). */}
-      <div className="flex justify-end gap-2">
-        <FooterButton onClick={() => onClose(false)} disabled={saving}>
-          {t('btn_cancel')}
-        </FooterButton>
-        <FooterButton type="submit" disabled={saving}>
-          {t('btn_save')}
-        </FooterButton>
-      </div>
     </form>
   );
-}
-
-function FooterButton({
-  type = 'button',
-  ...p
-}: React.ComponentProps<'button'> & { type?: 'button' | 'submit' }) {
-  return <button type={type} {...p} className={roundButtonClass} />;
 }

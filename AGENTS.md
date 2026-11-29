@@ -26,9 +26,16 @@ move to the next item.
 - Design refresh: at the start of a session, after a context compaction, and
   every few UI items, re-read `docs/design.md` and the boards in `_design_ref/`
   (03, 04, 05 above all) and compare the live app with them before more UI
-  work: drift builds up silently. New view-level UI goes in the view card
-  (legend, description, action bar, settings); windows (tables, metadata,
-  dialogs) use the shared window component (draggable, resizable).
+  work: drift builds up silently. Reading UI of a view goes in the view card
+  (legend, description, action bar, settings). Every editor (view, style,
+  code, dashboard, story…) and every large reading (tables, metadata) opens
+  in its own window, built on the window component (draggable, resizable),
+  never inline in the list. Windows are independent, as in a desktop app:
+  several open at once, the one used comes to the front, the same item
+  opened again focuses its window (legacy had one modal at a time: Shiny).
+  Pickers of users, projects or sources search the server as you type and
+  show the selection as removable chips: never a full list (thousands of
+  users, hundreds of projects).
 - Commits: one-line Conventional Commits, no body, no Co-Authored-By or any trailer.
 - Legacy (`_mapx/`, `_mapx_doc/`) is reference only: never copy, wrap or run legacy code in the product.
 - The interface follows `_design_ref/` (D-15); the map follows the MapX style in `web/src/mapx-style/` (D-14). Never invent a palette, style or asset hosting.

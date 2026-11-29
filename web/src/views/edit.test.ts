@@ -15,17 +15,15 @@ const answer = {
     versionId: '12',
     type: 'vt',
     projectId: 'P',
-    readers: ['self', 'public'],
+    readers: ['self', 'public', 'nobody'],
     editorGroups: ['self', 'publishers'],
     data: {
       title: { en: 'Lakes', fr: 3, it: 'Laghi' },
       abstract: { en: 'About' },
-      projects: ['Q', 4],
-      style: { rules: [] },
+      projects: ['Q', 4, 'S'],
     },
   },
-  editors: ['7', 8],
-  members: [{ id: '7', email: 'a@mapx.test' }, { id: 9 }],
+  editors: [{ id: '7', email: 'a@mapx.test' }, { id: '8', email: null }, { email: 'x' }],
   projects: [{ id: 'Q', title: { en: 'Quiet' } }, { title: {} }],
 };
 
@@ -38,14 +36,18 @@ describe('decodeForm', () => {
     expect(form?.draft).toEqual({
       title: { en: 'Lakes', it: 'Laghi' },
       abstract: { en: 'About' },
-      projects: ['Q'],
-      readers: ['public'],
+      // In the stored order; one the answer does not name keeps its id.
+      projects: [
+        { id: 'Q', title: { en: 'Quiet' } },
+        { id: 'S', title: {} },
+      ],
+      readers: ['self', 'public'],
       editorGroups: ['self', 'publishers'],
-      editors: ['7'],
+      editors: [
+        { id: '7', email: 'a@mapx.test' },
+        { id: '8', email: null },
+      ],
     } satisfies GeneralDraft);
-    expect(form?.members).toEqual([{ id: '7', email: 'a@mapx.test' }]);
-    expect(form?.projects).toEqual([{ id: 'Q', title: { en: 'Quiet' } }]);
-    expect(form?.data).toEqual(answer.view.data);
   });
 
   it('refuses an answer without a view or a version', () => {
@@ -64,7 +66,7 @@ describe('generalErrors', () => {
     editorGroups: [],
     editors: [],
   };
-  it('requires an English title, within the legacy limits', () => {
+  it('requires an English title, within the legacy limits (in characters)', () => {
     expect(generalErrors(draft)).toEqual({});
     expect(generalErrors({ ...draft, title: { en: '  ', fr: 'Lacs' } })).toEqual({
       'title.en': 'app_view_edit_title_required',
@@ -72,6 +74,8 @@ describe('generalErrors', () => {
     expect(generalErrors({ ...draft, title: { en: 'x'.repeat(301) } })).toEqual({
       'title.en': 'app_view_edit_too_long',
     });
+    // 300 characters outside the basic plane: 600 UTF-16 units, still allowed.
+    expect(generalErrors({ ...draft, title: { en: '𝄞'.repeat(300) } })).toEqual({});
     expect(generalErrors({ ...draft, abstract: { fr: 'x'.repeat(5001) } })).toEqual({
       'abstract.fr': 'app_view_edit_too_long',
     });
@@ -79,14 +83,14 @@ describe('generalErrors', () => {
 });
 
 describe('generalBody', () => {
-  it('sends the section with the version, the readers with self', () => {
+  it('sends the section with the version, groups in legacy order', () => {
     const body = generalBody('12', {
       title: { en: ' Lakes ', fr: '' },
       abstract: { en: 'About' },
-      projects: ['Q'],
-      readers: ['public'],
+      projects: [{ id: 'Q', title: {} }],
+      readers: ['public', 'self'],
       editorGroups: ['publishers'],
-      editors: ['7'],
+      editors: [{ id: '7', email: null }],
     });
     expect(body).toEqual({
       versionId: '12',
@@ -113,6 +117,24 @@ describe('createViewEditApi', () => {
       '/api/projects/P/views/V%20a/edit',
       expect.objectContaining({ credentials: 'same-origin' }),
     );
+  });
+
+  it('searches projects and members, empty on a refusal', async () => {
+    const fetchFn = vi.fn((url: string) =>
+      url.includes('/edit/projects')
+        ? json(200, { projects: [{ id: 'Q', title: { en: 'Quiet' } }, 3] })
+        : json(403, { error: 'forbidden' }),
+    );
+    const api = createViewEditApi(fetchFn as unknown as typeof fetch);
+    const signal = new AbortController().signal;
+    expect(await api.searchProjects('P', 'V', 'qu ét', signal)).toEqual([
+      { id: 'Q', title: { en: 'Quiet' } },
+    ]);
+    expect(fetchFn).toHaveBeenCalledWith(
+      '/api/projects/P/views/V/edit/projects?q=qu%20%C3%A9t',
+      expect.anything(),
+    );
+    expect(await api.searchMembers('P', 'V', 'ann', signal)).toEqual([]);
   });
 
   it('says why a save failed', async () => {

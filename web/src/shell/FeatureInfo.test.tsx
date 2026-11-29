@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { MapContext, type MaplibreMap } from '@/map/context';
 import { createActiveViews, ViewsContext } from '@/views/store';
 import { createViewFilters } from '@/views/filter-store';
-import { createOpenTable, createTemporaryViews } from '@/views/store';
+import { createOpenTable, createOpenWindows, createTemporaryViews } from '@/views/store';
 import { createLocalViews } from '@/local-views/store';
 import { createListStore } from '@/views/list-store';
 import type { ViewItem } from '@/views/types';
@@ -89,6 +89,7 @@ function setup() {
           local: createLocalViews(null),
           active,
           reload: () => {},
+          editors: createOpenWindows(),
         }}>
         {children}
       </ViewsContext>

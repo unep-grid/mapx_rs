@@ -71,6 +71,48 @@ export function createOpenTable(): OpenTable {
   };
 }
 
+/**
+ * Windows open at once, by key (one per item: the editor of a view); the
+ * same key opened again asks its window for the focus (`request` grows).
+ */
+export interface OpenWindows {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): readonly { key: string; request: number }[];
+  open(key: string): void;
+  close(key: string): void;
+  closeAll(): void;
+}
+
+export function createOpenWindows(): OpenWindows {
+  let open: readonly { key: string; request: number }[] = [];
+  const listeners = new Set<() => void>();
+  const set = (next: readonly { key: string; request: number }[]) => {
+    open = next;
+    for (const l of listeners) l();
+  };
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => open,
+    open(key) {
+      const at = open.find((w) => w.key === key);
+      set(
+        at
+          ? open.map((w) => (w.key === key ? { key, request: w.request + 1 } : w))
+          : [...open, { key, request: 0 }],
+      );
+    },
+    close(key) {
+      if (open.some((w) => w.key === key)) set(open.filter((w) => w.key !== key));
+    },
+    closeAll() {
+      if (open.length) set([]);
+    },
+  };
+}
+
 /** The key of a metadata window: a view read in a project. */
 export const metaKey = (project: string, view: string): string => `${project}\n${view}`;
 
@@ -142,6 +184,8 @@ export interface ViewsState {
   metadata: OpenTable;
   /** The project the list belongs to; null for a fixed list. */
   project: string | null;
+  /** The open view editors: `metaKey(project, view)`, several at once. */
+  editors: OpenWindows;
   /** Reads the project's views again (after a save); the list stays on screen until the answer. */
   reload: () => void;
 }

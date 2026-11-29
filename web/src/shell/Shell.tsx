@@ -34,6 +34,9 @@ const AttributeTable = lazy(() => import('@/views/AttributeTable'));
 const ViewMetadataWindow = lazy(() =>
   import('@/views/ViewMetadata').then((m) => ({ default: m.ViewMetadataWindow })),
 );
+const ViewEditorWindows = lazy(() =>
+  import('@/views/ViewEditor').then((m) => ({ default: m.ViewEditorWindows })),
+);
 import {
   browserStorage,
   clampWidth,
@@ -206,10 +209,11 @@ export function Shell() {
               />
             </div>
 
-            {/* The attribute table of a view: a floating window (docs/views.md). */}
+            {/* Windows over the map: tables, metadata, editors (docs/design.md, "Windows"). */}
             <Suspense fallback={null}>
               <AttributeTable />
               <ViewMetadataWindow />
+              <ViewEditorWindows />
               <UploadManagerHost />
             </Suspense>
 

@@ -88,6 +88,14 @@ pub fn routes(
             get(crate::view_edit::form),
         )
         .route(
+            "/projects/{id}/views/{view}/edit/projects",
+            get(crate::view_edit::search_projects),
+        )
+        .route(
+            "/projects/{id}/views/{view}/edit/members",
+            get(crate::view_edit::search_members),
+        )
+        .route(
             "/projects/{id}/views/{view}/summary",
             get(crate::tiles::summary),
         )

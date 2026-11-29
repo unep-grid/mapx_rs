@@ -29,7 +29,6 @@ import { cn } from '@/lib/utils';
 
 import { resolveText } from './model';
 import type { ToolsState } from './useViewTools';
-import { ViewEditor } from './ViewEditor';
 import { ViewSettingsSection } from './ViewSettings';
 import { actionsOf } from './view-actions';
 import type { ViewItem } from './types';
@@ -51,11 +50,8 @@ export interface ViewCardProps {
   onRasterLegendFail: () => void;
   settingsOpen: boolean;
   onSettings: () => void;
-  /** The editor is open below the action bar. */
-  editOpen?: boolean;
+  /** Opens the editor window of the view (its editors, in its own project). */
   onEdit?: () => void;
-  /** The editor closed; `saved`: after a save. */
-  onEditClose?: (saved: boolean) => void;
   onToggle: () => void;
   onReset: () => void;
   onTable: () => void;
@@ -80,8 +76,6 @@ export function ViewCard(p: ViewCardProps) {
   const typeId = `${id}-type`;
   const badgesId = `${id}-badges`;
   const settingsId = `${id}-settings`;
-  const editorId = `${id}-editor`;
-  const cardRef = useRef<HTMLElement>(null);
   const issues = view.metadataCheck && !view.metadataCheck.valid;
   const abstract = view.abstract ? resolveText(view.abstract, language) : null;
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -92,7 +86,6 @@ export function ViewCard(p: ViewCardProps) {
   );
   return (
     <article
-      ref={cardRef}
       data-slot="view-item"
       data-view-id={view.id}
       data-state={on ? 'on' : 'off'}
@@ -175,23 +168,8 @@ export function ViewCard(p: ViewCardProps) {
           )}
           <ViewActionBar
             label={t('app_view_tools', { title: p.title })}
-            actions={actionsOf(p, settingsId, t, signedIn, editorId)}
+            actions={actionsOf(p, settingsId, t, signedIn)}
           />
-          {p.editOpen && p.project && p.onEditClose && (
-            <ViewEditor
-              id={editorId}
-              project={p.project}
-              viewId={view.id}
-              title={p.title}
-              onClose={(saved) => {
-                p.onEditClose?.(saved);
-                // Focus back on the Edit button (it stays in the bar).
-                requestAnimationFrame(() =>
-                  cardRef.current?.querySelector<HTMLElement>('[data-action="edit"]')?.focus(),
-                );
-              }}
-            />
-          )}
           {p.settingsOpen && <ViewSettingsSection view={view} id={settingsId} />}
         </div>
       )}

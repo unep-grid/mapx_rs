@@ -14,8 +14,7 @@ export interface ActionsInput {
   project: string | null;
   settingsOpen: boolean;
   onSettings: () => void;
-  /** The editor is open in the card (editors of the view, in its own project). */
-  editOpen?: boolean;
+  /** Opens the editor window (editors of the view, in its own project). */
   onEdit?: () => void;
   onReset: () => void;
   /** Opens the attribute table of the view. */
@@ -40,7 +39,6 @@ export function actionsOf(
   settingsId: string,
   t: T,
   signedIn: boolean,
-  editorId?: string,
 ): ViewAction[] {
   const { view } = p;
   const later = t('app_coming_soon');
@@ -121,8 +119,6 @@ export function actionsOf(
             icon: I.edit,
             label: t('btn_opt_edit_config'),
             onSelect: p.onEdit,
-            expanded: Boolean(p.editOpen),
-            controls: p.editOpen ? editorId : undefined,
           }
         : soon('edit', I.edit, t('btn_opt_edit_config')),
     );

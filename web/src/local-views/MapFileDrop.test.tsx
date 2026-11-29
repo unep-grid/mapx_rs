@@ -13,6 +13,7 @@ import { createListStore } from '@/views/list-store';
 import {
   createActiveViews,
   createOpenTable,
+  createOpenWindows,
   createTemporaryViews,
   ViewsContext,
   type ViewsState,
@@ -47,6 +48,7 @@ function setup(project: string | null = 'P') {
     local,
     active,
     reload: () => {},
+    editors: createOpenWindows(),
   } satisfies ViewsState;
   const wrap = (children: ReactNode) => (
     <I18nContext value={i18n}>

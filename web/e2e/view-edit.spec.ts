@@ -32,8 +32,8 @@ async function openEditor(page: Page) {
   if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
   const edit = card(page).getByRole('button', { name: 'Edit this view' });
   await edit.click();
-  await expect(edit).toHaveAttribute('aria-expanded', 'true');
-  return card(page).getByRole('region', { name: /^Edit view: / });
+  // Its own window over the map, not in the list.
+  return page.getByRole('dialog', { name: /^Edit view : / });
 }
 
 test('an editor saves a view and a stale save is refused', async ({ page }) => {
@@ -52,13 +52,12 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
     ),
   ).toEqual([]);
 
-  // A new title, saved: the editor closes, the card and a reload show it.
+  // A new title, saved: the window stays open on it; the card and a reload show it.
   const next = `Dev edit view ${randomUUID().slice(0, 8)}`;
   await title.fill(next);
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(editor).toBeHidden();
+  await expect(editor.getByText(/^Saved at /)).toBeVisible();
   await expect(card(page).getByText(next)).toBeVisible();
-  await expect(card(page).getByRole('button', { name: 'Edit this view' })).toBeFocused();
   await page.reload();
   await expect(card(page).getByText(next)).toBeVisible();
 
@@ -81,7 +80,7 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
           projects: v.data.projects ?? [],
           readers: v.readers,
           editorGroups: v.editorGroups,
-          editors: form.editors,
+          editors: form.editors.map((e: { id: string }) => e.id),
         }),
       });
       return res.status;
@@ -94,7 +93,18 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await expect(again.getByRole('alert')).toContainText('Someone saved this view');
   await again.getByRole('button', { name: 'Reload the view' }).click();
   await expect(again.getByLabel('View title (English)')).toHaveValue(other);
-  await again.getByRole('button', { name: 'Cancel' }).click();
+  // Members are searched on the server as one types; the chosen ones are not
+  // offered again (the editor, the project's only member, was added by the save).
+  const access = again.getByRole('combobox', { name: 'Edit access groups' });
+  await access.fill('e2e-ed');
+  await expect(again.getByText('No match')).toBeVisible();
+  await again.getByRole('button', { name: `Remove ${EDITOR}` }).click();
+  await access.fill('e2e-ed');
+  await expect(again.getByRole('option', { name: EDITOR })).toBeVisible();
+  await access.press('Escape');
+  await expect(access).toHaveAttribute('aria-expanded', 'false');
+  // The footer's Close (the title bar has its own).
+  await again.getByRole('button', { name: 'Close' }).last().click();
   await expect(again).toBeHidden();
   // The 409 of the stale save is an expected answer, not an app error.
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
