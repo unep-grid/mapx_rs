@@ -17,6 +17,8 @@ export interface ZipEntry {
   compressedSize: number;
   size: number;
   offset: number;
+  /** Where the central directory starts: member data ends before it. */
+  limit: number;
 }
 
 export class ZipError extends Error {}
@@ -62,7 +64,7 @@ export function zipEntries(bytes: Uint8Array): ZipEntry[] {
     // Member data lies before the directory.
     if (offset + 30 + compressedSize > cdOffset) throw new ZipError('bad member');
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
-    entries.push({ name, method, crc, compressedSize, size, offset });
+    entries.push({ name, method, crc, compressedSize, size, offset, limit: cdOffset });
     at = next;
   }
   return entries;
@@ -99,7 +101,7 @@ export async function zipRead(bytes: Uint8Array, entry: ZipEntry, budget: number
   if (at + 30 > bytes.length || u32(d, at) !== 0x04034b50) throw new ZipError('bad member');
   const start = at + 30 + u16(d, at + 26) + u16(d, at + 28);
   const end = start + entry.compressedSize;
-  if (end > bytes.length) throw new ZipError('bad member');
+  if (end > entry.limit || entry.limit > bytes.length) throw new ZipError('bad member');
   const data = bytes.subarray(start, end);
   if (entry.method === 0) {
     if (data.byteLength > budget) throw new ZipError('too large');

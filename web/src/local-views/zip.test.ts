@@ -41,6 +41,12 @@ describe('zip reader', () => {
     expect(crc32(text('The quick brown fox jumps over the lazy dog'))).toBe(0x414fa339);
   });
 
+  it('refuses a member whose data runs into the central directory', async () => {
+    const zip = makeZip([{ name: 'a.dbf', data: text('attribute value'), method: 0 }]);
+    const entry = at(zipEntries(zip), 0);
+    await expect(zipRead(zip, { ...entry, compressedSize: entry.compressedSize + 10 }, 1000)).rejects.toThrow('bad member');
+  });
+
   it('refuses damaged archives and too many members, without looping', () => {
     const zip = makeZip([{ name: 'a.txt', data: text('hello') }]);
     expect(() => zipEntries(zip.subarray(0, zip.length - 5))).toThrow();

@@ -145,13 +145,14 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const shownProjectId = load ? null : project === undefined ? (kept ? listProject : null) : project || null;
   // The list with the local views first, then the temporary ones (those already in the project left out).
   const views = useMemo(() => {
-    const locals = ownList ? localViews : [];
+    // Of the project on screen only (the local store may already show the next one).
+    const locals = ownList ? localViews.filter((v) => v.projectId === shownProjectId) : [];
     // A fixed list (tests, the fixture) has no caller to check.
     const temps = load || ownList ? temporaryViews : [];
     if (!shown.views || (temps.length === 0 && locals.length === 0)) return shown.views;
     const listed = new Set(shown.views.map((v) => v.id));
     return [...locals, ...temps.filter((v) => !listed.has(v.id)), ...shown.views];
-  }, [shown.views, temporaryViews, localViews, ownList, load]);
+  }, [shown.views, temporaryViews, localViews, ownList, load, shownProjectId]);
   const value = useMemo<ViewsState>(
     () => ({ views, error: shown.error, active, filters, table, metadata, list, temporary, local, project: shownProjectId }),
     [views, shown.error, active, filters, table, metadata, list, temporary, local, shownProjectId],

@@ -112,8 +112,8 @@ export function ViewsPanel() {
     // While searching, matching groups start open; otherwise the stored folding, then the user's.
     const isFolded = (id: string, stored: boolean) => (searching ? (folded.get(id) ?? false) : (folded.get(id) ?? stored));
     const all = treeRows(tree, byId, shownIds, isFolded, filtering);
-    // The list failed: only the local views of this browser (no group or view of a list that may be another caller's).
-    return error ? all.filter((r) => r.kind === 'view' && r.entry.view.local !== undefined) : all;
+    // The list failed: only the local and temporary views (the provider adds them for this caller only), no group or view of a list that may be another caller's.
+    return error ? all.filter((r) => r.kind === 'view' && (r.entry.view.local !== undefined || r.entry.view.temporary === true)) : all;
   }, [tree, byId, filtered, folded, searching, filtering, error]);
   const shown = filtered.length;
   /** The order can change: not on a filtered or groupless list (positions would be ambiguous). */
