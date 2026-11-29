@@ -91,3 +91,26 @@ describe('TextField', () => {
     expect(screen.getByLabelText('URL')).toHaveAccessibleDescription('https only Bad URL');
   });
 });
+
+describe('CheckList errors', () => {
+  it('marks its first box invalid, described by the error, for the first-error focus', () => {
+    render(
+      <CheckList
+        legend="Countries"
+        items={[
+          { id: 'a', label: 'A' },
+          { id: 'b', label: 'B' },
+        ]}
+        value={[]}
+        onChange={vi.fn()}
+        searchLabel="S"
+        error="Unknown code"
+      />,
+    );
+    const first = screen.getByRole('checkbox', { name: 'A' });
+    expect(first).toHaveAttribute('aria-invalid', 'true');
+    expect(first).toHaveAccessibleDescription('Unknown code');
+    expect(screen.getByRole('checkbox', { name: 'B' })).not.toHaveAttribute('aria-invalid');
+    expect(screen.getAllByText('Unknown code')).toHaveLength(1);
+  });
+});

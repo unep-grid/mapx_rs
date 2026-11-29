@@ -36,7 +36,7 @@ function setup(save: (body: Record<string, unknown>) => Promise<SaveResult>) {
 
 describe('ViewEditor', () => {
   it('shows the general section of the stored view', async () => {
-    setup(async () => ({ ok: true, view: null }));
+    setup(async () => ({ ok: true, versionId: '13' }));
     expect(screen.getByRole('status')).toHaveTextContent('Reading the view');
     expect(await screen.findByLabelText('View title (English)')).toHaveValue('Lakes');
     expect(screen.getByLabelText('View abstract (English)')).toHaveValue('About');
@@ -51,7 +51,7 @@ describe('ViewEditor', () => {
   });
 
   it('saves the section with the version it was read at', async () => {
-    const save = vi.fn(async () => ({ ok: true as const, view: null }));
+    const save = vi.fn(async () => ({ ok: true as const, versionId: '13' }));
     const { onClose } = setup(save);
     fireEvent.change(await screen.findByLabelText('View title (English)'), {
       target: { value: 'Big lakes' },
@@ -72,7 +72,7 @@ describe('ViewEditor', () => {
   });
 
   it('refuses a draft without an English title, before asking the API', async () => {
-    const save = vi.fn(async () => ({ ok: true as const, view: null }));
+    const save = vi.fn(async () => ({ ok: true as const, versionId: '13' }));
     setup(save);
     const field = await screen.findByLabelText('View title (English)');
     fireEvent.change(field, { target: { value: ' ' } });
@@ -96,7 +96,7 @@ describe('ViewEditor', () => {
   });
 
   it('closes without saving on Cancel', async () => {
-    const { api, onClose } = setup(async () => ({ ok: true, view: null }));
+    const { api, onClose } = setup(async () => ({ ok: true, versionId: '13' }));
     await screen.findByLabelText('View title (English)');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledWith(false);

@@ -4,12 +4,16 @@
 //! `view_edit.R`, "edit config"): title, abstract, projects, reader groups,
 //! editor groups and editors by id, as a new version of the view.
 //!
-//! - Only an editor of the view, in a project that shows it (`editable` of
-//!   `views::readable`), saves it.
+//! - Only an editor of the view (`editable` of `views::readable`), in its
+//!   own project, saves it: the other projects that show it read it.
 //! - The body names the version it was made from (`versionId`); another
 //!   version saved since gives 409 `stale` (legacy only warned).
 //! - The rest of the document is kept as stored: keys this section does not
-//!   own pass through untouched, and readers granted by id are copied.
+//!   own pass through untouched, as do stored title and abstract entries
+//!   that are not texts; readers granted by id are copied, editors already
+//!   granted stay even when they left the project.
+//! - Roles are read before the write, as for every route: a role changed
+//!   in that moment applies to the next request.
 //! - The caller becomes the version's editor and is among its editors by id,
 //!   as legacy.
 
@@ -149,16 +153,16 @@ fn refuse(status: StatusCode, code: &str) -> Response {
     personal((status, Json(json!({ "error": code }))).into_response())
 }
 
-/// A view the caller edits in a project, with who they are there.
+/// A view the caller edits in its own project.
 pub(crate) struct Editing {
     pub user: User,
-    pub role: Role,
     pub view: ViewRow,
 }
 
 /// The view as its editor reads it, or the refusal: 401 signed out, 404
 /// not readable there (as for a project the caller may not see), 403 read
-/// but not edited.
+/// but not edited there. A view is edited in its own project only: the
+/// other projects that show it read it (legacy).
 pub(crate) async fn editing(
     auth: &Auth,
     headers: &HeaderMap,
@@ -180,22 +184,41 @@ pub(crate) async fn editing(
         .map_err(|e| internal(&e))?
         .pop()
         .ok_or_else(|| personal(Refusal::NotFound.into_response()))?;
-    if !row.editable {
+    if !row.editable || row.project_id.as_deref() != Some(project) {
         return Err(personal(Refusal::Forbidden.into_response()));
     }
-    Ok(Editing {
-        user,
-        role,
-        view: row,
+    Ok(Editing { user, view: row })
+}
+
+/// Keys of `data` the editor's sections read; the rest stays on the server
+/// (a story or a style can be large, and the save merges into the stored
+/// document).
+const FORM_KEYS: [&str; 3] = ["title", "abstract", "projects"];
+
+fn form_view(row: &ViewRow) -> Value {
+    let data: Map<String, Value> = FORM_KEYS
+        .iter()
+        .filter_map(|k| row.data.get(*k).map(|v| ((*k).to_owned(), v.clone())))
+        .collect();
+    json!({
+        "id": row.id,
+        "versionId": row.version_id,
+        "type": row.kind,
+        "projectId": row.project_id,
+        "readers": row.readers,
+        "editorGroups": row.editor_groups,
+        "data": data,
     })
 }
 
 /// `GET /projects/{project}/views/{view}/edit`: what the editor needs:
-/// `{view, editors, members, projects}`. `editors`: ids granted edit on the
+/// `{view, editors, members, projects}`. `view`: the stored view with the
+/// keys of `data` the sections read. `editors`: ids granted edit on the
 /// current version (decimal strings). `members`: `{id, email}` of the
 /// view's project, for publishers and admins there only (legacy listed them
 /// to its editors; members who edit see ids only). `projects`: `{id,
-/// title}` where the caller publishes, and those the view already lists.
+/// title}`: the active projects where the caller publishes, and those the
+/// view already lists (titles only of projects the caller sees).
 pub(crate) async fn form(
     State(st): State<ProjectsState>,
     Path((project, view)): Path<(String, String)>,
@@ -211,7 +234,7 @@ pub(crate) async fn form(
     match form_lists(auth.db(), &e).await {
         Ok((editors, members, projects)) => personal(
             Json(json!({
-                "view": e.view,
+                "view": form_view(&e.view),
                 "editors": editors,
                 "members": members,
                 "projects": projects,
@@ -254,16 +277,22 @@ async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Vec<String>
         .flatten()
         .filter_map(|p| p.as_str().map(str::to_owned))
         .collect();
+    // Offered: active projects where the caller publishes (as the save
+    // checks them; root: its memberships). Listed ones the caller does not
+    // see keep their id, without a title.
     let projects = sqlx::query_scalar!(
-        r#"select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'title', p.title) order by p.id),
-                           '[]') as "p!"
+        r#"select coalesce(jsonb_agg(jsonb_build_object(
+                     'id', p.id,
+                     'title', case when $3 or p.is_public or m.user_id is not null
+                                   then p.title else '{}'::jsonb end)
+                   order by p.id), '[]') as "p!"
            from projects p
+           left join project_members m on m.project_id = p.id and m.user_id = $1
            where p.id = any($2)
-              or exists (select 1 from project_members m
-                         where m.project_id = p.id and m.user_id = $1
-                           and m.role in ('publisher', 'admin'))"#,
+              or (p.is_active and m.role in ('publisher', 'admin'))"#,
         e.user.id,
         &listed,
+        e.user.is_root,
     )
     .fetch_one(db)
     .await?;
@@ -271,8 +300,8 @@ async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Vec<String>
 }
 
 /// `PUT /projects/{project}/views/{view}`: `{versionId, title, abstract,
-/// projects, readers, editorGroups, editors}` → `{view}`, the saved version
-/// as `GET` reads it.
+/// projects, readers, editorGroups, editors}` → `{versionId}`, the saved
+/// version.
 pub(crate) async fn save(
     State(st): State<ProjectsState>,
     Path((project, view)): Path<(String, String)>,
@@ -285,7 +314,6 @@ pub(crate) async fn save(
     let db = auth.db();
     let Editing {
         user,
-        role,
         view: current,
     } = match editing(auth, &headers, &project, &view).await {
         Ok(e) => e,
@@ -314,25 +342,33 @@ pub(crate) async fn save(
         }
     }
     match write(db, &view, &user, &general).await {
-        Ok(Written::Saved) => {}
-        Ok(Written::Stale) => return refuse(StatusCode::CONFLICT, "stale"),
-        Ok(Written::BadEditors) => return refuse(StatusCode::BAD_REQUEST, "bad_editors"),
-        Err(e) => return internal(&e),
-    }
-    match crate::views::readable(db, &project, Some(user.id), role, Some(&view)).await {
-        Ok(mut rows) => match rows.pop() {
-            Some(row) => personal(Json(json!({ "view": row })).into_response()),
-            // Saved, but no longer readable here (readers narrowed).
-            None => personal(Json(json!({ "view": null })).into_response()),
-        },
+        Ok(Written::Saved(id)) => {
+            personal(Json(json!({ "versionId": id.to_string() })).into_response())
+        }
+        Ok(Written::Stale) => refuse(StatusCode::CONFLICT, "stale"),
+        Ok(Written::BadEditors) => refuse(StatusCode::BAD_REQUEST, "bad_editors"),
         Err(e) => internal(&e),
     }
 }
 
 enum Written {
-    Saved,
+    Saved(i64),
     Stale,
     BadEditors,
+}
+
+/// Texts by language as sent, over the stored entries that are not texts
+/// (a legacy document may hold others: they stay as stored).
+fn texts_over(stored: &Value, sent: &Map<String, Value>) -> Value {
+    let mut out: Map<String, Value> = stored
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, v)| !v.is_string())
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    out.extend(sent.iter().map(|(k, v)| (k.clone(), v.clone())));
+    Value::Object(out)
 }
 
 /// The new version in one transaction, the view row locked so two saves
@@ -343,7 +379,7 @@ async fn write(db: &sqlx::PgPool, view: &str, user: &User, g: &General) -> sqlx:
         .fetch_one(&mut *tx)
         .await?;
     let base = sqlx::query!(
-        r#"select id as "id!", project_id from views_current where view_id = $1"#,
+        r#"select id as "id!", project_id, data as "data!" from views_current where view_id = $1"#,
         view
     )
     .fetch_one(&mut *tx)
@@ -351,27 +387,38 @@ async fn write(db: &sqlx::PgPool, view: &str, user: &User, g: &General) -> sqlx:
     if base.id != g.version_id {
         return Ok(Written::Stale);
     }
-    // Editors by id: members of the view's own project (legacy: its members).
+    // Editors by id: a new one is a member of the view's own project
+    // (legacy: its members); those already granted stay as they are.
+    let granted = sqlx::query_scalar!(
+        "select user_id from view_version_editors where version_id = $1",
+        base.id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let added: Vec<i64> = g
+        .editors
+        .iter()
+        .copied()
+        .filter(|e| *e != user.id && !granted.contains(e))
+        .collect();
+    let members = sqlx::query_scalar!(
+        r#"select count(*) as "n!" from project_members
+           where project_id = $1 and user_id = any($2)"#,
+        base.project_id,
+        &added,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if usize::try_from(members).unwrap_or(0) != added.len() {
+        return Ok(Written::BadEditors);
+    }
     let mut editors = g.editors.clone();
     if !editors.contains(&user.id) {
         editors.push(user.id);
     }
-    let members = sqlx::query_scalar!(
-        r#"select count(*) as "n!" from project_members
-           where project_id = $1 and user_id = any($2) and user_id <> $3"#,
-        base.project_id,
-        &g.editors,
-        user.id,
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    let others = g.editors.iter().filter(|e| **e != user.id).count();
-    if usize::try_from(members).unwrap_or(0) != others {
-        return Ok(Written::BadEditors);
-    }
     let set = json!({
-        "title": g.title,
-        "abstract": g.abstract_,
+        "title": texts_over(&base.data["title"], &g.title),
+        "abstract": texts_over(&base.data["abstract"], &g.abstract_),
         "projects": g.projects,
     });
     let new_id = sqlx::query_scalar!(
@@ -405,7 +452,7 @@ async fn write(db: &sqlx::PgPool, view: &str, user: &User, g: &General) -> sqlx:
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(Written::Saved)
+    Ok(Written::Saved(new_id))
 }
 
 #[cfg(test)]

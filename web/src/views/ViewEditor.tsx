@@ -15,7 +15,6 @@ import { roundButtonClass } from '@/lib/form';
 import { notify } from '@/notifications';
 
 import {
-  ABSTRACT_MAX,
   createViewEditApi,
   EDITOR_GROUPS,
   type EditForm,
@@ -23,7 +22,6 @@ import {
   generalBody,
   generalErrors,
   READER_GROUPS,
-  TITLE_MAX,
   type ViewEditApi,
 } from './edit';
 
@@ -217,7 +215,6 @@ function EditorForm({
             onChange={(v) => set('title', v)}
             error={error}
             required
-            maxLength={TITLE_MAX}
           />
           <I18nField
             label={t('view_abstract')}
@@ -226,7 +223,6 @@ function EditorForm({
             values={draft.abstract}
             onChange={(v) => set('abstract', v)}
             error={error}
-            maxLength={ABSTRACT_MAX}
           />
         </FormSection>
         <FormSection title={t('app_view_edit_access')}>

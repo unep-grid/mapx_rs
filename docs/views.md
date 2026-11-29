@@ -248,11 +248,15 @@ the editor closes, focus back on its button; the note goes to the
 notification panel without opening it.
 
 The editor reads `GET /projects/{p}/views/{v}/edit` (401, 404 as for the
-view, 403 when the caller does not edit it): `{view, editors, members,
-projects}`, the stored view, the ids granted edit on its version, the
-members of its project as `{id, email}` (only for publishers and admins
-of that project: a member made editor sees ids), and the projects it may
-be shown in (where the caller publishes, plus those it lists).
+view, 403 when the caller does not edit it, or reads it in another project
+than its own: a view is edited in its own project only, as legacy):
+`{view, editors, members, projects}`: the stored view with only the `data`
+keys the sections read (a story or a style stays on the server), the ids
+granted edit on its version, the members of its project as `{id, email}`
+(only for publishers and admins of that project: a member made editor sees
+ids), and the projects it may be shown in (the active ones where the caller
+publishes, plus those it lists; a listed project the caller does not see
+keeps its id, without its title).
 
 Sections:
 
@@ -262,14 +266,16 @@ Sections:
 | Access | other projects, read groups (public, members, publishers, admins; its editors always read it: `self`), edit groups (self, publishers, admins), editors by id | a new project needs the caller to publish there; editors by id are members of the view's project |
 
 `PUT /projects/{p}/views/{v}` takes `{versionId, title, abstract,
-projects, readers, editorGroups, editors}` and answers `{view}` (null when
-the caller no longer reads it there). It writes a new `view_versions` row
+projects, readers, editorGroups, editors}` and answers `{versionId}`, the
+version it wrote. It writes a new `view_versions` row
 in one transaction, the `views` row locked: another version saved since
 `versionId` gives 409 `stale` (legacy only warned); the form says so and
 reads the view again on request. The new version keeps every other key
-of `data` as stored, the type and project, and the readers granted by
-id; the caller becomes its editor and is among its editors by id (as
-legacy). Errors: 400 `bad_version`, `title_required`, `too_long`,
+of `data` as stored, title and abstract entries that are not texts, the
+type and project, and the readers granted by id; editors already granted
+stay (a new one must be a member of the project); the caller becomes its
+editor and is among its editors by id (as legacy). Roles are read before
+the write, as on every route. Errors: 400 `bad_version`, `title_required`, `too_long`,
 `bad_language`, `bad_text`, `bad_groups`, `bad_projects`, `bad_editors`,
 `too_many`.
 

@@ -132,10 +132,10 @@ describe('createViewEditApi', () => {
     expect(await api.save('P', 'V', {})).toEqual({ ok: false, error: 'failed' });
   });
 
-  it('returns the saved view', async () => {
-    const fetchFn = vi.fn(() => json(200, { view: answer.view }));
+  it('returns the saved version', async () => {
+    const fetchFn = vi.fn(() => json(200, { versionId: '13' }));
     const api = createViewEditApi(fetchFn as unknown as typeof fetch);
-    expect(await api.save('P', 'V', { versionId: '12' })).toEqual({ ok: true, view: answer.view });
+    expect(await api.save('P', 'V', { versionId: '12' })).toEqual({ ok: true, versionId: '13' });
     expect(fetchFn).toHaveBeenCalledWith(
       '/api/projects/P/views/V',
       expect.objectContaining({ method: 'PUT', body: JSON.stringify({ versionId: '12' }) }),

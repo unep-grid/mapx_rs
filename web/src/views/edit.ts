@@ -133,7 +133,7 @@ export function generalBody(versionId: string, d: GeneralDraft): Record<string, 
 }
 
 export type SaveError = 'stale' | 'forbidden' | 'failed' | string;
-export type SaveResult = { ok: true; view: unknown } | { ok: false; error: SaveError };
+export type SaveResult = { ok: true; versionId: string } | { ok: false; error: SaveError };
 
 export interface ViewEditApi {
   load(project: string, view: string, signal: AbortSignal): Promise<EditForm | null>;
@@ -165,7 +165,8 @@ export function createViewEditApi(fetchFn: typeof fetch = (...a) => fetch(...a))
           body: JSON.stringify(body),
         });
         const answer: unknown = await res.json().catch(() => null);
-        if (res.ok && isObject(answer)) return { ok: true, view: answer.view };
+        if (res.ok && isObject(answer) && typeof answer.versionId === 'string')
+          return { ok: true, versionId: answer.versionId };
         if (res.status === 409) return { ok: false, error: 'stale' };
         if (res.status === 401 || res.status === 403) return { ok: false, error: 'forbidden' };
         if (res.status === 400 && isObject(answer) && typeof answer.error === 'string')

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select count(*) as \"n!\" from project_members\n           where project_id = $1 and user_id = any($2) and user_id <> $3",
+  "query": "select count(*) as \"n!\" from project_members\n           where project_id = $1 and user_id = any($2)",
   "describe": {
     "columns": [
       {
@@ -12,13 +12,12 @@
     "parameters": {
       "Left": [
         "Text",
-        "Int8Array",
-        "Int8"
+        "Int8Array"
       ]
     },
     "nullable": [
       null
     ]
   },
-  "hash": "4a0b94e0d9d2d93bf74286e138f7d3d578ba430e6ffa52cf086c7239bfbbff82"
+  "hash": "7b7be3bf15a46540ae6be65157a673274768baccdd39434ed7fd16701f17397d"
 }

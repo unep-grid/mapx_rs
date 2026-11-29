@@ -170,6 +170,7 @@ export function CheckRow({
   error,
   hint,
   disabled,
+  invalidBy,
 }: {
   label: string;
   checked: boolean;
@@ -177,10 +178,14 @@ export function CheckRow({
   error?: string;
   hint?: string;
   disabled?: boolean;
+  /** Invalid, said by the error of its list (the id of that message). */
+  invalidBy?: string;
 }) {
   const id = useId();
   const described =
-    [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
+    [hint ? `${id}-hint` : '', error ? `${id}-error` : '', invalidBy ?? '']
+      .filter(Boolean)
+      .join(' ') || undefined;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-2">
@@ -189,7 +194,7 @@ export function CheckRow({
           className="mt-[3px]"
           checked={checked}
           disabled={disabled}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={error || invalidBy ? true : undefined}
           aria-describedby={described}
           onCheckedChange={(v) => onChange(v === true)}
         />
@@ -239,7 +244,8 @@ export function I18nField({
     const extra = Object.keys(values).filter((l) => !known.includes(l) && values[l]?.trim());
     return [...languages.other.filter((l) => values[l]?.trim()), ...extra.sort()];
   });
-  const main = [...languages.main, ...withText];
+  // The interface language may be one shown for its text: listed once.
+  const main = [...new Set([...languages.main, ...withText])];
   const other = languages.other.filter((l) => !main.includes(l));
   const otherOpen = other.some((l) => error(`${field}.${l}`));
   const name = (l: string) => (isLanguage(l) ? LANGUAGE_NAMES[l] : l);
@@ -357,12 +363,13 @@ export function CheckList({
           'max-h-48 overflow-y-auto rounded-[5px] border border-input p-2',
           error && 'border-destructive',
         )}>
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <CheckRow
             key={r.id}
             label={r.label}
             checked={value.includes(r.id)}
             disabled={r.disabled}
+            invalidBy={i === 0 && error ? `${groupId}-error` : undefined}
             onChange={(on) => onChange(on ? [...value, r.id] : value.filter((id) => id !== r.id))}
           />
         ))}

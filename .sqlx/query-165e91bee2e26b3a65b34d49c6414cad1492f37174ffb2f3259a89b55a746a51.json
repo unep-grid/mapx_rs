@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id!\", project_id from views_current where view_id = $1",
+  "query": "select id as \"id!\", project_id, data as \"data!\" from views_current where view_id = $1",
   "describe": {
     "columns": [
       {
@@ -12,6 +12,11 @@
         "ordinal": 1,
         "name": "project_id",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "data!",
+        "type_info": "Jsonb"
       }
     ],
     "parameters": {
@@ -21,8 +26,9 @@
     },
     "nullable": [
       true,
+      true,
       true
     ]
   },
-  "hash": "2ba2ec307d08deb1ae5522a57cf47d603be0861d0743affbf449868ca93a390e"
+  "hash": "165e91bee2e26b3a65b34d49c6414cad1492f37174ffb2f3259a89b55a746a51"
 }

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update view_versions set data = data || '{\"projects\": [\"M\", \"S\"]}' where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5ff3989a82b783398e7be370bb5db721da3b84222b480a44e2cdc35f1d7ac97"
+}

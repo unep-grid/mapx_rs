@@ -15,7 +15,9 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 0, 255);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -34,7 +36,9 @@
     --mx_ui_link: rgb(17, 176, 248);
     --mx_ui_input_accent: rgb(17, 176, 248);
     --mx_ui_highlighter: rgb(255, 255, 0);
-    --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    --mx_ui_font_text:
+      'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+      system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
     color-scheme: dark;
   }
 }
@@ -53,7 +57,9 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 0, 255);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -71,7 +77,9 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 255, 0);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: dark;
 }
 
@@ -89,7 +97,9 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 0, 255);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -107,7 +117,9 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 255, 0);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: dark;
 }
 
@@ -125,7 +137,9 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 0, 255);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -143,7 +157,9 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 255, 0);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: dark;
 }
 
@@ -161,7 +177,9 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 0, 255);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -179,6 +197,8 @@
   --mx_ui_link: rgb(17, 176, 248);
   --mx_ui_input_accent: rgb(17, 176, 248);
   --mx_ui_highlighter: rgb(255, 255, 0);
-  --mx_ui_font_text: "Noto Sans", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mx_ui_font_text:
+    'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   color-scheme: dark;
 }

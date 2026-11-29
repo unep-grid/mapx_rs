@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update projects set title = '{\"en\": \"Secret\"}' where id in ('S', 'M')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "51ff63b2c274d8dbd3ccb684da221f307ef1d9530cd127ca6172c4f26b0eed9a"
+}

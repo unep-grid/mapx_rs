@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update view_versions set data = jsonb_set(data, '{title,fr}', '3') where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5d579b36c9a3bdad2a14db6c10b29fab5f0da063fc117097167578a9be983cc1"
+}
