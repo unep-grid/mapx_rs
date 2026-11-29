@@ -67,6 +67,12 @@ function decodePage(body: unknown): Page | null {
 export default function AttributeTable() {
   const { views, table } = useViews();
   const open = useSyncExternalStore(table.subscribe, table.getSnapshot);
+  // A view no longer listed (removed, another list) closes its table; a
+  // list still loading keeps them.
+  useEffect(() => {
+    if (!views) return;
+    for (const { key } of open) if (!views.some((v) => v.id === key)) table.close(key);
+  }, [views, open, table]);
   return open.map(({ key, request }) => {
     const view = views?.find((v) => v.id === key);
     return view ? (
@@ -105,6 +111,8 @@ function TableWindow({
     root.className = 'mx-attribute-table h-full';
     box.appendChild(root);
     const abort = new AbortController();
+    /** The window closed: its grid only waits to be destroyed. */
+    let disposed = false;
     let g: Tabulator | null = null;
     /** Bumped by a sort: answers of an earlier sort are dropped. */
     let sorting = 0;
@@ -156,8 +164,11 @@ function TableWindow({
         } catch {
           body = null;
         }
-        // Closed, another grid, or sorted again since: not this view of the
-        // data. Never answered (Tabulator would apply it): left pending.
+        // Closed: answered empty, so a grid still building ends its first load,
+        // is built, then destroyed (a pending first load would keep it alive).
+        if (disposed) return { last_page: 1, data: [] };
+        // Another grid, or sorted again since: not this view of the data.
+        // Never answered (Tabulator would apply it): left pending.
         if (abort.signal.aborted || grid.current !== g || asked !== sorting)
           return new Promise<never>(() => {});
         if (!body) {
@@ -214,7 +225,6 @@ function TableWindow({
     let built: Tabulator | null = null;
     /** Tabulator builds on its own timer: torn down before, destroy once built. */
     let isBuilt = false;
-    let disposed = false;
     const timer = setTimeout(() => {
       const instance = new Tabulator(root, options);
       built = g = instance;

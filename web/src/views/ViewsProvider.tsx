@@ -144,6 +144,10 @@ export function ViewsProvider({
       // Temporary and local views belong to the project they were added to.
       temporary.setProject(project);
       local.setProject(project);
+      // Its windows (tables, metadata, editors) belong to it too.
+      table.closeAll();
+      metadata.closeAll();
+      editors.closeAll();
       shownProject.current = project;
     }
     if (!wanted) return;
@@ -184,7 +188,20 @@ export function ViewsProvider({
       },
     );
     return () => abort.abort();
-  }, [load, project, wanted, loadProject, active, list, temporary, local, reloads]);
+  }, [
+    load,
+    project,
+    wanted,
+    loadProject,
+    active,
+    list,
+    temporary,
+    local,
+    table,
+    metadata,
+    editors,
+    reloads,
+  ]);
   useEffect(() => onUploadDone((p) => p === project && setReloads((n) => n + 1)), [project]);
   const reload = useCallback(() => setReloads((n) => n + 1), []);
 
