@@ -37,7 +37,8 @@ export interface ChipPickerProps {
 
 const DEBOUNCE_MS = 200;
 
-type Remote = { state: 'idle' } | { state: 'busy' } | { state: 'done'; options: PickerOption[] };
+/** The server's answer, with the text it answers (a newer text makes it stale). */
+type Remote = { state: 'idle' } | { state: 'done'; text: string; options: PickerOption[] };
 
 export function ChipPicker({
   label,
@@ -54,6 +55,7 @@ export function ChipPicker({
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -63,11 +65,12 @@ export function ChipPicker({
   useEffect(() => {
     if (!search || !open) return;
     const abort = new AbortController();
+    const asked = text.trim();
     const timer = setTimeout(() => {
-      setRemote({ state: 'busy' });
-      search(text.trim(), abort.signal).then(
-        (found) => !abort.signal.aborted && setRemote({ state: 'done', options: found }),
-        () => !abort.signal.aborted && setRemote({ state: 'done', options: [] }),
+      search(asked, abort.signal).then(
+        (found) =>
+          !abort.signal.aborted && setRemote({ state: 'done', text: asked, options: found }),
+        () => !abort.signal.aborted && setRemote({ state: 'done', text: asked, options: [] }),
       );
     }, DEBOUNCE_MS);
     return () => {
@@ -76,6 +79,7 @@ export function ChipPicker({
     };
   }, [search, open, text]);
 
+  const fresh = remote.state === 'done' && remote.text === text.trim();
   const chosen = useMemo(() => new Set(value.map((v) => v.id)), [value]);
   const matches = useMemo(() => {
     const q = text.trim().toLocaleLowerCase(language);
@@ -85,15 +89,21 @@ export function ChipPicker({
         o.label.toLocaleLowerCase(language).includes(q) ||
         o.id.toLocaleLowerCase(language).includes(q),
     );
-    const found = remote.state === 'done' ? remote.options : [];
+    // Only the answer to the text shown: an older one is never listed nor picked.
+    const found = fresh ? remote.options : [];
     const seen = new Set<string>();
     return [...fixed, ...found].filter((o) => {
       if (chosen.has(o.id) || seen.has(o.id)) return false;
       seen.add(o.id);
       return true;
     });
-  }, [options, remote, text, chosen, language]);
+  }, [options, remote, fresh, text, chosen, language]);
   const current = Math.min(active, Math.max(matches.length - 1, 0));
+  const optionId = (i: number) => `${id}-option-${i}`;
+  // The active option stays in sight as the arrows move it.
+  useEffect(() => {
+    if (open) listRef.current?.children.item(current)?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, current]);
 
   const pick = (o: PickerOption) => {
     onChange([...value, o]);
@@ -106,6 +116,8 @@ export function ChipPicker({
     inputRef.current?.focus();
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Keys confirming an input method's candidate are the method's.
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!open) {
@@ -131,7 +143,8 @@ export function ChipPicker({
     }
   };
 
-  const busy = remote.state === 'busy';
+  // Searching: the server's answer to this text is not in yet.
+  const busy = Boolean(search) && open && !fresh;
   const status = !open
     ? ''
     : busy
@@ -139,12 +152,17 @@ export function ChipPicker({
       : matches.length
         ? t('app_picker_results', { count: matches.length })
         : t('app_picker_none');
-  const optionId = (i: number) => `${id}-option-${i}`;
   const described = [hint ? `${id}-hint` : '', error ? `${id}-error` : '']
     .filter(Boolean)
     .join(' ');
   return (
-    <div className="flex flex-col gap-1" data-slot="chip-picker">
+    <div
+      className="flex flex-col gap-1"
+      data-slot="chip-picker"
+      // Focus leaving the picker (input, chips, list) closes its list.
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}>
       <label htmlFor={inputId} className="text-small text-muted-foreground">
         {label}
       </label>
@@ -198,16 +216,12 @@ export function ChipPicker({
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={(e) => {
-            // Leaving the picker closes its list (a click on an option keeps it: mousedown is prevented).
-            if (!e.currentTarget.closest('[data-slot="chip-picker"]')?.contains(e.relatedTarget))
-              setOpen(false);
-          }}
           onKeyDown={onKeyDown}
           className="h-7 min-w-[8rem] flex-1 bg-transparent px-1 text-control outline-hidden placeholder:text-muted-foreground"
         />
       </div>
       <ul
+        ref={listRef}
         id={listId}
         role="listbox"
         aria-label={label}

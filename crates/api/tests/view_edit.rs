@@ -312,6 +312,16 @@ async fn stored_entries_the_form_does_not_show_are_kept(db: PgPool) {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{res}");
+    // The grant stays, but the form names no one outside the project.
+    let (_, form) = get(&app, "/projects/P/views/V/edit", Some(&w.publisher)).await;
+    let ex = form["editors"]
+        .as_array()
+        .expect("editors")
+        .iter()
+        .find(|e| e["id"] == gone.to_string())
+        .cloned()
+        .expect("granted");
+    assert_eq!(ex["email"], Value::Null);
     let (_, read) = get(&app, "/projects/P/views/V", Some(&w.publisher)).await;
     assert_eq!(
         read["view"]["data"]["title"],
@@ -410,7 +420,7 @@ async fn the_editor_reads_the_selection_only(db: PgPool) {
         .collect();
     assert_eq!(
         emails,
-        [json!("member@mapx.test"), json!("publisher@mapx.test")]
+        [json!("publisher@mapx.test"), json!("member@mapx.test")],
     );
     let (status, by_member) = get(&app, path, Some(&w.member)).await;
     assert_eq!(status, StatusCode::OK);

@@ -111,3 +111,43 @@ describe('ChipPicker', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 });
+
+describe('ChipPicker answers', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  it('never offers the answer to an older text', async () => {
+    const search = vi.fn(async (q: string) => [{ id: q, label: `found ${q}` }]);
+    render(<Harness search={search} />);
+    fireEvent.change(box(), { target: { value: 'ann' } });
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    expect(screen.getByRole('option', { name: 'found ann' })).toBeInTheDocument();
+    // A new text: until its answer, the old one is gone and Enter picks nothing from it.
+    fireEvent.change(box(), { target: { value: 'bob' } });
+    expect(screen.queryByRole('option', { name: 'found ann' })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Searching');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(value()).toBe('');
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(value()).toBe('bob');
+  });
+
+  it('leaves the keys of an input method alone, and closes when focus leaves', async () => {
+    render(
+      <>
+        <Harness initial={[{ id: 'public', label: 'Public' }]} />
+        <button type="button">After</button>
+      </>,
+    );
+    fireEvent.focus(box());
+    fireEvent.keyDown(box(), { key: 'Enter', isComposing: true });
+    expect(value()).toBe('public');
+    // Out through a chip's button, then away: the list closes.
+    const remove = screen.getByRole('button', { name: 'Remove Public' });
+    fireEvent.blur(box(), { relatedTarget: remove });
+    expect(box()).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.blur(remove, { relatedTarget: screen.getByRole('button', { name: 'After' }) });
+    expect(box()).toHaveAttribute('aria-expanded', 'false');
+  });
+});

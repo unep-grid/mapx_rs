@@ -55,20 +55,24 @@ pub(crate) struct ViewRow {
 
 /// The views of `project` that a caller with `role` (and id `user`) reads;
 /// with `only`, that view, which may also be a view of the public catalog
-/// shown in another project (a temporary view, docs/search.md).
+/// shown in another project (a temporary view, docs/search.md). `light`:
+/// its document holds only `projects` (an access check that must not read
+/// a large story or style).
 pub(crate) async fn readable(
     db: &PgPool,
     project: &str,
     user: Option<i64>,
     role: Role,
     only: Option<&str>,
+    light: bool,
 ) -> sqlx::Result<Vec<ViewRow>> {
     let rows = sqlx::query!(
         r#"select v.view_id as "id!", v.id as "version_id!", v.type as "kind!",
                   v.project_id, v.editor_id,
                   to_json(v.modified_at) #>> '{}' as modified_at,
                   v.readers::text[] as "readers!", v.editor_groups::text[] as "editor_groups!",
-                  v.data #- '{attribute,table}' as "data!",
+                  case when $8 then jsonb_build_object('projects', coalesce(v.data -> 'projects', '[]'))
+                       else v.data #- '{attribute,table}' end as "data!",
                   -- a view read outside its projects (a catalog view) is never editable there
                   coalesce(($2::bigint is not null and exists (select 1 from view_version_editors e
                                                      where e.version_id = v.id and e.user_id = $2))
@@ -110,6 +114,7 @@ pub(crate) async fn readable(
         role >= Role::Admin,
         only,
         only.is_none(),
+        light,
     )
     .fetch_all(db)
     .await?;
@@ -155,7 +160,16 @@ pub(crate) async fn list(
         Ok(role) => role,
         Err(refusal) => return personal(refusal.into_response()),
     };
-    match readable(auth.db(), &id, user.as_ref().map(|u| u.id), role, None).await {
+    match readable(
+        auth.db(),
+        &id,
+        user.as_ref().map(|u| u.id),
+        role,
+        None,
+        false,
+    )
+    .await
+    {
         Ok(views) => match crate::views_state::project_state(auth.db(), &id).await {
             // The list order of the project (docs/views.md, "List order").
             Ok(state) => personal(Json(json!({ "views": views, "state": state })).into_response()),

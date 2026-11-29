@@ -76,6 +76,7 @@ pub(crate) async fn readable_view(
         user.as_ref().map(|u| u.id),
         role,
         Some(view),
+        false,
     )
     .await
     .map_err(|e| internal(&e))?

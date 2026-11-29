@@ -112,7 +112,8 @@ reading (attribute table, metadata, upload manager) opens in its own
 (pointer down or focus inside) comes to the front; a new one opens above
 the others, 24 px aside from the last; the same item opened again (a
 view's editor) brings its window to the front, focused (`focusRequest`).
-Windows draw between z-30 and z-49, under menus and popovers (z-50).
+Windows draw between z-30 and z-49, under menus and popovers (z-50); past
+19 open windows the topmost share a layer.
 Legacy had one modal at a time: a Shiny limit, not a design.
 
 #### Toolbox

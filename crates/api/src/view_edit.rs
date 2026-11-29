@@ -168,6 +168,7 @@ pub(crate) async fn editing(
     headers: &HeaderMap,
     project: &str,
     view: &str,
+    light: bool,
 ) -> Result<Editing, Response> {
     let db = auth.db();
     let user = auth.user(headers).await.map_err(|e| internal(&e))?;
@@ -179,7 +180,7 @@ pub(crate) async fn editing(
     let Some(user) = user else {
         return Err(personal(Refusal::SignInRequired.into_response()));
     };
-    let row = crate::views::readable(db, project, Some(user.id), role, Some(view))
+    let row = crate::views::readable(db, project, Some(user.id), role, Some(view), light)
         .await
         .map_err(|e| internal(&e))?
         .pop()
@@ -227,7 +228,7 @@ pub(crate) async fn form(
     let Some(auth) = st.auth() else {
         return unavailable();
     };
-    let e = match editing(auth, &headers, &project, &view).await {
+    let e = match editing(auth, &headers, &project, &view, false).await {
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
@@ -256,12 +257,16 @@ async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Value, Valu
     let editors = sqlx::query_scalar!(
         r#"select coalesce(jsonb_agg(jsonb_build_object(
                      'id', g.user_id::text,
-                     'email', case when $2 then u.email::text end)
-                   order by u.email), '[]') as "e!"
+                     -- an address only of a current, visible member, as the search
+                     'email', case when $2 and m.user_id is not null and not u.is_hidden
+                                   then u.email::text end)
+                   order by g.user_id), '[]') as "e!"
            from view_version_editors g join users u on u.id = g.user_id
+           left join project_members m on m.project_id = $3 and m.user_id = g.user_id
            where g.version_id = $1"#,
         version,
         named,
+        e.view.project_id.as_deref().unwrap_or(""),
     )
     .fetch_one(db)
     .await?;
@@ -317,7 +322,7 @@ pub(crate) async fn search_projects(
     let Some(auth) = st.auth() else {
         return unavailable();
     };
-    let e = match editing(auth, &headers, &project, &view).await {
+    let e = match editing(auth, &headers, &project, &view, true).await {
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
@@ -363,7 +368,7 @@ pub(crate) async fn search_members(
     let Some(auth) = st.auth() else {
         return unavailable();
     };
-    let e = match editing(auth, &headers, &project, &view).await {
+    let e = match editing(auth, &headers, &project, &view, true).await {
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
@@ -411,7 +416,7 @@ pub(crate) async fn save(
     let Editing {
         user,
         view: current,
-    } = match editing(auth, &headers, &project, &view).await {
+    } = match editing(auth, &headers, &project, &view, false).await {
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
