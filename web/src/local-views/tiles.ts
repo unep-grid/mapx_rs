@@ -15,7 +15,8 @@ export { LOCAL_TILE_LAYER, LOCAL_TILE_MAXZOOM } from './tile-index';
 export const LOCAL_PROTOCOL = 'mxlocal';
 
 /** Tile URL of a local view's source. */
-export const localTileUrl = (id: string): string => `${LOCAL_PROTOCOL}://${encodeURIComponent(id)}/{z}/{x}/{y}`;
+export const localTileUrl = (id: string): string =>
+  `${LOCAL_PROTOCOL}://${encodeURIComponent(id)}/{z}/{x}/{y}`;
 
 export interface TileWorker {
   postMessage(msg: TileRequest): void;
@@ -33,7 +34,11 @@ export interface LocalTiles {
 
 const aborted = () => new DOMException('aborted', 'AbortError');
 
-export function createLocalTiles(dataOf: (id: string) => Promise<Blob | null>, spawn: () => TileWorker = () => new Worker(new URL('./tiles.worker.ts', import.meta.url), { type: 'module' })): LocalTiles {
+export function createLocalTiles(
+  dataOf: (id: string) => Promise<Blob | null>,
+  spawn: () => TileWorker = () =>
+    new Worker(new URL('./tiles.worker.ts', import.meta.url), { type: 'module' }),
+): LocalTiles {
   let worker: TileWorker | null = null;
   let req = 0;
   /** Requests sent to the worker, by number: a tile's buffer or a load's result. */
@@ -59,7 +64,9 @@ export function createLocalTiles(dataOf: (id: string) => Promise<Blob | null>, s
     worker = w;
     return w;
   };
-  const ask = (msg: (n: number) => TileRequest): { n: number; reply: Promise<TileReply | null> } => {
+  const ask = (
+    msg: (n: number) => TileRequest,
+  ): { n: number; reply: Promise<TileReply | null> } => {
     req += 1;
     const n = req;
     const reply = new Promise<TileReply | null>((resolve) => pending.set(n, resolve));

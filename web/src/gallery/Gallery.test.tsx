@@ -23,7 +23,10 @@ describe('Gallery', () => {
     for (const theme of ['Color light', 'Color dark']) {
       const column = screen.getByRole('region', { name: theme });
       for (const name of GALLERY_SECTIONS) {
-        expect(within(column).getByRole('heading', { level: 3, name }), `${theme}: ${name}`).toBeInTheDocument();
+        expect(
+          within(column).getByRole('heading', { level: 3, name }),
+          `${theme}: ${name}`,
+        ).toBeInTheDocument();
       }
     }
   });
@@ -31,9 +34,9 @@ describe('Gallery', () => {
   it('renders the full state inventory, exactly once, in each column', () => {
     renderGallery();
     for (const theme of ['Color light', 'Color dark']) {
-      const ids = [...screen.getByRole('region', { name: theme }).querySelectorAll('[data-state-id]')].map(
-        (el) => el.getAttribute('data-state-id'),
-      );
+      const ids = [
+        ...screen.getByRole('region', { name: theme }).querySelectorAll('[data-state-id]'),
+      ].map((el) => el.getAttribute('data-state-id'));
       expect([...ids].sort(), theme).toEqual([...ALL_STATE_IDS].sort());
     }
   });

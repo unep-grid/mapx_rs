@@ -44,7 +44,13 @@ export class SendFailure extends Error {
 }
 
 /** One `PATCH` of `chunk` at `offset`, with its byte progress. */
-export type ChunkSender = (url: string, offset: number, chunk: Blob, onProgress: (sent: number) => void, signal: AbortSignal) => Promise<{ status: number; body: unknown }>;
+export type ChunkSender = (
+  url: string,
+  offset: number,
+  chunk: Blob,
+  onProgress: (sent: number) => void,
+  signal: AbortSignal,
+) => Promise<{ status: number; body: unknown }>;
 
 /** The browser's way, for upload progress (fetch has none). */
 export const xhrChunk: ChunkSender = (url, offset, chunk, onProgress, signal) =>
@@ -93,7 +99,11 @@ const wait = (ms: number, signal: AbortSignal): Promise<void> =>
   });
 
 const codeOf = (body: unknown): string =>
-  typeof body === 'object' && body !== null && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : 'unknown';
+  typeof body === 'object' &&
+  body !== null &&
+  typeof (body as { error?: unknown }).error === 'string'
+    ? (body as { error: string }).error
+    : 'unknown';
 
 /**
  * Sends `file` as `filename` to `project`; resolves with the upload once the
@@ -131,11 +141,18 @@ export async function sendFile(
     const created: unknown = await res.json().catch(() => null);
     if (res.status !== 201) {
       const fields = (created as { fields?: Record<string, string> } | null)?.fields;
-      throw new SendFailure({ kind: 'refused', status: res.status, code: codeOf(created), ...(fields ? { fields } : {}) });
+      throw new SendFailure({
+        kind: 'refused',
+        status: res.status,
+        code: codeOf(created),
+        ...(fields ? { fields } : {}),
+      });
     }
     return created as UploadAnswer;
   };
-  const upload: UploadAnswer = hooks.resume ? { id: hooks.resume, offset: 0, size: file.size, state: 'receiving' } : await create();
+  const upload: UploadAnswer = hooks.resume
+    ? { id: hooks.resume, offset: 0, size: file.size, state: 'receiving' }
+    : await create();
   if (!hooks.resume) hooks.onCreated?.(upload.id);
   const url = `${base}/${encodeURIComponent(upload.id)}`;
   /** Where the server is: asked after a failure. */
@@ -152,7 +169,9 @@ export async function sendFile(
   /** Cancels on the server; a chunk still holding the upload answers 409 a moment: tried again. */
   const cancel = async () => {
     for (let i = 0; i < 4; i++) {
-      const r = await fetchFn(url, { method: 'DELETE', credentials: 'same-origin' }).catch(() => null);
+      const r = await fetchFn(url, { method: 'DELETE', credentials: 'same-origin' }).catch(
+        () => null,
+      );
       if (r && r.status !== 409) return;
       await new Promise((ok) => setTimeout(ok, 1000));
     }
@@ -165,7 +184,13 @@ export async function sendFile(
       const end = Math.min(offset + CHUNK_BYTES, file.size);
       let answer: { status: number; body: unknown } | null = null;
       try {
-        answer = await sendChunk(url, offset, file.slice(offset, end), (sent) => hooks.onProgress?.(offset + sent, file.size), hooks.signal);
+        answer = await sendChunk(
+          url,
+          offset,
+          file.slice(offset, end),
+          (sent) => hooks.onProgress?.(offset + sent, file.size),
+          hooks.signal,
+        );
       } catch (e) {
         if (e instanceof SendFailure && e.reason.kind === 'aborted') throw e;
         answer = null;
@@ -185,8 +210,16 @@ export async function sendFile(
         }
       }
       // A refusal no try can fix (a chunk cut short, `broken`, is tried again).
-      if (answer && [400, 401, 403, 404, 413].includes(answer.status) && codeOf(answer.body) !== 'broken') {
-        throw new SendFailure({ kind: 'refused', status: answer.status, code: codeOf(answer.body) });
+      if (
+        answer &&
+        [400, 401, 403, 404, 413].includes(answer.status) &&
+        codeOf(answer.body) !== 'broken'
+      ) {
+        throw new SendFailure({
+          kind: 'refused',
+          status: answer.status,
+          code: codeOf(answer.body),
+        });
       }
       if (failures >= RETRY_MS.length) throw new SendFailure({ kind: 'network' });
       await sleep(RETRY_MS[failures] ?? 30_000, hooks.signal);

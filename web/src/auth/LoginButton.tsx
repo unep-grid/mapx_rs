@@ -28,8 +28,9 @@ export function LoginButton({ className }: { className?: string }) {
         type="button"
         className={cn(className, 'min-w-0 max-w-full')}
         aria-busy={state.status === 'unknown' || undefined}
-        aria-label={email ? `${t('login_user_status')}: ${email}${role ? `, ${role}` : ''}` : undefined}
-      >
+        aria-label={
+          email ? `${t('login_user_status')}: ${email}${role ? `, ${role}` : ''}` : undefined
+        }>
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         <span className="truncate" dir={email ? 'ltr' : undefined}>
           {email ?? t('login_label')}

@@ -10,7 +10,10 @@ import { mailpitReachable } from './lib/mailpit';
 import { signIn } from './lib/signin';
 import { appErrors, expect, test } from './lib/test';
 
-test('root disables, enables and deletes an account from the toolbox', async ({ page, browser }) => {
+test('root disables, enables and deletes an account from the toolbox', async ({
+  page,
+  browser,
+}) => {
   test.skip(!(await mailpitReachable()), 'needs Mailpit (the dev stack)');
   const errors = appErrors(page);
   const someone = `e2e-users-${randomUUID()}@mapx.test`;
@@ -27,7 +30,11 @@ test('root disables, enables and deletes an account from the toolbox', async ({ 
   await win.getByRole('searchbox', { name: 'Search accounts by address' }).fill(someone);
   const row = win.getByRole('row').filter({ has: page.getByRole('rowheader', { name: someone }) });
   await expect(row).toBeVisible();
-  expect((await axeBuilder(page).include('[data-slot="users-window"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+  expect(
+    (await axeBuilder(page).include('[data-slot="users-window"]').analyze()).violations.map(
+      (v) => v.id,
+    ),
+  ).toEqual([]);
 
   // Disabled: its own page is signed out at the next request.
   await row.getByRole('button', { name: `Disable: ${someone}` }).click();

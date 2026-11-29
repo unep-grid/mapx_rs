@@ -22,7 +22,10 @@
       @slot;
     }
   }
-  &:where([data-gallery] [data-force-state~='hover'], [data-gallery] [data-force-state~='hover'] *) {
+  &:where(
+    [data-gallery] [data-force-state~='hover'],
+    [data-gallery] [data-force-state~='hover'] *
+  ) {
     @slot;
   }
 }
@@ -68,8 +71,16 @@
   --color-primary-active: color-mix(in srgb, var(--mx_ui_link) 76%, var(--mx_ui_text));
   --color-secondary: var(--mx_ui_background_contrast);
   --color-secondary-foreground: var(--mx_ui_text);
-  --color-secondary-hover: color-mix(in srgb, var(--mx_ui_background_contrast) 92%, var(--mx_ui_text));
-  --color-secondary-active: color-mix(in srgb, var(--mx_ui_background_contrast) 84%, var(--mx_ui_text));
+  --color-secondary-hover: color-mix(
+    in srgb,
+    var(--mx_ui_background_contrast) 92%,
+    var(--mx_ui_text)
+  );
+  --color-secondary-active: color-mix(
+    in srgb,
+    var(--mx_ui_background_contrast) 84%,
+    var(--mx_ui_text)
+  );
   --color-muted: var(--mx_ui_background_faded);
   --color-muted-foreground: var(--mx_ui_text_faded);
   --color-faded: var(--mx_ui_text_faded);
@@ -78,7 +89,11 @@
   --color-destructive: var(--mx_ui_message_danger);
   --color-destructive-foreground: var(--mx_ui_message_danger_text);
   --color-destructive-hover: color-mix(in srgb, var(--mx_ui_message_danger) 88%, var(--mx_ui_text));
-  --color-destructive-active: color-mix(in srgb, var(--mx_ui_message_danger) 76%, var(--mx_ui_text));
+  --color-destructive-active: color-mix(
+    in srgb,
+    var(--mx_ui_message_danger) 76%,
+    var(--mx_ui_text)
+  );
   --color-success: var(--mx_ui_message_success);
   --color-warning: var(--mx_ui_message_warning);
   --color-border: var(--mx_ui_border);
@@ -175,7 +190,11 @@
     width: 10px;
     height: 10px;
     pointer-events: none;
-    background: radial-gradient(circle at var(--mx-join-at), transparent 9.5px, var(--mx_ui_background) 10px);
+    background: radial-gradient(
+      circle at var(--mx-join-at),
+      transparent 9.5px,
+      var(--mx_ui_background) 10px
+    );
   }
   [data-slot='tabs-trigger'][data-state='active']:not(:last-child)::after {
     inset-inline-end: -10px;
@@ -215,10 +234,18 @@
     width: 10px;
     height: 10px;
     pointer-events: none;
-    background: radial-gradient(circle at 0 0, transparent 9.5px, var(--mx_ui_background_transparent) 10px);
+    background: radial-gradient(
+      circle at 0 0,
+      transparent 9.5px,
+      var(--mx_ui_background_transparent) 10px
+    );
   }
   [dir='rtl'] [data-slot='panel-handle'][data-attached]::before {
-    background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--mx_ui_background_transparent) 10px);
+    background: radial-gradient(
+      circle at 100% 0,
+      transparent 9.5px,
+      var(--mx_ui_background_transparent) 10px
+    );
   }
   /* The panel above the handle (notifications, bottom start corner): the join on the handle's top end side. */
   [data-slot='panel-handle'][data-attached='above']::before {
@@ -226,7 +253,11 @@
     bottom: auto;
     inset-inline-start: auto;
     inset-inline-end: -10px;
-    background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--mx_ui_background) 10px);
+    background: radial-gradient(
+      circle at 100% 100%,
+      transparent 9.5px,
+      var(--mx_ui_background) 10px
+    );
   }
   [dir='rtl'] [data-slot='panel-handle'][data-attached='above']::before {
     background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--mx_ui_background) 10px);

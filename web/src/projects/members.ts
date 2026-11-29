@@ -18,10 +18,17 @@ export interface Member {
 }
 
 const RANK: Record<MemberRole, number> = { member: 1, publisher: 2, admin: 3 };
-const ROLE_OF_RANK: Record<number, MemberRole | null> = { 0: null, 1: 'member', 2: 'publisher', 3: 'admin' };
+const ROLE_OF_RANK: Record<number, MemberRole | null> = {
+  0: null,
+  1: 'member',
+  2: 'publisher',
+  3: 'admin',
+};
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isRole = (v: unknown): v is MemberRole => v === 'member' || v === 'publisher' || v === 'admin';
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isRole = (v: unknown): v is MemberRole =>
+  v === 'member' || v === 'publisher' || v === 'admin';
 
 /** `{members: [...]}`: rows without an id, address or known role dropped. */
 export function decodeMembers(raw: unknown): Member[] {
@@ -40,10 +47,16 @@ export function ticked(m: Member, column: Column): boolean {
 }
 
 /** The draft after ticking or unticking one cell, with the legacy inheritance and the single contact. */
-export function toggle(members: readonly Member[], id: number, column: Column, on: boolean): Member[] {
+export function toggle(
+  members: readonly Member[],
+  id: number,
+  column: Column,
+  on: boolean,
+): Member[] {
   return members.map((m) => {
     if (m.id !== id) return on && column === 'contact' ? { ...m, contact: false } : m;
-    if (column === 'contact') return on ? { ...m, role: 'admin', contact: true } : { ...m, contact: false };
+    if (column === 'contact')
+      return on ? { ...m, role: 'admin', contact: true } : { ...m, contact: false };
     const rank = on ? Math.max(RANK[column], m.role ? RANK[m.role] : 0) : RANK[column] - 1;
     const role = ROLE_OF_RANK[rank] ?? null;
     return { ...m, role, contact: m.contact && role === 'admin' };
@@ -65,10 +78,14 @@ export interface ChangeSummary {
   removed: Column[];
 }
 
-const columnsOf = (m: Member | undefined): Column[] => (m ? COLUMNS.filter((c) => ticked(m, c)) : []);
+const columnsOf = (m: Member | undefined): Column[] =>
+  m ? COLUMNS.filter((c) => ticked(m, c)) : [];
 
 /** The changes of `draft` against `saved`, and their recap. */
-export function changesOf(saved: readonly Member[], draft: readonly Member[]): { changes: MemberChange[]; summary: ChangeSummary[] } {
+export function changesOf(
+  saved: readonly Member[],
+  draft: readonly Member[],
+): { changes: MemberChange[]; summary: ChangeSummary[] } {
   const before = new Map(saved.map((m) => [m.id, m]));
   const changes: MemberChange[] = [];
   const summary: ChangeSummary[] = [];
@@ -79,7 +96,12 @@ export function changesOf(saved: readonly Member[], draft: readonly Member[]): {
     const removed = was.filter((c) => !now.includes(c));
     if (added.length === 0 && removed.length === 0) continue;
     const prior = before.get(m.id);
-    changes.push({ userId: m.id, role: m.role, contact: m.contact, expected: { role: prior?.role ?? null, contact: prior?.contact ?? false } });
+    changes.push({
+      userId: m.id,
+      role: m.role,
+      contact: m.contact,
+      expected: { role: prior?.role ?? null, contact: prior?.contact ?? false },
+    });
     summary.push({ email: m.email, added, removed });
   }
   return { changes, summary };
@@ -103,14 +125,18 @@ export function createMembersApi(fetchFn: typeof fetch = (...a) => fetch(...a)):
       });
       const body: unknown = await res.json().catch(() => null);
       if (res.ok) return { ok: true, members: decodeMembers(body) };
-      return { ok: false, error: isObject(body) && typeof body.error === 'string' ? body.error : 'failed' };
+      return {
+        ok: false,
+        error: isObject(body) && typeof body.error === 'string' ? body.error : 'failed',
+      };
     } catch {
       return { ok: false, error: 'failed' };
     }
   };
   return {
     list: (project) => call(project),
-    update: (project, changes) => call(project, { method: 'PUT', body: JSON.stringify({ changes }) }),
+    update: (project, changes) =>
+      call(project, { method: 'PUT', body: JSON.stringify({ changes }) }),
     add: (project, email) => call(project, { method: 'POST', body: JSON.stringify({ email }) }),
   };
 }
@@ -120,7 +146,11 @@ export function createMembersApi(fetchFn: typeof fetch = (...a) => fetch(...a)):
  * edited here keep their edit while the API still has the state they
  * started from; every other row takes the new state.
  */
-export function rebase(saved: readonly Member[], draft: readonly Member[], next: readonly Member[]): Member[] {
+export function rebase(
+  saved: readonly Member[],
+  draft: readonly Member[],
+  next: readonly Member[],
+): Member[] {
   const before = new Map(saved.map((m) => [m.id, m]));
   const edited = new Map(draft.map((m) => [m.id, m]));
   return next.map((m) => {

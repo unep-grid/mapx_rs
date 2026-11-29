@@ -35,11 +35,11 @@ export function AppProviders({
   return (
     <SessionContext value={session}>
       <ProjectsProvider store={projects}>
-      <ThemeProvider>
-        <Direction.Provider dir={isRtl(language) ? 'rtl' : 'ltr'}>
-          <TooltipProvider>{children}</TooltipProvider>
-        </Direction.Provider>
-      </ThemeProvider>
+        <ThemeProvider>
+          <Direction.Provider dir={isRtl(language) ? 'rtl' : 'ltr'}>
+            <TooltipProvider>{children}</TooltipProvider>
+          </Direction.Provider>
+        </ThemeProvider>
       </ProjectsProvider>
     </SessionContext>
   );

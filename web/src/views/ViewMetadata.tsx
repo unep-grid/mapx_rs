@@ -26,10 +26,28 @@ export function ViewMetadataWindow() {
   const at = key ? parseMetaKey(key) : null;
   if (!at || !key) return null;
   const known = views?.find((v) => v.id === at.view)?.title ?? null;
-  return <MetaWindow key={key} project={at.project} view={at.view} knownTitle={known} onClose={() => metadata.close()} />;
+  return (
+    <MetaWindow
+      key={key}
+      project={at.project}
+      view={at.view}
+      knownTitle={known}
+      onClose={() => metadata.close()}
+    />
+  );
 }
 
-function MetaWindow({ project, view, knownTitle, onClose }: { project: string; view: string; knownTitle: I18nText | null; onClose: () => void }) {
+function MetaWindow({
+  project,
+  view,
+  knownTitle,
+  onClose,
+}: {
+  project: string;
+  view: string;
+  knownTitle: I18nText | null;
+  onClose: () => void;
+}) {
   const { t, language } = useI18n();
   const [meta, setMeta] = useState<Meta | null | 'loading'>('loading');
   const [summary, setSummary] = useState<ViewSummary | null>(null);
@@ -40,7 +58,10 @@ function MetaWindow({ project, view, knownTitle, onClose }: { project: string; v
       if (abort.signal.aborted) return;
       setMeta(m);
       // A vector view: the values of its styled attribute.
-      if (m?.view.type === 'vt') void viewSummary(project, view, abort.signal).then((s) => !abort.signal.aborted && setSummary(s));
+      if (m?.view.type === 'vt')
+        void viewSummary(project, view, abort.signal).then(
+          (s) => !abort.signal.aborted && setSummary(s),
+        );
     });
     return () => abort.abort();
   }, [project, view]);
@@ -58,14 +79,22 @@ function MetaWindow({ project, view, knownTitle, onClose }: { project: string; v
         </>
       }
       onClose={onClose}
-      initial={{ x: Math.max(15, Math.round(vw * 0.32)), y: 60, width: Math.min(720, vw - 30), height: Math.round(vh * 0.75) }}
+      initial={{
+        x: Math.max(15, Math.round(vw * 0.32)),
+        y: 60,
+        width: Math.min(720, vw - 30),
+        height: Math.round(vh * 0.75),
+      }}
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
           {t('btn_close')}
         </Button>
-      }
-    >
-      <div role="region" className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-small" tabIndex={0} aria-label={t('meta_view_modal_title')}>
+      }>
+      <div
+        role="region"
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-small"
+        tabIndex={0}
+        aria-label={t('meta_view_modal_title')}>
         {meta === 'loading' && <p role="status">{t('search_results_loading')}</p>}
         {meta === null && (
           <p role="alert" className="text-destructive">
@@ -89,7 +118,9 @@ function MetaWindow({ project, view, knownTitle, onClose }: { project: string; v
 /** A titled table of label / value rows, as legacy `array_table`; empty values are left out. */
 function Rows({ title, rows }: { title: string; rows: [string, React.ReactNode][] }) {
   const id = useId();
-  const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0));
+  const shown = rows.filter(
+    ([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0),
+  );
   if (shown.length === 0) return null;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
@@ -100,7 +131,9 @@ function Rows({ title, rows }: { title: string; rows: [string, React.ReactNode][
         <tbody>
           {shown.map(([label, value]) => (
             <tr key={label} className="border-b border-border align-top last:border-0">
-              <th scope="row" className="w-[34%] py-1.5 pe-3 text-start font-normal text-muted-foreground">
+              <th
+                scope="row"
+                className="w-[34%] py-1.5 pe-3 text-start font-normal text-muted-foreground">
                 {label}
               </th>
               <td className="py-1.5 break-words">{value}</td>
@@ -129,7 +162,9 @@ function useDate() {
   return (iso: string | null) => {
     if (!iso) return null;
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(d);
+    return Number.isNaN(d.getTime())
+      ? iso
+      : new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(d);
   };
 }
 
@@ -144,7 +179,12 @@ const list = (items: React.ReactNode[]) =>
 
 /** An external link: a new tab, no referrer. */
 const out = (url: string, label: string) => (
-  <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="text-link underline-offset-2 hover:underline">
+  <a
+    href={url}
+    target="_blank"
+    rel="noopener noreferrer"
+    referrerPolicy="no-referrer"
+    className="text-link underline-offset-2 hover:underline">
     {label}
   </a>
 );
@@ -167,10 +207,16 @@ function ViewSection({ meta }: { meta: Meta }) {
         [t('meta_view_date_created'), date(v.createdAt)],
         [t('meta_view_date_modified'), date(v.modifiedAt)],
         [t('meta_view_project_title'), own ? (text(own.title) ?? own.id) : null],
-        [t('meta_view_projects_data'), list(v.projects.filter((p) => p.id !== v.project).map((p) => text(p.title) ?? p.id))],
+        [
+          t('meta_view_projects_data'),
+          list(v.projects.filter((p) => p.id !== v.project).map((p) => text(p.title) ?? p.id)),
+        ],
         [t('meta_view_readers'), v.readers.map(label).join(', ')],
         [t('meta_view_editors'), v.editorGroups.map(label).join(', ')],
-        [t('meta_view_raster_meta'), v.metadataUrl ? out(v.metadataUrl, new URL(v.metadataUrl).hostname) : null],
+        [
+          t('meta_view_raster_meta'),
+          v.metadataUrl ? out(v.metadataUrl, new URL(v.metadataUrl).hostname) : null,
+        ],
       ]}
     />
   );
@@ -194,7 +240,14 @@ function SourceSection({ doc, joined }: { doc: SourceDoc; joined: boolean }) {
           [t('meta_source_citation'), doc.citation],
           [t('meta_source_keywords'), doc.keywords.join(', ')],
           [t('meta_source_keywords_m49'), doc.keywordsM49.map(key).join(', ')],
-          [t('meta_source_keywords_gemet'), list(doc.keywordsGemet.map((id) => out(`https://www.eionet.europa.eu/gemet/en/concept/${encodeURIComponent(id)}`, id)))],
+          [
+            t('meta_source_keywords_gemet'),
+            list(
+              doc.keywordsGemet.map((id) =>
+                out(`https://www.eionet.europa.eu/gemet/en/concept/${encodeURIComponent(id)}`, id),
+              ),
+            ),
+          ],
           [t('meta_source_keywords_topic'), doc.topics.map((k) => key(`topic_${k}`)).join(', ')],
           [t('meta_source_languages'), doc.languages.map(key).join(', ')],
           [
@@ -203,10 +256,21 @@ function SourceSection({ doc, joined }: { doc: SourceDoc; joined: boolean }) {
               doc.contacts.map((c) => (
                 <span className="flex flex-col">
                   <span>
-                    {c.email ? out(`mailto:${encodeURIComponent(c.email)}`, c.name || c.email) : c.name}
-                    {c.role && <span className="text-muted-foreground"> ({key(`contact_function_${c.role}`)})</span>}
+                    {c.email
+                      ? out(`mailto:${encodeURIComponent(c.email)}`, c.name || c.email)
+                      : c.name}
+                    {c.role && (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        ({key(`contact_function_${c.role}`)})
+                      </span>
+                    )}
                   </span>
-                  {(c.organisation || c.address) && <span className="text-muted-foreground">{[c.organisation, c.address].filter(Boolean).join(', ')}</span>}
+                  {(c.organisation || c.address) && (
+                    <span className="text-muted-foreground">
+                      {[c.organisation, c.address].filter(Boolean).join(', ')}
+                    </span>
+                  )}
                 </span>
               )),
             ),
@@ -222,13 +286,19 @@ function SourceSection({ doc, joined }: { doc: SourceDoc; joined: boolean }) {
               )),
             ),
           ],
-          [t('meta_source_homepage'), doc.homepage ? out(doc.homepage.url, doc.homepage.label) : null],
+          [
+            t('meta_source_homepage'),
+            doc.homepage ? out(doc.homepage.url, doc.homepage.label) : null,
+          ],
           [t('meta_source_url_download'), list(doc.downloads.map((l) => out(l.url, l.label)))],
           [t('meta_source_url_annexes'), list(doc.annexes.map((l) => out(l.url, l.label)))],
           [t('meta_source_periodicity'), doc.periodicity ? key(doc.periodicity) : null],
           [t('meta_source_released_at'), date(doc.releasedAt || null)],
           [t('meta_source_modified_at'), date(doc.modifiedAt || null)],
-          [t('meta_source_is_timeless'), doc.timeless === null ? null : t(doc.timeless ? 'yes' : 'no')],
+          [
+            t('meta_source_is_timeless'),
+            doc.timeless === null ? null : t(doc.timeless ? 'yes' : 'no'),
+          ],
           [t('meta_source_start_at'), date(doc.startAt || null)],
           [t('meta_source_end_at'), date(doc.endAt || null)],
         ]}
@@ -285,7 +355,9 @@ function SummarySection({ summary }: { summary: ViewSummary }) {
             ))}
           </tbody>
         </table>
-        {(a.truncated || a.values.length > LISTED) && <span className="text-muted-foreground">{t('app_meta_more_values')}</span>}
+        {(a.truncated || a.values.length > LISTED) && (
+          <span className="text-muted-foreground">{t('app_meta_more_values')}</span>
+        )}
       </span>
     ) : null;
   return (

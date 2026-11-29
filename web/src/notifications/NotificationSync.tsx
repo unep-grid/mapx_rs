@@ -17,7 +17,10 @@ const noSubscribe = () => () => {};
 /** `u<id>` signed in, else `anon` (also while the session is unknown: anon notes are anyone's). */
 export function useOwner(): string {
   const session = useContext(SessionContext);
-  const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot() ?? null);
+  const state = useSyncExternalStore(
+    session?.subscribe ?? noSubscribe,
+    () => session?.getSnapshot() ?? null,
+  );
   return state?.status === 'signed_in' ? `u${state.user.id}` : 'anon';
 }
 
@@ -27,8 +30,14 @@ export function NotificationSync({ center }: { center: Center }) {
   const owner = useOwner();
   const { current } = useOptionalProjects();
   const { t } = useI18n();
-  const publisher = owner !== 'anon' && current?.id === project && (current?.role === 'publisher' || current?.role === 'admin');
+  const publisher =
+    owner !== 'anon' &&
+    current?.id === project &&
+    (current?.role === 'publisher' || current?.role === 'admin');
   useEffect(() => center.setScope(owner, project), [center, owner, project]);
-  useEffect(() => (project && publisher ? watchServerJobs(center, project, owner, t) : undefined), [center, project, owner, publisher, t]);
+  useEffect(
+    () => (project && publisher ? watchServerJobs(center, project, owner, t) : undefined),
+    [center, project, owner, publisher, t],
+  );
   return null;
 }

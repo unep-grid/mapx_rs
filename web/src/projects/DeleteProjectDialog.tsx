@@ -5,7 +5,15 @@
 import { useEffect, useId, useState } from 'react';
 import type * as React from 'react';
 
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
@@ -13,7 +21,13 @@ import { roundButtonClass } from '@/lib/form';
 import { cn } from '@/lib/utils';
 import { resolveText } from '@/views/model';
 
-import { type BlockerKind, createDeletionApi, type DeletionAnalysis, type DeletionApi, deletionErrorKey } from './delete';
+import {
+  type BlockerKind,
+  createDeletionApi,
+  type DeletionAnalysis,
+  type DeletionApi,
+  deletionErrorKey,
+} from './delete';
 
 const BLOCKER_TEXT: Record<BlockerKind, MessageKey> = {
   view: 'app_delete_used_by',
@@ -29,7 +43,12 @@ export interface DeleteProjectDialogProps {
   api?: DeletionApi;
 }
 
-export function DeleteProjectDialog({ projectId, onClose, onDeleted, api: given }: DeleteProjectDialogProps) {
+export function DeleteProjectDialog({
+  projectId,
+  onClose,
+  onDeleted,
+  api: given,
+}: DeleteProjectDialogProps) {
   const { t, language } = useI18n();
   const [api] = useState(() => given ?? createDeletionApi());
   const [analysis, setAnalysis] = useState<DeletionAnalysis | null>(null);
@@ -85,14 +104,15 @@ export function DeleteProjectDialog({ projectId, onClose, onDeleted, api: given 
       open
       onOpenChange={(o) => {
         if (!o && !busy) onClose();
-      }}
-    >
+      }}>
       <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{t('project_delete_title')}</DialogTitle>
         </DialogHeader>
         <DialogBody className="gap-3">
-          {!analysis && !error && <p className="text-muted-foreground">{t('project_delete_analyze')}</p>}
+          {!analysis && !error && (
+            <p className="text-muted-foreground">{t('project_delete_analyze')}</p>
+          )}
           {analysis && (
             <>
               <p className="text-body" dir="auto">
@@ -101,7 +121,9 @@ export function DeleteProjectDialog({ projectId, onClose, onDeleted, api: given 
               {section(t('project_delete_table_views'), analysis.views)}
               {section(
                 t('project_delete_table_sources'),
-                analysis.sources.map((s) => `${resolveText(s.title, language).text || s.id} (${s.id})`),
+                analysis.sources.map(
+                  (s) => `${resolveText(s.title, language).text || s.id} (${s.id})`,
+                ),
               )}
               {section(t('project_delete_table_themes'), analysis.themes)}
               {section(
@@ -113,16 +135,32 @@ export function DeleteProjectDialog({ projectId, onClose, onDeleted, api: given 
                   <p>{t('app_delete_in_use')}</p>
                   <ul className="mt-1 ps-4">
                     {analysis.usedElsewhere.map((u) => (
-                      <li key={`${u.kind}-${u.id}-${u.projectId}-${u.sourceId}`}>{t(BLOCKER_TEXT[u.kind], { id: u.id, project: u.projectId || '–', source: u.sourceId })}</li>
+                      <li key={`${u.kind}-${u.id}-${u.projectId}-${u.sourceId}`}>
+                        {t(BLOCKER_TEXT[u.kind], {
+                          id: u.id,
+                          project: u.projectId || '–',
+                          source: u.sourceId,
+                        })}
+                      </li>
                     ))}
                   </ul>
                 </div>
               ) : (
-                <form id={ids.form} className="flex flex-col gap-1" onSubmit={(e) => void submit(e)}>
+                <form
+                  id={ids.form}
+                  className="flex flex-col gap-1"
+                  onSubmit={(e) => void submit(e)}>
                   <label htmlFor={ids.confirm} className="text-small text-muted-foreground">
-                    {t('project_delete_confirm_title')}: <span className="text-foreground">{name}</span>
+                    {t('project_delete_confirm_title')}:{' '}
+                    <span className="text-foreground">{name}</span>
                   </label>
-                  <Input id={ids.confirm} autoComplete="off" value={typed} disabled={busy} onChange={(e) => setTyped(e.target.value)} />
+                  <Input
+                    id={ids.confirm}
+                    autoComplete="off"
+                    value={typed}
+                    disabled={busy}
+                    onChange={(e) => setTyped(e.target.value)}
+                  />
                 </form>
               )}
             </>
@@ -142,8 +180,7 @@ export function DeleteProjectDialog({ projectId, onClose, onDeleted, api: given 
               type="submit"
               form={ids.form}
               className={cn(roundButtonClass, 'border-destructive text-destructive')}
-              disabled={busy || typed.trim() !== name.trim()}
-            >
+              disabled={busy || typed.trim() !== name.trim()}>
               {t('project_delete_action')}
             </button>
           )}

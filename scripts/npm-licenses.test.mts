@@ -104,7 +104,10 @@ test('renderNotices is deterministic and fences licence text safely', () => {
   const order = ['### @scope/pkg 1.0.0', '### bare 1.0.0', '### react 19.0.0'].map((h) =>
     out.indexOf(h),
   );
-  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.deepEqual(
+    [...order].sort((a, b) => a - b),
+    order,
+  );
   assert.ok(order.every((i) => i > 0));
   assert.ok(out.includes('````\nhas ``` inside\n````'));
   assert.ok(out.includes('```\nMIT License\n\nCopyright Meta\n```'));
@@ -161,7 +164,10 @@ test('auditLock: a scoped licence is allowed only under its name prefix', () => 
   };
   const { problems, prod } = auditLock(fonts, scopedPolicy);
   assert.deepEqual(problems, ['some-font-tool@1.0.0 (production): OFL-1.1']);
-  assert.deepEqual(prod.map((p) => p.name), ['@fontsource/noto-sans']);
+  assert.deepEqual(
+    prod.map((p) => p.name),
+    ['@fontsource/noto-sans'],
+  );
 });
 
 test('POLICY admits the OFL only for @fontsource packages', () => {

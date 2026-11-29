@@ -12,10 +12,13 @@ import { ALL_STATE_IDS, GALLERY_SECTIONS } from '../src/gallery/sections';
 type Theme = 'Light' | 'Dark';
 const THEMES: readonly Theme[] = ['Light', 'Dark'];
 
-
 /** Values of color_light / color_dark the checks below expect (web/src/mapx-style/themes). */
 const RGB = {
-  light: { background: 'rgb(255, 255, 255)', popover: 'rgb(255, 255, 255)', primary: 'rgb(17, 176, 248)' },
+  light: {
+    background: 'rgb(255, 255, 255)',
+    popover: 'rgb(255, 255, 255)',
+    primary: 'rgb(17, 176, 248)',
+  },
   dark: { background: 'rgb(66, 66, 66)', popover: 'rgb(66, 66, 66)', primary: 'rgb(17, 176, 248)' },
   /** --mx_ui_message_danger, theme-independent. */
   destructive: 'rgb(241, 118, 66)',
@@ -32,14 +35,18 @@ async function settle(page: Page): Promise<void> {
   // Entry animations fade content in; contrast is measured once they end
   // (spinners run forever: not waited for).
   await page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
   );
 }
 
 async function violations(page: Page): Promise<Violation[]> {
   await settle(page);
   const result = await axeBuilder(page).analyze();
-  return result.violations.flatMap((v) => v.nodes.map((n) => ({ id: v.id, targets: n.target.map(String) })));
+  return result.violations.flatMap((v) =>
+    v.nodes.map((n) => ({ id: v.id, targets: n.target.map(String) })),
+  );
 }
 
 const lines = (vs: Violation[]): string[] => vs.map((v) => `${v.id}: ${v.targets.join(' ')}`);
@@ -48,7 +55,8 @@ async function axe(page: Page, label: string): Promise<void> {
   expect(lines(await violations(page)), `axe violations (${label})`).toEqual([]);
 }
 
-const column = (page: Page, theme: Theme): Locator => page.getByRole('region', { name: `Color ${theme.toLowerCase()}` });
+const column = (page: Page, theme: Theme): Locator =>
+  page.getByRole('region', { name: `Color ${theme.toLowerCase()}` });
 
 async function openGallery(page: Page): Promise<void> {
   const response = await page.goto('/gallery');
@@ -60,20 +68,28 @@ async function openGallery(page: Page): Promise<void> {
 async function pageTheme(page: Page, name: Theme): Promise<void> {
   const want = name.toLowerCase();
   // The page switch in the gallery header (the columns hold control samples of their own).
-  const toggle = page.locator('#gallery-top > header').getByRole('button', { name: 'Toggle dark theme' });
+  const toggle = page
+    .locator('#gallery-top > header')
+    .getByRole('button', { name: 'Toggle dark theme' });
   if ((await page.locator('html').getAttribute('data-theme')) !== want) await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', want);
 }
 
-const background = (loc: Locator): Promise<string> => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
+const background = (loc: Locator): Promise<string> =>
+  loc.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-test('every section and the full state inventory are shown in each theme column', async ({ page }) => {
+test('every section and the full state inventory are shown in each theme column', async ({
+  page,
+}) => {
   await openGallery(page);
   for (const theme of THEMES) {
     const col = column(page, theme);
     await expect(col).toHaveAttribute('data-theme', theme.toLowerCase());
     for (const name of GALLERY_SECTIONS) {
-      await expect(col.getByRole('heading', { level: 3, name, exact: true }), `${theme}: ${name}`).toBeVisible();
+      await expect(
+        col.getByRole('heading', { level: 3, name, exact: true }),
+        `${theme}: ${name}`,
+      ).toBeVisible();
     }
     const ids = await col
       .locator('[data-state-id]')
@@ -152,7 +168,9 @@ test('the switch thumb stays distinct from its track in forced-colors mode', asy
   }
 });
 
-test('on a short viewport the dialog fits, its body scrolls, every control stays reachable', async ({ page }) => {
+test('on a short viewport the dialog fits, its body scrolls, every control stays reachable', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 400, height: 240 });
   await openGallery(page);
   await column(page, 'Light').getByRole('button', { name: 'Open dialog' }).click();
@@ -160,10 +178,14 @@ test('on a short viewport the dialog fits, its body scrolls, every control stays
   await expect(dialog).toBeVisible();
   await settle(page);
   const box = await dialog.boundingBox();
-  expect(box !== null && box.y >= 0 && box.y + box.height <= 240, 'dialog fits the viewport').toBe(true);
+  expect(box !== null && box.y >= 0 && box.y + box.height <= 240, 'dialog fits the viewport').toBe(
+    true,
+  );
   // Title bar and footer stay put; only the body scrolls.
   const body = dialog.locator('[data-slot="dialog-body"]');
-  expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight), 'body overflows').toBe(true);
+  expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight), 'body overflows').toBe(
+    true,
+  );
   await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(dialog.getByRole('heading', { name: 'Share view' })).toBeInViewport();
   await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeInViewport();
@@ -182,7 +204,9 @@ test('on a short viewport the dialog fits, its body scrolls, every control stays
 });
 
 for (const theme of THEMES) {
-  test(`no axe violations with the page in ${theme.toLowerCase()} theme`, async ({ page }, testInfo) => {
+  test(`no axe violations with the page in ${theme.toLowerCase()} theme`, async ({
+    page,
+  }, testInfo) => {
     await openGallery(page);
     await pageTheme(page, theme);
     await axe(page, `${theme} page`);
@@ -235,7 +259,9 @@ for (const theme of THEMES) {
     await expect(page.getByRole('listbox')).toBeVisible();
     const found = await violations(page);
     const known = await Promise.all(found.map((v) => hiddenByRadix(page, v)));
-    expect(lines(found.filter((_, i) => !known[i])), `axe violations (${theme}: select)`).toEqual([]);
+    expect(lines(found.filter((_, i) => !known[i])), `axe violations (${theme}: select)`).toEqual(
+      [],
+    );
     for (const key of ['ArrowDown', 'ArrowUp', 'Tab', 'Shift+Tab', 'End', 'Home']) {
       await page.keyboard.press(key);
       const inside = await content.evaluate((el) => el.contains(document.activeElement));

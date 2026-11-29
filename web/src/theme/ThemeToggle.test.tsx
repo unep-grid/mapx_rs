@@ -37,9 +37,18 @@ describe('ThemeToggle', () => {
 
   it('shows the flags of the current theme as pressed toggles', () => {
     renderToggles('color_light');
-    expect(screen.getByRole('button', { name: 'Toggle dark theme' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Toggle vegetation cover theme' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Toggle water theme' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Toggle dark theme' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'Toggle vegetation cover theme' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Toggle water theme' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('switches theme by flipping one flag, persisted and applied to the root', () => {

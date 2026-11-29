@@ -29,8 +29,10 @@ export interface RasterSpec {
   mirror: boolean;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const finite = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const finite = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
 
 /** A web URL usable from the page (`secure`: https only), or null. */
 function webUrl(v: unknown, secure: boolean): string | null {
@@ -47,14 +49,34 @@ function webUrl(v: unknown, secure: boolean): string | null {
 function decodeBounds(v: unknown): [number, number, number, number] | null {
   if (!Array.isArray(v) || v.length !== 4) return null;
   const [w, s, e, n] = v.map(finite);
-  if (w === null || s === null || e === null || n === null || w === undefined || s === undefined || e === undefined || n === undefined || s >= n || w < -180 || e > 180 || s < -90 || n > 90) return null;
+  if (
+    w === null ||
+    s === null ||
+    e === null ||
+    n === null ||
+    w === undefined ||
+    s === undefined ||
+    e === undefined ||
+    n === undefined ||
+    s >= n ||
+    w < -180 ||
+    e > 180 ||
+    s < -90 ||
+    n > 90
+  )
+    return null;
   return [w, s, e, n];
 }
 
-export function decodeRaster(data: Record<string, unknown>, secure = typeof window !== 'undefined' && window.location.protocol === 'https:'): RasterSpec | null {
+export function decodeRaster(
+  data: Record<string, unknown>,
+  secure = typeof window !== 'undefined' && window.location.protocol === 'https:',
+): RasterSpec | null {
   const source = isObject(data.source) ? data.source : null;
   if (!source || !Array.isArray(source.tiles)) return null;
-  const tiles = [...new Set(source.tiles.map((u) => webUrl(u, secure)).filter((u): u is string => u !== null))];
+  const tiles = [
+    ...new Set(source.tiles.map((u) => webUrl(u, secure)).filter((u): u is string => u !== null)),
+  ];
   if (tiles.length === 0) return null;
   const titles: Record<string, string> = {};
   if (isObject(source.legendTitles)) {
@@ -62,7 +84,9 @@ export function decodeRaster(data: Record<string, unknown>, secure = typeof wind
       if (typeof text === 'string' && text.trim()) titles[lang] = text.trim();
     }
   }
-  const size = finite(typeof source.tileSize === 'string' ? Number(source.tileSize) : source.tileSize);
+  const size = finite(
+    typeof source.tileSize === 'string' ? Number(source.tileSize) : source.tileSize,
+  );
   const minzoom = finite(source.minzoom);
   const maxzoom = finite(source.maxzoom);
   return {

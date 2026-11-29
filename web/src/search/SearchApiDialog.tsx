@@ -5,7 +5,15 @@
 // the catalog directly.
 import { useEffect, useId, useState } from 'react';
 
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
@@ -23,8 +31,12 @@ export function decodeSearchConfig(body: unknown): SearchConfig | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
-  const languages = Array.isArray(b.languages) ? b.languages.filter((l): l is string => typeof l === 'string') : [];
-  return s(b.url) && s(b.key) && s(b.index) ? { url: s(b.url), key: s(b.key), index: s(b.index), languages } : null;
+  const languages = Array.isArray(b.languages)
+    ? b.languages.filter((l): l is string => typeof l === 'string')
+    : [];
+  return s(b.url) && s(b.key) && s(b.index)
+    ? { url: s(b.url), key: s(b.key), index: s(b.index), languages }
+    : null;
 }
 
 /** A request an aggregator can run as is: a search of the English index. */
@@ -33,7 +45,15 @@ export function requestExample(c: SearchConfig, lang: string): string {
   return `curl -X POST '${c.url}/indexes/${index}/search' \\\n  -H 'Authorization: Bearer ${c.key}' \\\n  -H 'Content-Type: application/json' \\\n  --data '{"q": "water", "limit": 5}'`;
 }
 
-export function SearchApiDialog({ open, onOpenChange, fetchFn = (...a) => fetch(...a) }: { open: boolean; onOpenChange: (o: boolean) => void; fetchFn?: typeof fetch }) {
+export function SearchApiDialog({
+  open,
+  onOpenChange,
+  fetchFn = (...a) => fetch(...a),
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  fetchFn?: typeof fetch;
+}) {
   const { t, language } = useI18n();
   const ids = { host: useId(), key: useId(), index: useId(), example: useId() };
   const [config, setConfig] = useState<SearchConfig | null>(null);
@@ -65,8 +85,18 @@ export function SearchApiDialog({ open, onOpenChange, fetchFn = (...a) => fetch(
         {label}
       </label>
       <div className="flex gap-1.5">
-        <Input id={id} readOnly value={value} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 font-mono text-small" />
-        <button type="button" className={roundButtonClass} onClick={() => copy(value)} aria-label={t('app_copy_named', { name: label })}>
+        <Input
+          id={id}
+          readOnly
+          value={value}
+          onFocus={(e) => e.currentTarget.select()}
+          className="min-w-0 flex-1 font-mono text-small"
+        />
+        <button
+          type="button"
+          className={roundButtonClass}
+          onClick={() => copy(value)}
+          aria-label={t('app_copy_named', { name: label })}>
           {t('app_copy')}
         </button>
       </div>
@@ -89,7 +119,10 @@ export function SearchApiDialog({ open, onOpenChange, fetchFn = (...a) => fetch(
                 <span id={ids.example} className="text-small text-muted-foreground">
                   {t('search_api_request_examples')}
                 </span>
-                <pre aria-labelledby={ids.example} className="overflow-x-auto rounded-sm bg-surface-contrast p-2 text-small" tabIndex={0}>
+                <pre
+                  aria-labelledby={ids.example}
+                  className="overflow-x-auto rounded-sm bg-surface-contrast p-2 text-small"
+                  tabIndex={0}>
                   {requestExample(config, language)}
                 </pre>
               </div>

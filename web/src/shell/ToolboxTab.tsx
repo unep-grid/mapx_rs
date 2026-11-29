@@ -38,7 +38,10 @@ type Need = 'anyone' | 'signedIn' | 'creator' | 'publisher' | 'admin' | 'root';
 /** What the caller may do here: their session and their role in the project. */
 function useAccess(): { may: (need: Need) => boolean; inProject: boolean } {
   const session = useContext(SessionContext);
-  const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot() ?? null);
+  const state = useSyncExternalStore(
+    session?.subscribe ?? noSubscribe,
+    () => session?.getSnapshot() ?? null,
+  );
   const { current } = useOptionalProjects();
   const user = state?.status === 'signed_in' ? state.user : null;
   const role = current?.role ?? 'guest';
@@ -76,7 +79,15 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
     if (!may(need)) {
       if (!may('signedIn')) return t('app_tool_need_signin');
       if (!inProject && need !== 'creator') return t('app_tool_need_project');
-      return t(need === 'creator' ? 'app_tool_need_creator' : need === 'publisher' ? 'app_tool_need_publisher' : need === 'admin' ? 'app_tool_need_admin' : 'app_tool_need_root');
+      return t(
+        need === 'creator'
+          ? 'app_tool_need_creator'
+          : need === 'publisher'
+            ? 'app_tool_need_publisher'
+            : need === 'admin'
+              ? 'app_tool_need_admin'
+              : 'app_tool_need_root',
+      );
     }
     return ready ? undefined : t('app_soon');
   };
@@ -88,7 +99,9 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         {/* Legacy spotlight controls, listed until the tool lands (soon). */}
         <label className="flex items-center justify-between gap-2 px-1 text-small text-muted-foreground">
           <span>{t('select_spotlight_mode')}</span>
-          <select disabled className="h-7 min-w-0 rounded-sm border border-input bg-background px-1 text-small">
+          <select
+            disabled
+            className="h-7 min-w-0 rounded-sm border border-input bg-background px-1 text-small">
             <option>{t('spotlight_where_any')}</option>
           </select>
         </label>
@@ -98,7 +111,9 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         <label className="flex items-center gap-2 px-1 text-small text-muted-foreground">
           <input type="checkbox" disabled />
           <span>{t('label_check_instant_overlap')}</span>
-          <span className="ms-auto rounded-full border border-border px-1.5 text-meta">{t('app_soon')}</span>
+          <span className="ms-auto rounded-full border border-border px-1.5 text-meta">
+            {t('app_soon')}
+          </span>
         </label>
       </ListGroup>
       <ListGroup title={t('title_tools_views')}>
@@ -120,7 +135,10 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         <ListButton icon={I.table} reason={reason('publisher')}>
           {t('btn_edit_source_attributes_table')}
         </ListButton>
-        <ListButton icon={I.upload} reason={reason('publisher', true)} onClick={() => uploadManager.setOpen(true)}>
+        <ListButton
+          icon={I.upload}
+          reason={reason('publisher', true)}
+          onClick={() => uploadManager.setOpen(true)}>
           {t('btn_add_source')}
         </ListButton>
         <ListButton icon={I.rebuild} reason={reason('root')}>
@@ -168,8 +186,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
               value={preference}
               onChange={(e) => {
                 if (isPreference(e.target.value)) setPreference(e.target.value);
-              }}
-            >
+              }}>
               <option value="system">{t('app_theme_follow_system')}</option>
               {THEME_IDS.map((id) => {
                 const label = getTheme(id).label;
@@ -211,7 +228,10 @@ function ProjectTools({ reason }: { reason: (need: Need, ready?: boolean) => str
   const admin = reason('admin', true);
   return (
     <ListGroup title={t('title_tools_admin_project')}>
-      <ListButton icon={panelIcons.addProject} reason={creating} onClick={() => setCreateOpen(true)}>
+      <ListButton
+        icon={panelIcons.addProject}
+        reason={creating}
+        onClick={() => setCreateOpen(true)}>
         {t('btn_show_add_project')}
       </ListButton>
       <ListButton icon={panelIcons.externalViews} reason={reason('publisher')}>
@@ -226,7 +246,10 @@ function ProjectTools({ reason }: { reason: (need: Need, ready?: boolean) => str
       <ListButton icon={panelIcons.inviteMember} reason={admin} onClick={() => setInviteOpen(true)}>
         {t('btn_show_invite_member')}
       </ListButton>
-      <ListButton icon={panelIcons.projectSettings} reason={admin} onClick={() => setSettingsOpen(true)}>
+      <ListButton
+        icon={panelIcons.projectSettings}
+        reason={admin}
+        onClick={() => setSettingsOpen(true)}>
         {t('btn_show_project_config')}
       </ListButton>
       <ListButton icon={panelIcons.viewsStates} reason={admin} onClick={() => setStateOpen(true)}>
@@ -235,7 +258,11 @@ function ProjectTools({ reason }: { reason: (need: Need, ready?: boolean) => str
       {!creating && <CreateProjectDialog open={createOpen} onOpenChange={setCreateOpen} />}
       {!admin && current && (
         <>
-          <SaveListStateDialog projectId={current.id} open={stateOpen} onOpenChange={setStateOpen} />
+          <SaveListStateDialog
+            projectId={current.id}
+            open={stateOpen}
+            onOpenChange={setStateOpen}
+          />
           <InviteDialog projectId={current.id} open={inviteOpen} onOpenChange={setInviteOpen} />
           <MembersDialog
             projectId={current.id}

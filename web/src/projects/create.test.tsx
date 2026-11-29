@@ -12,11 +12,22 @@ import { ProjectsContext } from './store';
 
 describe('createProject', () => {
   it('posts the name and reads the new project or the refusal', async () => {
-    const created = vi.fn(async () => Response.json({ id: 'MX-NEW', role: 'admin', title: { en: 'Reefs' } }, { status: 201 }));
-    await expect(createProject('Reefs', created)).resolves.toMatchObject({ ok: true, project: { id: 'MX-NEW', role: 'admin' } });
-    expect(created).toHaveBeenCalledWith('/api/projects', expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Reefs' }) }));
+    const created = vi.fn(async () =>
+      Response.json({ id: 'MX-NEW', role: 'admin', title: { en: 'Reefs' } }, { status: 201 }),
+    );
+    await expect(createProject('Reefs', created)).resolves.toMatchObject({
+      ok: true,
+      project: { id: 'MX-NEW', role: 'admin' },
+    });
+    expect(created).toHaveBeenCalledWith(
+      '/api/projects',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Reefs' }) }),
+    );
     const taken = vi.fn(async () => Response.json({ error: 'name_taken' }, { status: 409 }));
-    await expect(createProject('Reefs', taken)).resolves.toEqual({ ok: false, error: 'name_taken' });
+    await expect(createProject('Reefs', taken)).resolves.toEqual({
+      ok: false,
+      error: 'name_taken',
+    });
     expect(createErrorKey('name_taken')).toBe('project_manage_name_not_available');
     expect(createErrorKey('name_length')).toBe('project_manage_name_not_in_range');
   });
@@ -33,11 +44,18 @@ function session(state: SessionState): Session {
   };
 }
 
-const user = (isProjectCreator: boolean) => ({ status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator } }) as SessionState;
+const user = (isProjectCreator: boolean) =>
+  ({
+    status: 'signed_in',
+    user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator },
+  }) as SessionState;
 
 describe('Add a new project', () => {
   async function toolbox(creator: boolean) {
-    const store = await projectStore([project('HOME'), project('MX-NEW', { role: 'admin', title: { en: 'Reefs' } })]);
+    const store = await projectStore([
+      project('HOME'),
+      project('MX-NEW', { role: 'admin', title: { en: 'Reefs' } }),
+    ]);
     render(
       <ThemeProvider>
         <SessionContext value={session(user(creator))}>
@@ -64,7 +82,10 @@ describe('Add a new project', () => {
   });
 
   it('creates, opens the new project, or says why not', async () => {
-    const store = await projectStore([project('HOME'), project('MX-NEW', { role: 'admin', title: { en: 'Reefs' } })]);
+    const store = await projectStore([
+      project('HOME'),
+      project('MX-NEW', { role: 'admin', title: { en: 'Reefs' } }),
+    ]);
     const create = vi
       .fn()
       .mockResolvedValueOnce({ ok: false, error: 'name_taken' })
@@ -78,7 +99,9 @@ describe('Add a new project', () => {
       </ThemeProvider>,
     );
     const dialog = await screen.findByRole('dialog', { name: 'Create new project' });
-    fireEvent.change(within(dialog).getByLabelText('Project name (english)'), { target: { value: 'Reefs' } });
+    fireEvent.change(within(dialog).getByLabelText('Project name (english)'), {
+      target: { value: 'Reefs' },
+    });
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Create' })));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Name not available');
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Create' })));

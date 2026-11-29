@@ -50,9 +50,15 @@ export interface ProjectStoreDeps {
 export const PROJECT_PARAM = 'project';
 
 const browserNavigate = (next: string, mode: NavigateMode) =>
-  mode === 'push' ? window.history.pushState(null, '', next) : window.history.replaceState(null, '', next);
+  mode === 'push'
+    ? window.history.pushState(null, '', next)
+    : window.history.replaceState(null, '', next);
 
-export function createProjectStore({ api, url = () => window.location.href, navigate = browserNavigate }: ProjectStoreDeps): ProjectStore {
+export function createProjectStore({
+  api,
+  url = () => window.location.href,
+  navigate = browserNavigate,
+}: ProjectStoreDeps): ProjectStore {
   let state: ProjectsState = {
     status: 'loading',
     current: null,
@@ -78,7 +84,10 @@ export function createProjectStore({ api, url = () => window.location.href, navi
   };
   const patchProject = (id: string, patch: Partial<Project>) => {
     const apply = (p: Project) => (p.id === id ? { ...p, ...patch } : p);
-    set({ current: state.current && apply(state.current), list: state.list && state.list.map(apply) });
+    set({
+      current: state.current && apply(state.current),
+      list: state.list && state.list.map(apply),
+    });
   };
 
   /**
@@ -98,7 +107,11 @@ export function createProjectStore({ api, url = () => window.location.href, navi
       const fallback = await api.defaultId();
       const project = fallback ? await api.get(fallback) : null;
       if (ticket !== navigation) return;
-      set({ status: 'ready', current: project, missing: asked && asked !== project?.id ? asked : state.missing });
+      set({
+        status: 'ready',
+        current: project,
+        missing: asked && asked !== project?.id ? asked : state.missing,
+      });
       writeUrl(project?.id ?? null, 'replace');
     } catch {
       if (ticket === navigation) set({ status: 'error' });
@@ -136,7 +149,13 @@ export function createProjectStore({ api, url = () => window.location.href, navi
       const hadList = state.listStatus !== 'idle';
       // Nothing of the previous caller stays on screen, nor arrives late.
       listing += 1;
-      set({ status: 'loading', current: null, list: null, listStatus: hadList ? 'loading' : 'idle', pendingFavorites: new Set() });
+      set({
+        status: 'loading',
+        current: null,
+        list: null,
+        listStatus: hadList ? 'loading' : 'idle',
+        pendingFavorites: new Set(),
+      });
       await resolve(asked);
       if (hadList) await loadList();
     },
@@ -174,7 +193,14 @@ export function useProjects(): ProjectsState {
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }
 
-const NO_PROJECTS: ProjectsState = { status: 'ready', current: null, missing: null, list: null, listStatus: 'idle', pendingFavorites: new Set() };
+const NO_PROJECTS: ProjectsState = {
+  status: 'ready',
+  current: null,
+  missing: null,
+  list: null,
+  listStatus: 'idle',
+  pendingFavorites: new Set(),
+};
 const noop = () => () => {};
 
 /** As `useProjects`, outside a ProjectsContext too (then: no project). */

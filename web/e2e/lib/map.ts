@@ -61,7 +61,17 @@ export async function mapPixel(page: Page, fx = 0.5, fy = 0.5): Promise<string> 
           out.height = 1;
           const ctx = out.getContext('2d');
           if (!ctx) throw new Error('no 2d context');
-          ctx.drawImage(canvas, Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1, 0, 0, 1, 1);
+          ctx.drawImage(
+            canvas,
+            Math.floor(canvas.width * x),
+            Math.floor(canvas.height * y),
+            1,
+            1,
+            0,
+            0,
+            1,
+            1,
+          );
           const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
           resolve(`rgb(${r}, ${g}, ${b})`);
         });

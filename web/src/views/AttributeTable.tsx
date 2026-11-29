@@ -7,7 +7,15 @@
 // sorted by the API), with row numbers and wrapped text, as legacy.
 // Loaded on demand: Tabulator stays out of the first bundle.
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { AjaxModule, FormatModule, PageModule, ResizeColumnsModule, SortModule, Tabulator, type Options } from 'tabulator-tables';
+import {
+  AjaxModule,
+  FormatModule,
+  PageModule,
+  ResizeColumnsModule,
+  SortModule,
+  Tabulator,
+  type Options,
+} from 'tabulator-tables';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 
 import { FloatingWindow } from '@/components/floating-window';
@@ -37,13 +45,22 @@ interface Page {
 function decodePage(body: unknown): Page | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
-  if (!Array.isArray(b.columns) || !Array.isArray(b.rows) || (typeof b.total !== 'number' && b.total !== null)) return null;
+  if (
+    !Array.isArray(b.columns) ||
+    !Array.isArray(b.rows) ||
+    (typeof b.total !== 'number' && b.total !== null)
+  )
+    return null;
   const columns = b.columns.flatMap((c) =>
     typeof c === 'object' && c !== null && typeof (c as { name?: unknown }).name === 'string'
       ? [{ name: (c as { name: string }).name, type: String((c as { type?: unknown }).type ?? '') }]
       : [],
   );
-  return { columns, rows: b.rows.filter(Array.isArray) as unknown[][], total: typeof b.total === 'number' ? b.total : null };
+  return {
+    columns,
+    rows: b.rows.filter(Array.isArray) as unknown[][],
+    total: typeof b.total === 'number' ? b.total : null,
+  };
 }
 
 /** The open table, or nothing. */
@@ -89,7 +106,11 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
       nestedFieldSeparator: false,
       placeholder: t('search_results_empty'),
       ajaxURL: 'table',
-      ajaxRequestFunc: async (_url: string, _config: unknown, params: { page?: number; size?: number; sort?: { field: string; dir: string }[] }) => {
+      ajaxRequestFunc: async (
+        _url: string,
+        _config: unknown,
+        params: { page?: number; size?: number; sort?: { field: string; dir: string }[] },
+      ) => {
         const s = filterState;
         const p = project;
         if (!p || abort.signal.aborted) return { last_page: 1, data: [] };
@@ -97,23 +118,37 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
         const size = params.size ?? BLOCK;
         const page = params.page ?? 1;
         const sort = params.sort?.[0];
-        const q = tableQuery(view, s, { offset: (page - 1) * size, limit: size, sort: sort?.field ?? null, desc: sort?.dir === 'desc' });
-        const key = tableQuery(view, s, { offset: 0, limit: size, sort: null, desc: false }).toString();
+        const q = tableQuery(view, s, {
+          offset: (page - 1) * size,
+          limit: size,
+          sort: sort?.field ?? null,
+          desc: sort?.dir === 'desc',
+        });
+        const key = tableQuery(view, s, {
+          offset: 0,
+          limit: size,
+          sort: null,
+          desc: false,
+        }).toString();
         const known = counted.key === key;
         if (known) q.set('count', '0');
         let body: Page | null = null;
         try {
-          const res = await fetch(`/api/projects/${encodeURIComponent(p)}/views/${encodeURIComponent(view.id)}/table?${q}`, {
-            credentials: 'same-origin',
-            signal: abort.signal,
-          });
+          const res = await fetch(
+            `/api/projects/${encodeURIComponent(p)}/views/${encodeURIComponent(view.id)}/table?${q}`,
+            {
+              credentials: 'same-origin',
+              signal: abort.signal,
+            },
+          );
           body = res.ok ? decodePage(await res.json()) : null;
         } catch {
           body = null;
         }
         // Closed, another grid, or sorted again since: not this view of the
         // data. Never answered (Tabulator would apply it): left pending.
-        if (abort.signal.aborted || grid.current !== g || asked !== sorting) return new Promise<never>(() => {});
+        if (abort.signal.aborted || grid.current !== g || asked !== sorting)
+          return new Promise<never>(() => {});
         if (!body) {
           setFailed(true);
           return { last_page: 1, data: [] };
@@ -127,13 +162,23 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
         if (g && g.getColumns().length === 0) {
           g.setColumns([
             // Row numbers, as legacy.
-            { title: '#', formatter: 'rownum', headerSort: false, hozAlign: 'right', width: 56, frozen: false, cssClass: 'mx-table-rownum' },
+            {
+              title: '#',
+              formatter: 'rownum',
+              headerSort: false,
+              hozAlign: 'right',
+              width: 56,
+              frozen: false,
+              cssClass: 'mx-table-rownum',
+            },
             ...body.columns.map((c) => ({
               title: c.name,
               field: c.name,
               // Legacy hides gid: it identifies rows, it is not data.
               visible: c.name !== 'gid',
-              hozAlign: /int|numeric|double|real/.test(c.type) ? ('right' as const) : ('left' as const),
+              hozAlign: /int|numeric|double|real/.test(c.type)
+                ? ('right' as const)
+                : ('left' as const),
               // Long text wraps (escaped: `textarea` writes text, not markup).
               formatter: 'textarea' as const,
               titleFormatter: 'plaintext' as const,
@@ -141,7 +186,9 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
             })),
           ]);
         }
-        const data = body.rows.map((row) => Object.fromEntries(body.columns.map((c, i) => [c.name, row[i]])));
+        const data = body.rows.map((row) =>
+          Object.fromEntries(body.columns.map((c, i) => [c.name, row[i]])),
+        );
         return { last_page: Math.max(1, Math.ceil(counted.total / size)), data };
       },
       // Continuous scroll: blocks load as the scroll nears the end.
@@ -207,12 +254,22 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
       data-slot="attribute-table"
       title={
         <>
-          {t('btn_opt_attribute_table')} <span className="text-muted-foreground italic">{title}</span>
+          {t('btn_opt_attribute_table')}{' '}
+          <span className="text-muted-foreground italic">{title}</span>
         </>
       }
-      aside={total !== null ? <span role="status">{t('app_table_rows', { count: total })}</span> : undefined}
+      aside={
+        total !== null ? (
+          <span role="status">{t('app_table_rows', { count: total })}</span>
+        ) : undefined
+      }
       onClose={onClose}
-      initial={{ x: Math.max(15, Math.round(vw * 0.3)), y: 60, width: Math.min(900, vw - 30), height: Math.round(vh * 0.6) }}
+      initial={{
+        x: Math.max(15, Math.round(vw * 0.3)),
+        y: 60,
+        width: Math.min(900, vw - 30),
+        height: Math.round(vh * 0.6),
+      }}
       minWidth={360}
       minHeight={240}
       footer={
@@ -220,12 +277,16 @@ function TableWindow({ view, onClose }: { view: ViewItem; onClose: () => void })
           <Button variant="secondary" size="sm" onClick={onClose}>
             {t('btn_close')}
           </Button>
-          <Button variant="secondary" size="sm" aria-disabled="true" title={t('app_coming_soon')} className="aria-disabled:opacity-50">
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-disabled="true"
+            title={t('app_coming_soon')}
+            className="aria-disabled:opacity-50">
             {t('btn_edit_table_modal_export_csv')}
           </Button>
         </>
-      }
-    >
+      }>
       {failed && (
         <p role="alert" className="px-4 py-2 text-small text-destructive">
           {t('app_table_error')}

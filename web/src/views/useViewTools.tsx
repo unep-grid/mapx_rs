@@ -5,7 +5,13 @@
 import { useRef, useState } from 'react';
 import type * as React from 'react';
 
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
 import { isMessageKey } from '@/i18n/translate';
 import { notify } from '@/notifications';
@@ -62,14 +68,20 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
             e.preventDefault();
             el.focus();
           }
-        }}
-      >
+        }}>
         <DialogHeader className="text-start">
-          <DialogTitle className="text-title">{shown?.kind === 'issues' ? t('validate_meta_modal_title') : t('fold_view_legend')}</DialogTitle>
+          <DialogTitle className="text-title">
+            {shown?.kind === 'issues' ? t('validate_meta_modal_title') : t('fold_view_legend')}
+          </DialogTitle>
         </DialogHeader>
         {shown?.kind === 'legend' && (
           <DialogBody className="items-center">
-            <img src={shown.src} alt={t('fold_view_legend')} referrerPolicy="no-referrer" className="max-w-full" />
+            <img
+              src={shown.src}
+              alt={t('fold_view_legend')}
+              referrerPolicy="no-referrer"
+              className="max-w-full"
+            />
           </DialogBody>
         )}
         {shown?.kind === 'issues' && (
@@ -79,7 +91,9 @@ export function useViewTools(): [ToolsState, React.ReactNode] {
             ) : (
               shown.issues.map((issue, i) => (
                 <section key={i} className="flex flex-col gap-1">
-                  <h3 className="text-body">{isMessageKey(issue.test) ? t(issue.test) : issue.test}</h3>
+                  <h3 className="text-body">
+                    {isMessageKey(issue.test) ? t(issue.test) : issue.test}
+                  </h3>
                   <ul className="list-disc ps-5 text-small text-muted-foreground">
                     {issue.reasons.map((r) => (
                       <li key={r}>{isMessageKey(r) ? t(r) : r}</li>

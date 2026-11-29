@@ -31,6 +31,7 @@ const get = (field: string): Get => ['get', field];
 export function labelExpression(lang: string): LabelExpression {
   const english = [get('name:en'), get('name_en'), get('name')];
   if (lang === 'en') return ['coalesce', ...english];
-  if (lang === 'zh') return ['coalesce', get('name:zh'), get('name:zh-Hans'), get('name_zh'), ...english];
+  if (lang === 'zh')
+    return ['coalesce', get('name:zh'), get('name:zh-Hans'), get('name_zh'), ...english];
   return ['coalesce', get(`name:${lang}`), get(`name_${lang}`), ...english];
 }

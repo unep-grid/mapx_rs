@@ -40,8 +40,16 @@ export function readLayout(storage: Storage | null): Layout {
     if (!isRecord(parsed) || parsed.version !== VERSION) return DEFAULT_LAYOUT;
     const { panel, controls } = parsed;
     if (!isRecord(panel) || !isRecord(controls)) return DEFAULT_LAYOUT;
-    if (typeof panel.width !== 'number' || typeof panel.open !== 'boolean' || typeof controls.open !== 'boolean') return DEFAULT_LAYOUT;
-    return { panel: { width: clampWidth(panel.width), open: panel.open }, controls: { open: controls.open } };
+    if (
+      typeof panel.width !== 'number' ||
+      typeof panel.open !== 'boolean' ||
+      typeof controls.open !== 'boolean'
+    )
+      return DEFAULT_LAYOUT;
+    return {
+      panel: { width: clampWidth(panel.width), open: panel.open },
+      controls: { open: controls.open },
+    };
   } catch {
     return DEFAULT_LAYOUT;
   }

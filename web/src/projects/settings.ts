@@ -64,13 +64,20 @@ export interface Draft {
   modifiedAt: string | null;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 const texts = (v: unknown): Record<string, string> =>
-  isObject(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string')) : {};
+  isObject(v)
+    ? Object.fromEntries(
+        Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string'),
+      )
+    : {};
 const num = (v: unknown): string => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
-const oneOf = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => list.find((x) => x === v) ?? fallback;
+const oneOf = <T extends string>(list: readonly T[], v: unknown, fallback: T): T =>
+  list.find((x) => x === v) ?? fallback;
 
 /** The API answer as a draft, or null when it is not a settings object. */
 export function decodeSettings(raw: unknown): Draft | null {
@@ -89,7 +96,9 @@ export function decodeSettings(raw: unknown): Draft | null {
     theme: text(raw.theme),
     countries: strings(raw.countries),
     // One legacy project stores `zoom` instead of `z`.
-    position: Object.fromEntries(POSITION_KEYS.map((k) => [k, num(k === 'z' ? (pos.z ?? pos.zoom) : pos[k])])) as Record<PositionKey, string>,
+    position: Object.fromEntries(
+      POSITION_KEYS.map((k) => [k, num(k === 'z' ? (pos.z ?? pos.zoom) : pos[k])]),
+    ) as Record<PositionKey, string>,
     fitToBounds: pos.fitToBounds === true,
     useMaxBounds: pos.useMaxBounds === true,
     projection: oneOf(PROJECTIONS, proj.name, 'mercator'),
@@ -116,8 +125,12 @@ export function localErrors(d: Draft): Record<string, string> {
 
 /** The API body of a draft (call after `localErrors` is empty); `language`: the editor's, whose texts are required too. */
 export function toBody(d: Draft, language = 'en'): Record<string, unknown> {
-  const any = d.fitToBounds || d.useMaxBounds || POSITION_KEYS.some((k) => d.position[k].trim() !== '');
-  const position: Record<string, unknown> = { fitToBounds: d.fitToBounds, useMaxBounds: d.useMaxBounds };
+  const any =
+    d.fitToBounds || d.useMaxBounds || POSITION_KEYS.some((k) => d.position[k].trim() !== '');
+  const position: Record<string, unknown> = {
+    fitToBounds: d.fitToBounds,
+    useMaxBounds: d.useMaxBounds,
+  };
   for (const k of POSITION_KEYS) {
     const raw = d.position[k].trim();
     if (raw !== '') position[k] = Number(raw);
@@ -147,8 +160,20 @@ export function toBody(d: Draft, language = 'en'): Record<string, unknown> {
 export function errorKey(field: string, code: string): string {
   const [head] = field.split('.');
   if (code === 'unknown_language') return 'app_field_unknown_language';
-  if (head === 'title') return code === 'required' ? 'error_title_short' : code === 'too_long' ? 'error_title_long' : code === 'taken' ? 'error_title_exists' : 'app_field_invalid';
-  if (head === 'description') return code === 'required' ? 'error_description_short' : code === 'too_long' ? 'error_description_long' : 'app_field_invalid';
+  if (head === 'title')
+    return code === 'required'
+      ? 'error_title_short'
+      : code === 'too_long'
+        ? 'error_title_long'
+        : code === 'taken'
+          ? 'error_title_exists'
+          : 'app_field_invalid';
+  if (head === 'description')
+    return code === 'required'
+      ? 'error_description_short'
+      : code === 'too_long'
+        ? 'error_description_long'
+        : 'app_field_invalid';
   if (head === 'alias') return 'error_project_alias_not_valid';
   if (code === 'default_must_be_public') return 'error_project_default_not_public';
   if (code === 'required') return 'app_field_required';

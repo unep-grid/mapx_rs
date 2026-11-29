@@ -151,7 +151,9 @@ export function readSource(path: string): Source {
     }
   }
   const placeholders = normalisePlaceholders(entries);
-  const languages = [...langs].sort((a, b) => (a === 'en' ? -1 : b === 'en' ? 1 : a.localeCompare(b)));
+  const languages = [...langs].sort((a, b) =>
+    a === 'en' ? -1 : b === 'en' ? 1 : a.localeCompare(b),
+  );
   return { entries, languages, files: files.length, conflicts, placeholders };
 }
 
@@ -165,7 +167,8 @@ export function buildBundles(
   opts: { keys?: string[]; existing?: Map<string, Bundle> } = {},
 ): { bundles: Map<string, Bundle>; report: LangReport[] } {
   const all = new Set(opts.keys ?? src.entries.keys());
-  if (!opts.keys) for (const b of opts.existing?.values() ?? []) for (const k of Object.keys(b)) all.add(k);
+  if (!opts.keys)
+    for (const b of opts.existing?.values() ?? []) for (const k of Object.keys(b)) all.add(k);
   const keys = [...all].sort();
   const bundles = new Map<string, Bundle>();
   const report: LangReport[] = [];
@@ -187,7 +190,9 @@ export function buildBundles(
 }
 
 export function formatReport(report: LangReport[]): string[] {
-  return report.map((r) => `${r.lang}  translated=${r.translated} missing=${r.missing} total=${r.total}`);
+  return report.map(
+    (r) => `${r.lang}  translated=${r.translated} missing=${r.missing} total=${r.total}`,
+  );
 }
 
 function readBundle(file: string): Bundle {
@@ -242,7 +247,9 @@ export function run(argv: string[], io: Io): number {
         `${src.files} files, ${src.conflicts} conflicts`,
     );
     const ph = src.placeholders;
-    io.log(`placeholders: normalised=${ph.normalised} ambiguous=${ph.ambiguous} mismatched=${ph.mismatched}`);
+    io.log(
+      `placeholders: normalised=${ph.normalised} ambiguous=${ph.ambiguous} mismatched=${ph.mismatched}`,
+    );
     for (const line of formatReport(report)) io.log(line);
     if (out !== undefined) {
       mkdirSync(out, { recursive: true });

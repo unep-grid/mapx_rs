@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { createSettingsApi, decodeSettings, errorKey, formLanguages, localErrors, toBody } from './settings';
+import {
+  createSettingsApi,
+  decodeSettings,
+  errorKey,
+  formLanguages,
+  localErrors,
+  toBody,
+} from './settings';
 
 const ANSWER = {
   id: 'P',
@@ -13,7 +20,17 @@ const ANSWER = {
   termsOfUse: null,
   theme: 'color_dark',
   countries: ['CHE'],
-  mapPosition: { z: 5.5, lat: 46.2, lng: 6.1, bearing: -20, n: 48, s: 44, e: 11, w: 2, fitToBounds: true },
+  mapPosition: {
+    z: 5.5,
+    lat: 46.2,
+    lng: 6.1,
+    bearing: -20,
+    n: 48,
+    s: 44,
+    e: 11,
+    w: 2,
+    fitToBounds: true,
+  },
   mapProjection: { name: 'globe', disableGlobe: true },
   mapBoundaryType: 'wmo',
   isPublic: true,
@@ -28,7 +45,13 @@ describe('decodeSettings and toBody', () => {
     expect(d.title).toEqual({ en: 'Alps', fr: 'Alpes' });
     expect(d.topics).toEqual(['environment']);
     expect(d.alias).toBe('');
-    expect(d.position).toMatchObject({ z: '5.5', lat: '46.2', lng: '6.1', bearing: '-20', pitch: '' });
+    expect(d.position).toMatchObject({
+      z: '5.5',
+      lat: '46.2',
+      lng: '6.1',
+      bearing: '-20',
+      pitch: '',
+    });
     expect(d.projection).toBe('globe');
     expect(localErrors(d)).toEqual({});
     expect(toBody(d)).toEqual({
@@ -42,7 +65,18 @@ describe('decodeSettings and toBody', () => {
       termsOfUse: '',
       theme: 'color_dark',
       countries: ['CHE'],
-      mapPosition: { z: 5.5, lat: 46.2, lng: 6.1, bearing: -20, n: 48, s: 44, e: 11, w: 2, fitToBounds: true, useMaxBounds: false },
+      mapPosition: {
+        z: 5.5,
+        lat: 46.2,
+        lng: 6.1,
+        bearing: -20,
+        n: 48,
+        s: 44,
+        e: 11,
+        w: 2,
+        fitToBounds: true,
+        useMaxBounds: false,
+      },
       mapProjection: { name: 'globe', disableGlobe: true },
       mapBoundaryType: 'wmo',
       isPublic: true,
@@ -54,7 +88,12 @@ describe('decodeSettings and toBody', () => {
   });
 
   it('falls back on unknown shapes and refuses a non-object', () => {
-    const d = decodeSettings({ id: 'P', mapProjection: { name: 'polar' }, mapBoundaryType: 'x', mapPosition: 'no' });
+    const d = decodeSettings({
+      id: 'P',
+      mapProjection: { name: 'polar' },
+      mapBoundaryType: 'x',
+      mapPosition: 'no',
+    });
     expect(d?.projection).toBe('mercator');
     expect(d?.boundaryType).toBe('un');
     expect(d && toBody(d).mapPosition).toBeNull();
@@ -81,7 +120,13 @@ describe('decodeSettings and toBody', () => {
   it('reads the legacy `zoom` of a position as its zoom', () => {
     const d = decodeSettings({ ...ANSWER, mapPosition: { lat: 0, lng: 0, zoom: 1 } });
     expect(d?.position.z).toBe('1');
-    expect(d && toBody(d).mapPosition).toEqual({ z: 1, lat: 0, lng: 0, fitToBounds: false, useMaxBounds: false });
+    expect(d && toBody(d).mapPosition).toEqual({
+      z: 1,
+      lat: 0,
+      lng: 0,
+      fitToBounds: false,
+      useMaxBounds: false,
+    });
   });
 });
 
@@ -100,7 +145,10 @@ describe('errorKey', () => {
 
 describe('formLanguages', () => {
   it('puts English and the interface language first', () => {
-    expect(formLanguages('fr')).toEqual({ main: ['en', 'fr'], other: ['es', 'ru', 'zh', 'ar', 'de', 'bn', 'fa', 'ps'] });
+    expect(formLanguages('fr')).toEqual({
+      main: ['en', 'fr'],
+      other: ['es', 'ru', 'zh', 'ar', 'de', 'bn', 'fa', 'ps'],
+    });
     expect(formLanguages('en').main).toEqual(['en']);
   });
 });
@@ -112,24 +160,34 @@ describe('createSettingsApi', () => {
     const fetchFn = vi.fn(async () => json(200, ANSWER));
     const api = createSettingsApi(fetchFn);
     const d = await api.get('P/1');
-    expect(fetchFn).toHaveBeenCalledWith('/api/projects/P%2F1/settings', { credentials: 'same-origin' });
+    expect(fetchFn).toHaveBeenCalledWith('/api/projects/P%2F1/settings', {
+      credentials: 'same-origin',
+    });
     if (!d) throw new Error('read');
     const saved = await api.save('P', d);
     expect(saved).toMatchObject({ ok: true });
-    expect(fetchFn).toHaveBeenLastCalledWith('/api/projects/P/settings', expect.objectContaining({ method: 'PUT', body: JSON.stringify(toBody(d, 'en')) }));
+    expect(fetchFn).toHaveBeenLastCalledWith(
+      '/api/projects/P/settings',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify(toBody(d, 'en')) }),
+    );
   });
 
   it('answers field errors, conflicts and failures', async () => {
     const d = decodeSettings(ANSWER);
     if (!d) throw new Error('decoded');
     const cases: [Response | Error, unknown][] = [
-      [json(422, { error: 'invalid', fields: { 'title.en': 'taken' } }), { ok: false, error: 'invalid', fields: { 'title.en': 'taken' } }],
+      [
+        json(422, { error: 'invalid', fields: { 'title.en': 'taken' } }),
+        { ok: false, error: 'invalid', fields: { 'title.en': 'taken' } },
+      ],
       [json(409, { error: 'conflict' }), { ok: false, error: 'conflict' }],
       [json(403, { error: 'forbidden' }), { ok: false, error: 'failed' }],
       [new Error('offline'), { ok: false, error: 'failed' }],
     ];
     for (const [answer, expected] of cases) {
-      const api = createSettingsApi(vi.fn(async () => (answer instanceof Error ? Promise.reject(answer) : answer)));
+      const api = createSettingsApi(
+        vi.fn(async () => (answer instanceof Error ? Promise.reject(answer) : answer)),
+      );
       await expect(api.save('P', d)).resolves.toEqual(expected);
     }
     await expect(createSettingsApi(vi.fn(async () => json(403, {}))).get('P')).resolves.toBeNull();

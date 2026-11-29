@@ -3,11 +3,19 @@
 // importer guarantees a `data` key's shape only when the key exists and does
 // not check `title`, `geometry` or `source`, so nothing here trusts the input:
 // unusable values become a safe default, never an exception.
-import { type I18nText, type MetadataCheck, VIEW_TYPES, type ViewExtent, type ViewItem, type ViewType } from './types';
+import {
+  type I18nText,
+  type MetadataCheck,
+  VIEW_TYPES,
+  type ViewExtent,
+  type ViewItem,
+  type ViewType,
+} from './types';
 import { decodeRaster } from '../map/raster';
 import { decodeVector } from '../map/vector-style';
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** BCP 47-like tag: `en`, `it`, `pt-BR`, `zh-Hant`. */
 const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
@@ -28,13 +36,15 @@ export function decodeStrings(value: unknown): string[] {
   return value.flatMap((v) => (typeof v === 'string' && v.trim() ? [v.trim()] : []));
 }
 
-const inRange = (v: unknown, limit: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit;
+const inRange = (v: unknown, limit: number): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit;
 
 /** `geometry.extent` when it is a valid WGS 84 box, else null. */
 export function decodeExtent(geometry: unknown): ViewExtent | null {
   if (!isObject(geometry) || !isObject(geometry.extent)) return null;
   const { lng1, lat1, lng2, lat2 } = geometry.extent;
-  if (!inRange(lng1, 180) || !inRange(lng2, 180) || !inRange(lat1, 90) || !inRange(lat2, 90)) return null;
+  if (!inRange(lng1, 180) || !inRange(lng2, 180) || !inRange(lat1, 90) || !inRange(lat2, 90))
+    return null;
   if (lng1 > lng2 || lat1 > lat2) return null;
   return { lng1, lat1, lng2, lat2 };
 }
@@ -78,7 +88,10 @@ export function decodeView(raw: unknown): ViewItem | null {
     collections: decodeStrings(data.collections),
     extent: decodeExtent(data.geometry),
     isPublic: Array.isArray(raw.readers) && raw.readers.includes('public'),
-    modifiedAt: typeof raw.modifiedAt === 'string' && Number.isFinite(Date.parse(raw.modifiedAt)) ? Date.parse(raw.modifiedAt) : null,
+    modifiedAt:
+      typeof raw.modifiedAt === 'string' && Number.isFinite(Date.parse(raw.modifiedAt))
+        ? Date.parse(raw.modifiedAt)
+        : null,
     projectId: typeof raw.projectId === 'string' && raw.projectId ? raw.projectId : null,
     editable: raw.editable === true,
     metadataCheck: decodeMetadataCheck(raw.metadataCheck),

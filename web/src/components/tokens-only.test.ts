@@ -23,11 +23,19 @@ const TEXT_SIZE = 'xs|sm|base|lg|[0-9]?xl|meta|small|body|title|control|attribut
 const rules: { name: string; re: RegExp }[] = [
   { name: 'hex colour', re: /(?<![\w&])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/i },
   { name: 'colour function', re: /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\(/i },
-  { name: 'Tailwind palette class', re: new RegExp(`\\b(?:${COLOUR_UTILITY})-(?:(?:${PALETTE})-\\d{2,3}|white|black)\\b`) },
-  { name: 'arbitrary colour value', re: new RegExp(`\\b(?:${COLOUR_UTILITY})-\\[(?:#|[a-z-]+\\(|(?:${NAMED})\\])`, 'i') },
+  {
+    name: 'Tailwind palette class',
+    re: new RegExp(`\\b(?:${COLOUR_UTILITY})-(?:(?:${PALETTE})-\\d{2,3}|white|black)\\b`),
+  },
+  {
+    name: 'arbitrary colour value',
+    re: new RegExp(`\\b(?:${COLOUR_UTILITY})-\\[(?:#|[a-z-]+\\(|(?:${NAMED})\\])`, 'i'),
+  },
   {
     name: 'alpha blend of a colour utility',
-    re: new RegExp(`\\b(?:${COLOUR_UTILITY})-(?!(?:${TEXT_SIZE})\\/)[a-z][\\w-]*\\/(?:\\d|\\[|\\()`),
+    re: new RegExp(
+      `\\b(?:${COLOUR_UTILITY})-(?!(?:${TEXT_SIZE})\\/)[a-z][\\w-]*\\/(?:\\d|\\[|\\()`,
+    ),
   },
   { name: 'dark: variant', re: /(?<![\w-])dark:[\w[]/ },
 ];
@@ -36,19 +44,28 @@ const rules: { name: string; re: RegExp }[] = [
 const SYSTEM =
   'canvas|canvastext|buttontext|buttonface|buttonborder|highlight|highlighttext|linktext|visitedtext|activetext|graytext|field|fieldtext|mark|marktext|accentcolor|accentcolortext|selecteditem|selecteditemtext';
 /** Values a colour property may take besides a token variable. */
-const ALLOWED_VALUE = new RegExp(`^(?:currentcolor|transparent|inherit|initial|unset|none|var\\(--[\\w-]+\\)|${SYSTEM})$`, 'i');
+const ALLOWED_VALUE = new RegExp(
+  `^(?:currentcolor|transparent|inherit|initial|unset|none|var\\(--[\\w-]+\\)|${SYSTEM})$`,
+  'i',
+);
 const NAMED_WORD = new RegExp(`(?<![\\w-])(?:${NAMED})(?![\\w-])`, 'i');
 
 /** Properties that hold a colour only (any value but a token or keyword is a literal). */
-const COLOUR_ONLY = /^(?:color|fill|stroke|stop-?color|flood-?color|lighting-?color|[a-z-]*-?colou?r|[a-z]*Color)$/i;
+const COLOUR_ONLY =
+  /^(?:color|fill|stroke|stop-?color|flood-?color|lighting-?color|[a-z-]*-?colou?r|[a-z]*Color)$/i;
 /** Shorthands that may embed a colour among other values (`1px solid red`). */
-const SHORTHAND = /^(?:background|border(?:-?[a-z]+)*|outline|box-?shadow|text-?shadow|text-?decoration|column-?rule|caret|accent)$/i;
+const SHORTHAND =
+  /^(?:background|border(?:-?[a-z]+)*|outline|box-?shadow|text-?shadow|text-?decoration|column-?rule|caret|accent)$/i;
 
 /** A TypeScript type, not a value: `color: string | null;` in an interface. */
-const TS_TYPE = /^(?:string|number|boolean|null|undefined)(?:\s*\|\s*(?:string|number|boolean|null|undefined))*$/;
+const TS_TYPE =
+  /^(?:string|number|boolean|null|undefined)(?:\s*\|\s*(?:string|number|boolean|null|undefined))*$/;
 
 function badDeclaration(prop: string, value: string): boolean {
-  const v = value.trim().replace(/_/g, ' ').replace(/\s*!important$/, '');
+  const v = value
+    .trim()
+    .replace(/_/g, ' ')
+    .replace(/\s*!important$/, '');
   if (TS_TYPE.test(v)) return false;
   if (COLOUR_ONLY.test(prop)) return !ALLOWED_VALUE.test(v);
   return SHORTHAND.test(prop) && NAMED_WORD.test(v);
@@ -64,7 +81,12 @@ const declarationRules: { name: string; re: RegExp; prop: number; value: number 
     value: 2,
   },
   // Style objects: style={{ border: '1px solid red' }}
-  { name: 'colour in a style object', re: /(?<![\w-])([a-zA-Z-]+)\s*:\s*["'`]([^"'`]*)["'`]/g, prop: 1, value: 2 },
+  {
+    name: 'colour in a style object',
+    re: /(?<![\w-])([a-zA-Z-]+)\s*:\s*["'`]([^"'`]*)["'`]/g,
+    prop: 1,
+    value: 2,
+  },
   // Tailwind arbitrary properties: [color:red], [border:1px_solid_red]
   { name: 'arbitrary colour property', re: /\[([a-z-]+):([^\]\s'"`]+)\]/g, prop: 1, value: 2 },
   // Stylesheets and CSS strings: color: red;
@@ -168,7 +190,10 @@ describe('components use tokens only', () => {
     expect(files.some((f) => f.endsWith(path.join('ui', 'button.tsx')))).toBe(true);
   });
 
-  it.each(files.map((f) => [path.relative(src, f), f]))('%s has no colour literal', (_name, file) => {
-    expect(colourLiterals(readFileSync(file, 'utf8'))).toEqual([]);
-  });
+  it.each(files.map((f) => [path.relative(src, f), f]))(
+    '%s has no colour literal',
+    (_name, file) => {
+      expect(colourLiterals(readFileSync(file, 'utf8'))).toEqual([]);
+    },
+  );
 });

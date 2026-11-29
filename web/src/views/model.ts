@@ -35,7 +35,12 @@ export function resolveText(text: I18nText, lang: Language): ResolvedText {
  * puts back what NFD split but was not removed.
  */
 export const foldText = (s: string): string =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().trim();
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
+    .toLowerCase()
+    .trim();
 
 /** Category of views without a collection. */
 export const OTHER = '';
@@ -57,14 +62,22 @@ export interface ViewEntry {
 export function indexViews(views: readonly ViewItem[], lang: Language): ViewEntry[] {
   return views.map((view) => {
     const { text, lang: titleLang } = resolveText(view.title, lang);
-    return { view, title: text || view.id, titleLang, category: categoryOf(view), folded: foldText(text || view.id) };
+    return {
+      view,
+      title: text || view.id,
+      titleLang,
+      category: categoryOf(view),
+      folded: foldText(text || view.id),
+    };
   });
 }
 
 /** Entries whose title holds every word of `query` (folded: no case, no diacritics). */
 export function searchViews(entries: readonly ViewEntry[], query: string): ViewEntry[] {
   const words = foldText(query).split(/\s+/).filter(Boolean);
-  return words.length === 0 ? [...entries] : entries.filter((entry) => words.every((w) => entry.folded.includes(w)));
+  return words.length === 0
+    ? [...entries]
+    : entries.filter((entry) => words.every((w) => entry.folded.includes(w)));
 }
 
 interface RowBase {
@@ -114,9 +127,17 @@ export function treeRows(
   filtering: boolean,
 ): Row[] {
   const rows: Row[] = [];
-  const count = (nodes: readonly Node[]): number => nodes.reduce((n, x) => n + (x.type === 'item' ? (shown.has(x.id) ? 1 : 0) : count(x.children)), 0);
+  const count = (nodes: readonly Node[]): number =>
+    nodes.reduce(
+      (n, x) => n + (x.type === 'item' ? (shown.has(x.id) ? 1 : 0) : count(x.children)),
+      0,
+    );
   const walk = (nodes: readonly Node[], level: number, parent: number, group: string) => {
-    const visible = nodes.filter((n) => (n.type === 'item' ? shown.has(n.id) && entries.has(n.id) : !filtering || count(n.children) > 0));
+    const visible = nodes.filter((n) =>
+      n.type === 'item'
+        ? shown.has(n.id) && entries.has(n.id)
+        : !filtering || count(n.children) > 0,
+    );
     visible.forEach((n, i) => {
       const at = { level, parent, posinset: i + 1, setsize: visible.length };
       if (n.type === 'item') {
@@ -125,7 +146,16 @@ export function treeRows(
         return;
       }
       const expanded = !folded(n.entry.id, n.entry.collapsed);
-      rows.push({ kind: 'group', key: groupKey(n.entry.id), id: n.entry.id, title: n.entry.title, color: n.entry.color, count: count(n.children), expanded, ...at });
+      rows.push({
+        kind: 'group',
+        key: groupKey(n.entry.id),
+        id: n.entry.id,
+        title: n.entry.title,
+        color: n.entry.color,
+        count: count(n.children),
+        expanded,
+        ...at,
+      });
       if (expanded) walk(n.children, level + 1, rows.length - 1, n.entry.id);
     });
   };
@@ -144,7 +174,12 @@ export type NavAction =
  * a group or goes from a view to its group; Space/Enter toggle a view on the
  * map or fold a group. Null: the key is not handled.
  */
-export function navigate(rows: readonly Row[], index: number, key: string, dir: 'ltr' | 'rtl'): NavAction | null {
+export function navigate(
+  rows: readonly Row[],
+  index: number,
+  key: string,
+  dir: 'ltr' | 'rtl',
+): NavAction | null {
   const row = rows[index];
   if (!row) return null;
   const last = rows.length - 1;
@@ -164,11 +199,14 @@ export function navigate(rows: readonly Row[], index: number, key: string, dir: 
       if (!row.expanded) return { type: 'expand', group: row.id, expanded: true };
       return rows[index + 1]?.parent === index ? { type: 'focus', index: index + 1 } : null;
     case back:
-      if (row.kind === 'group' && row.expanded) return { type: 'expand', group: row.id, expanded: false };
+      if (row.kind === 'group' && row.expanded)
+        return { type: 'expand', group: row.id, expanded: false };
       return row.parent >= 0 ? { type: 'focus', index: row.parent } : null;
     case ' ':
     case 'Enter':
-      return row.kind === 'view' ? { type: 'toggle', id: row.entry.view.id } : { type: 'expand', group: row.id, expanded: !row.expanded };
+      return row.kind === 'view'
+        ? { type: 'toggle', id: row.entry.view.id }
+        : { type: 'expand', group: row.id, expanded: !row.expanded };
     default:
       return null;
   }

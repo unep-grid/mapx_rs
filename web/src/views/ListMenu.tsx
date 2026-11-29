@@ -9,20 +9,49 @@
 import { useId, useRef, useState } from 'react';
 import type * as React from 'react';
 
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
 import { cn } from '@/lib/utils';
 import { parseColor } from '@/mapx-style/color';
 
-import { addGroup, type Move, move, newGroupId, removeGroup, ROOT, sameOrder, type SortBy, sortGroup, type StateEntry } from './list-state';
+import {
+  addGroup,
+  type Move,
+  move,
+  newGroupId,
+  removeGroup,
+  ROOT,
+  sameOrder,
+  type SortBy,
+  sortGroup,
+  type StateEntry,
+} from './list-state';
 import type { ListSnapshot, ListStore } from './list-store';
 import { resolveText } from './model';
 import type { I18nText } from './types';
 
-export type MenuTarget = { type: 'item'; id: string; title: string } | { type: 'group'; id: string; title: string } | { type: 'root' };
+export type MenuTarget =
+  | { type: 'item'; id: string; title: string }
+  | { type: 'group'; id: string; title: string }
+  | { type: 'root' };
 
 export interface ListMenuProps {
   target: MenuTarget;
@@ -42,10 +71,26 @@ export interface ListMenuProps {
   children: React.ReactElement;
 }
 
-export function ListMenu({ target, store, snapshot, canReorder, text, date, announce, onEditGroup, onClosed, children }: ListMenuProps) {
+export function ListMenu({
+  target,
+  store,
+  snapshot,
+  canReorder,
+  text,
+  date,
+  announce,
+  onEditGroup,
+  onClosed,
+  children,
+}: ListMenuProps) {
   const { t, language } = useI18n();
   const state = snapshot.state;
-  const groupOf = target.type === 'root' ? ROOT : target.type === 'group' ? target.id : (state.find((e) => e.id === target.id)?.group ?? ROOT);
+  const groupOf =
+    target.type === 'root'
+      ? ROOT
+      : target.type === 'group'
+        ? target.id
+        : (state.find((e) => e.id === target.id)?.group ?? ROOT);
   const title = target.type === 'root' ? '' : target.title;
   // A dialog opening takes the focus: the menu does not move it back.
   const dialog = useRef(false);
@@ -81,19 +126,21 @@ export function ListMenu({ target, store, snapshot, canReorder, text, date, anno
           e.preventDefault();
           if (!dialog.current) onClosed();
           dialog.current = false;
-        }}
-      >
+        }}>
         {target.type === 'group' && (
           <>
             <ContextMenuLabel>{t('app_list_group_settings')}</ContextMenuLabel>
-            <ContextMenuItem onSelect={() => editGroup(target.id)}>{t('app_list_group_edit')}</ContextMenuItem>
-            <ContextMenuItem onSelect={() => newGroup(target.id)}>{t('app_list_add_group')}</ContextMenuItem>
+            <ContextMenuItem onSelect={() => editGroup(target.id)}>
+              {t('app_list_group_edit')}
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={() => newGroup(target.id)}>
+              {t('app_list_add_group')}
+            </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => {
                 store.apply((s) => removeGroup(s, target.id));
                 announce(t('app_list_group_removed'));
-              }}
-            >
+              }}>
               {t('app_list_remove_group')}
             </ContextMenuItem>
             <ContextMenuSeparator />
@@ -101,7 +148,9 @@ export function ListMenu({ target, store, snapshot, canReorder, text, date, anno
         )}
         {target.type === 'root' && (
           <>
-            <ContextMenuItem onSelect={() => newGroup(ROOT)}>{t('app_list_add_group')}</ContextMenuItem>
+            <ContextMenuItem onSelect={() => newGroup(ROOT)}>
+              {t('app_list_add_group')}
+            </ContextMenuItem>
             <ContextMenuSeparator />
           </>
         )}
@@ -141,7 +190,9 @@ export function ListMenu({ target, store, snapshot, canReorder, text, date, anno
         <ContextMenuItem disabled={!canReorder} onSelect={() => sortBy('date_desc')}>
           {t('app_list_sort_date_desc')}
         </ContextMenuItem>
-        {!canReorder && <p className="px-2 py-1 text-meta text-muted-foreground">{t('app_list_filtered')}</p>}
+        {!canReorder && (
+          <p className="px-2 py-1 text-meta text-muted-foreground">{t('app_list_filtered')}</p>
+        )}
         <ContextMenuSeparator />
         <ContextMenuLabel>{t('app_list_state')}</ContextMenuLabel>
         <ContextMenuItem disabled={!snapshot.canUndo} onSelect={() => store.undo()}>
@@ -161,7 +212,9 @@ export function ListMenu({ target, store, snapshot, canReorder, text, date, anno
 /** The theme's text colour as `#rrggbb` (what a colour input takes), or empty. */
 function textColour(): string {
   const c = parseColor(getComputedStyle(document.documentElement).getPropertyValue('--mx_ui_text'));
-  return c ? `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}` : '';
+  return c
+    ? `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+    : '';
 }
 
 export type GroupEntry = Extract<StateEntry, { type: 'group' }>;
@@ -198,8 +251,7 @@ export function GroupDialog({
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           onClosed();
-        }}
-      >
+        }}>
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{t('app_list_group_settings')}</DialogTitle>
         </DialogHeader>
@@ -207,20 +259,40 @@ export function GroupDialog({
           onSubmit={(e) => {
             e.preventDefault();
             const text = title.trim();
-            onSave({ title: text ? { ...entry.title, [language]: text } : entry.title, color: color || null, collapsed });
-          }}
-        >
+            onSave({
+              title: text ? { ...entry.title, [language]: text } : entry.title,
+              color: color || null,
+              collapsed,
+            });
+          }}>
           <DialogBody className="flex flex-col gap-1">
             <label htmlFor={`${id}-title`} className="text-small text-muted-foreground">
               {t('app_list_group_name')}
             </label>
-            <Input id={`${id}-title`} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus />
+            <Input
+              id={`${id}-title`}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={200}
+              autoFocus
+            />
             <label htmlFor={`${id}-color`} className="mt-2 text-small text-muted-foreground">
               {t('app_list_group_color')}
             </label>
-            <input id={`${id}-color`} type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-8 w-16 rounded-sm border border-input" />
+            <input
+              id={`${id}-color`}
+              type="color"
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              className="h-8 w-16 rounded-sm border border-input"
+            />
             <label className="mt-2 flex items-center gap-2 text-small">
-              <input type="checkbox" checked={collapsed} onChange={(e) => setCollapsed(e.target.checked)} className="size-4 accent-ring" />
+              <input
+                type="checkbox"
+                checked={collapsed}
+                onChange={(e) => setCollapsed(e.target.checked)}
+                className="size-4 accent-ring"
+              />
               {t('app_list_group_collapsed')}
             </label>
           </DialogBody>

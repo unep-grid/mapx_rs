@@ -38,7 +38,13 @@ function fakeApi(results: SaveResult[] = []) {
 async function open(api: SettingsApi, onSaved = vi.fn(), onOpenChange = vi.fn()) {
   render(
     <ThemeProvider>
-      <ProjectSettingsDialog projectId="P" open onOpenChange={onOpenChange} onSaved={onSaved} api={api} />
+      <ProjectSettingsDialog
+        projectId="P"
+        open
+        onOpenChange={onOpenChange}
+        onSaved={onSaved}
+        api={api}
+      />
     </ThemeProvider>,
   );
   const dialog = await screen.findByRole('dialog', { name: 'Project settings' });
@@ -54,10 +60,18 @@ describe('ProjectSettingsDialog', () => {
     expect(within(dialog).getByRole('checkbox', { name: 'Environment' })).toBeChecked();
     expect(within(dialog).getByRole('checkbox', { name: 'This project is public' })).toBeChecked();
 
-    fireEvent.change(within(dialog).getByLabelText('Title (English)'), { target: { value: 'High Alps' } });
+    fireEvent.change(within(dialog).getByLabelText('Title (English)'), {
+      target: { value: 'High Alps' },
+    });
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Oceans' }));
-    fireEvent.change(within(dialog).getByLabelText('Default boundary type'), { target: { value: 'wmo' } });
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Allow non-members to request a membership to this project (only if public)' }));
+    fireEvent.change(within(dialog).getByLabelText('Default boundary type'), {
+      target: { value: 'wmo' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: 'Allow non-members to request a membership to this project (only if public)',
+      }),
+    );
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })));
 
     expect(saved).toHaveLength(1);
@@ -73,15 +87,21 @@ describe('ProjectSettingsDialog', () => {
   });
 
   it('shows the API field errors under their fields and focuses the first one', async () => {
-    const { api } = fakeApi([{ ok: false, error: 'invalid', fields: { 'title.en': 'taken', alias: 'invalid' } }]);
+    const { api } = fakeApi([
+      { ok: false, error: 'invalid', fields: { 'title.en': 'taken', alias: 'invalid' } },
+    ]);
     const { dialog, onSaved } = await open(api);
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })));
     const title = within(dialog).getByLabelText('Title (English)');
     expect(title).toHaveAttribute('aria-invalid', 'true');
     expect(title).toHaveAccessibleDescription('This title already exists');
-    expect(within(dialog).getByLabelText('Alias of the project')).toHaveAccessibleDescription(/Project alias not valid or already taken/);
+    expect(within(dialog).getByLabelText('Alias of the project')).toHaveAccessibleDescription(
+      /Project alias not valid or already taken/,
+    );
     await waitFor(() => expect(title).toHaveFocus());
-    expect(within(dialog).getByRole('status')).toHaveTextContent('Some fields need a fix before saving.');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'Some fields need a fix before saving.',
+    );
     expect(onSaved).not.toHaveBeenCalled();
   });
 
@@ -93,7 +113,9 @@ describe('ProjectSettingsDialog', () => {
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })));
     expect(api.save).not.toHaveBeenCalled();
     expect(within(dialog).getByLabelText('Camera pitch')).toHaveAttribute('aria-invalid', 'true');
-    expect(within(dialog).getByLabelText('Max north latitude')).toHaveAccessibleDescription('Required');
+    expect(within(dialog).getByLabelText('Max north latitude')).toHaveAccessibleDescription(
+      'Required',
+    );
   });
 
   it('keeps a folded language in place while it is typed, and freezes the form while saving', async () => {
@@ -117,16 +139,23 @@ describe('ProjectSettingsDialog', () => {
   it('says when another admin saved meanwhile, and keeps the edits', async () => {
     const { api } = fakeApi([{ ok: false, error: 'conflict' }]);
     const { dialog, onOpenChange } = await open(api);
-    fireEvent.change(within(dialog).getByLabelText('Title (English)'), { target: { value: 'Mine' } });
+    fireEvent.change(within(dialog).getByLabelText('Title (English)'), {
+      target: { value: 'Mine' },
+    });
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })));
-    expect(within(dialog).getByRole('status')).toHaveTextContent('Another admin saved these settings meanwhile.');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'Another admin saved these settings meanwhile.',
+    );
     expect(within(dialog).getByLabelText('Title (English)')).toHaveValue('Mine');
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
   it('opens the other languages when one has a text, and passes axe', async () => {
     const { api } = fakeApi();
-    vi.mocked(api.get).mockResolvedValue({ ...structuredClone(SETTINGS), title: { en: 'Alps', de: 'Alpen' } });
+    vi.mocked(api.get).mockResolvedValue({
+      ...structuredClone(SETTINGS),
+      title: { en: 'Alps', de: 'Alpen' },
+    });
     const { dialog } = await open(api);
     expect(within(dialog).getByLabelText('Title (Deutsch)')).toBeVisible();
     expect(await axeViolations(dialog)).toEqual([]);
@@ -151,7 +180,10 @@ function session(state: SessionState): Session {
 }
 
 describe('Toolbox project tools', () => {
-  const USER: SessionState = { status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en' } } as SessionState;
+  const USER: SessionState = {
+    status: 'signed_in',
+    user: { id: 1, email: 'a@x.org', language: 'en' },
+  } as SessionState;
 
   async function toolbox(state: SessionState, role: 'guest' | 'member' | 'publisher' | 'admin') {
     const store = await projectStore([project('P', { role })], 'http://app.test/?project=P');
@@ -168,7 +200,9 @@ describe('Toolbox project tools', () => {
 
   it('are listed for anonymous visitors, unavailable, saying to sign in', async () => {
     await toolbox({ status: 'signed_out' }, 'guest');
-    const settings = within(screen.getByRole('region', { name: 'Projects' })).getByRole('button', { name: 'Project configuration' });
+    const settings = within(screen.getByRole('region', { name: 'Projects' })).getByRole('button', {
+      name: 'Project configuration',
+    });
     expect(settings).toHaveAttribute('aria-disabled', 'true');
     expect(settings).toHaveAccessibleDescription('Sign in');
   });
@@ -177,7 +211,9 @@ describe('Toolbox project tools', () => {
     await toolbox(USER, 'publisher');
     const group = screen.getByRole('region', { name: 'Projects' });
     // Allowed but not built yet: soon.
-    expect(within(group).getByRole('button', { name: 'Manage external views' })).toHaveAccessibleDescription('Soon');
+    expect(
+      within(group).getByRole('button', { name: 'Manage external views' }),
+    ).toHaveAccessibleDescription('Soon');
     // Not allowed: the role it needs.
     const settings = within(group).getByRole('button', { name: 'Project configuration' });
     expect(settings).toHaveAttribute('aria-disabled', 'true');
@@ -190,7 +226,11 @@ describe('Toolbox project tools', () => {
     const store = await projectStore([], 'http://app.test/');
     render(
       <ThemeProvider>
-        <SessionContext value={session({ status: 'signed_in', user: { id: 1, email: 'r@x.org', language: 'en', isRoot: true } } as SessionState)}>
+        <SessionContext
+          value={session({
+            status: 'signed_in',
+            user: { id: 1, email: 'r@x.org', language: 'en', isRoot: true },
+          } as SessionState)}>
           <ProjectsContext value={store}>
             <ToolboxTab onResetLayout={() => {}} />
           </ProjectsContext>

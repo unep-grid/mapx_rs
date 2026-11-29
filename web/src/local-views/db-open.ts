@@ -27,7 +27,10 @@ function upgrade(db: IDBDatabase, tx: IDBTransaction, from: number): void {
       const record = c.value as LocalRecord & { data: LocalView & { geojson?: unknown } };
       const { geojson, ...light } = record.data;
       if (geojson !== undefined) {
-        data.put({ id: record.id, blob: new Blob([JSON.stringify(geojson)], { type: 'application/geo+json' }) });
+        data.put({
+          id: record.id,
+          blob: new Blob([JSON.stringify(geojson)], { type: 'application/geo+json' }),
+        });
         c.update({ ...record, data: light });
       }
       c.continue();
@@ -44,7 +47,11 @@ export const BLOCKED_MS = 5000;
  * queued: `onSettled` when it ends); `onClose` when another tab upgrades it
  * later.
  */
-export function openLocalDb(factory: IDBFactory, onClose: () => void = () => {}, onSettled: () => void = () => {}): Promise<IDBDatabase> {
+export function openLocalDb(
+  factory: IDBFactory,
+  onClose: () => void = () => {},
+  onSettled: () => void = () => {},
+): Promise<IDBDatabase> {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const r = factory.open(NAME, VERSION);
     let late = false;

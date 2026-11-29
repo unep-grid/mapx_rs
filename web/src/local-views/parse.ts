@@ -5,10 +5,30 @@
 // checked, summarized. Large files go through the source uploader
 // (docs/uploads.md) instead.
 
-import type { Feature, Geometry, GeometryFamily, LocalError, LocalFormat, Packed, Parsed } from './types';
+import type {
+  Feature,
+  Geometry,
+  GeometryFamily,
+  LocalError,
+  LocalFormat,
+  Packed,
+  Parsed,
+} from './types';
 import { ZipError, zipEntries, zipRead } from './zip';
 
-export type { Feature, FeatureCollection, GeometryFamily, LocalData, LocalError, LocalExtent, LocalFormat, LocalPacked, LocalSummary, Packed, Parsed } from './types';
+export type {
+  Feature,
+  FeatureCollection,
+  GeometryFamily,
+  LocalData,
+  LocalError,
+  LocalExtent,
+  LocalFormat,
+  LocalPacked,
+  LocalSummary,
+  Packed,
+  Parsed,
+} from './types';
 
 /** Legacy `upload_size_max`. */
 export const LOCAL_MAX_BYTES = 200 * 1024 * 1024;
@@ -17,7 +37,13 @@ export const LOCAL_XML_MAX_BYTES = 20 * 1024 * 1024;
 /** Bytes a zipped shapefile may inflate to, all its parts together. */
 export const LOCAL_MAX_INFLATED = 400 * 1024 * 1024;
 
-const EXTENSIONS: Record<string, LocalFormat> = { geojson: 'geojson', json: 'geojson', kml: 'kml', gpx: 'gpx', zip: 'zip' };
+const EXTENSIONS: Record<string, LocalFormat> = {
+  geojson: 'geojson',
+  json: 'geojson',
+  kml: 'kml',
+  gpx: 'gpx',
+  zip: 'zip',
+};
 
 export function formatOf(filename: string): LocalFormat | null {
   const dot = filename.lastIndexOf('.');
@@ -26,7 +52,8 @@ export function formatOf(filename: string): LocalFormat | null {
 }
 
 /** The largest file read for `format`. */
-export const maxBytesOf = (format: LocalFormat): number => (format === 'kml' || format === 'gpx' ? LOCAL_XML_MAX_BYTES : LOCAL_MAX_BYTES);
+export const maxBytesOf = (format: LocalFormat): number =>
+  format === 'kml' || format === 'gpx' ? LOCAL_XML_MAX_BYTES : LOCAL_MAX_BYTES;
 
 /** A refusal with its code. */
 class Refused extends Error {
@@ -46,19 +73,27 @@ const FAMILY: Record<string, GeometryFamily> = {
   MultiPolygon: 'polygon',
 };
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** A position: two finite numbers or more (an elevation is kept). */
 function position(p: unknown, visit: (lng: number, lat: number) => void): boolean {
   if (!Array.isArray(p) || p.length < 2) return false;
   const [lng, lat] = p as unknown[];
-  if (typeof lng !== 'number' || typeof lat !== 'number' || !Number.isFinite(lng) || !Number.isFinite(lat)) return false;
+  if (
+    typeof lng !== 'number' ||
+    typeof lat !== 'number' ||
+    !Number.isFinite(lng) ||
+    !Number.isFinite(lat)
+  )
+    return false;
   visit(lng, lat);
   return true;
 }
 
 /** A line: two positions at least. */
-const line = (l: unknown, visit: (lng: number, lat: number) => void): boolean => Array.isArray(l) && l.length >= 2 && l.every((p) => position(p, visit));
+const line = (l: unknown, visit: (lng: number, lat: number) => void): boolean =>
+  Array.isArray(l) && l.length >= 2 && l.every((p) => position(p, visit));
 
 /** A ring: four positions at least, closed. */
 function ring(r: unknown, visit: (lng: number, lat: number) => void): boolean {
@@ -67,11 +102,17 @@ function ring(r: unknown, visit: (lng: number, lat: number) => void): boolean {
   return a[0] === b[0] && a[1] === b[1];
 }
 
-const polygon = (p: unknown, visit: (lng: number, lat: number) => void): boolean => Array.isArray(p) && p.length >= 1 && p.every((r) => ring(r, visit));
+const polygon = (p: unknown, visit: (lng: number, lat: number) => void): boolean =>
+  Array.isArray(p) && p.length >= 1 && p.every((r) => ring(r, visit));
 
 /** Checks the coordinates of a geometry of `type`, visiting its positions. */
-function validGeometry(type: string, c: unknown, visit: (lng: number, lat: number) => void): boolean {
-  const many = (check: (x: unknown, v: typeof visit) => boolean) => Array.isArray(c) && c.length >= 1 && c.every((x) => check(x, visit));
+function validGeometry(
+  type: string,
+  c: unknown,
+  visit: (lng: number, lat: number) => void,
+): boolean {
+  const many = (check: (x: unknown, v: typeof visit) => boolean) =>
+    Array.isArray(c) && c.length >= 1 && c.every((x) => check(x, visit));
   switch (type) {
     case 'Point':
       return position(c, visit);
@@ -117,9 +158,11 @@ export function cleanProperties(p: unknown): Record<string, unknown> {
 /** Features of a GeoJSON object (collection, feature or bare geometry); null when it is none. */
 function featuresOf(value: unknown): unknown[] | null {
   if (!isObject(value)) return null;
-  if (value.type === 'FeatureCollection') return Array.isArray(value.features) ? value.features : null;
+  if (value.type === 'FeatureCollection')
+    return Array.isArray(value.features) ? value.features : null;
   if (value.type === 'Feature') return [value];
-  if (typeof value.type === 'string' && 'coordinates' in value) return [{ type: 'Feature', properties: {}, geometry: value }];
+  if (typeof value.type === 'string' && 'coordinates' in value)
+    return [{ type: 'Feature', properties: {}, geometry: value }];
   return null;
 }
 
@@ -152,7 +195,11 @@ export function summarize(value: unknown): Parsed {
         attributes.push(k);
       }
     }
-    features.push({ type: 'Feature', properties, geometry: { type: g.type, coordinates: g.coordinates } as Geometry });
+    features.push({
+      type: 'Feature',
+      properties,
+      geometry: { type: g.type, coordinates: g.coordinates } as Geometry,
+    });
   }
   if (features.length === 0 || !Number.isFinite(w)) return { ok: false, error: 'no_features' };
   if (families.size > 1) return { ok: false, error: 'mixed_geometry' };
@@ -186,7 +233,9 @@ async function fromZip(buffer: ArrayBuffer): Promise<unknown> {
   const bytes = new Uint8Array(buffer);
   let entries;
   try {
-    entries = zipEntries(bytes).filter((e) => !e.name.includes('__MACOSX') && !e.name.endsWith('/'));
+    entries = zipEntries(bytes).filter(
+      (e) => !e.name.includes('__MACOSX') && !e.name.endsWith('/'),
+    );
   } catch {
     throw new Refused('invalid_file');
   }
@@ -204,7 +253,9 @@ async function fromZip(buffer: ArrayBuffer): Promise<unknown> {
       left -= out.byteLength;
       return out;
     } catch (e) {
-      throw new Refused(e instanceof ZipError && e.message === 'too large' ? 'too_large' : 'invalid_file');
+      throw new Refused(
+        e instanceof ZipError && e.message === 'too large' ? 'too_large' : 'invalid_file',
+      );
     }
   };
   const decoder = new TextDecoder();
@@ -256,5 +307,11 @@ export async function parseLocalFile(file: File): Promise<Parsed> {
 export function pack(r: Parsed): Packed {
   if (!r.ok) return r;
   const { geojson, ...summary } = r.data;
-  return { ok: true, data: { ...summary, blob: new Blob([JSON.stringify(geojson)], { type: 'application/geo+json' }) } };
+  return {
+    ok: true,
+    data: {
+      ...summary,
+      blob: new Blob([JSON.stringify(geojson)], { type: 'application/geo+json' }),
+    },
+  };
 }

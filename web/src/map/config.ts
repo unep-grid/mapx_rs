@@ -13,7 +13,9 @@ export const DEFAULT_ASSET_BASE = 'https://api.mapx.org/s3';
 export function assetBase(env: MapEnv, origin: string): string {
   const raw = env.VITE_MAPX_ASSET_BASE_URL?.trim() || DEFAULT_ASSET_BASE;
   const url = new URL(raw, origin);
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('VITE_MAPX_ASSET_BASE_URL must be an http(s) URL');
-  if (url.search || url.hash) throw new Error('VITE_MAPX_ASSET_BASE_URL must not carry a query or fragment');
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    throw new Error('VITE_MAPX_ASSET_BASE_URL must be an http(s) URL');
+  if (url.search || url.hash)
+    throw new Error('VITE_MAPX_ASSET_BASE_URL must not carry a query or fragment');
   return url.href.replace(/\/+$/, '');
 }

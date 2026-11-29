@@ -1,15 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Applies a project's map settings to the map and the MapX style
 // (docs/projects.md, "Map settings on open"); ProjectMapSync decides when.
-import { cameraOf, DEFAULT_PROJECT_MAP, globeAllowed, maxBoundsOf, type ProjectMap } from './map-settings';
+import {
+  cameraOf,
+  DEFAULT_PROJECT_MAP,
+  globeAllowed,
+  maxBoundsOf,
+  type ProjectMap,
+} from './map-settings';
 
 /** The parts of a MapLibre map this needs. */
 export interface CameraMap {
   stop(): unknown;
   setMaxBounds(bounds: [[number, number], [number, number]] | null): unknown;
   fitBounds(bounds: [[number, number], [number, number]], options?: { animate?: boolean }): unknown;
-  jumpTo(options: { center: [number, number]; zoom: number; pitch: number; bearing: number }): unknown;
-  easeTo(options: { center: [number, number]; zoom: number; pitch: number; bearing: number }): unknown;
+  jumpTo(options: {
+    center: [number, number];
+    zoom: number;
+    pitch: number;
+    bearing: number;
+  }): unknown;
+  easeTo(options: {
+    center: [number, number];
+    zoom: number;
+    pitch: number;
+    bearing: number;
+  }): unknown;
 }
 
 /** The parts of the MapX style this needs. */
@@ -26,7 +42,12 @@ export interface ApplyOptions {
   animate: boolean;
 }
 
-export function applyProjectMap(map: CameraMap, style: ProjectStyle, settings: ProjectMap, { move, animate }: ApplyOptions): void {
+export function applyProjectMap(
+  map: CameraMap,
+  style: ProjectStyle,
+  settings: ProjectMap,
+  { move, animate }: ApplyOptions,
+): void {
   // A move still running belongs to the previous project.
   map.stop();
   // The limit first: a camera outside it would be pulled back.

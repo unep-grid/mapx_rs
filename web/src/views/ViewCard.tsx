@@ -11,7 +11,15 @@
 import { useContext, useId, useRef, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
-import { RingToggle, type LegendEntry, ViewActionBar, type ViewBadge, ViewBadges, ViewDescription, ViewSection } from '@/components/view-item';
+import {
+  RingToggle,
+  type LegendEntry,
+  ViewActionBar,
+  type ViewBadge,
+  ViewBadges,
+  ViewDescription,
+  ViewSection,
+} from '@/components/view-item';
 import { SessionContext } from '@/auth/session';
 import { useI18n } from '@/i18n/context';
 import { useOverflows } from '@/lib/overflow';
@@ -70,15 +78,17 @@ export function ViewCard(p: ViewCardProps) {
   const abstract = view.abstract ? resolveText(view.abstract, language) : null;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const session = useContext(SessionContext);
-  const signedIn = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot().status === 'signed_in');
+  const signedIn = useSyncExternalStore(
+    session?.subscribe ?? noSubscribe,
+    () => session?.getSnapshot().status === 'signed_in',
+  );
   return (
     <article
       data-slot="view-item"
       data-view-id={view.id}
       data-state={on ? 'on' : 'off'}
       aria-labelledby={titleId}
-      className={cn('group/view flex w-full flex-col', cardClass, cardPadding)}
-    >
+      className={cn('group/view flex w-full flex-col', cardClass, cardPadding)}>
       {/* The header keeps its height open or closed: opening only adds below. */}
       <div className="flex min-h-[50px] items-center gap-3 px-2.5">
         <button
@@ -89,10 +99,14 @@ export function ViewCard(p: ViewCardProps) {
           ref={toggleRef}
           onClick={p.onToggle}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 self-stretch rounded-sm text-start outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          {...p.toggleProps}
-        >
+          {...p.toggleProps}>
           <RingToggle kind={view.type} on={on} />
-          <span id={titleId} data-slot="view-title" lang={p.titleLang} dir="auto" className="min-w-0 flex-1 text-body break-words">
+          <span
+            id={titleId}
+            data-slot="view-title"
+            lang={p.titleLang}
+            dir="auto"
+            className="min-w-0 flex-1 text-body break-words">
             {p.title}
           </span>
           <span id={typeId} className="sr-only">
@@ -103,7 +117,10 @@ export function ViewCard(p: ViewCardProps) {
           badges={p.badges}
           labels={p.badgeLabels}
           id={badgesId}
-          onBadge={{ metadata: p.onMetadata, ...(issues ? { issue: () => p.tools.showIssues(view) } : {}) }}
+          onBadge={{
+            metadata: p.onMetadata,
+            ...(issues ? { issue: () => p.tools.showIssues(view) } : {}),
+          }}
         />
       </div>
       {on && (
@@ -115,27 +132,42 @@ export function ViewCard(p: ViewCardProps) {
                 type="button"
                 title={t('app_view_legend_full')}
                 onClick={() => p.tools.showLegend(view)}
-                className="flex flex-col items-start gap-1 rounded-sm pt-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {p.rasterLegend.title && <span className="truncate text-small text-muted-foreground">{p.rasterLegend.title}</span>}
+                className="flex flex-col items-start gap-1 rounded-sm pt-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                {p.rasterLegend.title && (
+                  <span className="truncate text-small text-muted-foreground">
+                    {p.rasterLegend.title}
+                  </span>
+                )}
                 <img
                   src={p.rasterLegend.src}
-                  alt={p.rasterLegend.title ? `${t('fold_view_legend')}: ${p.rasterLegend.title}` : t('fold_view_legend')}
+                  alt={
+                    p.rasterLegend.title
+                      ? `${t('fold_view_legend')}: ${p.rasterLegend.title}`
+                      : t('fold_view_legend')
+                  }
                   loading="lazy"
                   referrerPolicy="no-referrer"
                   data-slot="view-legend-image"
                   className="max-h-[120px] max-w-full object-contain object-left"
                   onError={(e) => {
                     // The legend goes: focus inside it moves to the toggle first.
-                    if (e.currentTarget.parentElement?.contains(document.activeElement)) toggleRef.current?.focus();
+                    if (e.currentTarget.parentElement?.contains(document.activeElement))
+                      toggleRef.current?.focus();
                     p.onRasterLegendFail();
                   }}
                 />
               </button>
             </ViewSection>
           )}
-          {abstract?.text && <ViewDescription lang={abstract.lang ?? undefined}>{htmlToText(abstract.text)}</ViewDescription>}
-          <ViewActionBar label={t('app_view_tools', { title: p.title })} actions={actionsOf(p, settingsId, t, signedIn)} />
+          {abstract?.text && (
+            <ViewDescription lang={abstract.lang ?? undefined}>
+              {htmlToText(abstract.text)}
+            </ViewDescription>
+          )}
+          <ViewActionBar
+            label={t('app_view_tools', { title: p.title })}
+            actions={actionsOf(p, settingsId, t, signedIn)}
+          />
           {p.settingsOpen && <ViewSettingsSection view={view} id={settingsId} />}
         </div>
       )}
@@ -148,13 +180,22 @@ export function ViewCard(p: ViewCardProps) {
  * pressed (legacy legend checkboxes); none pressed shows all. About six
  * rows show, the rest scroll (legacy).
  */
-function LegendFilter({ entries, onClass }: { entries: readonly LegendEntry[]; onClass: (index: number) => void }) {
+function LegendFilter({
+  entries,
+  onClass,
+}: {
+  entries: readonly LegendEntry[];
+  onClass: (index: number) => void;
+}) {
   const { t } = useI18n();
   const [ref, overflows] = useOverflows<HTMLUListElement>();
   const any = entries.some((e) => e.off);
   return (
     <ViewSection label={t('fold_view_legend')}>
-      <ul ref={ref} data-slot="view-legend" className={cn('flex max-h-[162px] flex-col overflow-y-auto', overflows && 'pe-1')}>
+      <ul
+        ref={ref}
+        data-slot="view-legend"
+        className={cn('flex max-h-[162px] flex-col overflow-y-auto', overflows && 'pe-1')}>
         {entries.map((e, i) => (
           <li key={`${i}-${e.label}`}>
             <button
@@ -167,15 +208,22 @@ function LegendFilter({ entries, onClass }: { entries: readonly LegendEntry[]; o
                 'flex h-[27px] w-full items-center gap-3 rounded-sm px-1 text-start text-body hover:bg-surface-contrast',
                 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                 e.off && 'opacity-40',
-              )}
-            >
-              <span aria-hidden="true" className="flex size-[23px] shrink-0 items-center justify-center forced-color-adjust-none">
+              )}>
+              <span
+                aria-hidden="true"
+                className="flex size-[23px] shrink-0 items-center justify-center forced-color-adjust-none">
                 {e.shape === 'line' ? (
-                  <span className="h-[3px] w-full rounded-full" style={{ backgroundColor: e.swatch }} />
+                  <span
+                    className="h-[3px] w-full rounded-full"
+                    style={{ backgroundColor: e.swatch }}
+                  />
                 ) : (
                   <span
                     data-slot="legend-swatch"
-                    className={cn('border', e.shape === 'point' ? 'size-3.5 rounded-full' : 'size-[21px]')}
+                    className={cn(
+                      'border',
+                      e.shape === 'point' ? 'size-3.5 rounded-full' : 'size-[21px]',
+                    )}
                     style={{ backgroundColor: e.swatch, borderColor: e.outline ?? 'transparent' }}
                   />
                 )}

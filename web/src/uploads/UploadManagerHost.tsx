@@ -16,7 +16,11 @@ export function useCanPublish(): { project: string | null; canPublish: boolean }
   const views = useContext(ViewsContext);
   const project = views?.project ?? null;
   const { current } = useOptionalProjects();
-  return { project, canPublish: current?.id === project && (current?.role === 'publisher' || current?.role === 'admin') };
+  return {
+    project,
+    canPublish:
+      current?.id === project && (current?.role === 'publisher' || current?.role === 'admin'),
+  };
 }
 
 export function UploadManagerHost() {

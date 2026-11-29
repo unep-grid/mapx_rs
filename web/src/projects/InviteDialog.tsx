@@ -4,7 +4,15 @@
 import { useId, useState } from 'react';
 import type * as React from 'react';
 
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
@@ -49,8 +57,7 @@ export function InviteDialog({ projectId, open, onOpenChange, api: given }: Invi
       onOpenChange={(o) => {
         if (!o) setStatus(null);
         onOpenChange(o);
-      }}
-    >
+      }}>
       <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{t('project_invite_modal_title')}</DialogTitle>
@@ -61,7 +68,14 @@ export function InviteDialog({ projectId, open, onOpenChange, api: given }: Invi
               <label htmlFor={ids.email} className="text-small text-muted-foreground">
                 {t('email')}
               </label>
-              <Input id={ids.email} type="email" autoComplete="off" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                id={ids.email}
+                type="email"
+                autoComplete="off"
+                value={email}
+                disabled={busy}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor={ids.message} className="text-small text-muted-foreground">
@@ -83,12 +97,18 @@ export function InviteDialog({ projectId, open, onOpenChange, api: given }: Invi
           </form>
         </DialogBody>
         <DialogFooter className="items-center justify-between gap-3">
-          <p role="status" className={cn('min-w-0 text-small', status && !status.ok && 'text-destructive')}>
+          <p
+            role="status"
+            className={cn('min-w-0 text-small', status && !status.ok && 'text-destructive')}>
             {status?.text ?? ''}
           </p>
           <div className="flex shrink-0 gap-2">
             <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
-            <button type="submit" form={ids.form} className={cn(roundButtonClass, 'border-ring')} disabled={busy || !email.trim()}>
+            <button
+              type="submit"
+              form={ids.form}
+              className={cn(roundButtonClass, 'border-ring')}
+              disabled={busy || !email.trim()}>
               {t('btn_invite')}
             </button>
           </div>

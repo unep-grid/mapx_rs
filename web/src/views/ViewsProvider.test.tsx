@@ -18,7 +18,11 @@ import { type LocalViewsDb, memoryLocalViews } from '@/local-views/db';
 const row = (id: string) => ({
   id,
   type: 'vt',
-  data: { title: { en: id }, source: { layerInfo: { name: 'mx_src' } }, geometry: { extent: { lng1: 0, lat1: 0, lng2: 10, lat2: 10 } } },
+  data: {
+    title: { en: id },
+    source: { layerInfo: { name: 'mx_src' } },
+    geometry: { extent: { lng1: 0, lat1: 0, lng2: 10, lat2: 10 } },
+  },
   readers: ['public'],
 });
 
@@ -27,7 +31,9 @@ function Probe() {
   const ids = useSyncExternalStore(active.subscribe, active.getSnapshot);
   return (
     <>
-      <output data-testid="views">{views === null ? 'loading' : views.map((v) => v.id).join(',')}</output>
+      <output data-testid="views">
+        {views === null ? 'loading' : views.map((v) => v.id).join(',')}
+      </output>
       <output data-testid="active">{ids.join(',')}</output>
       <output data-testid="error">{String(error)}</output>
       <button type="button" onClick={() => active.set('V1', true)}>
@@ -39,7 +45,12 @@ function Probe() {
 
 /** Answers per project, resolved by hand. */
 function deferredApi() {
-  const calls: { id: string; resolve: (rows: unknown) => void; reject: (e: Error) => void; signal: AbortSignal }[] = [];
+  const calls: {
+    id: string;
+    resolve: (rows: unknown) => void;
+    reject: (e: Error) => void;
+    signal: AbortSignal;
+  }[] = [];
   const loadProject = vi.fn(
     (id: string, signal: AbortSignal) =>
       new Promise<unknown>((resolve, reject) => {
@@ -61,12 +72,22 @@ const text = (id: string) => screen.getByTestId(id).textContent;
 /** A local view of project P kept in this browser. */
 async function localDbWithP() {
   const db = memoryLocalViews();
-  await db.put({
-    id: 'MX-GJ-LOCAL',
-    project: 'P',
-    title: 'dropped',
-    data: { geometry: 'point', extent: [0, 0, 1, 1], attributes: [], count: 0, filename: 'dropped.geojson', addedAt: 1 },
-  }, new Blob(['{"type":"FeatureCollection","features":[]}']));
+  await db.put(
+    {
+      id: 'MX-GJ-LOCAL',
+      project: 'P',
+      title: 'dropped',
+      data: {
+        geometry: 'point',
+        extent: [0, 0, 1, 1],
+        attributes: [],
+        count: 0,
+        filename: 'dropped.geojson',
+        addedAt: 1,
+      },
+    },
+    new Blob(['{"type":"FeatureCollection","features":[]}']),
+  );
   return db;
 }
 
@@ -200,7 +221,10 @@ function fakeMap() {
   };
 }
 
-const USER = { status: 'signed_in', user: { id: 7, email: 'u@mapx.test', isRoot: false } } as unknown as SessionState;
+const USER = {
+  status: 'signed_in',
+  user: { id: 7, email: 'u@mapx.test', isRoot: false },
+} as unknown as SessionState;
 
 describe('ViewsProvider and the caller', () => {
   async function setupSigned(localDb: LocalViewsDb | null = null) {
@@ -237,7 +261,8 @@ describe('ViewsProvider and the caller', () => {
     await act(async () => last.resolve([row('V1')]));
     expect(text('views')).toBe('V1');
     expect(map.layers.has(V1_LAYER)).toBe(true);
-    for (const c of calls.slice(0, -1)) await act(async () => c.resolve([row('V1'), row('SECRET')]));
+    for (const c of calls.slice(0, -1))
+      await act(async () => c.resolve([row('V1'), row('SECRET')]));
     expect(text('views')).toBe('V1');
   });
 
@@ -260,7 +285,7 @@ describe('ViewsProvider and the caller', () => {
     expect(text('views')).toBe('');
   });
 
-  it('keeps the local views with the list kept when the same caller\'s project store fails', async () => {
+  it("keeps the local views with the list kept when the same caller's project store fails", async () => {
     const { store } = await setupSigned(await localDbWithP());
     vi.mocked(store.api.get).mockRejectedValue(new Error('HTTP 500'));
     await act(() => store.refresh());

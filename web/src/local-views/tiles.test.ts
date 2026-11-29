@@ -6,15 +6,40 @@ import { fromGeojsonVt } from '@maplibre/vt-pbf';
 import { PbfReader } from 'pbf';
 import { describe, expect, it, vi } from 'vitest';
 
-import { handleTileMessage, LOCAL_TILE_LAYER, type TileReply, type TileRequest, type TileState } from './tile-index';
+import {
+  handleTileMessage,
+  LOCAL_TILE_LAYER,
+  type TileReply,
+  type TileRequest,
+  type TileState,
+} from './tile-index';
 import { createLocalTiles, localTileUrl } from './tiles';
 
 const LAKES = new Blob([
   JSON.stringify({
     type: 'FeatureCollection',
     features: [
-      { type: 'Feature', properties: { name: 'Leman', depth: 310 }, geometry: { type: 'Polygon', coordinates: [[[6.1, 46.2], [6.9, 46.2], [6.9, 46.5], [6.1, 46.5], [6.1, 46.2]]] } },
-      { type: 'Feature', properties: { name: 'Spot' }, geometry: { type: 'Point', coordinates: [6.5, 46.3] } },
+      {
+        type: 'Feature',
+        properties: { name: 'Leman', depth: 310 },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [6.1, 46.2],
+              [6.9, 46.2],
+              [6.9, 46.5],
+              [6.1, 46.5],
+              [6.1, 46.2],
+            ],
+          ],
+        },
+      },
+      {
+        type: 'Feature',
+        properties: { name: 'Spot' },
+        geometry: { type: 'Point', coordinates: [6.5, 46.3] },
+      },
     ],
   }),
 ]);
@@ -47,7 +72,13 @@ function inThread() {
   return { w, sent, indexes, transfers };
 }
 
-const params = (id: string, z: number, x: number, y: number) => ({ url: localTileUrl(id).replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)) }) as never;
+const params = (id: string, z: number, x: number, y: number) =>
+  ({
+    url: localTileUrl(id)
+      .replace('{z}', String(z))
+      .replace('{x}', String(x))
+      .replace('{y}', String(y)),
+  }) as never;
 const abort = () => new AbortController();
 
 describe('local view tiles', () => {
@@ -55,7 +86,9 @@ describe('local view tiles', () => {
     const t = inThread();
     const data = vi.fn(async () => LAKES);
     const tiles = createLocalTiles(data, () => t.w);
-    const { data: buffer } = (await tiles.protocol(params('MX-GJ-A', 0, 0, 0), abort())) as { data: ArrayBuffer };
+    const { data: buffer } = (await tiles.protocol(params('MX-GJ-A', 0, 0, 0), abort())) as {
+      data: ArrayBuffer;
+    };
     const tile = new VectorTile(new PbfReader(new Uint8Array(buffer)));
     const layer = tile.layers[LOCAL_TILE_LAYER];
     expect(layer?.length).toBe(2);
@@ -75,14 +108,29 @@ describe('local view tiles', () => {
   it('give empty tiles for a view gone or unreadable, and try it again later', async () => {
     const t = inThread();
     let blob: Blob | null = null;
-    const tiles = createLocalTiles(async () => blob, () => t.w);
-    expect(((await tiles.protocol(params('MX-GJ-B', 0, 0, 0), abort())) as { data: ArrayBuffer }).data.byteLength).toBe(0);
+    const tiles = createLocalTiles(
+      async () => blob,
+      () => t.w,
+    );
+    expect(
+      ((await tiles.protocol(params('MX-GJ-B', 0, 0, 0), abort())) as { data: ArrayBuffer }).data
+        .byteLength,
+    ).toBe(0);
     blob = new Blob(['not json']);
-    expect(((await tiles.protocol(params('MX-GJ-B', 0, 0, 0), abort())) as { data: ArrayBuffer }).data.byteLength).toBe(0);
+    expect(
+      ((await tiles.protocol(params('MX-GJ-B', 0, 0, 0), abort())) as { data: ArrayBuffer }).data
+        .byteLength,
+    ).toBe(0);
     blob = LAKES;
-    expect(((await tiles.protocol(params('MX-GJ-B', 0, 0, 0), abort())) as { data: ArrayBuffer }).data.byteLength).toBeGreaterThan(0);
+    expect(
+      ((await tiles.protocol(params('MX-GJ-B', 0, 0, 0), abort())) as { data: ArrayBuffer }).data
+        .byteLength,
+    ).toBeGreaterThan(0);
     // A tile outside the data: empty, not an error.
-    expect(((await tiles.protocol(params('MX-GJ-B', 5, 0, 0), abort())) as { data: ArrayBuffer }).data.byteLength).toBe(0);
+    expect(
+      ((await tiles.protocol(params('MX-GJ-B', 5, 0, 0), abort())) as { data: ArrayBuffer }).data
+        .byteLength,
+    ).toBe(0);
   });
 });
 
@@ -91,13 +139,19 @@ describe('local view tiles, failures', () => {
     const t = inThread();
     const silent = { ...t.w, postMessage: vi.fn() };
     let spawned = 0;
-    const tiles = createLocalTiles(async () => LAKES, () => (spawned++ === 0 ? silent : t.w));
+    const tiles = createLocalTiles(
+      async () => LAKES,
+      () => (spawned++ === 0 ? silent : t.w),
+    );
     const first = tiles.protocol(params('MX-GJ-C', 0, 0, 0), abort());
     await vi.waitFor(() => expect(silent.postMessage).toHaveBeenCalled());
     silent.onerror?.(new Event('error') as ErrorEvent);
     expect(((await first) as { data: ArrayBuffer }).data.byteLength).toBe(0);
     expect(silent.terminate).toHaveBeenCalled();
-    expect(((await tiles.protocol(params('MX-GJ-C', 0, 0, 0), abort())) as { data: ArrayBuffer }).data.byteLength).toBeGreaterThan(0);
+    expect(
+      ((await tiles.protocol(params('MX-GJ-C', 0, 0, 0), abort())) as { data: ArrayBuffer }).data
+        .byteLength,
+    ).toBeGreaterThan(0);
     expect(spawned).toBe(2);
   });
 
@@ -105,8 +159,14 @@ describe('local view tiles, failures', () => {
     const t = inThread();
     const held: TileRequest[] = [];
     // Loads held back until released: a view hidden and shown again meanwhile.
-    const w = { ...t.w, postMessage: (m: TileRequest) => (m.type === 'load' ? held.push(m) : t.w.postMessage(m)) };
-    const tiles = createLocalTiles(async () => LAKES, () => w);
+    const w = {
+      ...t.w,
+      postMessage: (m: TileRequest) => (m.type === 'load' ? held.push(m) : t.w.postMessage(m)),
+    };
+    const tiles = createLocalTiles(
+      async () => LAKES,
+      () => w,
+    );
     t.w.onmessage = (e) => w.onmessage?.(e);
     const first = tiles.protocol(params('MX-GJ-D', 0, 0, 0), abort());
     await vi.waitFor(() => expect(held).toHaveLength(1));

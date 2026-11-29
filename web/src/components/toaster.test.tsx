@@ -60,7 +60,11 @@ describe('Toaster', () => {
     render(<Toaster />);
     act(() => {
       toast({ title: 'Saved' });
-      toast({ title: 'Upload failed', description: 'The file is too large.', variant: 'destructive' });
+      toast({
+        title: 'Upload failed',
+        description: 'The file is too large.',
+        variant: 'destructive',
+      });
     });
     expect(await axeViolations()).toEqual([]);
   });

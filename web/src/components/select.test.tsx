@@ -3,7 +3,15 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { axeViolations } from '@/test/axe';
 
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from './ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select';
 
 function Example({ onValueChange }: { onValueChange?: (v: string) => void }) {
   return (

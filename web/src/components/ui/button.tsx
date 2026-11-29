@@ -16,10 +16,13 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         // MapX buttons: quiet, bordered, on the panel surface (board 04).
-        default: 'border border-faded bg-background text-foreground hover:bg-accent active:bg-secondary-active',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive-hover active:bg-destructive-active',
+        default:
+          'border border-faded bg-background text-foreground hover:bg-accent active:bg-secondary-active',
+        destructive:
+          'bg-destructive text-destructive-foreground hover:bg-destructive-hover active:bg-destructive-active',
         outline: 'border bg-transparent text-foreground hover:bg-accent',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-active',
+        secondary:
+          'bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-active',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-link underline-offset-4 hover:underline',
       },
@@ -37,8 +40,7 @@ export const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ComponentProps<'button'>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
   /** Render the child element instead of a `<button>`, merging props. */
   asChild?: boolean;
 }
@@ -46,6 +48,10 @@ export interface ButtonProps
 export function Button({ className, variant, size, asChild = false, ...props }: ButtonProps) {
   const Comp = asChild ? Slot.Root : 'button';
   return (
-    <Comp data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />
+    <Comp
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    />
   );
 }

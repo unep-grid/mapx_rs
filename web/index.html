@@ -8,7 +8,16 @@
     <!-- Apply the saved theme before first paint; mirrors src/theme/controller.ts (boot.test.ts). -->
     <script>
       (function () {
-        var ids = ['classic_light', 'classic_dark', 'color_light', 'color_dark', 'tree_light', 'tree_dark', 'water_light', 'water_dark'];
+        var ids = [
+          'classic_light',
+          'classic_dark',
+          'color_light',
+          'color_dark',
+          'tree_light',
+          'tree_dark',
+          'water_light',
+          'water_dark',
+        ];
         var p = 'system';
         try {
           var v = localStorage.getItem('mapx:theme');
@@ -16,7 +25,8 @@
           else if (v === 'dark') p = 'color_dark';
           else if (ids.indexOf(v) >= 0) p = v;
         } catch (e) {}
-        var sys = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+        var sys =
+          typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
         var id = p === 'system' ? (sys ? 'color_dark' : 'color_light') : p;
         var t = id.slice(-5) === '_dark' ? 'dark' : 'light';
         var root = document.documentElement;

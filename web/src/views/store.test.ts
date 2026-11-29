@@ -53,7 +53,10 @@ describe('viewsFixture', () => {
 
 describe('viewsOpenParam', () => {
   it('reads the views of a direct link, ids only', () => {
-    expect(viewsOpenParam('?project=P&viewsOpen=MX-A,MX-B,MX-A,bad%20id')).toEqual(['MX-A', 'MX-B']);
+    expect(viewsOpenParam('?project=P&viewsOpen=MX-A,MX-B,MX-A,bad%20id')).toEqual([
+      'MX-A',
+      'MX-B',
+    ]);
     expect(viewsOpenParam('?project=P')).toEqual([]);
   });
 });
@@ -69,21 +72,36 @@ describe('saveViewsState', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ state }),
     });
-    await expect(saveViewsState('P', state, vi.fn(async () => new Response('', { status: 403 })))).resolves.toBe(false);
+    await expect(
+      saveViewsState(
+        'P',
+        state,
+        vi.fn(async () => new Response('', { status: 403 })),
+      ),
+    ).resolves.toBe(false);
   });
 });
 
 describe('fetchProjectViews', () => {
   it('asks the API for the project views, with the session cookie, and returns the untrusted body (views and list state)', async () => {
-    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ views: [{ id: 'V1' }] }), { status: 200 }));
+    const fetchFn = vi.fn(
+      async () => new Response(JSON.stringify({ views: [{ id: 'V1' }] }), { status: 200 }),
+    );
     const signal = new AbortController().signal;
-    await expect(fetchProjectViews('MX-A/B', signal, fetchFn)).resolves.toEqual({ views: [{ id: 'V1' }] });
-    expect(fetchFn).toHaveBeenCalledWith('/api/projects/MX-A%2FB/views', { credentials: 'same-origin', signal });
+    await expect(fetchProjectViews('MX-A/B', signal, fetchFn)).resolves.toEqual({
+      views: [{ id: 'V1' }],
+    });
+    expect(fetchFn).toHaveBeenCalledWith('/api/projects/MX-A%2FB/views', {
+      credentials: 'same-origin',
+      signal,
+    });
   });
 
   it('rejects on an error answer', async () => {
     const fetchFn = vi.fn(async () => new Response('{}', { status: 500 }));
-    await expect(fetchProjectViews('P', new AbortController().signal, fetchFn)).rejects.toThrow('HTTP 500');
+    await expect(fetchProjectViews('P', new AbortController().signal, fetchFn)).rejects.toThrow(
+      'HTTP 500',
+    );
   });
 });
 

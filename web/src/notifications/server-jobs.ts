@@ -60,28 +60,60 @@ export function uploadNote(u: UploadRow, project: string, owner: string, t: T): 
   };
   switch (u.state) {
     case 'receiving':
-      return { ...base, level: 'info', state: 'running', progress: u.size > 0 ? (100 * u.offset) / u.size : null, description: t('app_upload_receiving') };
+      return {
+        ...base,
+        level: 'info',
+        state: 'running',
+        progress: u.size > 0 ? (100 * u.offset) / u.size : null,
+        description: t('app_upload_receiving'),
+      };
     case 'queued':
-      return { ...base, level: 'info', state: 'running', progress: null, description: t('app_upload_queued') };
+      return {
+        ...base,
+        level: 'info',
+        state: 'running',
+        progress: null,
+        description: t('app_upload_queued'),
+      };
     case 'importing':
-      return { ...base, level: 'info', state: 'running', progress: u.progress, description: t('app_upload_importing') };
+      return {
+        ...base,
+        level: 'info',
+        state: 'running',
+        progress: u.progress,
+        description: t('app_upload_importing'),
+      };
     case 'done': {
-      const warnings = (u.messages ?? []).filter((m) => m.level === 'warning').map((m) =>
-        m.code === 'invalid_geometries'
-          ? t('app_upload_warning_invalid_geometries', { count: m.count ?? 0 })
-          : m.code === 'layers_ignored'
-            ? t('app_upload_warning_layers_ignored', { names: (m.names ?? []).join(', ') })
-            : m.code === 'attribute_missing'
-              ? t('app_upload_warning_attribute_missing', { name: m.name ?? '' })
-              : '',
-      );
+      const warnings = (u.messages ?? [])
+        .filter((m) => m.level === 'warning')
+        .map((m) =>
+          m.code === 'invalid_geometries'
+            ? t('app_upload_warning_invalid_geometries', { count: m.count ?? 0 })
+            : m.code === 'layers_ignored'
+              ? t('app_upload_warning_layers_ignored', { names: (m.names ?? []).join(', ') })
+              : m.code === 'attribute_missing'
+                ? t('app_upload_warning_attribute_missing', { name: m.name ?? '' })
+                : '',
+        );
       const text = [t('app_upload_done'), ...warnings.filter(Boolean)].join('\n');
-      return { ...base, level: warnings.some(Boolean) ? 'warning' : 'success', state: 'done', description: text };
+      return {
+        ...base,
+        level: warnings.some(Boolean) ? 'warning' : 'success',
+        state: 'done',
+        description: text,
+      };
     }
     case 'failed': {
       const code = u.error?.code ?? '';
-      const reason = ERRORS.has(code) ? t(`app_upload_error_${code}` as Parameters<T>[0]) : t('app_upload_error_other');
-      return { ...base, level: 'error', state: 'failed', description: u.error?.detail ? `${reason}\n${u.error.detail}` : reason };
+      const reason = ERRORS.has(code)
+        ? t(`app_upload_error_${code}` as Parameters<T>[0])
+        : t('app_upload_error_other');
+      return {
+        ...base,
+        level: 'error',
+        state: 'failed',
+        description: u.error?.detail ? `${reason}\n${u.error.detail}` : reason,
+      };
     }
     default:
       return { ...base, level: 'info', description: t('app_upload_canceled') };
@@ -141,7 +173,10 @@ export function watchServerJobs(
       failures += 1;
     };
     try {
-      const res = await fetchFn(`/api/projects/${encodeURIComponent(project)}/uploads`, { credentials: 'same-origin', signal: abort.signal });
+      const res = await fetchFn(`/api/projects/${encodeURIComponent(project)}/uploads`, {
+        credentials: 'same-origin',
+        signal: abort.signal,
+      });
       if (res.status === 401 || res.status === 403 || res.status === 404) {
         if (!stopped) center.setServerNotes(project, []);
         return;
@@ -161,12 +196,17 @@ export function watchServerJobs(
     if (stopped) return;
     failures = 0;
     // Ended since the last read: what it made is in the project now.
-    const ended = rows.filter((u) => u.state === 'done' && (running.has(u.id) || expected.has(u.id)));
+    const ended = rows.filter(
+      (u) => u.state === 'done' && (running.has(u.id) || expected.has(u.id)),
+    );
     for (const u of rows) if (!ACTIVE.has(u.state)) expected.delete(u.id);
     if (ended.length > 0) for (const l of doneListeners) l(project);
     running = new Set(rows.filter((u) => ACTIVE.has(u.state)).map((u) => u.id));
     first = false;
-    center.setServerNotes(project, rows.map((u) => uploadNote(u, project, owner, t)));
+    center.setServerNotes(
+      project,
+      rows.map((u) => uploadNote(u, project, owner, t)),
+    );
     // Read again only while a job runs (no polling otherwise).
     wasActive = rows.some((u) => ACTIVE.has(u.state));
     if (wasActive) timer = setTimeout(() => void read(), POLL_MS);

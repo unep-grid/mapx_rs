@@ -6,7 +6,12 @@ import { createListStore, type KeyValue } from './list-store';
 
 function memory(): KeyValue & { data: Map<string, string> } {
   const data = new Map<string, string>();
-  return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
+  return {
+    data,
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
+  };
 }
 const ids = (s: readonly { id: string }[]) => s.map((e) => e.id);
 const STATE = [
@@ -50,7 +55,15 @@ describe('createListStore', () => {
     const again = createListStore(storage);
     again.load('P', STATE, ['A', 'B']);
     expect(again.getSnapshot().groupless).toBe(true);
-    const broken: KeyValue = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); }, removeItem: () => {} };
+    const broken: KeyValue = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('denied');
+      },
+      removeItem: () => {},
+    };
     const b = createListStore(broken);
     b.load('P', STATE, ['A', 'B']);
     b.apply((st) => move(st, 'B', 'top'));

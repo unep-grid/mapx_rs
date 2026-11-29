@@ -11,8 +11,22 @@ import type * as React from 'react';
 import { useSession } from '@/auth/session';
 import { panelIcons, projectIcons } from '@/components/icons';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useI18n } from '@/i18n/context';
@@ -26,7 +40,15 @@ import { PROJECT_ROLES } from './api';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { setArchived, setFeatured } from './lifecycle';
 import { ROLE_LABEL } from './roles';
-import { type BrowserState, DEFAULT_BROWSER_STATE, indexProjects, PROJECT_SORTS, type ProjectEntry, type ProjectSort, selectProjects } from './select';
+import {
+  type BrowserState,
+  DEFAULT_BROWSER_STATE,
+  indexProjects,
+  PROJECT_SORTS,
+  type ProjectEntry,
+  type ProjectSort,
+  selectProjects,
+} from './select';
 import { useProjectStore } from './store';
 
 const SORT_LABEL: Record<ProjectSort, MessageKey> = {
@@ -57,7 +79,9 @@ export function ProjectBrowser({ children }: { children: React.ReactNode }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="h-[min(48rem,calc(100dvh-2rem))] overflow-hidden sm:max-w-2xl" aria-describedby={undefined}>
+      <DialogContent
+        className="h-[min(48rem,calc(100dvh-2rem))] overflow-hidden sm:max-w-2xl"
+        aria-describedby={undefined}>
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{t('project_list')}</DialogTitle>
         </DialogHeader>
@@ -76,7 +100,8 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
   const signedIn = sessionState.status === 'signed_in';
   // Root and creators archive, restore and delete archived projects (never
   // the open one); root features them (legacy).
-  const creator = sessionState.status === 'signed_in' && sessionState.user.isProjectCreator === true;
+  const creator =
+    sessionState.status === 'signed_in' && sessionState.user.isProjectCreator === true;
   const root = sessionState.status === 'signed_in' && sessionState.user.isRoot === true;
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
@@ -86,7 +111,13 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
     archived: 'project_featured_legacy_blocked',
     default_project: 'app_project_default_not_archived',
   };
-  const change = async (id: string, title: string, run: () => Promise<{ ok: boolean; error?: string }>, done: MessageKey, failed: MessageKey) => {
+  const change = async (
+    id: string,
+    title: string,
+    run: () => Promise<{ ok: boolean; error?: string }>,
+    done: MessageKey,
+    failed: MessageKey,
+  ) => {
     // Who acted: the answer is theirs even if someone else signs in meanwhile.
     const by = notificationCenter.owner() ?? undefined;
     setBusy((b) => new Set(b).add(id));
@@ -97,18 +128,34 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
       return next;
     });
     if (r.ok) notify({ title: t(done, { title }), project: null, owner: by });
-    else notify({ title: t((r.error && REFUSED[r.error]) || failed), level: 'error', project: null, owner: by });
+    else
+      notify({
+        title: t((r.error && REFUSED[r.error]) || failed),
+        level: 'error',
+        project: null,
+        owner: by,
+      });
     await store.loadList();
     if (id === store.getSnapshot().current?.id) await store.reloadProject(id);
     // The row may have left the list (a filter): focus goes back to the search box.
-    if (!document.activeElement || document.activeElement === document.body) searchRef.current?.focus();
+    if (!document.activeElement || document.activeElement === document.body)
+      searchRef.current?.focus();
   };
   const [deleting, setDeleting] = useState<string | null>(null);
   const [filters, setFilters] = useState<BrowserState>(DEFAULT_BROWSER_STATE);
   const listId = useId();
-  const entries = useMemo(() => indexProjects(state.list ?? [], language, (topic) => t(themeKey(topic))), [state.list, language, t]);
-  const shown = useMemo(() => selectProjects(entries, filters, language), [entries, filters, language]);
-  const topics = useMemo(() => [...new Set(entries.flatMap((e) => e.project.topics))].sort(), [entries]);
+  const entries = useMemo(
+    () => indexProjects(state.list ?? [], language, (topic) => t(themeKey(topic))),
+    [state.list, language, t],
+  );
+  const shown = useMemo(
+    () => selectProjects(entries, filters, language),
+    [entries, filters, language],
+  );
+  const topics = useMemo(
+    () => [...new Set(entries.flatMap((e) => e.project.topics))].sort(),
+    [entries],
+  );
   const total = entries.length;
   const SearchIcon = projectIcons.search;
 
@@ -136,17 +183,33 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
                     root,
                     busy: busy.has(entry.project.id),
                     onArchive: (on) =>
-                      void change(entry.project.id, entry.title, () => setArchived(entry.project.id, on), on ? 'app_project_archived' : 'app_project_restored', 'project_legacy_error'),
+                      void change(
+                        entry.project.id,
+                        entry.title,
+                        () => setArchived(entry.project.id, on),
+                        on ? 'app_project_archived' : 'app_project_restored',
+                        'project_legacy_error',
+                      ),
                     onFeature: (on) =>
-                      void change(entry.project.id, entry.title, () => setFeatured(entry.project.id, on), on ? 'app_project_featured' : 'app_project_unfeatured', 'project_featured_error'),
-                    onDelete: entry.project.archived && entry.project.id !== state.current?.id ? () => setDeleting(entry.project.id) : undefined,
+                      void change(
+                        entry.project.id,
+                        entry.title,
+                        () => setFeatured(entry.project.id, on),
+                        on ? 'app_project_featured' : 'app_project_unfeatured',
+                        'project_featured_error',
+                      ),
+                    onDelete:
+                      entry.project.archived && entry.project.id !== state.current?.id
+                        ? () => setDeleting(entry.project.id)
+                        : undefined,
                   }
                 : undefined
             }
             pending={state.pendingFavorites.has(entry.project.id)}
             onFavorite={(on) =>
               void store.setFavorite(entry.project.id, on).then((ok) => {
-                if (!ok && !store.getSnapshot().pendingFavorites.has(entry.project.id)) notify({ title: t('project_favorite_error'), project: null });
+                if (!ok && !store.getSnapshot().pendingFavorites.has(entry.project.id))
+                  notify({ title: t('project_favorite_error'), project: null });
               })
             }
           />
@@ -158,7 +221,10 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
     <>
       <div className="flex items-center gap-2 border-b border-input p-2.5">
         <div className="relative min-w-0 flex-1">
-          <SearchIcon aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <SearchIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
             ref={searchRef}
             type="search"
@@ -240,10 +306,11 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
       className={cn(
         'relative flex items-center gap-3 rounded-lg bg-background p-2.5 shadow-sm hover:bg-surface-contrast',
         current && 'outline-2 -outline-offset-2 outline-ring',
-      )}
-    >
+      )}>
       <span className="relative shrink-0" aria-hidden={p.role === 'guest' || undefined}>
-        <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-surface-contrast text-body uppercase">
+        <span
+          aria-hidden="true"
+          className="flex size-10 items-center justify-center rounded-full bg-surface-contrast text-body uppercase">
           {Array.from(entry.title)[0] ?? '?'}
         </span>
         {p.role !== 'guest' && (
@@ -251,8 +318,7 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
             role="img"
             aria-label={roleLabel}
             title={roleLabel}
-            className="absolute -end-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-background shadow-xs"
-          >
+            className="absolute -end-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-background shadow-xs">
             <I.role aria-hidden="true" className="size-3.5" />
             <span aria-hidden="true" className="absolute text-[0.5rem] leading-none uppercase">
               {t(ROLE_LABEL[p.role]).slice(0, 1)}
@@ -267,13 +333,17 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
             onClick={onOpen}
             aria-current={current || undefined}
             // Stretched over the row: the whole row opens the project.
-            className={cn('min-w-0 text-start text-body break-words after:absolute after:inset-0 after:rounded-lg', focusRing)}
-          >
+            className={cn(
+              'min-w-0 text-start text-body break-words after:absolute after:inset-0 after:rounded-lg',
+              focusRing,
+            )}>
             <span data-slot="project-title" lang={entry.titleLang ?? undefined} dir="auto">
               {entry.title}
             </span>
           </button>
-          {p.featuredRank !== null && <Mark icon={I.featured} label={t('project_featured')} filled />}
+          {p.featuredRank !== null && (
+            <Mark icon={I.featured} label={t('project_featured')} filled />
+          )}
           {p.archived && <Mark icon={I.archived} label={t('project_legacy')} />}
           {favorites && (
             <button
@@ -284,9 +354,14 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
               aria-busy={pending || undefined}
               disabled={pending}
               onClick={() => onFavorite(!p.isFavorite)}
-              className={cn('relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast disabled:opacity-50', focusRing)}
-            >
-              <I.favorite aria-hidden="true" className={cn('size-4', p.isFavorite && 'fill-current')} />
+              className={cn(
+                'relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast disabled:opacity-50',
+                focusRing,
+              )}>
+              <I.favorite
+                aria-hidden="true"
+                className={cn('size-4', p.isFavorite && 'fill-current')}
+              />
             </button>
           )}
         </span>
@@ -296,11 +371,21 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
           </span>
         )}
         {(p.orgName || themes.length > 0) && (
-          <span className="truncate text-small">{[p.orgName, ...themes].filter(Boolean).join(' · ')}</span>
+          <span className="truncate text-small">
+            {[p.orgName, ...themes].filter(Boolean).join(' · ')}
+          </span>
         )}
       </span>
       <span className="flex shrink-0 items-center gap-3 text-small text-muted-foreground">
-        {actions && <RowMenu title={entry.title} archived={p.archived} featured={p.featuredRank !== null} isDefault={p.isDefault} actions={actions} />}
+        {actions && (
+          <RowMenu
+            title={entry.title}
+            archived={p.archived}
+            featured={p.featuredRank !== null}
+            isDefault={p.isDefault}
+            actions={actions}
+          />
+        )}
         <Stat icon={I.views} value={p.viewCount} label={t('project_list_views')} />
         <Stat icon={I.members} value={p.memberCount} label={t('project_list_collaborators')} />
         <I.open aria-hidden="true" className="size-4 rtl:rotate-180" />
@@ -314,12 +399,30 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
  * restore, feature or unfeature (root), delete an archived project. What
  * the project's state forbids shows disabled, saying why.
  */
-function RowMenu({ title, archived, featured, isDefault, actions }: { title: string; archived: boolean; featured: boolean; isDefault: boolean; actions: RowActions }) {
+function RowMenu({
+  title,
+  archived,
+  featured,
+  isDefault,
+  actions,
+}: {
+  title: string;
+  archived: boolean;
+  featured: boolean;
+  isDefault: boolean;
+  actions: RowActions;
+}) {
   const { t } = useI18n();
   const I = projectIcons;
   const id = useId();
   // Why an item is off: read as its description, the item still reached by the arrows.
-  const archiveBlock = archived ? null : featured ? t('project_legacy_featured_blocked') : isDefault ? t('app_project_default_not_archived') : null;
+  const archiveBlock = archived
+    ? null
+    : featured
+      ? t('project_legacy_featured_blocked')
+      : isDefault
+        ? t('app_project_default_not_archived')
+        : null;
   const featureBlock = !featured && archived ? t('project_featured_legacy_blocked') : null;
   const hint = (text: string | null, hintId: string) =>
     text && (
@@ -340,8 +443,10 @@ function RowMenu({ title, archived, featured, isDefault, actions }: { title: str
         aria-label={`${t('app_project_actions')}: ${title}`}
         title={t('app_project_actions')}
         aria-busy={actions.busy || undefined}
-        className={cn('relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast', focusRing)}
-      >
+        className={cn(
+          'relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast',
+          focusRing,
+        )}>
         <I.actions aria-hidden="true" className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label={`${t('app_project_actions')}: ${title}`}>
@@ -349,8 +454,9 @@ function RowMenu({ title, archived, featured, isDefault, actions }: { title: str
           aria-disabled={actions.busy || archiveBlock !== null || undefined}
           aria-describedby={archiveBlock ? `${id}-archive` : undefined}
           className={offClass}
-          onSelect={guard(actions.busy || archiveBlock !== null, () => actions.onArchive(!archived))}
-        >
+          onSelect={guard(actions.busy || archiveBlock !== null, () =>
+            actions.onArchive(!archived),
+          )}>
           {archived ? <I.restore aria-hidden="true" /> : <I.archive aria-hidden="true" />}
           <span>
             <span>{t(archived ? 'project_legacy_remove' : 'project_legacy_add')}</span>
@@ -362,8 +468,9 @@ function RowMenu({ title, archived, featured, isDefault, actions }: { title: str
             aria-disabled={actions.busy || featureBlock !== null || undefined}
             aria-describedby={featureBlock ? `${id}-feature` : undefined}
             className={offClass}
-            onSelect={guard(actions.busy || featureBlock !== null, () => actions.onFeature(!featured))}
-          >
+            onSelect={guard(actions.busy || featureBlock !== null, () =>
+              actions.onFeature(!featured),
+            )}>
             {featured ? <I.unfeature aria-hidden="true" /> : <I.featured aria-hidden="true" />}
             <span>
               <span>{t(featured ? 'project_featured_remove' : 'project_featured_add')}</span>
@@ -382,7 +489,15 @@ function RowMenu({ title, archived, featured, isDefault, actions }: { title: str
   );
 }
 
-function Mark({ icon: Icon, label, filled }: { icon: typeof projectIcons.featured; label: string; filled?: boolean }) {
+function Mark({
+  icon: Icon,
+  label,
+  filled,
+}: {
+  icon: typeof projectIcons.featured;
+  label: string;
+  filled?: boolean;
+}) {
   return (
     <span role="img" aria-label={label} title={label} className="inline-flex">
       <Icon aria-hidden="true" className={cn('size-4', filled && 'fill-current')} />
@@ -390,10 +505,22 @@ function Mark({ icon: Icon, label, filled }: { icon: typeof projectIcons.feature
   );
 }
 
-function Stat({ icon: Icon, value, label }: { icon: typeof projectIcons.views; value: number; label: string }) {
+function Stat({
+  icon: Icon,
+  value,
+  label,
+}: {
+  icon: typeof projectIcons.views;
+  value: number;
+  label: string;
+}) {
   const name = `${label}: ${value}`;
   return (
-    <span role="img" aria-label={name} title={name} className="inline-flex items-center gap-1 tabular-nums">
+    <span
+      role="img"
+      aria-label={name}
+      title={name}
+      className="inline-flex items-center gap-1 tabular-nums">
       <Icon aria-hidden="true" className="size-3.5" />
       <span aria-hidden="true">{value}</span>
     </span>
@@ -410,33 +537,43 @@ interface ToolsProps {
 function SearchTools({ filters, onChange, topics }: ToolsProps) {
   const { t } = useI18n();
   const ids = { role: useId(), sort: useId() };
-  const active = filters.scope !== 'all' || filters.role !== 'any' || filters.topics.length > 0 || filters.sort !== 'default';
+  const active =
+    filters.scope !== 'all' ||
+    filters.role !== 'any' ||
+    filters.topics.length > 0 ||
+    filters.sort !== 'default';
   const ToolsIcon = projectIcons.tools;
   const field = selectFieldClass;
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" data-active={active || undefined} className={cn(roundButton, 'relative w-9 px-0 data-active:border-ring')}>
+        <button
+          type="button"
+          data-active={active || undefined}
+          className={cn(roundButton, 'relative w-9 px-0 data-active:border-ring')}>
           <ToolsIcon aria-hidden="true" className="size-4" />
           <span className="sr-only">
             {t('project_list_search_tools')}
             {active ? `: ${t('project_list_filters_active')}` : ''}
           </span>
-          {active && <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-ring" />}
+          {active && (
+            <span
+              aria-hidden="true"
+              className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-ring"
+            />
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         aria-label={t('project_list_search_tools')}
-        className="flex max-h-(--radix-popover-content-available-height) w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg p-3"
-      >
+        className="flex max-h-(--radix-popover-content-available-height) w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg p-3">
         <fieldset className="flex flex-wrap gap-2">
           <legend className="sr-only">{t('project_list_search_tools')}</legend>
           {(['all', 'mine'] as const).map((scope) => (
             <label
               key={scope}
-              className="flex grow cursor-pointer items-center justify-center rounded-lg p-[5px] text-body hover:bg-surface-contrast has-checked:bg-surface-contrast has-focus-visible:outline-2 has-focus-visible:outline-ring"
-            >
+              className="flex grow cursor-pointer items-center justify-center rounded-lg p-[5px] text-body hover:bg-surface-contrast has-checked:bg-surface-contrast has-focus-visible:outline-2 has-focus-visible:outline-ring">
               <input
                 type="radio"
                 name="project-scope"
@@ -457,8 +594,7 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
             onChange={(e) => {
               const role = PROJECT_ROLES.find((r) => r === e.target.value) ?? 'any';
               onChange((f) => ({ ...f, role }));
-            }}
-          >
+            }}>
             <option value="any">{t('project_list_all_roles')}</option>
             {[...PROJECT_ROLES].reverse().map((role) => (
               <option key={role} value={role}>
@@ -476,8 +612,7 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
             onChange={(e) => {
               const sort = PROJECT_SORTS.find((s) => s === e.target.value) ?? 'default';
               onChange((f) => ({ ...f, sort }));
-            }}
-          >
+            }}>
             {PROJECT_SORTS.map((sort) => (
               <option key={sort} value={sort}>
                 {t(SORT_LABEL[sort])}
@@ -487,14 +622,21 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
         </label>
         {topics.length > 0 && (
           <fieldset className="flex flex-col">
-            <legend className="mb-1 w-full border-b border-border pb-0.5 text-small text-muted-foreground">{t('project_list_all_themes')}</legend>
+            <legend className="mb-1 w-full border-b border-border pb-0.5 text-small text-muted-foreground">
+              {t('project_list_all_themes')}
+            </legend>
             <div className="grid grid-cols-1 gap-x-4 min-[22rem]:grid-cols-2">
               {topics.map((topic) => (
                 <TopicOption
                   key={topic}
                   label={t(themeKey(topic))}
                   checked={filters.topics.includes(topic)}
-                  onToggle={(on) => onChange((f) => ({ ...f, topics: on ? [...f.topics, topic] : f.topics.filter((x) => x !== topic) }))}
+                  onToggle={(on) =>
+                    onChange((f) => ({
+                      ...f,
+                      topics: on ? [...f.topics, topic] : f.topics.filter((x) => x !== topic),
+                    }))
+                  }
                 />
               ))}
             </div>
@@ -504,8 +646,10 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
           <button
             type="button"
             onClick={() => onChange(() => DEFAULT_BROWSER_STATE)}
-            className={cn('rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast', focusRing)}
-          >
+            className={cn(
+              'rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast',
+              focusRing,
+            )}>
             {t('project_list_clear')}
           </button>
         </div>
@@ -514,10 +658,20 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
   );
 }
 
-function TopicOption({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: (on: boolean) => void }) {
+function TopicOption({
+  label,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: (on: boolean) => void;
+}) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-1 text-body hover:bg-surface-contrast">
+    <label
+      htmlFor={id}
+      className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-1 text-body hover:bg-surface-contrast">
       <Checkbox id={id} checked={checked} onCheckedChange={(v) => onToggle(v === true)} />
       <span className="min-w-0 flex-1 break-words">{label}</span>
     </label>

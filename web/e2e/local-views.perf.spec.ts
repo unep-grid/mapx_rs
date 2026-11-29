@@ -19,12 +19,16 @@ const MB = Number(process.env.MAPX_E2E_LOCAL_MB ?? 60);
 const LOAD_MS = 300;
 const DRAW_MS = 700;
 
-const card = (page: Page, title: string) => page.getByRole('list', { name: "Project's views" }).getByRole('article', { name: title });
+const card = (page: Page, title: string) =>
+  page.getByRole('list', { name: "Project's views" }).getByRole('article', { name: title });
 
 /** Long tasks since the page started (`PerformanceObserver`, from an init script). */
-const longTasks = (page: Page) => page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks.slice());
+const longTasks = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks.slice());
 
-test('a large local view loads with the project and draws without blocking the page', async ({ page }) => {
+test('a large local view loads with the project and draws without blocking the page', async ({
+  page,
+}) => {
   test.setTimeout(240_000);
   const errors = appErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -51,7 +55,10 @@ test('a large local view loads with the project and draws without blocking the p
     const data = new DataTransfer();
     data.items.add(new File(parts, 'e2e large.geojson'));
     const region = document.querySelector('main');
-    for (const type of ['dragenter', 'dragover', 'drop']) region?.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+    for (const type of ['dragenter', 'dragover', 'drop'])
+      region?.dispatchEvent(
+        new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }),
+      );
   }, MB);
   const large = card(page, 'e2e large');
   await expect(large).toBeVisible({ timeout: 120_000 });
@@ -71,8 +78,16 @@ test('a large local view loads with the project and draws without blocking the p
       () =>
         page.evaluate(() => {
           const map = window.__mapx_map;
-          const source = map?.getStyle().layers.find((l) => /^mx-view:MX-GJ-/.test(l.id) && 'source' in l);
-          return Boolean(map && source && 'source' in source && map.isSourceLoaded(source.source) && map.loaded());
+          const source = map
+            ?.getStyle()
+            .layers.find((l) => /^mx-view:MX-GJ-/.test(l.id) && 'source' in l);
+          return Boolean(
+            map &&
+            source &&
+            'source' in source &&
+            map.isSourceLoaded(source.source) &&
+            map.loaded(),
+          );
         }),
       { timeout: 60_000 },
     )
@@ -82,11 +97,17 @@ test('a large local view loads with the project and draws without blocking the p
   const drawn = await page.evaluate(() => {
     const map = window.__mapx_map;
     if (!map) return 0;
-    const ids = map.getStyle().layers.filter((l) => /^mx-view:MX-GJ-/.test(l.id)).map((l) => l.id);
+    const ids = map
+      .getStyle()
+      .layers.filter((l) => /^mx-view:MX-GJ-/.test(l.id))
+      .map((l) => l.id);
     return map.queryRenderedFeatures({ layers: ids }).length;
   });
   expect(drawn).toBeGreaterThan(0);
-  test.info().annotations.push({ type: 'long tasks (ms)', description: `load ${JSON.stringify(onLoad)}; with drawing ${JSON.stringify(all)}` });
+  test.info().annotations.push({
+    type: 'long tasks (ms)',
+    description: `load ${JSON.stringify(onLoad)}; with drawing ${JSON.stringify(all)}`,
+  });
   expect(Math.max(0, ...onLoad)).toBeLessThan(LOAD_MS);
   expect(Math.max(0, ...all.slice(onLoad.length))).toBeLessThan(DRAW_MS);
 

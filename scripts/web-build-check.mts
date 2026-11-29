@@ -25,10 +25,13 @@ export function checkBuild(files: BuildFiles): string[] {
   const basemap = paths.filter((p) => p === 'basemap' || p.startsWith('basemap/'));
   if (basemap.length > 0) errors.push(`basemap data in the build: ${basemap.join(', ')}`);
   const mjs = paths.filter((p) => p.endsWith('.mjs'));
-  if (mjs.length > 0) errors.push(`.mjs file (served as octet-stream by default nginx): ${mjs.join(', ')}`);
-  if (!paths.some((p) => WORKER.test(p))) errors.push('MapLibre worker (assets/maplibre-gl-worker-*.js) missing');
+  if (mjs.length > 0)
+    errors.push(`.mjs file (served as octet-stream by default nginx): ${mjs.join(', ')}`);
+  if (!paths.some((p) => WORKER.test(p)))
+    errors.push('MapLibre worker (assets/maplibre-gl-worker-*.js) missing');
   for (const [path, body] of files) {
-    if (/\.(m?js|html)$/.test(path) && body.includes(HOOK)) errors.push(`test hook ${HOOK} in ${path}`);
+    if (/\.(m?js|html)$/.test(path) && body.includes(HOOK))
+      errors.push(`test hook ${HOOK} in ${path}`);
   }
   return errors;
 }
@@ -60,7 +63,9 @@ export function run(argv: string[], io: Io): number {
       for (const e of errors) io.error(`web-build-check: ${e}`);
       return 1;
     }
-    io.log(`web-build-check: ${files.size} files, notices present, no basemap data, no .mjs, no test hook`);
+    io.log(
+      `web-build-check: ${files.size} files, notices present, no basemap data, no .mjs, no test hook`,
+    );
     return 0;
   } catch (e) {
     io.error(`web-build-check: ${e instanceof Error ? e.message : String(e)}`);

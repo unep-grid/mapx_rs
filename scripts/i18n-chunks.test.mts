@@ -45,21 +45,28 @@ test('checkChunks ignores coincidences: substrings of other texts and very short
     ['ar', { btn_language: 'لغة' }],
   ]);
   const eager = 'var e={t:`Transportation`,u:`sur`,v:`Langues anciennes`};';
-  const errors = checkChunks({ ...build({ ...good, 'index-A1.js': eager }), bundles: coincidental });
+  const errors = checkChunks({
+    ...build({ ...good, 'index-A1.js': eager }),
+    bundles: coincidental,
+  });
   assert.deepEqual(errors, []);
 });
 
 test('checkChunks rejects a missing, duplicated or empty language chunk', () => {
   const { 'ar-D4.js': _ar, ...noAr } = good;
   assert.deepEqual(checkChunks(build(noAr)), ['ar: expected 1 chunk, found 0']);
-  assert.deepEqual(checkChunks(build({ ...good, 'fr-Z9.js': '' })), ['fr: expected 1 chunk, found 2']);
+  assert.deepEqual(checkChunks(build({ ...good, 'fr-Z9.js': '' })), [
+    'fr: expected 1 chunk, found 2',
+  ]);
   assert.deepEqual(checkChunks(build({ ...good, 'ar-D4.js': 'export default {}' })), [
     'ar: chunk ar-D4.js holds none of its texts',
   ]);
 });
 
 test('checkChunks rejects a build without an entry script', () => {
-  assert.deepEqual(checkChunks({ ...build(good), html: '<p></p>' }), ['index.html: no module script']);
+  assert.deepEqual(checkChunks({ ...build(good), html: '<p></p>' }), [
+    'index.html: no module script',
+  ]);
 });
 
 test('run reads a dist folder and the locale bundles', () => {

@@ -18,8 +18,14 @@ import { ViewsProvider } from './ViewsProvider';
 // jsdom has no layout: give scroll containers a height and make scrollTo move.
 const VIEWPORT = 400;
 beforeAll(() => {
-  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => VIEWPORT });
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 320 });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => VIEWPORT,
+  });
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => 320,
+  });
   Element.prototype.scrollTo = function scrollTo(this: Element, arg?: ScrollToOptions | number) {
     const top = typeof arg === 'object' ? (arg.top ?? 0) : 0;
     this.scrollTop = top;
@@ -39,7 +45,11 @@ function ActiveIds() {
 }
 
 /** Adds a view of the catalog for the session, as the Catalog tab does. */
-function AddTemporary({ view }: { view: Parameters<ReturnType<typeof useViews>['temporary']['add']>[1] }) {
+function AddTemporary({
+  view,
+}: {
+  view: Parameters<ReturnType<typeof useViews>['temporary']['add']>[1];
+}) {
   const { temporary } = useViews();
   return (
     // A fixed list has no project: the test names one.
@@ -48,8 +58,7 @@ function AddTemporary({ view }: { view: Parameters<ReturnType<typeof useViews>['
       onClick={() => {
         temporary.setProject('MX-FIXED');
         temporary.add('MX-FIXED', view);
-      }}
-    >
+      }}>
       add temporary
     </button>
   );
@@ -76,21 +85,38 @@ function fakeMap() {
 }
 
 /** Views with the list state of the fixture (a group per category); a list alone has no groups. */
-const grouped = (views: Parameters<typeof categoryState>[0]) => ({ views, state: categoryState(views) });
+const grouped = (views: Parameters<typeof categoryState>[0]) => ({
+  views,
+  state: categoryState(views),
+});
 
-const TEMP = { ...(decodeViews([{ id: 'MX-TEMP', type: 'rt', versionId: '1', projectId: 'X', readers: ['public'], data: { title: { en: 'Borrowed lakes' } } }])[0] as NonNullable<ReturnType<typeof decodeViews>[0]>) };
+const TEMP = {
+  ...(decodeViews([
+    {
+      id: 'MX-TEMP',
+      type: 'rt',
+      versionId: '1',
+      projectId: 'X',
+      readers: ['public'],
+      data: { title: { en: 'Borrowed lakes' } },
+    },
+  ])[0] as NonNullable<ReturnType<typeof decodeViews>[0]>),
+};
 
-async function renderPanel(views: unknown = grouped(HAND_WRITTEN), map: ReturnType<typeof fakeMap> | null = null) {
+async function renderPanel(
+  views: unknown = grouped(HAND_WRITTEN),
+  map: ReturnType<typeof fakeMap> | null = null,
+) {
   const result = render(
     <ThemeProvider>
       <TooltipProvider>
-      <MapContext value={map as unknown as MaplibreMap | null}>
-        <ViewsProvider load={() => Promise.resolve(views)}>
-          <ViewsPanel />
-          <ActiveIds />
-          <AddTemporary view={TEMP} />
-        </ViewsProvider>
-      </MapContext>
+        <MapContext value={map as unknown as MaplibreMap | null}>
+          <ViewsProvider load={() => Promise.resolve(views)}>
+            <ViewsPanel />
+            <ActiveIds />
+            <AddTemporary view={TEMP} />
+          </ViewsProvider>
+        </MapContext>
       </TooltipProvider>
     </ThemeProvider>,
   );
@@ -98,19 +124,22 @@ async function renderPanel(views: unknown = grouped(HAND_WRITTEN), map: ReturnTy
   return result;
 }
 
-
 const list = () => screen.getByRole('list', { name: "Project's views" });
 /** The roving tab stops: group buttons and view toggles, in order. */
 const navs = () => [...list().querySelectorAll<HTMLElement>('[data-nav]')];
 /** View toggles (the header button of each card). */
 const toggles = () => navs().filter((el) => el.hasAttribute('aria-pressed'));
-const search = () => screen.getByRole('searchbox', { name: 'Filter views within current project...' });
+const search = () =>
+  screen.getByRole('searchbox', { name: 'Filter views within current project...' });
 /** The header button of a group, by its title. */
 const header = (name: string) =>
-  [...list().querySelectorAll<HTMLElement>('[data-slot="views-group"] button')].find((el) => el.textContent?.replace(/\s*\d+$/, '') === name) as HTMLElement;
+  [...list().querySelectorAll<HTMLElement>('[data-slot="views-group"] button')].find(
+    (el) => el.textContent?.replace(/\s*\d+$/, '') === name,
+  ) as HTMLElement;
 const card = (el: HTMLElement) => el.closest<HTMLElement>('[data-slot="view-item"]') as HTMLElement;
 const viewId = (el: HTMLElement) => card(el).dataset.viewId ?? '';
-const viewToggle = (name: RegExp) => screen.getAllByRole('button', { name }).find((el) => el.hasAttribute('data-nav')) as HTMLElement;
+const viewToggle = (name: RegExp) =>
+  screen.getAllByRole('button', { name }).find((el) => el.hasAttribute('data-nav')) as HTMLElement;
 
 describe('ViewsPanel', () => {
   it('lists the views grouped by category, with counts', async () => {
@@ -120,7 +149,9 @@ describe('ViewsPanel', () => {
     expect(groups.length).toBeGreaterThanOrEqual(3);
     for (const g of groups) expect(g).toHaveAttribute('aria-expanded', 'true');
     expect(header('Climate')).toHaveAccessibleName('Climate 3');
-    expect(screen.getByText(`Views shown: ${HAND_WRITTEN.length} of ${HAND_WRITTEN.length}`)).toHaveAttribute('aria-live', 'polite');
+    expect(
+      screen.getByText(`Views shown: ${HAND_WRITTEN.length} of ${HAND_WRITTEN.length}`),
+    ).toHaveAttribute('aria-live', 'polite');
     const [view] = toggles();
     expect(view).toHaveAttribute('aria-pressed', 'false');
     const item = view?.closest('[role="listitem"]');
@@ -155,7 +186,9 @@ describe('ViewsPanel', () => {
         </TooltipProvider>
       </ThemeProvider>,
     );
-    expect(await screen.findByText('Views could not be loaded. Reload the page to try again.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Views could not be loaded. Reload the page to try again.'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: "Project's views" })).not.toBeInTheDocument();
   });
 
@@ -164,8 +197,11 @@ describe('ViewsPanel', () => {
     fireEvent.change(search(), { target: { value: 'ÉCOSYSTEM' } });
     const views = toggles();
     expect(views.length).toBeGreaterThan(0);
-    for (const v of views) expect(v.textContent?.normalize('NFD').toLowerCase()).toMatch(/e\p{M}?cosyst/u);
-    expect(screen.getByText(new RegExp(`^Views shown: ${views.length} of ${HAND_WRITTEN.length}$`))).toBeInTheDocument();
+    for (const v of views)
+      expect(v.textContent?.normalize('NFD').toLowerCase()).toMatch(/e\p{M}?cosyst/u);
+    expect(
+      screen.getByText(new RegExp(`^Views shown: ${views.length} of ${HAND_WRITTEN.length}$`)),
+    ).toBeInTheDocument();
 
     fireEvent.change(search(), { target: { value: 'zzz no such view' } });
     expect(screen.queryByRole('list', { name: "Project's views" })).toBeNull();
@@ -202,7 +238,9 @@ describe('ViewsPanel', () => {
     const bar = within(c).getByRole('group', { name: 'Tools of Lakes' });
     // Later actions show, disabled; the bar follows the type (a vector view with an attribute).
     // Unavailable, still focusable, saying why.
-    const code = within(bar).getByRole('button', { name: 'Code template / boilerplate / other format' });
+    const code = within(bar).getByRole('button', {
+      name: 'Code template / boilerplate / other format',
+    });
     expect(code).toHaveAttribute('aria-disabled', 'true');
     expect(code).toHaveAccessibleDescription('Not available yet');
     expect(within(bar).queryByRole('button', { name: 'Remove this view' })).toBeNull();
@@ -213,12 +251,25 @@ describe('ViewsPanel', () => {
   });
 
   it('describes a view by its badges; the metadata issues open from the issue badge', async () => {
-    const check = { valid: false, issues: [{ test: 'validate_meta_title', reasons: ['validate_meta_invalid_title'] }] };
+    const check = {
+      valid: false,
+      issues: [{ test: 'validate_meta_title', reasons: ['validate_meta_invalid_title'] }],
+    };
     await renderPanel([
-      { id: 'V1', type: 'vt', versionId: '1', readers: ['public'], editable: true, metadataCheck: check, data: { title: { en: 'Lakes' } } },
+      {
+        id: 'V1',
+        type: 'vt',
+        versionId: '1',
+        readers: ['public'],
+        editable: true,
+        metadataCheck: check,
+        data: { title: { en: 'Lakes' } },
+      },
     ]);
     const view = viewToggle(/^Lakes /);
-    expect(view).toHaveAccessibleDescription(/publicly available.*incomplete metadata.*editor rights.*Display metadata/);
+    expect(view).toHaveAccessibleDescription(
+      /publicly available.*incomplete metadata.*editor rights.*Display metadata/,
+    );
     // A button: keyboard users reach it; focus goes back to it.
     const badge = within(card(view)).getByRole('button', { name: /incomplete metadata/ });
     act(() => badge.focus());
@@ -241,7 +292,12 @@ describe('ViewsPanel', () => {
           title: { en: 'Lakes' },
           source: { layerInfo: { name: 'mx_src' } },
           attribute: { name: 'kind', type: 'string' },
-          style: { rules: [{ value: 'lake', color: '#0000ff', label_en: 'Lake' }, { value: 'pond', color: '#00ffff', label_en: 'Pond' }] },
+          style: {
+            rules: [
+              { value: 'lake', color: '#0000ff', label_en: 'Lake' },
+              { value: 'pond', color: '#00ffff', label_en: 'Pond' },
+            ],
+          },
         },
       },
     ]);
@@ -259,13 +315,21 @@ describe('ViewsPanel', () => {
     expect(settings).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(settings);
     expect(settings).toHaveAttribute('aria-expanded', 'true');
-    const section = document.getElementById(settings.getAttribute('aria-controls') ?? '') as HTMLElement;
+    const section = document.getElementById(
+      settings.getAttribute('aria-controls') ?? '',
+    ) as HTMLElement;
     expect(c).toContainElement(section);
-    expect(within(section).getByRole('slider', { name: 'Transparency' })).toHaveAttribute('aria-valuenow', '0');
+    expect(within(section).getByRole('slider', { name: 'Transparency' })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    );
     expect(await axeViolations(c)).toEqual([]);
     // Every class pressed is no filter: none pressed, none dimmed.
     fireEvent.click(within(c).getByRole('button', { name: 'Lake' }));
-    expect(within(c).getByRole('button', { name: 'Lake' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(c).getByRole('button', { name: 'Lake' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     expect(pond).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(pond);
     fireEvent.click(within(c).getByRole('button', { name: 'Reset the view' }));
@@ -274,7 +338,10 @@ describe('ViewsPanel', () => {
     fireEvent.click(view);
     expect(within(c).queryByRole('button', { name: 'Settings' })).toBeNull();
     fireEvent.click(view);
-    expect(within(card(view)).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(card(view)).getByRole('button', { name: 'Settings' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('toggles a view by click and by keyboard, and adds its placeholder layer to the map', async () => {
@@ -461,9 +528,13 @@ describe('ViewsPanel with "Filter activated views"', () => {
     fireEvent.click(filters);
     const panel = await screen.findByRole('dialog', { name: 'Filters' });
     const counts = facetCounts(all, NO_FACETS);
-    const raster = within(panel).getByRole('checkbox', { name: new RegExp(`^Raster ${counts.type.rt}$`) });
+    const raster = within(panel).getByRole('checkbox', {
+      name: new RegExp(`^Raster ${counts.type.rt}$`),
+    });
     within(panel).getByRole('checkbox', { name: new RegExp(`^Vector ${counts.type.vt}$`) });
-    within(panel).getByRole('checkbox', { name: new RegExp(`^Restricted ${counts.access.restricted}$`) });
+    within(panel).getByRole('checkbox', {
+      name: new RegExp(`^Restricted ${counts.access.restricted}$`),
+    });
     fireEvent.click(raster);
     expect(raster).toHaveAttribute('aria-checked', 'true');
     const shown = toggles();
@@ -514,7 +585,9 @@ describe('ViewsPanel with "Filter activated views"', () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(toggles().map((el) => el.dataset.viewId)).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(`1 / ${HAND_WRITTEN.length}`);
+    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(
+      `1 / ${HAND_WRITTEN.length}`,
+    );
     // Pressed, it stays usable once the last view is off, to switch it back.
     fireEvent.click(viewToggle(/^Mangroves/));
     expect(toggle).toBeEnabled();
@@ -560,11 +633,17 @@ describe('ViewsPanel with "Filter activated views"', () => {
   it('moves a view with Alt + arrows, says so, and undoes from the list menu', async () => {
     await renderPanel();
     const firstTitle = () => (toggles()[0]?.textContent ?? '').trim();
-    const before = toggles().slice(0, 2).map((el) => el.textContent);
+    const before = toggles()
+      .slice(0, 2)
+      .map((el) => el.textContent);
     const first = toggles()[0] as HTMLElement;
     act(() => first.focus());
     fireEvent.keyDown(first, { key: 'ArrowDown', altKey: true });
-    expect(toggles().slice(0, 2).map((el) => el.textContent)).toEqual([before[1], before[0]]);
+    expect(
+      toggles()
+        .slice(0, 2)
+        .map((el) => el.textContent),
+    ).toEqual([before[1], before[0]]);
     expect(first).toHaveFocus();
     expect(screen.getByText(/moved down$/)).toHaveAttribute('aria-live', 'polite');
     // The list menu of the row (context menu key): undo.
@@ -575,13 +654,16 @@ describe('ViewsPanel with "Filter activated views"', () => {
 
   it('moves a group to the bottom and back to the project order from its menu', async () => {
     await renderPanel();
-    const groupTitles = () => [...list().querySelectorAll('[data-slot="views-group"] button')].map((el) => el.textContent);
+    const groupTitles = () =>
+      [...list().querySelectorAll('[data-slot="views-group"] button')].map((el) => el.textContent);
     const [top] = groupTitles();
     fireEvent.contextMenu(header('Biodiversity'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to bottom' }));
     await waitFor(() => expect(groupTitles()[0]).not.toBe(top));
     fireEvent.contextMenu(header('Climate'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reset the original order of the project' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Reset the original order of the project' }),
+    );
     await waitFor(() => expect(groupTitles()[0]).toBe(top));
   });
 
@@ -602,7 +684,8 @@ describe('ViewsPanel with "Filter activated views"', () => {
     if (!a || !b) throw new Error('no views');
     const titleA = a.textContent;
     const rowOf = (el: HTMLElement) => el.closest<HTMLElement>('[role="listitem"]') as HTMLElement;
-    const y = (el: HTMLElement) => Number(/translateY\((\d+)/.exec(rowOf(el).style.transform)?.[1] ?? 0);
+    const y = (el: HTMLElement) =>
+      Number(/translateY\((\d+)/.exec(rowOf(el).style.transform)?.[1] ?? 0);
     // Below the middle of the second row: after it.
     const target = y(b) + 60;
     fireEvent.pointerDown(a, { pointerId: 1, button: 0, isPrimary: true, clientY: y(a) + 10 });
@@ -630,13 +713,17 @@ describe('ViewsPanel with "Filter activated views"', () => {
   it('renames and colours a group, adds one and removes it, from the list menu', async () => {
     await renderPanel();
     fireEvent.contextMenu(header('Climate'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename the group, set its colour' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Rename the group, set its colour' }),
+    );
     const name = await screen.findByRole('textbox', { name: 'Group name' });
     fireEvent.change(name, { target: { value: 'Climate change' } });
     fireEvent.change(screen.getByLabelText('Group colour'), { target: { value: '#3366ff' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(header('Climate change')).toBeInTheDocument());
-    expect(header('Climate change').querySelector('[style]')).toHaveStyle({ backgroundColor: '#3366ff' });
+    expect(header('Climate change').querySelector('[style]')).toHaveStyle({
+      backgroundColor: '#3366ff',
+    });
     // A new group inside it, at its top, then removed: its views stay.
     fireEvent.contextMenu(header('Climate change'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Add a new group' }));
@@ -663,15 +750,25 @@ describe('ViewsPanel with "Filter activated views"', () => {
     await renderPanel();
     fireEvent.change(search(), { target: { value: 'a' } });
     fireEvent.contextMenu(toggles()[0] as HTMLElement);
-    expect(await screen.findByRole('menuitem', { name: 'Move up' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('menuitem', { name: 'Sort by title a > z' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Moves and sorts are off while the list is filtered or groupless.')).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Move up' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('menuitem', { name: 'Sort by title a > z' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(
+      screen.getByText('Moves and sorts are off while the list is filtered or groupless.'),
+    ).toBeInTheDocument();
   });
 
   it('folds a group by default from its dialog; a right click in the dialog is the browser one', async () => {
     await renderPanel();
     fireEvent.contextMenu(header('Climate'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename the group, set its colour' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Rename the group, set its colour' }),
+    );
     const name = await screen.findByRole('textbox', { name: 'Group name' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     fireEvent.contextMenu(name);
@@ -691,7 +788,10 @@ describe('ViewsPanel with "Filter activated views"', () => {
     expect(toggle).toHaveAccessibleDescription(/This view is temporarily linked to this project/);
     // Not in the list state: no moves from its menu or the keyboard.
     fireEvent.contextMenu(toggle);
-    expect(await screen.findByRole('menuitem', { name: 'Move down' })).toHaveAttribute('aria-disabled', 'true');
+    expect(await screen.findByRole('menuitem', { name: 'Move down' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     fireEvent.keyDown(await screen.findByRole('menu'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     act(() => toggle.focus());
@@ -699,9 +799,13 @@ describe('ViewsPanel with "Filter activated views"', () => {
     expect(navs()[0]).toBe(toggle);
     // On: its card offers to unlink it.
     fireEvent.click(toggle);
-    const remove = within(card(toggle)).getByRole('button', { name: 'Remove / Unlink this temporary view' });
+    const remove = within(card(toggle)).getByRole('button', {
+      name: 'Remove / Unlink this temporary view',
+    });
     fireEvent.click(remove);
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Borrowed lakes/ })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Borrowed lakes/ })).toBeNull(),
+    );
     expect(screen.getByTestId('active')).toHaveTextContent('');
     expect(screen.getByText('Borrowed lakes removed from the list')).toBeInTheDocument();
   });

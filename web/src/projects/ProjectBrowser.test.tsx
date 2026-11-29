@@ -36,7 +36,9 @@ const PROJECTS = [
   project('FAV', { title: { en: 'Fred demo' }, isFavorite: true }),
 ];
 
-async function setup(state: SessionState = { status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en' } }) {
+async function setup(
+  state: SessionState = { status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en' } },
+) {
   const store = await projectStore(PROJECTS);
   const utils = render(
     <SessionContext value={session(state)}>
@@ -54,15 +56,22 @@ async function setup(state: SessionState = { status: 'signed_in', user: { id: 1,
 }
 
 const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('listitem');
-const titles = (dialog: HTMLElement) => rows(dialog).map((r) => r.querySelector('[data-slot="project-title"]')?.textContent);
+const titles = (dialog: HTMLElement) =>
+  rows(dialog).map((r) => r.querySelector('[data-slot="project-title"]')?.textContent);
 
 describe('ProjectBrowser', () => {
   it('gives creators a menu per project: archive, restore, delete an archived one', async () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ archived: true })));
     vi.stubGlobal('fetch', fetchFn);
-    const { dialog } = await setup({ status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator: true } } as SessionState);
+    const { dialog } = await setup({
+      status: 'signed_in',
+      user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator: true },
+    } as SessionState);
     const menuOf = async (title: string) => {
-      fireEvent.pointerDown(within(dialog).getByRole('button', { name: `Project actions: ${title}` }), { button: 0, ctrlKey: false });
+      fireEvent.pointerDown(
+        within(dialog).getByRole('button', { name: `Project actions: ${title}` }),
+        { button: 0, ctrlKey: false },
+      );
       return screen.findByRole('menu', { name: `Project actions: ${title}` });
     };
     let menu = await menuOf('Old project');
@@ -78,52 +87,87 @@ describe('ProjectBrowser', () => {
     // Reached by the arrows (not data-disabled), its reason read as its description.
     expect(archive).not.toHaveAttribute('data-disabled');
     expect(archive).toHaveAccessibleName('Archive project');
-    expect(archive).toHaveAccessibleDescription('Remove this project from Featured before archiving it');
+    expect(archive).toHaveAccessibleDescription(
+      'Remove this project from Featured before archiving it',
+    );
     fireEvent.keyDown(menu, { key: 'Escape' });
     // The default project is never archived.
     menu = await menuOf('World');
-    expect(within(menu).getByRole('menuitem', { name: 'Archive project' })).toHaveAccessibleDescription('The default project cannot be archived.');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Archive project' }),
+    ).toHaveAccessibleDescription('The default project cannot be archived.');
     fireEvent.keyDown(menu, { key: 'Escape' });
     menu = await menuOf('Fred demo');
     expect(within(menu).queryByRole('menuitem', { name: 'Delete project' })).toBeNull();
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Archive project' }));
-    await waitFor(() => expect(fetchFn).toHaveBeenCalledWith('/api/projects/FAV/archived', expect.objectContaining({ method: 'PUT', body: '{"archived":true}' })));
+    await waitFor(() =>
+      expect(fetchFn).toHaveBeenCalledWith(
+        '/api/projects/FAV/archived',
+        expect.objectContaining({ method: 'PUT', body: '{"archived":true}' }),
+      ),
+    );
     vi.unstubAllGlobals();
   });
 
   it('gives root the featured actions too', async () => {
-    const { dialog } = await setup({ status: 'signed_in', user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator: true, isRoot: true } } as SessionState);
-    fireEvent.pointerDown(within(dialog).getByRole('button', { name: 'Project actions: UN Environment Afghanistan' }), { button: 0, ctrlKey: false });
+    const { dialog } = await setup({
+      status: 'signed_in',
+      user: { id: 1, email: 'a@x.org', language: 'en', isProjectCreator: true, isRoot: true },
+    } as SessionState);
+    fireEvent.pointerDown(
+      within(dialog).getByRole('button', { name: 'Project actions: UN Environment Afghanistan' }),
+      { button: 0, ctrlKey: false },
+    );
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'Remove from featured' })).toBeInTheDocument();
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Remove from featured' }),
+    ).toBeInTheDocument();
     fireEvent.keyDown(menu, { key: 'Escape' });
-    fireEvent.pointerDown(within(dialog).getByRole('button', { name: 'Project actions: Old project' }), { button: 0, ctrlKey: false });
+    fireEvent.pointerDown(
+      within(dialog).getByRole('button', { name: 'Project actions: Old project' }),
+      { button: 0, ctrlKey: false },
+    );
     const old = await screen.findByRole('menu', { name: 'Project actions: Old project' });
-    expect(within(old).getByRole('menuitem', { name: /Feature project/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(old).getByRole('menuitem', { name: /Feature project/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
   it('offers no project actions to the others', async () => {
     const { dialog } = await setup();
-    expect(within(dialog).queryByRole('button', { name: /Project actions/ })).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: /Project actions/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('lists the projects in the default order with their marks', async () => {
     const { dialog } = await setup();
-    expect(titles(dialog)).toEqual(['Fred demo', 'UN Environment Afghanistan', 'World', 'Old project']);
+    expect(titles(dialog)).toEqual([
+      'Fred demo',
+      'UN Environment Afghanistan',
+      'World',
+      'Old project',
+    ]);
     const afg = rows(dialog)[1] as HTMLElement;
     expect(within(afg).getByText('Geology and land cover')).toBeInTheDocument();
     expect(within(afg).getByLabelText('Featured')).toBeInTheDocument();
     expect(within(afg).getByLabelText('Role: Administrator')).toBeInTheDocument();
     expect(within(afg).getByLabelText('Views: 209')).toBeInTheDocument();
     expect(within(afg).getByLabelText('Collaborators: 51')).toBeInTheDocument();
-    expect(within(rows(dialog)[3] as HTMLElement).getByLabelText('Archived project')).toBeInTheDocument();
+    expect(
+      within(rows(dialog)[3] as HTMLElement).getByLabelText('Archived project'),
+    ).toBeInTheDocument();
     expect(within(dialog).getByText('Projects shown: 4 of 4')).toBeInTheDocument();
   });
 
   it('marks the open project and opens another one', async () => {
     const { dialog, store } = await setup();
-    expect(within(dialog).getByRole('button', { name: /^World/ })).toHaveAttribute('aria-current', 'true');
+    expect(within(dialog).getByRole('button', { name: /^World/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: /^UN Environment Afghanistan/ }));
     await waitFor(() => expect(store.getSnapshot().current?.id).toBe('AFG'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -131,15 +175,22 @@ describe('ProjectBrowser', () => {
 
   it('searches and filters, then resets', async () => {
     const { dialog } = await setup();
-    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'geology' } });
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), {
+      target: { value: 'geology' },
+    });
     expect(titles(dialog)).toEqual(['UN Environment Afghanistan']);
     expect(within(dialog).getByText('Projects shown: 1 of 4')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: /^Search tools/ }));
     const tools = await screen.findByRole('dialog', { name: 'Search tools' });
     fireEvent.click(within(tools).getByRole('radio', { name: 'My projects' }));
     expect(titles(dialog)).toEqual(['UN Environment Afghanistan']);
-    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'zzz' } });
-    expect(within(dialog).getByRole('button', { name: /^Search tools/ })).toHaveAttribute('data-active', 'true');
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), {
+      target: { value: 'zzz' },
+    });
+    expect(within(dialog).getByRole('button', { name: /^Search tools/ })).toHaveAttribute(
+      'data-active',
+      'true',
+    );
     fireEvent.click(within(tools).getByRole('button', { name: 'Reset all' }));
     // Search and tools alike.
     expect(within(dialog).getByRole('searchbox', { name: 'Search projects' })).toHaveValue('');
@@ -148,13 +199,17 @@ describe('ProjectBrowser', () => {
 
   it('finds a project by the name of its theme, in the interface language', async () => {
     const { dialog } = await setup();
-    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'oceans' } });
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), {
+      target: { value: 'oceans' },
+    });
     expect(titles(dialog)).toEqual(['UN Environment Afghanistan']);
   });
 
   it('says when nothing matches', async () => {
     const { dialog } = await setup();
-    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'zzz' } });
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search projects' }), {
+      target: { value: 'zzz' },
+    });
     expect(within(dialog).getByText('No project matches these filters.')).toBeInTheDocument();
   });
 

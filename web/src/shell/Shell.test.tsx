@@ -15,7 +15,16 @@ import { Shell } from './Shell';
 // getStyle: undefined, the style never loads here, so view layers wait (views/map-layers.ts).
 const fake = vi.hoisted(() => {
   const listeners = new Set<() => void>();
-  let state = { themeId: 'color_light', language: 'en', boundary: 'un', satellite: false, hillshade: true, terrain: false, globe: false, mask: true };
+  let state = {
+    themeId: 'color_light',
+    language: 'en',
+    boundary: 'un',
+    satellite: false,
+    hillshade: true,
+    terrain: false,
+    globe: false,
+    mask: true,
+  };
   const style = {
     getState: () => state,
     subscribe: (fn: () => void) => {
@@ -105,17 +114,32 @@ describe('Shell on wide screens', () => {
     await renderShell();
     const side = panel();
     expect(side).toBeInTheDocument();
-    expect(within(side as HTMLElement).getByRole('heading', { level: 1, name: 'Home' })).toHaveClass('uppercase');
+    expect(
+      within(side as HTMLElement).getByRole('heading', { level: 1, name: 'Home' }),
+    ).toHaveClass('uppercase');
     expect(within(side as HTMLElement).getByRole('button', { name: 'Login' })).toBeInTheDocument();
-    expect(within(side as HTMLElement).getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
-    const tabs = within(side as HTMLElement).getAllByRole('tab').map((t) => t.textContent);
+    expect(
+      within(side as HTMLElement).getByRole('combobox', { name: 'Language' }),
+    ).toBeInTheDocument();
+    const tabs = within(side as HTMLElement)
+      .getAllByRole('tab')
+      .map((t) => t.textContent);
     expect(tabs).toEqual(["Project's views", 'Toolbox', 'Catalog']);
     const controls = screen.getByRole('group', { name: 'Map controls' });
-    for (const name of ['Zoom in', 'Zoom out', 'Toggle dark theme', 'Toggle water theme', 'Use globe mode', 'About']) {
+    for (const name of [
+      'Zoom in',
+      'Zoom out',
+      'Toggle dark theme',
+      'Toggle water theme',
+      'Use globe mode',
+      'About',
+    ]) {
       expect(within(controls).getByRole('button', { name })).toBeInTheDocument();
     }
     // Label in name: the accessible name is the visible placeholder text.
-    const search = screen.getByRole('searchbox', { name: 'Filter views within current project...' });
+    const search = screen.getByRole('searchbox', {
+      name: 'Filter views within current project...',
+    });
     expect(search).toHaveAttribute('placeholder', search.getAttribute('aria-label'));
   });
 
@@ -141,7 +165,11 @@ describe('Shell on wide screens', () => {
     expect(main).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Controls panel' }));
     expect(screen.queryByRole('group', { name: 'Map controls' })).toBeNull();
-    expect(stored()).toMatchObject({ version: 2, panel: { open: false }, controls: { open: false } });
+    expect(stored()).toMatchObject({
+      version: 2,
+      panel: { open: false },
+      controls: { open: false },
+    });
     unmount();
     const projects = await homeStore();
     render(
@@ -178,7 +206,9 @@ describe('Shell on wide screens', () => {
     await renderShell();
     const bell = screen.getByRole('button', { name: 'Notifications' });
     fireEvent.click(bell);
-    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent('No notifications');
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent(
+      'No notifications',
+    );
     expect(bell).toHaveAttribute('aria-expanded', 'true');
   });
 
@@ -230,7 +260,9 @@ describe('Shell sheet and Escape', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Main panel' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
     const filters = await screen.findByRole('dialog', { name: 'Filters' });
-    fireEvent.keyDown(within(filters).getAllByRole('checkbox')[0] as HTMLElement, { key: 'Escape' });
+    fireEvent.keyDown(within(filters).getAllByRole('checkbox')[0] as HTMLElement, {
+      key: 'Escape',
+    });
     expect(panel()).not.toBeNull();
   });
 });

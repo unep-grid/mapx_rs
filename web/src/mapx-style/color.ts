@@ -28,7 +28,8 @@ export function parseColor(value: string): Rgba | null {
   return channel(r) && channel(g) && channel(b) && unit(a) ? { r, g, b, a } : null;
 }
 
-export const isColor = (value: unknown): value is string => typeof value === 'string' && parseColor(value) !== null;
+export const isColor = (value: unknown): value is string =>
+  typeof value === 'string' && parseColor(value) !== null;
 
 /** CSS text: `rgb(r, g, b)` when opaque, else `rgba(r, g, b, a)`. */
 export function formatColor({ r, g, b, a }: Rgba): string {

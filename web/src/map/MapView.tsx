@@ -95,7 +95,8 @@ export default function MapView({ onMap }: MapViewProps) {
     const markLoaded = () => setLoaded(true);
     m.once('load', markLoaded);
     m.once('idle', markLoaded);
-    const updateCredits = () => setCredits(attributionsOf(style, { satellite: mx.getState().satellite }));
+    const updateCredits = () =>
+      setCredits(attributionsOf(style, { satellite: mx.getState().satellite }));
     queueMicrotask(updateCredits);
     const unsubscribeStyle = mx.subscribe(updateCredits);
 
@@ -112,12 +113,22 @@ export default function MapView({ onMap }: MapViewProps) {
         pitch: m.getPitch(),
       });
       if (hash !== window.location.hash) {
-        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${hash}`);
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${window.location.pathname}${window.location.search}${hash}`,
+        );
       }
     };
     const onHashChange = () => {
       const pos = parseMapHash(window.location.hash);
-      if (pos) m.jumpTo({ center: [pos.lng, pos.lat], zoom: pos.zoom, bearing: pos.bearing, pitch: pos.pitch });
+      if (pos)
+        m.jumpTo({
+          center: [pos.lng, pos.lat],
+          zoom: pos.zoom,
+          bearing: pos.bearing,
+          pitch: pos.pitch,
+        });
     };
     m.on('moveend', onMoveEnd);
     window.addEventListener('hashchange', onHashChange);
@@ -167,13 +178,16 @@ export default function MapView({ onMap }: MapViewProps) {
       <div ref={container} data-slot="map" className="h-full w-full" />
       <p
         data-slot="map-attribution"
-        className="absolute end-0 bottom-0 max-w-full truncate bg-surface-transparent px-1.5 text-attribution text-foreground"
-      >
+        className="absolute end-0 bottom-0 max-w-full truncate bg-surface-transparent px-1.5 text-attribution text-foreground">
         {credits.map((c, i) => (
           <span key={c.href ?? c.text}>
             {i > 0 && ' | '}
             {c.href ? (
-              <a className="underline-offset-2 hover:underline" href={c.href} target="_blank" rel="noreferrer">
+              <a
+                className="underline-offset-2 hover:underline"
+                href={c.href}
+                target="_blank"
+                rel="noreferrer">
                 {c.text}
               </a>
             ) : (
@@ -183,7 +197,9 @@ export default function MapView({ onMap }: MapViewProps) {
         ))}
       </p>
       {failed && (
-        <p role="alert" className="absolute inset-x-0 top-1/2 mx-auto w-fit max-w-sm rounded-lg bg-card p-4 text-body shadow-md">
+        <p
+          role="alert"
+          className="absolute inset-x-0 top-1/2 mx-auto w-fit max-w-sm rounded-lg bg-card p-4 text-body shadow-md">
           {t('app_map_unavailable')}
         </p>
       )}

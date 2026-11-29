@@ -11,7 +11,10 @@ import { waitForMap } from './lib/map';
 import { signIn } from './lib/signin';
 import { appErrors, expect, test } from './lib/test';
 
-test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server; unset MAPX_E2E_BASE_URL');
+test.skip(
+  Boolean(process.env.MAPX_E2E_BASE_URL),
+  'needs the e2e dev server; unset MAPX_E2E_BASE_URL',
+);
 
 const PROJECT = 'MX-DEV-PUBLIC';
 const PUBLISHER = 'publisher@mapx.test';
@@ -20,7 +23,9 @@ const PUBLISHER = 'publisher@mapx.test';
 function points(n: number): Buffer {
   const parts = ['{"type":"FeatureCollection","features":['];
   for (let i = 0; i < n; i++) {
-    parts.push(`${i ? ',' : ''}{"type":"Feature","properties":{"kind":"k${i % 5}","n":${i}},"geometry":{"type":"Point","coordinates":[${(6 + (i % 1000) / 1000).toFixed(4)},${(46 + (i % 700) / 1000).toFixed(4)}]}}`);
+    parts.push(
+      `${i ? ',' : ''}{"type":"Feature","properties":{"kind":"k${i % 5}","n":${i}},"geometry":{"type":"Point","coordinates":[${(6 + (i % 1000) / 1000).toFixed(4)},${(46 + (i % 700) / 1000).toFixed(4)}]}}`,
+    );
   }
   parts.push(']}');
   return Buffer.from(parts.join(''));
@@ -33,13 +38,18 @@ async function drop(page: Page, name: string, body: string): Promise<void> {
       if (!region) throw new Error('no map region');
       const data = new DataTransfer();
       data.items.add(new File([b], n));
-      for (const type of ['dragenter', 'dragover', 'drop']) region.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+      for (const type of ['dragenter', 'dragover', 'drop'])
+        region.dispatchEvent(
+          new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }),
+        );
     },
     [name, body] as const,
   );
 }
 
-test('a publisher uploads a large file from the Toolbox, and a local view from its card', async ({ page }) => {
+test('a publisher uploads a large file from the Toolbox, and a local view from its card', async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   const errors = appErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -54,7 +64,11 @@ test('a publisher uploads a large file from the Toolbox, and a local view from i
   await expect(manager).toBeVisible();
   const big = points(170_000);
   expect(big.length).toBeGreaterThan(2 * 8 * 1024 * 1024);
-  await manager.locator('[data-slot="upload-input"]').setInputFiles({ name: 'e2e big points.geojson', mimeType: 'application/geo+json', buffer: big });
+  await manager.locator('[data-slot="upload-input"]').setInputFiles({
+    name: 'e2e big points.geojson',
+    mimeType: 'application/geo+json',
+    buffer: big,
+  });
   const item = manager.locator('[data-slot="upload-item"]').first();
   await item.getByText('Settings').click();
   await expect(item.getByRole('checkbox', { name: 'Automatically create a view' })).toBeChecked();
@@ -64,7 +78,11 @@ test('a publisher uploads a large file from the Toolbox, and a local view from i
   await expect(item).toHaveAttribute('data-state', 'sent', { timeout: 60_000 });
   // The import's end: in the notification panel.
   const notes = page.locator('[data-slot="notification-panel"] [data-slot="note"]');
-  await expect(notes.filter({ hasText: 'e2e big points.geojson' }).first()).toHaveAttribute('data-state', 'done', { timeout: 90_000 });
+  await expect(notes.filter({ hasText: 'e2e big points.geojson' }).first()).toHaveAttribute(
+    'data-state',
+    'done',
+    { timeout: 90_000 },
+  );
   await manager.getByRole('button', { name: 'Close', exact: true }).last().click();
 
   // A local view: its card's Upload opens the manager on it, its attributes to pick from.
@@ -79,8 +97,14 @@ test('a publisher uploads a large file from the Toolbox, and a local view from i
   await local.getByText('Settings').click();
   await local.getByRole('combobox', { name: 'Attribute of the view' }).selectOption('n');
   await local.getByRole('button', { name: 'Send e2e lakes' }).click();
-  await expect(notes.filter({ hasText: 'e2e lakes.geojson' }).first()).toHaveAttribute('data-state', 'done', { timeout: 60_000 });
+  await expect(notes.filter({ hasText: 'e2e lakes.geojson' }).first()).toHaveAttribute(
+    'data-state',
+    'done',
+    { timeout: 60_000 },
+  );
   // The new views are in the list (the server's, beside the local one).
-  await expect(views.getByRole('article', { name: 'e2e big points' }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(views.getByRole('article', { name: 'e2e big points' }).first()).toBeVisible({
+    timeout: 15_000,
+  });
   expect(errors).toEqual([]);
 });

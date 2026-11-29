@@ -11,7 +11,15 @@
 // its open card.
 import { defaultRangeExtractor, useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -27,9 +35,28 @@ import { vectorLegend } from '../map/vector-style';
 import { viewBadges } from './badges';
 import { facetCounts, type Facets, matchesFacets, NO_FACETS } from './facets';
 import { dropAt, type Drop, dropMove, rowId } from './list-drag';
-import { move, type Move, ROOT, sameOrder, type StateEntry, toTree, updateGroup } from './list-state';
+import {
+  move,
+  type Move,
+  ROOT,
+  sameOrder,
+  type StateEntry,
+  toTree,
+  updateGroup,
+} from './list-state';
 import { GroupDialog, ListMenu, type MenuTarget } from './ListMenu';
-import { type GroupRow, groupKey, indexViews, navigate, type NavAction, resolveText, type Row, searchViews, treeRows, type ViewRow } from './model';
+import {
+  type GroupRow,
+  groupKey,
+  indexViews,
+  navigate,
+  type NavAction,
+  resolveText,
+  type Row,
+  searchViews,
+  treeRows,
+  type ViewRow,
+} from './model';
 import { metaKey, useViews } from './store';
 import { useViewTools } from './useViewTools';
 import { ViewCard } from './ViewCard';
@@ -44,9 +71,11 @@ const NEST_INDENT = 12;
 /** Groups folded or unfolded by the user, over the folding stored in the state. */
 type Folds = ReadonlyMap<string, boolean>;
 
-const toggled = (folds: Folds, group: string, expanded: boolean): Folds => new Map(folds).set(group, !expanded);
+const toggled = (folds: Folds, group: string, expanded: boolean): Folds =>
+  new Map(folds).set(group, !expanded);
 
-const navClass = 'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+const navClass =
+  'outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
 export function ViewsPanel() {
   const { t, language } = useI18n();
@@ -61,7 +90,18 @@ export function ViewsPanel() {
     metadata: t('btn_opt_meta'),
     stats: t('btn_opt_stats'),
   };
-  const { views, active, error, project, filters, table, metadata, list: listStore, temporary, local } = useViews();
+  const {
+    views,
+    active,
+    error,
+    project,
+    filters,
+    table,
+    metadata,
+    list: listStore,
+    temporary,
+    local,
+  } = useViews();
   const { canPublish } = useCanPublish();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
@@ -91,10 +131,23 @@ export function ViewsPanel() {
   const searching = query.trim() !== '';
   const folded = searching ? searchCollapsed : collapsed;
   const allEntries = useMemo(() => (views ? indexViews(views, language) : []), [views, language]);
-  const entries = useMemo(() => (activeOnly ? allEntries.filter((e) => on.has(e.view.id)) : allEntries), [allEntries, activeOnly, on]);
+  const entries = useMemo(
+    () => (activeOnly ? allEntries.filter((e) => on.has(e.view.id)) : allEntries),
+    [allEntries, activeOnly, on],
+  );
   const searched = useMemo(() => searchViews(entries, query), [entries, query]);
-  const counts = useMemo(() => facetCounts(searched.map((e) => e.view), facets), [searched, facets]);
-  const filtered = useMemo(() => searched.filter((e) => matchesFacets(e.view, facets)), [searched, facets]);
+  const counts = useMemo(
+    () =>
+      facetCounts(
+        searched.map((e) => e.view),
+        facets,
+      ),
+    [searched, facets],
+  );
+  const filtered = useMemo(
+    () => searched.filter((e) => matchesFacets(e.view, facets)),
+    [searched, facets],
+  );
   const listState = useSyncExternalStore(listStore.subscribe, listStore.getSnapshot);
   const tree = useMemo(
     // Groupless mode: the views flat, in their order (legacy).
@@ -102,8 +155,12 @@ export function ViewsPanel() {
       // Local views (dropped files), then temporary views (from the catalog) first, never in the list state.
       // A view whose id the state already holds (an item kept hidden) shows there, once.
       const inState = new Set(listState.state.map((e) => e.id));
-      const temp: StateEntry[] = (views ?? []).filter((v) => (v.temporary || v.local) && !inState.has(v.id)).map((v) => ({ id: v.id, type: 'item', group: ROOT }));
-      const state = listState.groupless ? listState.state.filter((e) => e.type === 'item').map((e) => ({ ...e, group: ROOT })) : listState.state;
+      const temp: StateEntry[] = (views ?? [])
+        .filter((v) => (v.temporary || v.local) && !inState.has(v.id))
+        .map((v) => ({ id: v.id, type: 'item', group: ROOT }));
+      const state = listState.groupless
+        ? listState.state.filter((e) => e.type === 'item').map((e) => ({ ...e, group: ROOT }))
+        : listState.state;
       return toTree([...temp, ...state]);
     },
     [listState.state, listState.groupless, views],
@@ -113,10 +170,17 @@ export function ViewsPanel() {
   const rows = useMemo(() => {
     const shownIds = new Set(filtered.map((e) => e.view.id));
     // While searching, matching groups start open; otherwise the stored folding, then the user's.
-    const isFolded = (id: string, stored: boolean) => (searching ? (folded.get(id) ?? false) : (folded.get(id) ?? stored));
+    const isFolded = (id: string, stored: boolean) =>
+      searching ? (folded.get(id) ?? false) : (folded.get(id) ?? stored);
     const all = treeRows(tree, byId, shownIds, isFolded, filtering);
     // The list failed: only the local and temporary views (the provider adds them for this caller only), no group or view of a list that may be another caller's.
-    return error ? all.filter((r) => r.kind === 'view' && (r.entry.view.local !== undefined || r.entry.view.temporary === true)) : all;
+    return error
+      ? all.filter(
+          (r) =>
+            r.kind === 'view' &&
+            (r.entry.view.local !== undefined || r.entry.view.temporary === true),
+        )
+      : all;
   }, [tree, byId, filtered, folded, searching, filtering, error]);
   const shown = filtered.length;
   /** The order can change: not on a filtered or groupless list (positions would be ambiguous). */
@@ -126,7 +190,15 @@ export function ViewsPanel() {
   /** The group whose settings dialog is open (one dialog, outside the virtualised rows). */
   const [editing, setEditing] = useState<string | null>(null);
   /** A pointer pressed on a row, a drag once it moved past the threshold. */
-  const press = useRef<{ id: string; key: string; pointer: number; y0: number; y: number; moved: boolean; cancelled?: boolean } | null>(null);
+  const press = useRef<{
+    id: string;
+    key: string;
+    pointer: number;
+    y0: number;
+    y: number;
+    moved: boolean;
+    cancelled?: boolean;
+  } | null>(null);
   const [dragging, setDragging] = useState<{ key: string; drop: Drop | null } | null>(null);
   const suppressClick = useRef(false);
   /** A row moved by the keyboard: scrolled into view once drawn. */
@@ -174,7 +246,8 @@ export function ViewsPanel() {
     latestRows.current = rows;
   });
 
-  const navElement = (index: number) => listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"] [data-nav]`) ?? null;
+  const navElement = (index: number) =>
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"] [data-nav]`) ?? null;
 
   // A row that was not rendered yet gets focus once it is.
   useLayoutEffect(() => {
@@ -192,7 +265,11 @@ export function ViewsPanel() {
   const dropUnder = (clientY: number): Drop | null => {
     const list = listRef.current;
     if (!list) return null;
-    const drop = dropAt(rows, virtualizer.getVirtualItems(), clientY - list.getBoundingClientRect().top);
+    const drop = dropAt(
+      rows,
+      virtualizer.getVirtualItems(),
+      clientY - list.getBoundingClientRect().top,
+    );
     // Temporary views are not in the list state: nothing lands next to them.
     const at = drop ? rows[drop.index] : undefined;
     return at && isTemporary(at) ? null : drop;
@@ -208,7 +285,12 @@ export function ViewsPanel() {
       const box = scrollRef.current?.getBoundingClientRect();
       if (p && box && scrollRef.current) {
         const edge = 40;
-        const by = p.y < box.top + edge ? -(box.top + edge - p.y) / 4 : p.y > box.bottom - edge ? (p.y - box.bottom + edge) / 4 : 0;
+        const by =
+          p.y < box.top + edge
+            ? -(box.top + edge - p.y) / 4
+            : p.y > box.bottom - edge
+              ? (p.y - box.bottom + edge) / 4
+              : 0;
         if (by !== 0) {
           scrollRef.current.scrollTop += by;
           setDragging({ key: p.key, drop: dropUnder(p.y) });
@@ -231,7 +313,14 @@ export function ViewsPanel() {
     const at = e.target.closest<HTMLElement>('[data-nav]')?.closest<HTMLElement>('[data-index]');
     const row = at ? rows[Number(at.dataset.index)] : undefined;
     if (!row || isTemporary(row)) return;
-    press.current = { id: rowId(row), key: row.key, pointer: e.pointerId, y0: e.clientY, y: e.clientY, moved: false };
+    press.current = {
+      id: rowId(row),
+      key: row.key,
+      pointer: e.pointerId,
+      y0: e.clientY,
+      y: e.clientY,
+      moved: false,
+    };
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -268,10 +357,13 @@ export function ViewsPanel() {
     const view = byId.get(id);
     if (view) return view.title;
     const group = listState.state.find((e) => e.id === id);
-    return group?.type === 'group' ? resolveText(group.title, language).text || t('app_views_group_untitled') : id;
+    return group?.type === 'group'
+      ? resolveText(group.title, language).text || t('app_views_group_untitled')
+      : id;
   };
   const sortText = (e: StateEntry) => titleOf(e.id);
-  const sortDate = (e: StateEntry) => (e.type === 'group' ? (e.date ?? 0) : (byId.get(e.id)?.view.modifiedAt ?? 0));
+  const sortDate = (e: StateEntry) =>
+    e.type === 'group' ? (e.date ?? 0) : (byId.get(e.id)?.view.modifiedAt ?? 0);
 
   const moveRow = (row: Row, where: Move) => {
     const id = rowId(row);
@@ -309,8 +401,7 @@ export function ViewsPanel() {
       date={sortDate}
       announce={setNotice}
       onEditGroup={setEditing}
-      onClosed={() => focusRow(key ?? null)}
-    >
+      onClosed={() => focusRow(key ?? null)}>
       {child}
     </ListMenu>
   );
@@ -329,7 +420,9 @@ export function ViewsPanel() {
       }
       case 'expand':
         setFocusKey(groupKey(action.group));
-        (searching ? setSearchCollapsed : setCollapsed)((c) => toggled(c, action.group, action.expanded));
+        (searching ? setSearchCollapsed : setCollapsed)((c) =>
+          toggled(c, action.group, action.expanded),
+        );
         return;
       case 'toggle':
         toggleView(action.id);
@@ -348,8 +441,13 @@ export function ViewsPanel() {
     const leaving = activeOnly && wasOn;
     // Story maps and custom code views read in a later version (M6): said, not drawn.
     const view = allEntries.find((e) => e.view.id === id)?.view;
-    if (!wasOn && (view?.type === 'sm' || view?.type === 'cc')) notify({ title: t(view.type === 'sm' ? 'app_view_story_later' : 'app_view_code_later'), history: false });
-    if (!wasOn && view?.raster?.mirror) notify({ title: t('app_view_mirror_later'), history: false });
+    if (!wasOn && (view?.type === 'sm' || view?.type === 'cc'))
+      notify({
+        title: t(view.type === 'sm' ? 'app_view_story_later' : 'app_view_code_later'),
+        history: false,
+      });
+    if (!wasOn && view?.raster?.mirror)
+      notify({ title: t('app_view_mirror_later'), history: false });
     if (wasOn) setSettingsOpen((s) => withOut(s, id));
     active.toggle(id);
     if (leaving) focusAfterLeaving(id);
@@ -365,7 +463,11 @@ export function ViewsPanel() {
         // The "activated views" button, or the search box when it is disabled (no view left on).
         const button = filterRef.current;
         if (button && !button.disabled) button.focus();
-        else button?.closest('[data-slot="views-filter-bar"]')?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+        else
+          button
+            ?.closest('[data-slot="views-filter-bar"]')
+            ?.querySelector<HTMLInputElement>('input[type="search"]')
+            ?.focus();
       });
       return;
     }
@@ -385,7 +487,12 @@ export function ViewsPanel() {
       setDragging(null);
       return;
     }
-    if (e.defaultPrevented || !(e.target instanceof HTMLElement) || !e.target.hasAttribute('data-nav')) return;
+    if (
+      e.defaultPrevented ||
+      !(e.target instanceof HTMLElement) ||
+      !e.target.hasAttribute('data-nav')
+    )
+      return;
     const at = e.target.closest<HTMLElement>('[data-index]');
     const index = at ? Number(at.dataset.index) : focusIndex;
     // Space and Enter are the buttons' own (a click).
@@ -395,7 +502,14 @@ export function ViewsPanel() {
     if (at && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
       e.preventDefault();
       const r = e.target.getBoundingClientRect();
-      at.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + r.height / 2 }));
+      at.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: r.left + 40,
+          clientY: r.top + r.height / 2,
+        }),
+      );
       return;
     }
     // Alt + Up / Down: the row moves among its siblings.
@@ -418,12 +532,15 @@ export function ViewsPanel() {
 
   const onLegendClass = (id: string, index: number) => {
     const chosen = filters.get(id).legend;
-    const next = chosen.includes(index) ? chosen.filter((i) => i !== index) : [...chosen, index].sort((a, b) => a - b);
+    const next = chosen.includes(index)
+      ? chosen.filter((i) => i !== index)
+      : [...chosen, index].sort((a, b) => a - b);
     // Every class chosen is no filter: back to none chosen.
     filters.set(id, { legend: next.length === (legends.get(id)?.length ?? 0) ? [] : next });
   };
 
-  const groupLabel = (row: GroupRow) => resolveText(row.title, language).text || t('app_views_group_untitled');
+  const groupLabel = (row: GroupRow) =>
+    resolveText(row.title, language).text || t('app_views_group_untitled');
 
   const navProps = (row: Row, item: VirtualItem) => ({
     'data-nav': row.key,
@@ -444,33 +561,53 @@ export function ViewsPanel() {
       className: cn(
         'absolute inset-x-0 top-0 transition-transform duration-200 ease-out motion-reduce:transition-none',
         dragging?.key === row.key && 'opacity-50',
-        dragging?.drop?.where === 'into' && rows[dragging.drop.index]?.key === row.key && 'rounded-lg bg-highlight',
+        dragging?.drop?.where === 'into' &&
+          rows[dragging.drop.index]?.key === row.key &&
+          'rounded-lg bg-highlight',
       ),
       // Nested groups indent their content.
-      style: { transform: `translateY(${item.start}px)`, paddingInlineStart: `${(row.level - 1) * NEST_INDENT}px` },
+      style: {
+        transform: `translateY(${item.start}px)`,
+        paddingInlineStart: `${(row.level - 1) * NEST_INDENT}px`,
+      },
     }) as const;
 
   const renderGroup = (row: GroupRow, item: VirtualItem) =>
     menu(
       { type: 'group', id: row.id, title: groupLabel(row) },
-    <div {...itemProps(row, item)} data-group={row.id} data-slot="views-group">
-      <h3 className="m-0">
-        <button
-          type="button"
-          {...navProps(row, item)}
-          aria-expanded={row.expanded}
-          onClick={() => {
-            setFocusKey(row.key);
-            run({ type: 'expand', group: row.id, expanded: !row.expanded });
-          }}
-          className={cn('flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-1 text-start text-body select-none', navClass)}
-        >
-          <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !row.expanded && '-rotate-90 rtl:rotate-90')} />
-          {row.color && <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full forced-color-adjust-none" style={{ backgroundColor: row.color }} />}
-          <span className="min-w-0 flex-1 truncate">{groupLabel(row)}</span> <Badge variant="secondary">{row.count}</Badge>
-        </button>
-      </h3>
-    </div>,
+      <div {...itemProps(row, item)} data-group={row.id} data-slot="views-group">
+        <h3 className="m-0">
+          <button
+            type="button"
+            {...navProps(row, item)}
+            aria-expanded={row.expanded}
+            onClick={() => {
+              setFocusKey(row.key);
+              run({ type: 'expand', group: row.id, expanded: !row.expanded });
+            }}
+            className={cn(
+              'flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-1 text-start text-body select-none',
+              navClass,
+            )}>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'size-4 shrink-0 text-muted-foreground transition-transform',
+                !row.expanded && '-rotate-90 rtl:rotate-90',
+              )}
+            />
+            {row.color && (
+              <span
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-full forced-color-adjust-none"
+                style={{ backgroundColor: row.color }}
+              />
+            )}
+            <span className="min-w-0 flex-1 truncate">{groupLabel(row)}</span>{' '}
+            <Badge variant="secondary">{row.count}</Badge>
+          </button>
+        </h3>
+      </div>,
       row.key,
     );
 
@@ -479,11 +616,18 @@ export function ViewsPanel() {
     const checked = on.has(view.id);
     const raster = checked && !view.raster?.mirror ? view.raster : null;
     const rasterLegend =
-      raster?.legend && !brokenLegends.has(raster.legend) ? { src: raster.legend, title: resolveText(raster.legendTitle, language).text } : null;
+      raster?.legend && !brokenLegends.has(raster.legend)
+        ? { src: raster.legend, title: resolveText(raster.legendTitle, language).text }
+        : null;
     const props = itemProps(row, item);
     return menu(
       { type: 'item', id: view.id, title: row.entry.title },
-      <div {...props} data-group={row.group} data-slot="views-item" data-state={checked ? 'checked' : 'unchecked'} className={cn(props.className, 'py-[5px]')}>
+      <div
+        {...props}
+        data-group={row.group}
+        data-slot="views-item"
+        data-state={checked ? 'checked' : 'unchecked'}
+        className={cn(props.className, 'py-[5px]')}>
         <ViewCard
           view={view}
           title={row.entry.title}
@@ -497,7 +641,9 @@ export function ViewsPanel() {
           rasterLegend={rasterLegend}
           onRasterLegendFail={() => setBrokenLegends((b) => new Set(b).add(raster?.legend ?? ''))}
           settingsOpen={settingsOpen.has(view.id)}
-          onSettings={() => setSettingsOpen((s) => (s.has(view.id) ? withOut(s, view.id) : new Set(s).add(view.id)))}
+          onSettings={() =>
+            setSettingsOpen((s) => (s.has(view.id) ? withOut(s, view.id) : new Set(s).add(view.id)))
+          }
           onToggle={() => {
             setFocusKey(row.key);
             toggleView(view.id);
@@ -525,7 +671,11 @@ export function ViewsPanel() {
                   // The stored Blob is the file sent: never parsed or copied on the page.
                   void local.data(view.id).then((blob) => {
                     if (blob) uploadManager.addLocal({ id: view.id, title, blob, attributes }, at);
-                    else notify({ title: t('app_local_error_invalid_file', { file: title }), level: 'error' });
+                    else
+                      notify({
+                        title: t('app_local_error_invalid_file', { file: title }),
+                        level: 'error',
+                      });
                   });
                 }
               : undefined
@@ -542,7 +692,13 @@ export function ViewsPanel() {
                   void local.remove(view.id).then((removed) => {
                     const title = row.entry.title;
                     if (removed) setNotice(t('app_local_removed', { title }));
-                    else notify({ title: t('app_local_remove_failed', { title }), level: 'error', project: view.projectId, owner: by });
+                    else
+                      notify({
+                        title: t('app_local_remove_failed', { title }),
+                        level: 'error',
+                        project: view.projectId,
+                        owner: by,
+                      });
                   });
                 }
               : undefined
@@ -574,8 +730,7 @@ export function ViewsPanel() {
         // dialogs) bubble here through React: never a list menu. On fields
         // and links the browser's own menu stays.
         onContextMenuCapture={stopForeign}
-        onPointerDownCapture={(e) => e.pointerType === 'touch' && stopForeign(e)}
-      >
+        onPointerDownCapture={(e) => e.pointerType === 'touch' && stopForeign(e)}>
         <div
           ref={listRef}
           id={listId}
@@ -592,12 +747,16 @@ export function ViewsPanel() {
           onLostPointerCapture={() => press.current?.moved && endDrag()}
           onClickCapture={(e) => {
             // Menus and dialogs are portalled: their clicks bubble here through React, never suppressed.
-            if (!suppressClick.current || !(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
+            if (
+              !suppressClick.current ||
+              !(e.target instanceof Node) ||
+              !e.currentTarget.contains(e.target)
+            )
+              return;
             suppressClick.current = false;
             e.preventDefault();
             e.stopPropagation();
-          }}
-        >
+          }}>
           {virtualizer.getVirtualItems().map((item) => {
             const row = rows[item.index];
             if (!row) return null;
@@ -614,7 +773,9 @@ export function ViewsPanel() {
     if (error) {
       list = (
         <>
-          <p data-slot="views-error" className="border-t border-border bg-surface-faded px-3 py-2 text-center text-body text-muted-foreground">
+          <p
+            data-slot="views-error"
+            className="border-t border-border bg-surface-faded px-3 py-2 text-center text-body text-muted-foreground">
             {t('app_views_error')}
           </p>
           {list}
@@ -623,7 +784,9 @@ export function ViewsPanel() {
     }
   }
 
-  const editedGroup = editing ? listState.state.find((e) => e.id === editing && e.type === 'group') : undefined;
+  const editedGroup = editing
+    ? listState.state.find((e) => e.id === editing && e.type === 'group')
+    : undefined;
   return (
     <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col">
       {toolsDialog}
@@ -679,17 +842,30 @@ function DropLine({ drop, items }: { drop: Drop | null; items: readonly VirtualI
   const at = drop && drop.where !== 'into' ? items.find((i) => i.index === drop.index) : undefined;
   if (!drop || !at) return null;
   const y = drop.where === 'before' ? at.start : at.start + at.size;
-  return <div aria-hidden="true" data-slot="views-drop" className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 rounded-full bg-ring" style={{ top: y }} />;
+  return (
+    <div
+      aria-hidden="true"
+      data-slot="views-drop"
+      className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 rounded-full bg-ring"
+      style={{ top: y }}
+    />
+  );
 }
 
 /** Stops a context menu or long press whose target is outside the list in the DOM, or a field or link. */
 function stopForeign(e: React.SyntheticEvent) {
   const target = e.target;
-  if (!(target instanceof Element) || !e.currentTarget.contains(target) || target.closest('input, textarea, select, a[href], [contenteditable="true"]')) e.stopPropagation();
+  if (
+    !(target instanceof Element) ||
+    !e.currentTarget.contains(target) ||
+    target.closest('input, textarea, select, a[href], [contenteditable="true"]')
+  )
+    e.stopPropagation();
 }
 
 /** A view added from the catalog for the session, or a local view: not in the list state, not moved. */
-const isTemporary = (row: Row): boolean => row.kind === 'view' && (row.entry.view.temporary === true || row.entry.view.local !== undefined);
+const isTemporary = (row: Row): boolean =>
+  row.kind === 'view' && (row.entry.view.temporary === true || row.entry.view.local !== undefined);
 
 function withOut(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   if (!set.has(id)) return set;
@@ -701,7 +877,9 @@ function withOut(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
 /** Empty or loading list, as MapX shows it: centred, large and faded, between brackets. */
 function EmptyList({ children }: { children: React.ReactNode }) {
   return (
-    <p data-slot="views-empty" className="flex flex-1 justify-center border-t border-border bg-surface-faded p-12 text-center text-title text-muted-foreground">
+    <p
+      data-slot="views-empty"
+      className="flex flex-1 justify-center border-t border-border bg-surface-faded p-12 text-center text-title text-muted-foreground">
       <span aria-hidden="true">[&nbsp;</span>
       <span>{children}</span>
       <span aria-hidden="true">&nbsp;]</span>

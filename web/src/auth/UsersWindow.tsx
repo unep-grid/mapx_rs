@@ -42,13 +42,19 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
   const focusAfter = useRef<{ id: number | null } | null>(null);
   // The confirmation, once drawn, takes the focus.
   useEffect(() => {
-    if (confirming !== null) document.querySelector<HTMLElement>(`[data-user-id="${confirming}"] [data-slot="confirm-delete"]`)?.focus();
+    if (confirming !== null)
+      document
+        .querySelector<HTMLElement>(`[data-user-id="${confirming}"] [data-slot="confirm-delete"]`)
+        ?.focus();
   }, [confirming]);
   useEffect(() => {
     const want = focusAfter.current;
     if (!want) return;
     focusAfter.current = null;
-    const row = want.id === null ? null : document.querySelector<HTMLElement>(`[data-user-id="${want.id}"] button`);
+    const row =
+      want.id === null
+        ? null
+        : document.querySelector<HTMLElement>(`[data-user-id="${want.id}"] button`);
     (row ?? searchRef.current)?.focus();
   });
 
@@ -100,11 +106,21 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
       const by = notificationCenter.owner() ?? undefined;
       const r = await setUserDisabled(u.id, !u.isDisabled);
       if (!r.ok) {
-        notify({ title: t(REFUSED[r.error] ?? 'app_login_unavailable'), level: 'error', project: null, owner: by });
+        notify({
+          title: t(REFUSED[r.error] ?? 'app_login_unavailable'),
+          level: 'error',
+          project: null,
+          owner: by,
+        });
         return;
       }
       setRows((all) => all.map((x) => (x.id === u.id ? { ...x, isDisabled: r.value } : x)));
-      notify({ title: t(r.value ? 'app_users_disabled' : 'app_users_enabled', { email: u.email }), level: 'success', project: null, owner: by });
+      notify({
+        title: t(r.value ? 'app_users_disabled' : 'app_users_enabled', { email: u.email }),
+        level: 'success',
+        project: null,
+        owner: by,
+      });
     });
 
   const remove = (u: UserRow) =>
@@ -115,10 +131,20 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
       setConfirming(null);
       if (!r.ok) {
         const text = t(REFUSED[r.error] ?? 'app_login_unavailable');
-        notify({ title: r.projects?.length ? `${text} ${r.projects.join(', ')}` : text, level: 'error', project: null, owner: by });
+        notify({
+          title: r.projects?.length ? `${text} ${r.projects.join(', ')}` : text,
+          level: 'error',
+          project: null,
+          owner: by,
+        });
         return;
       }
-      notify({ title: t('app_users_deleted', { email: u.email }), level: 'success', project: null, owner: by });
+      notify({
+        title: t('app_users_deleted', { email: u.email }),
+        level: 'success',
+        project: null,
+        owner: by,
+      });
       // Out of the list where it was (pages loaded kept); focus to the next row.
       const at = rows.findIndex((x) => x.id === u.id);
       const next = rows[at + 1] ?? rows[at - 1];
@@ -135,26 +161,41 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
       title={t('app_users_manage')}
       aside={total === null ? undefined : t('app_users_count', { count: total })}
       onClose={onClose}
-      initial={{ x: Math.max(15, Math.round(vw * 0.3)), y: 60, width: Math.min(860, vw - 30), height: Math.round(vh * 0.7) }}
+      initial={{
+        x: Math.max(15, Math.round(vw * 0.3)),
+        y: 60,
+        width: Math.min(860, vw - 30),
+        height: Math.round(vh * 0.7),
+      }}
       minWidth={360}
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
           {t('btn_close')}
         </Button>
       }
-      data-slot="users-window"
-    >
+      data-slot="users-window">
       <div className="flex h-full min-h-0 flex-col gap-2 p-2.5">
         <label htmlFor={searchId} className="sr-only">
           {t('app_users_search')}
         </label>
-        <Input ref={searchRef} id={searchId} type="search" placeholder={t('app_users_search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input
+          ref={searchRef}
+          id={searchId}
+          type="search"
+          placeholder={t('app_users_search')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         {failed && (
           <div className="flex items-center gap-2">
             <p role="alert" className="text-small text-destructive">
               {t('app_users_load_failed')}
             </p>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setGeneration((g) => g + 1)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setGeneration((g) => g + 1)}>
               {t('app_retry')}
             </Button>
           </div>
@@ -191,7 +232,10 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
             </thead>
             <tbody>
               {rows.map((u) => (
-                <tr key={u.id} data-user-id={u.id} className={cn('border-t border-border', u.isDisabled && 'text-muted-foreground')}>
+                <tr
+                  key={u.id}
+                  data-user-id={u.id}
+                  className={cn('border-t border-border', u.isDisabled && 'text-muted-foreground')}>
                   <th scope="row" className="px-1 py-1 text-start font-normal break-all" dir="ltr">
                     {u.email}
                   </th>
@@ -223,8 +267,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                               disabled={busy.has(u.id)}
                               onClick={() => remove(u)}
                               aria-label={`${t('app_users_delete')}: ${u.email}`}
-                              aria-describedby={`${questionId}-${u.id}`}
-                            >
+                              aria-describedby={`${questionId}-${u.id}`}>
                               {t('app_users_delete')}
                             </Button>
                             <Button
@@ -233,9 +276,10 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                               onClick={() => {
                                 setConfirming(null);
                                 // Back to the row's Delete once it is drawn again.
-                                requestAnimationFrame(() => deleteButtons.current.get(u.id)?.focus());
-                              }}
-                            >
+                                requestAnimationFrame(() =>
+                                  deleteButtons.current.get(u.id)?.focus(),
+                                );
+                              }}>
                               {t('login_cancel')}
                             </Button>
                           </>
@@ -247,8 +291,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                               aria-busy={busy.has(u.id) || undefined}
                               disabled={busy.has(u.id)}
                               onClick={() => toggle(u)}
-                              aria-label={`${t(u.isDisabled ? 'app_users_enable' : 'app_users_disable')}: ${u.email}`}
-                            >
+                              aria-label={`${t(u.isDisabled ? 'app_users_enable' : 'app_users_disable')}: ${u.email}`}>
                               {t(u.isDisabled ? 'app_users_enable' : 'app_users_disable')}
                             </Button>
                             <Button
@@ -260,8 +303,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                               variant="ghost"
                               className="text-destructive"
                               onClick={() => setConfirming(u.id)}
-                              aria-label={`${t('app_users_delete')}: ${u.email}`}
-                            >
+                              aria-label={`${t('app_users_delete')}: ${u.email}`}>
                               {t('app_users_delete')}
                             </Button>
                           </>

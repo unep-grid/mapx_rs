@@ -4,7 +4,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildBundles, formatReport, parseEntries, readSource, run, type Bundle } from './i18n-import.mts';
+import {
+  buildBundles,
+  formatReport,
+  parseEntries,
+  readSource,
+  run,
+  type Bundle,
+} from './i18n-import.mts';
 
 // Tiny synthetic fixture in the legacy shape: arrays of {id, <lang>: text}.
 const main = [
@@ -19,7 +26,10 @@ function fixtureDir(): string {
   writeFileSync(join(dir, 'dict_views.json'), JSON.stringify(views));
   writeFileSync(join(dir, 'notes.txt'), 'not a dictionary');
   mkdirSync(join(dir, '_built'));
-  writeFileSync(join(dir, '_built', 'dict_full.json'), JSON.stringify([{ id: 'brand', en: 'Other' }]));
+  writeFileSync(
+    join(dir, '_built', 'dict_full.json'),
+    JSON.stringify([{ id: 'brand', en: 'Other' }]),
+  );
   return dir;
 }
 
@@ -80,7 +90,10 @@ test('readSource turns legacy %s into positional {{n}} and drops unusable placeh
   ];
   writeFileSync(join(dir, 'dict_ph.json'), JSON.stringify(rows));
   const src = readSource(dir);
-  assert.deepEqual(src.entries.get('join'), { en: 'Join {{0}} ( {{1}} )', fr: 'Rejoindre {{0}} ( {{1}} )' });
+  assert.deepEqual(src.entries.get('join'), {
+    en: 'Join {{0}} ( {{1}} )',
+    fr: 'Rejoindre {{0}} ( {{1}} )',
+  });
   assert.deepEqual(src.entries.get('mixed'), { fr: 'Copier' });
   assert.deepEqual(src.entries.get('named'), { en: 'Hello {{name}}', de: 'Hallo {{name}}' });
   assert.deepEqual(src.placeholders, { normalised: 3, ambiguous: 1, mismatched: 2 });
@@ -98,8 +111,14 @@ test('ids named like Object.prototype members survive a round trip', () => {
   assert.equal(res.code, 0, res.err.join('\n'));
   const en: unknown = JSON.parse(readFileSync(join(out, 'en.json'), 'utf8'));
   const fr: unknown = JSON.parse(readFileSync(join(out, 'fr.json'), 'utf8'));
-  assert.deepEqual(Object.entries(en as object), [['__proto__', 'Proto'], ['constructor', 'Builder']]);
-  assert.deepEqual(Object.entries(fr as object), [['__proto__', 'Déjà'], ['constructor', 'Constructeur']]);
+  assert.deepEqual(Object.entries(en as object), [
+    ['__proto__', 'Proto'],
+    ['constructor', 'Builder'],
+  ]);
+  assert.deepEqual(Object.entries(fr as object), [
+    ['__proto__', 'Déjà'],
+    ['constructor', 'Constructeur'],
+  ]);
 });
 
 test('buildBundles: full import keeps non-empty texts and counts missing per language', () => {
@@ -126,7 +145,11 @@ test('buildBundles with keys: only those keys, existing texts win, legacy fills 
     ['fr', { btn_language: 'Langue (revue)' }],
   ]);
   const { bundles, report } = buildBundles(src, { keys, existing });
-  assert.deepEqual(bundles.get('en'), { app_new_key: 'New', brand: 'MapX', btn_language: 'Language' });
+  assert.deepEqual(bundles.get('en'), {
+    app_new_key: 'New',
+    brand: 'MapX',
+    btn_language: 'Language',
+  });
   assert.deepEqual(bundles.get('fr'), { brand: 'MapX', btn_language: 'Langue (revue)' });
   assert.deepEqual(bundles.get('de'), {});
   const fr = report.find((r) => r.lang === 'fr');
@@ -138,8 +161,14 @@ test('buildBundles without keys keeps existing keys absent from the source', () 
   const existing = new Map<string, Bundle>([['en', { app_reviewed: 'Reviewed' }]]);
   const { bundles, report } = buildBundles(src, { existing });
   assert.equal(bundles.get('en')?.app_reviewed, 'Reviewed');
-  assert.deepEqual(report.find((r) => r.lang === 'en'), { lang: 'en', translated: 4, missing: 0, total: 4 });
-  assert.deepEqual(report.find((r) => r.lang === 'fr'), { lang: 'fr', translated: 2, missing: 2, total: 4 });
+  assert.deepEqual(
+    report.find((r) => r.lang === 'en'),
+    { lang: 'en', translated: 4, missing: 0, total: 4 },
+  );
+  assert.deepEqual(
+    report.find((r) => r.lang === 'fr'),
+    { lang: 'fr', translated: 2, missing: 2, total: 4 },
+  );
 });
 
 test('run without --keys into a filled folder never drops reviewed keys', () => {

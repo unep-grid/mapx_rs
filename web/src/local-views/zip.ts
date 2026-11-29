@@ -60,7 +60,8 @@ export function zipEntries(bytes: Uint8Array): ZipEntry[] {
     const next = at + 46 + nameLength + extraLength + commentLength;
     if (next > cdEnd) throw new ZipError('bad central directory');
     // Zip64 is not read (no 4 GiB members here).
-    if (compressedSize === 0xffffffff || size === 0xffffffff || offset === 0xffffffff) throw new ZipError('zip64');
+    if (compressedSize === 0xffffffff || size === 0xffffffff || offset === 0xffffffff)
+      throw new ZipError('zip64');
     // Member data lies before the directory.
     if (offset + 30 + compressedSize > cdOffset) throw new ZipError('bad member');
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
@@ -98,7 +99,11 @@ function checked(entry: ZipEntry, out: Uint8Array): Uint8Array {
 }
 
 /** The content of `entry`, at most `budget` bytes once inflated (stored or deflated members). */
-export async function zipRead(bytes: Uint8Array, entry: ZipEntry, budget: number): Promise<Uint8Array> {
+export async function zipRead(
+  bytes: Uint8Array,
+  entry: ZipEntry,
+  budget: number,
+): Promise<Uint8Array> {
   if (entry.size > budget) throw new ZipError('too large');
   const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const at = entry.offset;

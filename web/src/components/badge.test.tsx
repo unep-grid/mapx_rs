@@ -19,9 +19,16 @@ describe('Badge', () => {
     expect(screen.getByRole('link', { name: 'Tag' })).toHaveAttribute('data-slot', 'badge');
   });
 
-  it.each(['default', 'secondary', 'destructive', 'outline'] as const)('%s uses opaque tokens', (variant) => {
-    expect(badgeVariants({ variant }).split(/\s+/).filter((c) => c.includes('/'))).toEqual([]);
-  });
+  it.each(['default', 'secondary', 'destructive', 'outline'] as const)(
+    '%s uses opaque tokens',
+    (variant) => {
+      expect(
+        badgeVariants({ variant })
+          .split(/\s+/)
+          .filter((c) => c.includes('/')),
+      ).toEqual([]);
+    },
+  );
 
   it('has no axe violations', async () => {
     render(

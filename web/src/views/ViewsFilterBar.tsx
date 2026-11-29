@@ -17,7 +17,15 @@ import type { MessageKey } from '@/i18n/translate';
 import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
 
-import { ACCESS, type Access, activeFacetCount, type FacetCounts, type Facets, NO_FACETS, toggleFacet } from './facets';
+import {
+  ACCESS,
+  type Access,
+  activeFacetCount,
+  type FacetCounts,
+  type Facets,
+  NO_FACETS,
+  toggleFacet,
+} from './facets';
 import { ITEM_TYPES, type ItemType } from './types';
 
 export interface ViewsFilterBarProps {
@@ -46,10 +54,22 @@ const barButton = cn(
   focusRing,
 );
 
-const ACCESS_LABEL: Record<Access, MessageKey> = { public: 'public', restricted: 'app_filter_restricted' };
+const ACCESS_LABEL: Record<Access, MessageKey> = {
+  public: 'public',
+  restricted: 'app_filter_restricted',
+};
 
 export function ViewsFilterBar(props: ViewsFilterBarProps) {
-  const { query, onQueryChange, onQueryKeyDown, controls, activeOnly, anyActive, onActiveOnlyChange, activeOnlyRef } = props;
+  const {
+    query,
+    onQueryChange,
+    onQueryKeyDown,
+    controls,
+    activeOnly,
+    anyActive,
+    onActiveOnlyChange,
+    activeOnlyRef,
+  } = props;
   const { facets, onFacetsChange, counts, shown, total } = props;
   const { t } = useI18n();
   const SearchIcon = filterIcons.search;
@@ -63,7 +83,10 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
   return (
     <div data-slot="views-filter-bar" className="flex items-center gap-2">
       <div className="relative min-w-0 flex-1">
-        <SearchIcon aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <SearchIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        />
         <Input
           type="search"
           className="rounded-full ps-9"
@@ -85,8 +108,10 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
             aria-label={t('btn_filter_checked')}
             onClick={() => onActiveOnlyChange(!activeOnly)}
             // Filled when on, like a pressed map control; a thicker border in forced colours.
-            className={cn(barButton, 'w-9 disabled:opacity-50 aria-pressed:bg-foreground aria-pressed:text-background forced-colors:aria-pressed:border-[3px]')}
-          >
+            className={cn(
+              barButton,
+              'w-9 disabled:opacity-50 aria-pressed:bg-foreground aria-pressed:text-background forced-colors:aria-pressed:border-[3px]',
+            )}>
             <ActiveIcon aria-hidden="true" className="size-4" />
           </button>
         </TooltipTrigger>
@@ -97,8 +122,7 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
           <button
             type="button"
             data-active={picked > 0 || undefined}
-            className={cn(barButton, 'group/filters px-3 data-active:border-ring')}
-          >
+            className={cn(barButton, 'group/filters px-3 data-active:border-ring')}>
             <FiltersIcon aria-hidden="true" className="size-4" />
             {/* An icon is enough; the name stays for screen readers. */}
             <span className="sr-only">{t('app_filters')}</span>{' '}
@@ -107,47 +131,51 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
               data-slot="filters-count"
               className="text-center text-muted-foreground tabular-nums"
               dir="ltr"
-              style={{ minWidth: `${2 * String(total).length + 3}ch` }}
-            >
+              style={{ minWidth: `${2 * String(total).length + 3}ch` }}>
               {shown} / {total}
             </span>
             {picked > 0 && (
               <>
-                <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-ring" />
+                <span
+                  aria-hidden="true"
+                  className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-ring"
+                />
                 <span className="sr-only">{t('app_filter_active')}</span>
               </>
             )}
-            <OpenIcon aria-hidden="true" className="size-4 transition-transform group-data-[state=open]/filters:rotate-180 @max-[470px]:hidden" />
+            <OpenIcon
+              aria-hidden="true"
+              className="size-4 transition-transform group-data-[state=open]/filters:rotate-180 @max-[470px]:hidden"
+            />
           </button>
         </PopoverTrigger>
         <PopoverContent
           align="end"
           aria-label={t('app_filters')}
-          className="flex max-h-(--radix-popover-content-available-height) w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg p-3"
-        >
+          className="flex max-h-(--radix-popover-content-available-height) w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg p-3">
           <div ref={facetsRef} className="flex flex-col gap-3">
-          <FacetGroup legend={t('search_view_type')}>
-            {ITEM_TYPES.map((type: ItemType) => (
-              <FacetOption
-                key={type}
-                label={t(type)}
-                count={counts.type[type]}
-                checked={facets.type.has(type)}
-                onToggle={() => onFacetsChange(toggleFacet(facets, 'type', type))}
-              />
-            ))}
-          </FacetGroup>
-          <FacetGroup legend={t('vf_group_rights')}>
-            {ACCESS.map((access) => (
-              <FacetOption
-                key={access}
-                label={t(ACCESS_LABEL[access])}
-                count={counts.access[access]}
-                checked={facets.access.has(access)}
-                onToggle={() => onFacetsChange(toggleFacet(facets, 'access', access))}
-              />
-            ))}
-          </FacetGroup>
+            <FacetGroup legend={t('search_view_type')}>
+              {ITEM_TYPES.map((type: ItemType) => (
+                <FacetOption
+                  key={type}
+                  label={t(type)}
+                  count={counts.type[type]}
+                  checked={facets.type.has(type)}
+                  onToggle={() => onFacetsChange(toggleFacet(facets, 'type', type))}
+                />
+              ))}
+            </FacetGroup>
+            <FacetGroup legend={t('vf_group_rights')}>
+              {ACCESS.map((access) => (
+                <FacetOption
+                  key={access}
+                  label={t(ACCESS_LABEL[access])}
+                  count={counts.access[access]}
+                  checked={facets.access.has(access)}
+                  onToggle={() => onFacetsChange(toggleFacet(facets, 'access', access))}
+                />
+              ))}
+            </FacetGroup>
           </div>
           <div className="flex justify-end">
             <button
@@ -157,8 +185,10 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
                 onFacetsChange(NO_FACETS);
                 facetsRef.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
               }}
-              className={cn('rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast disabled:opacity-50', focusRing)}
-            >
+              className={cn(
+                'rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast disabled:opacity-50',
+                focusRing,
+              )}>
               {t('btn_clear_all')}
             </button>
           </div>
@@ -167,4 +197,3 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
     </div>
   );
 }
-

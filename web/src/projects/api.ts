@@ -36,9 +36,11 @@ export interface Project {
   map: ProjectMap;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
-const int = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) ? v : null);
+const int = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isInteger(v) ? v : null;
 const isRole = (v: unknown): v is ProjectRole => PROJECT_ROLES.some((r) => r === v);
 
 /** A project row, or null when it has no id or an unknown role. */
@@ -95,8 +97,10 @@ export interface ProjectsApi {
 
 /** The API on the app origin (/api/projects, docs/auth.md "Origin"). */
 export function createProjectsApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ProjectsApi {
-  const call = (path: string, init: RequestInit = {}) => fetchFn(`/api/projects${path}`, { ...init, credentials: 'same-origin' });
-  const json = async (res: Response): Promise<unknown> => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`)));
+  const call = (path: string, init: RequestInit = {}) =>
+    fetchFn(`/api/projects${path}`, { ...init, credentials: 'same-origin' });
+  const json = async (res: Response): Promise<unknown> =>
+    res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`));
   return {
     list: async () => decodeProjects(await json(await call(''))),
     async get(id) {
@@ -109,7 +113,9 @@ export function createProjectsApi(fetchFn: typeof fetch = (...a) => fetch(...a))
       return isObject(body) ? str(body.id) : null;
     },
     async setFavorite(id, favorite) {
-      const res = await call(`/${encodeURIComponent(id)}/favorite`, { method: favorite ? 'PUT' : 'DELETE' });
+      const res = await call(`/${encodeURIComponent(id)}/favorite`, {
+        method: favorite ? 'PUT' : 'DELETE',
+      });
       return res.ok;
     },
   };

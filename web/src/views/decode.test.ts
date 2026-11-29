@@ -18,7 +18,19 @@ const row = (data: unknown, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const empty = { title: {}, abstract: {}, collections: [], extent: null, isPublic: false, vector: null, raster: null, projectId: null, modifiedAt: null, editable: false, metadataCheck: null };
+const empty = {
+  title: {},
+  abstract: {},
+  collections: [],
+  extent: null,
+  isPublic: false,
+  vector: null,
+  raster: null,
+  projectId: null,
+  modifiedAt: null,
+  editable: false,
+  metadataCheck: null,
+};
 
 describe('decodeView: importer outputs', () => {
   it('view_data(null) gives {}: no title, no collection, no extent', () => {
@@ -36,16 +48,31 @@ describe('decodeView: importer outputs', () => {
       attribute: {},
       title: { en: 't' },
     };
-    expect(decodeView(row(data))).toMatchObject({ title: { en: 't' }, collections: [], extent: null });
+    expect(decodeView(row(data))).toMatchObject({
+      title: { en: 't' },
+      collections: [],
+      extent: null,
+    });
   });
 
   it('view_data keeps canonical shapes, without title or collections', () => {
-    const data = { abstract: { en: 'a' }, style: { rules: [] }, classes: ['a'], source: { allowDownload: true }, attribute: { type: 'number' } };
+    const data = {
+      abstract: { en: 'a' },
+      style: { rules: [] },
+      classes: ['a'],
+      source: { allowDownload: true },
+      attribute: { type: 'number' },
+    };
     expect(decodeView(row(data))).toMatchObject(empty);
   });
 
   it('view_data preserves unexpected values under _legacy', () => {
-    const data = { abstract: {}, classes: ['a'], attribute: {}, _legacy: { abstract: ['x'], classes: [1, 'a'], 'attribute.type': 3 } };
+    const data = {
+      abstract: {},
+      classes: ['a'],
+      attribute: {},
+      _legacy: { abstract: ['x'], classes: [1, 'a'], 'attribute.type': 3 },
+    };
     expect(decodeView(row(data))).toMatchObject(empty);
   });
 
@@ -54,13 +81,25 @@ describe('decodeView: importer outputs', () => {
   });
 
   it('abstract with arbitrary object values is ignored', () => {
-    expect(decodeView(row({ abstract: { en: { nested: 1 } }, title: { en: 'T' } }))).toMatchObject({ title: { en: 'T' } });
+    expect(decodeView(row({ abstract: { en: { nested: 1 } }, title: { en: 'T' } }))).toMatchObject({
+      title: { en: 'T' },
+    });
   });
 });
 
 describe('decodeView: unchecked keys', () => {
   it('keeps only non-blank string texts under language tags', () => {
-    expect(decodeI18n({ en: 42, fr: '  Lac ', it: 'Lago', de: '', es: null, 'pt-BR': 'Lagoa', 'not a tag': 'x' })).toEqual({ fr: 'Lac', it: 'Lago', 'pt-BR': 'Lagoa' });
+    expect(
+      decodeI18n({
+        en: 42,
+        fr: '  Lac ',
+        it: 'Lago',
+        de: '',
+        es: null,
+        'pt-BR': 'Lagoa',
+        'not a tag': 'x',
+      }),
+    ).toEqual({ fr: 'Lac', it: 'Lago', 'pt-BR': 'Lagoa' });
     for (const bad of ['title', 42, null, [], ['en']]) expect(decodeI18n(bad)).toEqual({});
     expect(decodeView(row({ title: { en: 42 } }))).toMatchObject(empty);
   });
@@ -113,7 +152,10 @@ describe('decodeView: unchecked keys', () => {
     expect(decodeView(null)).toBeNull();
     expect(decodeView(row(null))).toMatchObject(empty);
     expect(decodeView(row([1]))).toMatchObject(empty);
-    expect(decodeViews([row({}), row({}), 'x', row({}, { id: 'MX-2' })]).map((v) => v.id)).toEqual(['MX-1', 'MX-2']);
+    expect(decodeViews([row({}), row({}), 'x', row({}, { id: 'MX-2' })]).map((v) => v.id)).toEqual([
+      'MX-1',
+      'MX-2',
+    ]);
     expect(decodeViews({ views: [] })).toEqual([]);
   });
 
@@ -134,14 +176,22 @@ describe('decodeView: access and metadata check', () => {
         { test: 'validate_meta_source', reasons: ['x'] },
       ],
     };
-    expect(decodeView(row({}, { projectId: 'P', editable: true, metadataCheck: check }))).toMatchObject({
+    expect(
+      decodeView(row({}, { projectId: 'P', editable: true, metadataCheck: check })),
+    ).toMatchObject({
       projectId: 'P',
       editable: true,
-      metadataCheck: { valid: false, issues: [{ test: 'validate_meta_title', reasons: ['validate_meta_invalid_title'] }] },
+      metadataCheck: {
+        valid: false,
+        issues: [{ test: 'validate_meta_title', reasons: ['validate_meta_invalid_title'] }],
+      },
     });
   });
 
   it('reads anything else as not editable and not checked', () => {
-    expect(decodeView(row({}, { editable: 'yes', metadataCheck: { valid: 'no' } }))).toMatchObject({ editable: false, metadataCheck: null });
+    expect(decodeView(row({}, { editable: 'yes', metadataCheck: { valid: 'no' } }))).toMatchObject({
+      editable: false,
+      metadataCheck: null,
+    });
   });
 });

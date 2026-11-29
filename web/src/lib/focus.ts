@@ -5,7 +5,8 @@
  * --mx_ui_input_accent). Outlines, unlike box-shadow rings,
  * stay visible in forced-colors mode.
  */
-export const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+export const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /**
  * Highlighted item of a list in a popup (menu, select): Radix moves real

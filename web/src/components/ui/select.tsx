@@ -43,8 +43,7 @@ export function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(selectTriggerClass, className)}
-      {...props}
-    >
+      {...props}>
       {children}
       <SelectPrimitive.Icon asChild>
         <ChevronDown aria-hidden="true" className="size-4" />
@@ -79,16 +78,14 @@ export function SelectContent({
         )}
         position={position}
         align={align}
-        {...props}
-      >
+        {...props}>
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           className={cn(
             'p-1',
             position === 'popper' &&
               'h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width) scroll-my-1',
-          )}
-        >
+          )}>
           {children}
         </SelectPrimitive.Viewport>
         <SelectScrollDownButton />
@@ -97,7 +94,10 @@ export function SelectContent({
   );
 }
 
-export function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>) {
+export function SelectLabel({
+  className,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Label>) {
   return (
     <SelectPrimitive.Label
       data-slot="select-label"
@@ -115,9 +115,16 @@ export const selectItemClass = cn(
   itemHighlight,
 );
 
-export function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
+export function SelectItem({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Item>) {
   return (
-    <SelectPrimitive.Item data-slot="select-item" className={cn(selectItemClass, className)} {...props}>
+    <SelectPrimitive.Item
+      data-slot="select-item"
+      className={cn(selectItemClass, className)}
+      {...props}>
       <span className="absolute end-2 flex size-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
           <Check aria-hidden="true" className="size-4" />
@@ -128,7 +135,10 @@ export function SelectItem({ className, children, ...props }: React.ComponentPro
   );
 }
 
-export function SelectSeparator({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Separator>) {
+export function SelectSeparator({
+  className,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Separator>) {
   return (
     <SelectPrimitive.Separator
       data-slot="select-separator"
@@ -146,8 +156,7 @@ export function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpButton
       data-slot="select-scroll-up-button"
       className={cn('flex cursor-default items-center justify-center py-1', className)}
-      {...props}
-    >
+      {...props}>
       <ChevronUp aria-hidden="true" className="size-4" />
     </SelectPrimitive.ScrollUpButton>
   );
@@ -161,8 +170,7 @@ export function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownButton
       data-slot="select-scroll-down-button"
       className={cn('flex cursor-default items-center justify-center py-1', className)}
-      {...props}
-    >
+      {...props}>
       <ChevronDown aria-hidden="true" className="size-4" />
     </SelectPrimitive.ScrollDownButton>
   );

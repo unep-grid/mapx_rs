@@ -10,7 +10,14 @@ import { ViewsContext, type ViewsState } from './store';
 
 function setup(save: (id: string, state: unknown) => Promise<boolean>) {
   const list = createListStore(null);
-  list.load('P', [{ id: 'G', type: 'group', group: 'root', title: { en: 'Water' } }, { id: 'A', type: 'item', group: 'G' }], ['A', 'B']);
+  list.load(
+    'P',
+    [
+      { id: 'G', type: 'group', group: 'root', title: { en: 'Water' } },
+      { id: 'A', type: 'item', group: 'G' },
+    ],
+    ['A', 'B'],
+  );
   list.apply((s) => move(s, 'B', 'bottom'));
   const onOpenChange = vi.fn();
   const views = { project: 'P', list } as unknown as ViewsState;
@@ -38,7 +45,9 @@ describe('SaveListStateDialog', () => {
   it('says when the server refused, and keeps the local copy', async () => {
     const { list, onOpenChange } = setup(async () => false);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Not saved: the server refused the list state.')).toHaveAttribute('role', 'status');
+    expect(
+      await screen.findByText('Not saved: the server refused the list state.'),
+    ).toHaveAttribute('role', 'status');
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(list.getSnapshot()).toMatchObject({ local: true });
   });

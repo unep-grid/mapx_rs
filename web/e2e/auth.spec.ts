@@ -11,7 +11,6 @@ import { appErrors, expect, test } from './lib/test';
 
 const uniq = () => `e2e-${randomUUID()}@mapx.test`;
 
-
 test.describe('login by email code', () => {
   test.beforeAll(async () => {
     const up = await mailpitReachable();
@@ -20,7 +19,10 @@ test.describe('login by email code', () => {
     test.skip(!up, why);
   });
 
-  test('signs in with the mailed code, keeps the session on reload, signs out', async ({ page, context }) => {
+  test('signs in with the mailed code, keeps the session on reload, signs out', async ({
+    page,
+    context,
+  }) => {
     const errors = appErrors(page);
     const email = uniq();
     await page.goto('/');
@@ -28,7 +30,9 @@ test.describe('login by email code', () => {
     await login.click();
     const dialog = page.getByRole('dialog', { name: 'Log in' });
     await expect(dialog).toBeVisible();
-    expect((await axeBuilder(page).include('[role="dialog"]').analyze()).violations.map((v) => v.id)).toEqual([]);
+    expect(
+      (await axeBuilder(page).include('[role="dialog"]').analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
 
     await dialog.getByLabel('Email').fill(email);
     await dialog.getByRole('button', { name: 'Send' }).click();
@@ -50,7 +54,10 @@ test.describe('login by email code', () => {
     await expect(user).toBeVisible();
 
     await user.click();
-    await page.getByRole('dialog', { name: 'User status' }).getByRole('button', { name: 'Log out' }).click();
+    await page
+      .getByRole('dialog', { name: 'User status' })
+      .getByRole('button', { name: 'Log out' })
+      .click();
     await expect(login).toBeVisible();
     await page.reload();
     await expect(login).toBeVisible();

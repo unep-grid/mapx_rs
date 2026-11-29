@@ -10,12 +10,16 @@ describe('asset base', () => {
   });
 
   it('accepts absolute and same-origin bases, without a trailing slash', () => {
-    expect(assetBase({ VITE_MAPX_ASSET_BASE_URL: 'http://api.mapx.rs/s3/' }, origin)).toBe('http://api.mapx.rs/s3');
+    expect(assetBase({ VITE_MAPX_ASSET_BASE_URL: 'http://api.mapx.rs/s3/' }, origin)).toBe(
+      'http://api.mapx.rs/s3',
+    );
     expect(assetBase({ VITE_MAPX_ASSET_BASE_URL: '/s3' }, origin)).toBe('http://app.mapx.rs/s3');
   });
 
   it('refuses other schemes, queries and fragments', () => {
     expect(() => assetBase({ VITE_MAPX_ASSET_BASE_URL: 'ftp://x/s3' }, origin)).toThrow(/http/);
-    expect(() => assetBase({ VITE_MAPX_ASSET_BASE_URL: 'https://x/s3?a=1' }, origin)).toThrow(/query/);
+    expect(() => assetBase({ VITE_MAPX_ASSET_BASE_URL: 'https://x/s3?a=1' }, origin)).toThrow(
+      /query/,
+    );
   });
 });

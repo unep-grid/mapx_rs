@@ -28,7 +28,9 @@ export function ViewSettingsSection({ view, id }: { view: ViewItem; id: string }
   const set = (patch: Partial<ViewFilterState>) => filters.set(view.id, patch);
   const tools = filterTools(view.vector);
   const needsSummary = tools.values || tools.numeric || tools.time;
-  const [summary, setSummary] = useState<ViewSummary | null | 'loading'>(needsSummary && project ? 'loading' : null);
+  const [summary, setSummary] = useState<ViewSummary | null | 'loading'>(
+    needsSummary && project ? 'loading' : null,
+  );
 
   useEffect(() => {
     if (!needsSummary || !project) return;
@@ -48,7 +50,11 @@ export function ViewSettingsSection({ view, id }: { view: ViewItem; id: string }
         </p>
       )}
       {tools.values && loaded?.attribute?.kind === 'text' && (
-        <ValuesFilter values={loaded.attribute.values} chosen={current.values} onChange={(values) => set({ values })} />
+        <ValuesFilter
+          values={loaded.attribute.values}
+          chosen={current.values}
+          onChange={(values) => set({ values })}
+        />
       )}
       {tools.numeric && loaded?.attribute?.kind === 'number' && (
         <RangeFilter
@@ -103,16 +109,27 @@ function ValuesFilter({
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const shown = q ? values.filter((v) => v.value.toLowerCase().includes(q)) : values;
-  const toggle = (value: string, on: boolean) => onChange(on ? [...chosen, value] : chosen.filter((x) => x !== value));
+  const toggle = (value: string, on: boolean) =>
+    onChange(on ? [...chosen, value] : chosen.filter((x) => x !== value));
   return (
     <Field label={t('view_filter_by_values')} id={`${id}-h`}>
-      <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('app_filter_values')} placeholder={t('app_filter_values')} />
+      <Input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label={t('app_filter_values')}
+        placeholder={t('app_filter_values')}
+      />
       <ul className="flex max-h-[135px] flex-col overflow-y-auto">
         {shown.slice(0, 200).map((v, i) => {
           const box = `${id}-${i}`;
           return (
             <li key={v.value} className="flex min-h-[27px] items-center gap-2 px-1">
-              <Checkbox id={box} checked={chosen.includes(v.value)} onCheckedChange={(c) => toggle(v.value, c === true)} />
+              <Checkbox
+                id={box}
+                checked={chosen.includes(v.value)}
+                onCheckedChange={(c) => toggle(v.value, c === true)}
+              />
               <label htmlFor={box} dir="auto" className="min-w-0 flex-1 truncate text-body">
                 {v.value}
               </label>
@@ -169,7 +186,13 @@ function RangeFilter({
   );
 }
 
-function Transparency({ opacity, onChange }: { opacity: number; onChange: (opacity: number) => void }) {
+function Transparency({
+  opacity,
+  onChange,
+}: {
+  opacity: number;
+  onChange: (opacity: number) => void;
+}) {
   const { t } = useI18n();
   const id = useId();
   const transparency = Math.round((1 - opacity) * 100);
@@ -196,10 +219,13 @@ function numericStep(min: number, max: number): number {
   const span = max - min;
   if (span <= 0) return 1;
   const raw = span / 1000;
-  return Number.isInteger(min) && Number.isInteger(max) ? Math.max(1, Math.round(raw)) : 10 ** Math.floor(Math.log10(raw));
+  return Number.isInteger(min) && Number.isInteger(max)
+    ? Math.max(1, Math.round(raw))
+    : 10 ** Math.floor(Math.log10(raw));
 }
 
-const formatNumber = (n: number): string => new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 }).format(n);
+const formatNumber = (n: number): string =>
+  new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 }).format(n);
 
 /** Seconds since 1970 as a date (UTC, as stored). */
 const formatDate = (s: number): string => new Date(s * 1000).toISOString().slice(0, 10);

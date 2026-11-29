@@ -3,7 +3,15 @@
 // body, footer actions. Signed out: the email step, then the code step for
 // the address the code was sent to. Signed in: the account (AccountPanel.tsx).
 // The trigger sits in the dialog root, so focus returns to it on close.
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -48,14 +56,20 @@ export function LoginDialog({ open, onOpenChange, children, email }: LoginDialog
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {children && <DialogTrigger asChild>{children}</DialogTrigger>}
-      {open && (state.status === 'signed_in' ? <AccountPanel email={state.user.email} onDone={close} /> : <SignIn onDone={close} initialEmail={email} />)}
+      {open &&
+        (state.status === 'signed_in' ? (
+          <AccountPanel email={state.user.email} onDone={close} />
+        ) : (
+          <SignIn onDone={close} initialEmail={email} />
+        ))}
     </Dialog>
   );
 }
 
 function ErrorLine({ id, error }: { id: string; error: LoginError | 'signout' | null }) {
   const { t } = useI18n();
-  const text = error === 'signout' ? t('app_login_signout_failed') : error ? t(ERROR_TEXT[error]) : '';
+  const text =
+    error === 'signout' ? t('app_login_signout_failed') : error ? t(ERROR_TEXT[error]) : '';
   return (
     <p id={id} role="alert" className="text-small text-destructive empty:hidden">
       {text}
@@ -121,9 +135,12 @@ function SignIn({ onDone, initialEmail = '' }: { onDone: () => void; initialEmai
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         emailRef.current?.focus();
-      }}
-    >
-      <form onSubmit={submit} noValidate className="flex min-h-0 flex-col" aria-busy={busy || undefined}>
+      }}>
+      <form
+        onSubmit={submit}
+        noValidate
+        className="flex min-h-0 flex-col"
+        aria-busy={busy || undefined}>
         <DialogHeader>
           <DialogTitle>{t('login_title')}</DialogTitle>
         </DialogHeader>

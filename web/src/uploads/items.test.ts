@@ -9,8 +9,21 @@ const f = (name: string, body = 'x') => new File([body], name);
 
 describe('upload datasets', () => {
   it('groups shapefile parts by name, and says which part is missing', () => {
-    const items = groupFiles([f('rivers.shp'), f('rivers.DBF'), f('rivers.shx'), f('lakes.gpkg'), f('roads.shp'), f('notes.txt')]);
-    expect(items.map((i) => [i.filename, i.files.length, i.issues.map((x) => ('ext' in x ? `${x.code}:${x.ext}` : x.code))])).toEqual([
+    const items = groupFiles([
+      f('rivers.shp'),
+      f('rivers.DBF'),
+      f('rivers.shx'),
+      f('lakes.gpkg'),
+      f('roads.shp'),
+      f('notes.txt'),
+    ]);
+    expect(
+      items.map((i) => [
+        i.filename,
+        i.files.length,
+        i.issues.map((x) => ('ext' in x ? `${x.code}:${x.ext}` : x.code)),
+      ]),
+    ).toEqual([
       ['lakes.gpkg', 1, []],
       ['notes.txt', 1, ['unsupported_format']],
       ['rivers.zip', 3, ['missing_part:prj']],
@@ -36,7 +49,12 @@ describe('upload datasets', () => {
   });
 
   it('zips the parts of a shapefile into an archive the server reads', async () => {
-    const [item] = groupFiles([f('a.shp', 'SHP'), f('a.dbf', 'DBF'), f('a.shx', 'SHX'), f('a.prj', 'PRJ')]);
+    const [item] = groupFiles([
+      f('a.shp', 'SHP'),
+      f('a.dbf', 'DBF'),
+      f('a.shx', 'SHX'),
+      f('a.prj', 'PRJ'),
+    ]);
     if (!item) throw new Error('item');
     const zip = new Uint8Array(await (await payloadOf(item)).arrayBuffer());
     const entries = zipEntries(zip);

@@ -8,7 +8,14 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import type * as React from 'react';
 
 import { Button } from '@/components/ui/button';
-import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import { LANGUAGE_NAMES, LANGUAGES } from '@/i18n/languages';
@@ -19,7 +26,14 @@ import { cn } from '@/lib/utils';
 import { ROLE_LABEL } from '@/projects/roles';
 import { resolveText } from '@/views/model';
 
-import { type Account, confirmEmail, deleteAccount, fetchAccount, requestEmailCode, setAccountLanguage } from './account';
+import {
+  type Account,
+  confirmEmail,
+  deleteAccount,
+  fetchAccount,
+  requestEmailCode,
+  setAccountLanguage,
+} from './account';
 import { CODE_INPUT_LENGTH, formatCode } from './code';
 import { useSession } from './session';
 
@@ -92,7 +106,9 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
                         {resolveText(m.title, language).text || m.projectId}
                       </span>
                       <span className="shrink-0 text-muted-foreground">
-                        {m.role in ROLE_LABEL ? t(ROLE_LABEL[m.role as keyof typeof ROLE_LABEL]) : m.role}
+                        {m.role in ROLE_LABEL
+                          ? t(ROLE_LABEL[m.role as keyof typeof ROLE_LABEL])
+                          : m.role}
                       </span>
                     </li>
                   ))}
@@ -118,8 +134,7 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
                     setAccount((a) => (a ? { ...a, language: before } : a));
                     notify({ title: t('app_login_unavailable'), level: 'error', project: null });
                   });
-                }}
-              >
+                }}>
                 <option value="">{t('app_account_mail_language_default')}</option>
                 {LANGUAGES.map((l) => (
                   <option key={l} value={l}>
@@ -131,7 +146,12 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
             <EmailChange onChanged={() => void session.refresh()} />
             <DeleteAccount
               email={account.email}
-              titles={Object.fromEntries(account.memberships.map((m) => [m.projectId, resolveText(m.title, language).text || m.projectId]))}
+              titles={Object.fromEntries(
+                account.memberships.map((m) => [
+                  m.projectId,
+                  resolveText(m.title, language).text || m.projectId,
+                ]),
+              )}
               onDeleted={() => void session.refresh().then(onDone)}
             />
           </>
@@ -141,7 +161,11 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
             <p role="alert" className="text-small text-destructive">
               {t('app_account_load_failed')}
             </p>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setAttempt((a) => a + 1)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setAttempt((a) => a + 1)}>
               {t('app_retry')}
             </Button>
           </div>
@@ -154,7 +178,11 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
         <Button type="button" onClick={onDone}>
           {t('login_cancel')}
         </Button>
-        <Button type="button" disabled={busy} onClick={() => void signOut()} aria-describedby={signOutFailed ? ids.error : undefined}>
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={() => void signOut()}
+          aria-describedby={signOutFailed ? ids.error : undefined}>
           {t('login_out')}
         </Button>
       </DialogFooter>
@@ -163,10 +191,24 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
 }
 
 /** A disclosure of the panel: one action, folded until asked for. */
-function Part({ title, children, tone }: { title: string; children: React.ReactNode; tone?: 'danger' }) {
+function Part({
+  title,
+  children,
+  tone,
+}: {
+  title: string;
+  children: React.ReactNode;
+  tone?: 'danger';
+}) {
   return (
     <details className="group rounded-sm border border-border px-2 py-1">
-      <summary className={cn('cursor-pointer py-1 text-body select-none', tone === 'danger' && 'text-destructive')}>{title}</summary>
+      <summary
+        className={cn(
+          'cursor-pointer py-1 text-body select-none',
+          tone === 'danger' && 'text-destructive',
+        )}>
+        {title}
+      </summary>
       <div className="flex flex-col gap-2 py-2">{children}</div>
     </details>
   );
@@ -219,7 +261,12 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
       swap(null);
       setNext('');
       setCode('');
-      notify({ title: t('app_account_email_changed', { email: r.value }), level: 'success', project: null, owner: by });
+      notify({
+        title: t('app_account_email_changed', { email: r.value }),
+        level: 'success',
+        project: null,
+        owner: by,
+      });
       onChanged();
     } else setStatus({ ok: false, text: t(errorText(r.error)) });
   };
@@ -231,7 +278,16 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
             {t('app_account_new_email')}
           </label>
           <div className="flex gap-1.5">
-            <Input ref={emailRef} id={ids.email} type="email" autoComplete="email" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)} className="min-w-0 flex-1" />
+            <Input
+              ref={emailRef}
+              id={ids.email}
+              type="email"
+              autoComplete="email"
+              value={next}
+              disabled={busy}
+              onChange={(e) => setNext(e.target.value)}
+              className="min-w-0 flex-1"
+            />
             <Button type="submit" size="sm" disabled={busy || !next.trim()}>
               {t('login_send_pwd')}
             </Button>
@@ -258,7 +314,10 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
               {t('app_account_email_confirm')}
             </Button>
           </div>
-          <button type="button" className="self-start text-small text-link underline" onClick={() => swap(null)}>
+          <button
+            type="button"
+            className="self-start text-small text-link underline"
+            onClick={() => swap(null)}>
             {t('app_account_other_email')}
           </button>
         </form>
@@ -275,7 +334,15 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
 }
 
 /** The account deleted, its address typed again; what blocks it said. */
-function DeleteAccount({ email, titles, onDeleted }: { email: string; titles: Record<string, string>; onDeleted: () => void }) {
+function DeleteAccount({
+  email,
+  titles,
+  onDeleted,
+}: {
+  email: string;
+  titles: Record<string, string>;
+  onDeleted: () => void;
+}) {
   const { t } = useI18n();
   const ids = { confirm: useId(), status: useId() };
   const [typed, setTyped] = useState('');
@@ -295,7 +362,9 @@ function DeleteAccount({ email, titles, onDeleted }: { email: string; titles: Re
       return;
     }
     const text = t(errorText(r.error));
-    setError(r.projects?.length ? `${text} ${r.projects.map((p) => titles[p] ?? p).join(', ')}` : text);
+    setError(
+      r.projects?.length ? `${text} ${r.projects.map((p) => titles[p] ?? p).join(', ')}` : text,
+    );
   };
   const matches = typed.trim().toLowerCase() === email.toLowerCase();
   return (

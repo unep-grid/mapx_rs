@@ -10,7 +10,10 @@ import { cn } from '@/lib/utils';
 
 import type { LucideIcon } from './icons';
 
-export interface MapControlButtonProps extends Omit<React.ComponentProps<'button'>, 'aria-label' | 'children'> {
+export interface MapControlButtonProps extends Omit<
+  React.ComponentProps<'button'>,
+  'aria-label' | 'children'
+> {
   /** Accessible name and tooltip. */
   label: string;
   icon: LucideIcon;
@@ -28,7 +31,14 @@ const mapControlClass = cn(
   focusRing,
 );
 
-export function MapControlButton({ label, icon: Icon, pressed, className, type = 'button', ...props }: MapControlButtonProps) {
+export function MapControlButton({
+  label,
+  icon: Icon,
+  pressed,
+  className,
+  type = 'button',
+  ...props
+}: MapControlButtonProps) {
   return (
     <button
       type={type}
@@ -37,8 +47,7 @@ export function MapControlButton({ label, icon: Icon, pressed, className, type =
       title={label}
       aria-pressed={pressed}
       className={cn(mapControlClass, className)}
-      {...props}
-    >
+      {...props}>
       <Icon aria-hidden="true" className="size-4" />
     </button>
   );
@@ -56,7 +65,10 @@ export function ControlGroup({ label, className, ...props }: ControlGroupProps) 
       role="group"
       aria-label={label}
       data-slot="control-group"
-      className={cn('grid w-[120px] grid-cols-[40px_40px] justify-center gap-[5px] rounded-lg bg-surface-transparent p-[10px]', className)}
+      className={cn(
+        'grid w-[120px] grid-cols-[40px_40px] justify-center gap-[5px] rounded-lg bg-surface-transparent p-[10px]',
+        className,
+      )}
       {...props}
     />
   );

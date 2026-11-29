@@ -7,13 +7,21 @@ import { localLayerIds, viewLayerIds } from '@/views/map-layers';
 export type Point = readonly [x: number, y: number];
 
 /** Attributes of a feature, without the internal view id of the placeholder layers (`placeholder`). */
-export function attributes(properties: Record<string, unknown> | null | undefined, placeholder = true): [string, string][] {
+export function attributes(
+  properties: Record<string, unknown> | null | undefined,
+  placeholder = true,
+): [string, string][] {
   return Object.entries(properties ?? {})
     .filter(([k]) => !placeholder || k !== 'id')
     .map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]);
 }
 
-export function inspect(map: Pick<MaplibreMap, 'getLayer' | 'queryRenderedFeatures'>, point: Point, ids: readonly string[], titles: ReadonlyMap<string, string>): PopupBlock[] {
+export function inspect(
+  map: Pick<MaplibreMap, 'getLayer' | 'queryRenderedFeatures'>,
+  point: Point,
+  ids: readonly string[],
+  titles: ReadonlyMap<string, string>,
+): PopupBlock[] {
   return ids.map((id) => {
     // A placeholder fill, or the layers of a local view: the first layer hit (a polygon's fill, not again its outline).
     const fill = viewLayerIds(id)[0];
@@ -26,6 +34,10 @@ export function inspect(map: Pick<MaplibreMap, 'getLayer' | 'queryRenderedFeatur
       if (hits.length > 0) break;
     }
     // A local view's own `id` attribute is data, not the placeholder's view id.
-    return { id, title: titles.get(id) ?? id, attributes: hits.flatMap((f) => attributes(f.properties, hitLayer === fill)) };
+    return {
+      id,
+      title: titles.get(id) ?? id,
+      attributes: hits.flatMap((f) => attributes(f.properties, hitLayer === fill)),
+    };
   });
 }

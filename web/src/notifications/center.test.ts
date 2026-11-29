@@ -12,7 +12,11 @@ const flush = async () => {
 let clock = 1_000_000;
 let ids = 0;
 function setup(db = memoryNotes()) {
-  const center = createCenter({ db, now: () => clock, newId: () => `id-${String(++ids).padStart(6, '0')}` });
+  const center = createCenter({
+    db,
+    now: () => clock,
+    newId: () => `id-${String(++ids).padStart(6, '0')}`,
+  });
   return { center, db, titles: () => center.getSnapshot().notes.map((n) => n.title) };
 }
 
@@ -43,7 +47,7 @@ describe('notification center', () => {
     expect(center.getSnapshot().unread).toBe(0);
   });
 
-  it('keeps one user\'s notes from the next person in the browser', async () => {
+  it("keeps one user's notes from the next person in the browser", async () => {
     const db = memoryNotes();
     const { center, titles } = setup(db);
     center.setScope('u1', 'P');
@@ -79,7 +83,12 @@ describe('notification center', () => {
     clock += 5;
     job.done({ title: '1 file added' });
     job.fail({ title: 'too late' });
-    expect(note()).toMatchObject({ title: '1 file added', state: 'done', level: 'success', read: false });
+    expect(note()).toMatchObject({
+      title: '1 file added',
+      state: 'done',
+      level: 'success',
+      read: false,
+    });
     expect(center.getSnapshot().running).toBe(0);
     expect(db.all()[0]?.state).toBe('done');
   });
@@ -98,7 +107,10 @@ describe('notification center', () => {
     expect(r()).toBe(1);
     center.notify({ title: 'Could not save', level: 'error', description: 'try again' });
     expect(r()).toBe(2);
-    expect(center.getSnapshot().announcement).toMatchObject({ text: 'Could not save. try again', level: 'error' });
+    expect(center.getSnapshot().announcement).toMatchObject({
+      text: 'Could not save. try again',
+      level: 'error',
+    });
     center.notify({ title: 'quiet', reveal: false });
     expect(r()).toBe(2);
   });
@@ -141,7 +153,18 @@ describe('notification center', () => {
     await center.loadMore();
     expect(center.getSnapshot().notes).toHaveLength(31);
     expect(center.getSnapshot().more).toBe(false);
-    for (let i = 0; i < HISTORY_MAX + 10; i++) await db.put({ id: `x${i}`, owner: 'u1', title: 'x', level: 'info', at: i, changedAt: i, project: 'R', lines: [], source: 'local' });
+    for (let i = 0; i < HISTORY_MAX + 10; i++)
+      await db.put({
+        id: `x${i}`,
+        owner: 'u1',
+        title: 'x',
+        level: 'info',
+        at: i,
+        changedAt: i,
+        project: 'R',
+        lines: [],
+        source: 'local',
+      });
     center.setScope('u1', 'R');
     await flush();
     expect(db.all().filter((n) => n.project === 'R')).toHaveLength(HISTORY_MAX);
@@ -183,7 +206,18 @@ describe('notification center', () => {
   it('shows the server jobs of the open project and opens on their end', () => {
     const { center, titles } = setup();
     center.setScope('u1', 'P');
-    const upload = (state: Note['state'], changedAt = 5): Note => ({ id: 'upload:1', owner: 'u1', title: 'rivers.gpkg', level: 'info', at: 5, changedAt, project: 'P', state, lines: [], source: 'server' });
+    const upload = (state: Note['state'], changedAt = 5): Note => ({
+      id: 'upload:1',
+      owner: 'u1',
+      title: 'rivers.gpkg',
+      level: 'info',
+      at: 5,
+      changedAt,
+      project: 'P',
+      state,
+      lines: [],
+      source: 'server',
+    });
     center.setServerNotes('P', [upload('running')]);
     expect(titles()).toEqual(['rivers.gpkg']);
     const before = center.getSnapshot().reveals;
@@ -198,10 +232,24 @@ describe('notification center', () => {
   it('says what ends together at once, forgets it for the next person, and files late answers under who acted', async () => {
     const { center } = setup();
     center.setScope('u1', 'P');
-    const up = (id: string, state: Note['state'], level: Note['level']): Note => ({ id, owner: 'u1', title: id, level, at: 5, changedAt: 5, project: 'P', state, lines: [], source: 'server' });
+    const up = (id: string, state: Note['state'], level: Note['level']): Note => ({
+      id,
+      owner: 'u1',
+      title: id,
+      level,
+      at: 5,
+      changedAt: 5,
+      project: 'P',
+      state,
+      lines: [],
+      source: 'server',
+    });
     center.setServerNotes('P', [up('a.gpkg', 'running', 'info'), up('b.gpkg', 'running', 'info')]);
     center.setServerNotes('P', [up('a.gpkg', 'failed', 'error'), up('b.gpkg', 'done', 'success')]);
-    expect(center.getSnapshot().announcement).toMatchObject({ text: 'a.gpkg · b.gpkg', level: 'error' });
+    expect(center.getSnapshot().announcement).toMatchObject({
+      text: 'a.gpkg · b.gpkg',
+      level: 'error',
+    });
     const by = center.owner() ?? undefined;
     center.setScope('anon', 'P');
     const reveals = center.getSnapshot().reveals;

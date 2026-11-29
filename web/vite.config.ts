@@ -33,7 +33,9 @@ export default defineConfig({
         // JavaScript type (nginx's default mime.types) would make the browser
         // refuse the module worker. Emit it as .js.
         assetFileNames: (asset) =>
-          asset.names.some((n) => n.endsWith('.mjs')) ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
+          asset.names.some((n) => n.endsWith('.mjs'))
+            ? 'assets/[name]-[hash].js'
+            : 'assets/[name]-[hash][extname]',
       },
     },
   },

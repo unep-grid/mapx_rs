@@ -53,7 +53,9 @@ function Marked({ text }: { text: string }) {
     <>
       {marked(text).map(([part, hit], i) =>
         hit ? (
-          <mark key={i} className="bg-transparent text-inherit underline decoration-link decoration-2 underline-offset-4">
+          <mark
+            key={i}
+            className="bg-transparent text-inherit underline decoration-link decoration-2 underline-offset-4">
             {part}
           </mark>
         ) : (
@@ -110,7 +112,12 @@ export function CatalogTab() {
     // Another project shown meanwhile: not added there.
     if (!temporary.add(project, view)) return;
     active.set(view.id, true);
-    notify({ title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }), level: 'success', project, owner: by });
+    notify({
+      title: t('app_catalog_added_temporarily', { title: unmarked(hit.title) }),
+      level: 'success',
+      project,
+      owner: by,
+    });
   };
   const projects = useOptionalProjectStore();
   const [query, setQuery] = useState('');
@@ -143,7 +150,10 @@ export function CatalogTab() {
     moreAbort.current = null;
     const asked = JSON.stringify([query.trim(), filters, language]);
     const timer = setTimeout(() => {
-      void searchCatalog({ q: query.trim(), lang: language, filters, offset: 0, limit: PAGE }, abort.signal).then((page) => {
+      void searchCatalog(
+        { q: query.trim(), lang: language, filters, offset: 0, limit: PAGE },
+        abort.signal,
+      ).then((page) => {
         if (call !== latest.current) return;
         if (!page) {
           setStatus('failed');
@@ -176,7 +186,10 @@ export function CatalogTab() {
     moreAbort.current?.abort();
     moreAbort.current = abort;
     setMore(true);
-    void searchCatalog({ q: query.trim(), lang: language, filters, offset: next, limit: PAGE }, abort.signal).then((page) => {
+    void searchCatalog(
+      { q: query.trim(), lang: language, filters, offset: next, limit: PAGE },
+      abort.signal,
+    ).then((page) => {
       if (abort.signal.aborted) {
         // Aborted by a new query (not by a newer page): the button is free again.
         if (moreAbort.current === null) setMore(false);
@@ -214,10 +227,14 @@ export function CatalogTab() {
           aria-controls={panelId}
           aria-label={on > 0 ? `${t('search_filters')} (${on})` : t('search_filters')}
           onClick={() => setFiltersOpen((o) => !o)}
-          className={cn('relative shrink-0', on > 0 && 'text-link')}
-        >
+          className={cn('relative shrink-0', on > 0 && 'text-link')}>
           <FiltersIcon aria-hidden="true" />
-          {on > 0 && <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-ring" />}
+          {on > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1 right-1 size-2 rounded-full bg-ring"
+            />
+          )}
         </Button>
         <Button
           variant="ghost"
@@ -228,14 +245,27 @@ export function CatalogTab() {
             setQuery('');
             change(NO_FILTERS);
           }}
-          className="shrink-0"
-        >
+          className="shrink-0">
           <ResetIcon aria-hidden="true" />
         </Button>
       </div>
-      {filtersOpen && <FiltersPanel id={panelId} filters={filters} facets={facets} names={names} onChange={change} />}
+      {filtersOpen && (
+        <FiltersPanel
+          id={panelId}
+          filters={filters}
+          facets={facets}
+          names={names}
+          onChange={change}
+        />
+      )}
       <p role="status" className="text-small text-muted-foreground">
-        {status === 'failed' ? t('app_catalog_error') : status === 'loading' ? t('search_results_loading') : total === 0 ? t('search_results_empty') : t('app_catalog_count', { count: total ?? 0 })}
+        {status === 'failed'
+          ? t('app_catalog_error')
+          : status === 'loading'
+            ? t('search_results_loading')
+            : total === 0
+              ? t('search_results_empty')
+              : t('app_catalog_count', { count: total ?? 0 })}
       </p>
       <ul aria-label={t('btn_tab_search')} className="flex flex-col gap-2.5">
         {hits.map((h) => (
@@ -247,14 +277,29 @@ export function CatalogTab() {
               onToggle={toggle}
               onYears={(from, to) => change({ ...filters, ...yearBounds(from, to, filters) })}
               onMeta={() => metadata.open(metaKey(h.project.id, h.id))}
-              activation={project ? { on: activeIds.includes(h.id), busy: adding.has(h.id), toggle: () => void activate(h) } : null}
-              onProject={projects && h.project.id ? () => void projects.switchTo(h.project.id) : null}
+              activation={
+                project
+                  ? {
+                      on: activeIds.includes(h.id),
+                      busy: adding.has(h.id),
+                      toggle: () => void activate(h),
+                    }
+                  : null
+              }
+              onProject={
+                projects && h.project.id ? () => void projects.switchTo(h.project.id) : null
+              }
             />
           </li>
         ))}
       </ul>
       {total !== null && next < total && status === 'idle' && shownKey === key && (
-        <Button variant="secondary" size="sm" onClick={showMore} disabled={more} className="self-center">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={showMore}
+          disabled={more}
+          className="self-center">
           {t('app_catalog_more')}
         </Button>
       )}
@@ -266,8 +311,13 @@ export function CatalogTab() {
  * Years from a card, kept in the slider's range and in order: a bound set
  * past the other one drops the other (`changed` tells which was set).
  */
-export function yearBounds(from: number | null, to: number | null, before: CatalogFilters): { from: number | null; to: number | null } {
-  const clamp = (y: number | null) => (y === null ? null : Math.min(YEAR_MAX, Math.max(YEAR_MIN, y)));
+export function yearBounds(
+  from: number | null,
+  to: number | null,
+  before: CatalogFilters,
+): { from: number | null; to: number | null } {
+  const clamp = (y: number | null) =>
+    y === null ? null : Math.min(YEAR_MAX, Math.max(YEAR_MIN, y));
   let f = clamp(from);
   let t = clamp(to);
   if (f !== null && t !== null && f > t) {
@@ -278,7 +328,12 @@ export function yearBounds(from: number | null, to: number | null, before: Catal
 }
 
 /** Values of a facet: those with matches, and those picked (even without). */
-function values(counts: Record<string, number>, picked: readonly string[], label: (v: string) => string, lang: string): [string, number][] {
+function values(
+  counts: Record<string, number>,
+  picked: readonly string[],
+  label: (v: string) => string,
+  lang: string,
+): [string, number][] {
   const collator = new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
   const all = new Map(Object.entries(counts));
   for (const p of picked) if (!all.has(p)) all.set(p, 0);
@@ -306,7 +361,13 @@ function FiltersPanel({
   const years = sliding ?? [filters.from ?? YEAR_MIN, filters.to ?? YEAR_MAX];
   const place = (c: string) => names[c] ?? c;
   const typeLabel = (v: string) => (isMessageKey(v) ? t(v) : v);
-  const group = (key: FacetKey, legend: string, label: (v: string) => string, list: [string, number][], open: boolean) =>
+  const group = (
+    key: FacetKey,
+    legend: string,
+    label: (v: string) => string,
+    list: [string, number][],
+    open: boolean,
+  ) =>
     list.length > 0 && (
       <details open={open} className="group/facet">
         <summary className="cursor-pointer py-1 text-body select-none">
@@ -315,7 +376,13 @@ function FiltersPanel({
         <div className="max-h-56 overflow-auto pe-1">
           <FacetGroup legend={legend} hideLegend>
             {list.map(([v, n]) => (
-              <FacetOption key={v} label={label(v)} count={n} checked={filters[key].includes(v)} onToggle={() => onChange(toggled(filters, key, v))} />
+              <FacetOption
+                key={v}
+                label={label(v)}
+                count={n}
+                checked={filters[key].includes(v)}
+                onToggle={() => onChange(toggled(filters, key, v))}
+              />
             ))}
           </FacetGroup>
         </div>
@@ -323,7 +390,11 @@ function FiltersPanel({
     );
   const places = values(facets.places, filters.places, place, language);
   return (
-    <section id={id} aria-label={t('search_filters')} data-slot="catalog-filters" className={cn(cardClass, cardPadding, 'flex flex-col gap-2 px-3 py-2.5')}>
+    <section
+      id={id}
+      aria-label={t('search_filters')}
+      data-slot="catalog-filters"
+      className={cn(cardClass, cardPadding, 'flex flex-col gap-2 px-3 py-2.5')}>
       <div className="flex flex-col gap-2 pb-2">
         <div className="flex items-baseline justify-between text-small">
           <span className="tabular-nums">{years[0]}</span>
@@ -345,25 +416,54 @@ function FiltersPanel({
             setSliding(null);
             const from = v[0] ?? YEAR_MIN;
             const to = v[1] ?? YEAR_MAX;
-            onChange({ ...filters, from: from > YEAR_MIN ? from : null, to: to < YEAR_MAX ? to : null });
+            onChange({
+              ...filters,
+              from: from > YEAR_MIN ? from : null,
+              to: to < YEAR_MAX ? to : null,
+            });
           }}
         />
       </div>
-      {group('keywords', t('search_source_keywords'), (v) => v, values(facets.keywords, filters.keywords, (v) => v, language), true)}
-      {group('gemet', t('search_source_keywords_gemet_label'), (v) => v, values(facets.gemet, filters.gemet, (v) => v, language), false)}
+      {group(
+        'keywords',
+        t('search_source_keywords'),
+        (v) => v,
+        values(facets.keywords, filters.keywords, (v) => v, language),
+        true,
+      )}
+      {group(
+        'gemet',
+        t('search_source_keywords_gemet_label'),
+        (v) => v,
+        values(facets.gemet, filters.gemet, (v) => v, language),
+        false,
+      )}
       {places.length > 0 && (
         <details>
           <summary className="cursor-pointer py-1 text-body select-none">
-            {t('search_source_keywords_m49')} <span className="text-muted-foreground tabular-nums">({places.length})</span>
+            {t('search_source_keywords_m49')}{' '}
+            <span className="text-muted-foreground tabular-nums">({places.length})</span>
           </summary>
           <div className="flex max-h-72 flex-col gap-2 overflow-auto pe-1">
             {(['region', 'country'] as const).map((kind) => {
               const list = places.filter(([c]) => isRegion(c) === (kind === 'region'));
               return (
                 list.length > 0 && (
-                  <FacetGroup key={kind} legend={t(kind === 'region' ? 'search_source_keywords_group_region' : 'search_source_keywords_group_country')}>
+                  <FacetGroup
+                    key={kind}
+                    legend={t(
+                      kind === 'region'
+                        ? 'search_source_keywords_group_region'
+                        : 'search_source_keywords_group_country',
+                    )}>
                     {list.map(([v, n]) => (
-                      <FacetOption key={v} label={place(v)} count={n} checked={filters.places.includes(v)} onToggle={() => onChange(toggled(filters, 'places', v))} />
+                      <FacetOption
+                        key={v}
+                        label={place(v)}
+                        count={n}
+                        checked={filters.places.includes(v)}
+                        onToggle={() => onChange(toggled(filters, 'places', v))}
+                      />
                     ))}
                   </FacetGroup>
                 )
@@ -372,13 +472,31 @@ function FiltersPanel({
           </div>
         </details>
       )}
-      {group('types', t('search_view_type'), typeLabel, values(facets.types, filters.types, typeLabel, language), false)}
+      {group(
+        'types',
+        t('search_view_type'),
+        typeLabel,
+        values(facets.types, filters.types, typeLabel, language),
+        false,
+      )}
     </section>
   );
 }
 
 /** A keyword, place, type or year on a card: a click filters by it (legacy), again removes it. */
-function Chip({ icon: Icon, pressed, onClick, children, label }: { icon: React.ElementType; pressed: boolean; onClick: () => void; children: React.ReactNode; label?: string }) {
+function Chip({
+  icon: Icon,
+  pressed,
+  onClick,
+  children,
+  label,
+}: {
+  icon: React.ElementType;
+  pressed: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  label?: string;
+}) {
   return (
     <button
       type="button"
@@ -389,8 +507,7 @@ function Chip({ icon: Icon, pressed, onClick, children, label }: { icon: React.E
         'inline-flex min-h-6 max-w-full items-center gap-1 rounded-sm px-0.5 text-start text-small text-muted-foreground hover:text-foreground',
         'aria-pressed:text-foreground aria-pressed:underline aria-pressed:decoration-link aria-pressed:decoration-2 aria-pressed:underline-offset-4',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-      )}
-    >
+      )}>
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="min-w-0 break-words">{children}</span>
     </button>
@@ -419,13 +536,34 @@ function ResultCard({
 }) {
   const { t } = useI18n();
   const [allKeywords, setAllKeywords] = useState(false);
-  const keywords = useMemo(() => [...hit.keywords.map((k) => ['keywords', k] as const), ...hit.gemet.map((g) => ['gemet', g] as const)], [hit.keywords, hit.gemet]);
+  const keywords = useMemo(
+    () => [
+      ...hit.keywords.map((k) => ['keywords', k] as const),
+      ...hit.gemet.map((g) => ['gemet', g] as const),
+    ],
+    [hit.keywords, hit.gemet],
+  );
   const shown = allKeywords ? keywords : keywords.slice(0, CARD_KEYWORDS);
-  const { link: Link, meta: Meta, project: Project, activate: Off, active: On, keyword, gemet, place, type, years } = catalogIcons;
+  const {
+    link: Link,
+    meta: Meta,
+    project: Project,
+    activate: Off,
+    active: On,
+    keyword,
+    gemet,
+    place,
+    type,
+    years,
+  } = catalogIcons;
   const Toggle = activation?.on ? On : Off;
-  const action = 'inline-flex min-h-6 items-center gap-1 rounded-sm text-small hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  const action =
+    'inline-flex min-h-6 items-center gap-1 rounded-sm text-small hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   return (
-    <article aria-label={unmarked(hit.title)} data-slot="catalog-card" className={cn(cardClass, cardPadding, 'flex flex-col gap-2 px-3 py-2.5')}>
+    <article
+      aria-label={unmarked(hit.title)}
+      data-slot="catalog-card"
+      className={cn(cardClass, cardPadding, 'flex flex-col gap-2 px-3 py-2.5')}>
       <h3 className="m-0 text-title" dir="auto">
         <Marked text={hit.title} />
       </h3>
@@ -437,7 +575,11 @@ function ResultCard({
       )}
       <div className="flex flex-wrap gap-x-3 gap-y-1">
         {hit.project.id && (
-          <a href={directLink(hit.project.id, hit.id)} target="_blank" rel="noopener noreferrer" className={action}>
+          <a
+            href={directLink(hit.project.id, hit.id)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={action}>
             <Link aria-hidden="true" className="size-3.5" />
             {t('search_view_link')}
           </a>
@@ -454,8 +596,7 @@ function ResultCard({
             aria-disabled={activation.busy || undefined}
             aria-busy={activation.busy || undefined}
             onClick={() => !activation.busy && activation.toggle()}
-            className={cn(action, 'aria-pressed:text-link aria-disabled:opacity-50')}
-          >
+            className={cn(action, 'aria-pressed:text-link aria-disabled:opacity-50')}>
             <Toggle aria-hidden="true" className="size-3.5" />
             {t('search_view_toggle')}
           </button>
@@ -470,22 +611,39 @@ function ResultCard({
       {(keywords.length > 0 || hit.places.length > 0 || hit.type) && (
         <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
           {shown.map(([k, v]) => (
-            <Chip key={`${k}:${v}`} icon={k === 'gemet' ? gemet : keyword} pressed={filters[k].includes(v)} onClick={() => onToggle(k, v)}>
+            <Chip
+              key={`${k}:${v}`}
+              icon={k === 'gemet' ? gemet : keyword}
+              pressed={filters[k].includes(v)}
+              onClick={() => onToggle(k, v)}>
               {v}
             </Chip>
           ))}
           {keywords.length > CARD_KEYWORDS && (
-            <button type="button" aria-expanded={allKeywords} onClick={() => setAllKeywords((a) => !a)} className={cn(action, 'text-link')}>
-              {allKeywords ? t('app_catalog_less') : t('app_catalog_more_keywords', { count: keywords.length - CARD_KEYWORDS })}
+            <button
+              type="button"
+              aria-expanded={allKeywords}
+              onClick={() => setAllKeywords((a) => !a)}
+              className={cn(action, 'text-link')}>
+              {allKeywords
+                ? t('app_catalog_less')
+                : t('app_catalog_more_keywords', { count: keywords.length - CARD_KEYWORDS })}
             </button>
           )}
           {hit.places.map((c) => (
-            <Chip key={c} icon={place} pressed={filters.places.includes(c)} onClick={() => onToggle('places', c)}>
+            <Chip
+              key={c}
+              icon={place}
+              pressed={filters.places.includes(c)}
+              onClick={() => onToggle('places', c)}>
               {names[c] ?? c}
             </Chip>
           ))}
           {hit.type && (
-            <Chip icon={type} pressed={filters.types.includes(hit.type)} onClick={() => onToggle('types', hit.type)}>
+            <Chip
+              icon={type}
+              pressed={filters.types.includes(hit.type)}
+              onClick={() => onToggle('types', hit.type)}>
               {isMessageKey(hit.type) ? t(hit.type) : hit.type}
             </Chip>
           )}
@@ -497,16 +655,18 @@ function ResultCard({
             icon={years}
             pressed={filters.from === hit.years[0]}
             label={t('app_catalog_from_year', { year: hit.years[0] })}
-            onClick={() => onYears(filters.from === hit.years?.[0] ? null : (hit.years?.[0] ?? null), filters.to)}
-          >
+            onClick={() =>
+              onYears(filters.from === hit.years?.[0] ? null : (hit.years?.[0] ?? null), filters.to)
+            }>
             {hit.years[0]}
           </Chip>
           <Chip
             icon={years}
             pressed={filters.to === hit.years[1]}
             label={t('app_catalog_to_year', { year: hit.years[1] })}
-            onClick={() => onYears(filters.from, filters.to === hit.years?.[1] ? null : (hit.years?.[1] ?? null))}
-          >
+            onClick={() =>
+              onYears(filters.from, filters.to === hit.years?.[1] ? null : (hit.years?.[1] ?? null))
+            }>
             {hit.years[1]}
           </Chip>
         </div>

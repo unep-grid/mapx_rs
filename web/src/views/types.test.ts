@@ -23,7 +23,10 @@ function viewShapeTables(): string[][][] {
       current = null;
       continue;
     }
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     if (cells.every((c) => /^-+$/.test(c))) continue;
     if (!current) {
       current = [];
@@ -97,7 +100,9 @@ describe('View mirrors docs/schema.md "View shape"', () => {
   });
 
   it('documents the keys the importer does not check, which decode.ts must handle', () => {
-    const unchecked = dataKeys?.filter((row) => row[1]?.includes('unchecked')).map((row) => code(row[0]));
+    const unchecked = dataKeys
+      ?.filter((row) => row[1]?.includes('unchecked'))
+      .map((row) => code(row[0]));
     expect(unchecked).toEqual(['title', 'abstract', 'geometry', 'source']);
     expect(schema).toMatch(/Any key may be \*\*absent\*\*/);
   });

@@ -27,5 +27,8 @@ export function htmlToText(input: string): string {
     if (block && !out.endsWith('\n')) out += '\n';
   };
   walk(doc.body);
-  return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return out
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }

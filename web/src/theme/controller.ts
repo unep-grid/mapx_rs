@@ -8,7 +8,15 @@
  * map) restyle in place: no reload. The dark / vegetation / water toggles of
  * the map controls flip one flag of the current theme (board 06).
  */
-import { getTheme, isThemeId, type Theme, type ThemeFlags, type ThemeId, THEME_IDS, toggleTheme } from '@/mapx-style/themes';
+import {
+  getTheme,
+  isThemeId,
+  type Theme,
+  type ThemeFlags,
+  type ThemeId,
+  THEME_IDS,
+  toggleTheme,
+} from '@/mapx-style/themes';
 
 import { SYSTEM_DARK, SYSTEM_LIGHT } from './theme-css';
 
@@ -18,7 +26,8 @@ export type ThemePreference = (typeof preferences)[number];
 export const STORAGE_KEY = 'mapx:theme';
 
 /** Values stored by the first M2 build (light / dark palette), matched exactly. */
-const legacyPreference = (v: string): ThemeId | null => (v === 'light' ? SYSTEM_LIGHT : v === 'dark' ? SYSTEM_DARK : null);
+const legacyPreference = (v: string): ThemeId | null =>
+  v === 'light' ? SYSTEM_LIGHT : v === 'dark' ? SYSTEM_DARK : null;
 
 export interface ThemeState {
   preference: ThemePreference;
@@ -77,14 +86,18 @@ export function applyThemeAttributes(el: HTMLElement, theme: Theme): void {
 
 /** The real browser environment, tolerant of blocked storage; inert outside a browser. */
 export function browserEnv(): ThemeEnv {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return { storage: null, media: null, root: null };
+  if (typeof window === 'undefined' || typeof document === 'undefined')
+    return { storage: null, media: null, root: null };
   let storage: ThemeEnv['storage'];
   try {
     storage = window.localStorage;
   } catch {
     storage = null;
   }
-  const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const media =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
   return { storage, media, root: document.documentElement };
 }
 
@@ -92,7 +105,8 @@ export function createThemeController(env: ThemeEnv = browserEnv()): ThemeContro
   const listeners = new Set<(state: ThemeState) => void>();
 
   const resolve = (preference: ThemePreference): ThemeState => {
-    const id: ThemeId = preference === 'system' ? (env.media?.matches ? SYSTEM_DARK : SYSTEM_LIGHT) : preference;
+    const id: ThemeId =
+      preference === 'system' ? (env.media?.matches ? SYSTEM_DARK : SYSTEM_LIGHT) : preference;
     return { preference, id, theme: getTheme(id) };
   };
 

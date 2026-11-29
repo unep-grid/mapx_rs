@@ -30,7 +30,9 @@ test('basemap data must never be in the build', () => {
   const files = good();
   files.set('basemap/world.pmtiles', '');
   files.set('basemap/fonts/OFL.txt', '');
-  assert.deepEqual(checkBuild(files), ['basemap data in the build: basemap/world.pmtiles, basemap/fonts/OFL.txt']);
+  assert.deepEqual(checkBuild(files), [
+    'basemap data in the build: basemap/world.pmtiles, basemap/fonts/OFL.txt',
+  ]);
 });
 
 test('scripts must be .js, which every server serves as JavaScript', () => {
@@ -56,7 +58,9 @@ test('run reads a dist folder and reports one line', () => {
   const out: string[] = [];
   const io = { log: (l: string) => out.push(l), error: (l: string) => out.push(`E ${l}`) };
   assert.equal(run([dist], io), 0);
-  assert.deepEqual(out, ['web-build-check: 6 files, notices present, no basemap data, no .mjs, no test hook']);
+  assert.deepEqual(out, [
+    'web-build-check: 6 files, notices present, no basemap data, no .mjs, no test hook',
+  ]);
 
   mkdirSync(join(dist, 'basemap'));
   writeFileSync(join(dist, 'basemap', 'world.pmtiles'), '');

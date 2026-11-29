@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { HAND_WRITTEN } from './fixture';
-import { localLayers, placeholderFeature, tileUrl, VIEW_PALETTE, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
+import {
+  localLayers,
+  placeholderFeature,
+  tileUrl,
+  VIEW_PALETTE,
+  viewColor,
+  viewLayerIds,
+  ViewLayers,
+  type ViewLayerMap,
+  viewSourceId,
+} from './map-layers';
 import { decodeViews } from './decode';
 import { NO_FILTER } from './filters';
 import type { ViewItem } from './types';
@@ -13,7 +23,10 @@ type Handler = () => void;
 class FakeMap implements ViewLayerMap {
   loaded = true;
   sources = new Map<string, unknown>();
-  layers: { id: string; spec: Record<string, unknown>; before?: string }[] = [{ id: 'background', spec: {} }, { id: 'mxlayers', spec: {} }];
+  layers: { id: string; spec: Record<string, unknown>; before?: string }[] = [
+    { id: 'background', spec: {} },
+    { id: 'mxlayers', spec: {} },
+  ];
   paint: [string, string, unknown][] = [];
   handlers = new Map<string, Handler[]>();
   removed = false;
@@ -23,7 +36,9 @@ class FakeMap implements ViewLayerMap {
     if (!this.loaded) throw new Error('Style is not done loading.');
   }
   getStyle() {
-    return this.loaded && !this.removed ? ({ version: 8, sources: {}, layers: [] } as never) : (undefined as never);
+    return this.loaded && !this.removed
+      ? ({ version: 8, sources: {}, layers: [] } as never)
+      : (undefined as never);
   }
   addSource(id: string, spec: unknown) {
     this.check();
@@ -37,7 +52,8 @@ class FakeMap implements ViewLayerMap {
   }
   removeSource(id: string) {
     this.check();
-    if (this.layers.some((l) => (l.spec as { source?: string }).source === id)) throw new Error('source in use');
+    if (this.layers.some((l) => (l.spec as { source?: string }).source === id))
+      throw new Error('source in use');
     this.sources.delete(id);
     return this as never;
   }
@@ -74,7 +90,10 @@ class FakeMap implements ViewLayerMap {
     return this as never;
   }
   off(type: string, fn: Handler) {
-    this.handlers.set(type, (this.handlers.get(type) ?? []).filter((h) => h !== fn));
+    this.handlers.set(
+      type,
+      (this.handlers.get(type) ?? []).filter((h) => h !== fn),
+    );
     return this as never;
   }
   fire(type: string) {
@@ -94,7 +113,18 @@ const dark = [...VIEW_PALETTE].reverse();
 describe('placeholder geometry and colour', () => {
   it('draws the extent of the view as a polygon', () => {
     const f = placeholderFeature({ ...a, extent: { lng1: 1, lat1: 2, lng2: 3, lat2: 4 } });
-    expect(f?.geometry).toEqual({ type: 'Polygon', coordinates: [[[1, 2], [3, 2], [3, 4], [1, 4], [1, 2]]] });
+    expect(f?.geometry).toEqual({
+      type: 'Polygon',
+      coordinates: [
+        [
+          [1, 2],
+          [3, 2],
+          [3, 4],
+          [1, 4],
+          [1, 2],
+        ],
+      ],
+    });
     expect(f?.properties).toEqual({ id: a.id });
   });
 
@@ -120,7 +150,12 @@ describe('ViewLayers', () => {
     const layers = new ViewLayers(map, light);
     layers.sync([a, b]);
     expect(map.sources.has(viewSourceId(a.id))).toBe(true);
-    expect(map.ids()).toEqual(['background', ...viewLayerIds(a.id), ...viewLayerIds(b.id), 'mxlayers']);
+    expect(map.ids()).toEqual([
+      'background',
+      ...viewLayerIds(a.id),
+      ...viewLayerIds(b.id),
+      'mxlayers',
+    ]);
     expect(viewLayerIds(a.id)).toEqual([`mx-view-fill:${a.id}`, `mx-view-line:${a.id}`]);
     expect(viewSourceId(a.id)).toBe(`mx-view-src:${a.id}`);
 
@@ -148,7 +183,9 @@ describe('ViewLayers', () => {
     ]);
     // Later additions use the new colours.
     layers.sync([a, b]);
-    const bSpec = map.layers.find((l) => l.id === viewLayerIds(b.id)[0])?.spec as { paint: Record<string, unknown> };
+    const bSpec = map.layers.find((l) => l.id === viewLayerIds(b.id)[0])?.spec as {
+      paint: Record<string, unknown>;
+    };
     expect(bSpec.paint['fill-color']).toBe(viewColor(b.id, dark));
   });
 
@@ -162,7 +199,9 @@ describe('ViewLayers', () => {
     map.loaded = true;
     map.fire('style.load');
     expect(map.ids()).toContain(viewLayerIds(a.id)[0]);
-    const spec = map.layers.find((l) => l.id === viewLayerIds(a.id)[0])?.spec as { paint: Record<string, unknown> };
+    const spec = map.layers.find((l) => l.id === viewLayerIds(a.id)[0])?.spec as {
+      paint: Record<string, unknown>;
+    };
     expect(spec.paint['fill-color']).toBe(viewColor(a.id, dark));
   });
 
@@ -202,7 +241,9 @@ describe('ViewLayers', () => {
       expect(map.layers).toHaveLength(6);
       expect(map.sources.size).toBe(2);
       layers.recolour(dark);
-      expect(map.paint.map(([layer]) => layer).sort()).toEqual([...viewLayerIds('a'), ...viewLayerIds('a-outline')].sort());
+      expect(map.paint.map(([layer]) => layer).sort()).toEqual(
+        [...viewLayerIds('a'), ...viewLayerIds('a-outline')].sort(),
+      );
       // Remove one, then the other, in both orders.
       layers.sync([order[1] as ViewItem]);
       expect(map.ids()).toEqual(['background', ...viewLayerIds(order[1]?.id ?? ''), 'mxlayers']);
@@ -223,16 +264,34 @@ describe('ViewLayers with tiles', () => {
         source: { layerInfo: { name: 'mx_src' } },
         attribute: { name: 'kind', type: 'string' },
         geometry: { type: 'point' },
-        style: { rules: [{ value: 'a', color: '#ff0000', opacity: 1, size: 20, sprite: 'maki-marker-15', label_en: 'A' }] },
+        style: {
+          rules: [
+            {
+              value: 'a',
+              color: '#ff0000',
+              opacity: 1,
+              size: 20,
+              sprite: 'maki-marker-15',
+              label_en: 'A',
+            },
+          ],
+        },
         geometry_extent: null,
       },
     },
-    { id: 'R1', type: 'rt', data: { geometry: { extent: { lng1: 0, lat1: 0, lng2: 1, lat2: 1 } } } },
+    {
+      id: 'R1',
+      type: 'rt',
+      data: { geometry: { extent: { lng1: 0, lat1: 0, lng2: 1, lat2: 1 } } },
+    },
   ]);
 
   it('draws a vector view from the tiles of the project, and no placeholder', () => {
     const map = new FakeMap();
-    Object.assign(map, { hasImage: (id: string) => id === 'maki-marker-15', getImage: () => ({ data: { width: 20 } }) });
+    Object.assign(map, {
+      hasImage: (id: string) => id === 'maki-marker-15',
+      getImage: () => ({ data: { width: 20 } }),
+    });
     const layers = new ViewLayers(map, VIEW_PALETTE);
     layers.setTiles(tileUrl('MX-P', 'http://app.test'));
     layers.sync(vector);
@@ -270,7 +329,12 @@ describe('ViewLayers filters', () => {
           source: { layerInfo: { name: 'mx_src' } },
           attribute: { name: 'kind', type: 'string' },
           geometry: { type: 'polygon' },
-          style: { rules: [{ value: 'a', color: '#ff0000', opacity: 0.5 }, { value: 'b', color: '#00ff00', opacity: 1 }] },
+          style: {
+            rules: [
+              { value: 'a', color: '#ff0000', opacity: 0.5 },
+              { value: 'b', color: '#00ff00', opacity: 1 },
+            ],
+          },
         },
       },
     ]) as [ViewItem];
@@ -278,7 +342,11 @@ describe('ViewLayers filters', () => {
     const fill = 'mx-view:V1:r1:fill';
     const own = (map.layers.find((l) => l.id === fill)?.spec as { filter: unknown }).filter;
     layers.setFilters(new Map([['V1', { ...NO_FILTER, values: ['b'], opacity: 0.5 }]]));
-    expect(map.filters.get(fill)).toEqual(['all', own, ['any', ['==', ['to-string', ['get', 'kind']], 'b']]]);
+    expect(map.filters.get(fill)).toEqual([
+      'all',
+      own,
+      ['any', ['==', ['to-string', ['get', 'kind']], 'b']],
+    ]);
     expect(map.paint).toContainEqual([fill, 'fill-opacity', 0.5]);
     layers.setFilters(new Map());
     expect(map.filters.get(fill)).toEqual(own);
@@ -288,7 +356,11 @@ describe('ViewLayers filters', () => {
     layers.sync([]);
     layers.setFilters(new Map([['V1', { ...NO_FILTER, legend: [0] }]]));
     layers.sync([v]);
-    expect(map.filters.get(fill)).toEqual(['all', own, ['any', ['all', ['has', 'kind'], ['==', ['get', 'kind'], 'a']]]]);
+    expect(map.filters.get(fill)).toEqual([
+      'all',
+      own,
+      ['any', ['all', ['has', 'kind'], ['==', ['get', 'kind'], 'a']]],
+    ]);
   });
 });
 
@@ -306,7 +378,8 @@ describe('ViewLayers recovery', () => {
     });
     const refuse = map.addLayer.bind(map);
     map.addLayer = ((spec: never, before?: string) => {
-      if ((spec as { id: string }).id.endsWith('custom')) throw new Error('layers.x.paint: unknown property');
+      if ((spec as { id: string }).id.endsWith('custom'))
+        throw new Error('layers.x.paint: unknown property');
       return refuse(spec, before);
     }) as never;
     const [custom] = decodeViews([
@@ -316,7 +389,12 @@ describe('ViewLayers recovery', () => {
         data: {
           source: { layerInfo: { name: 's' } },
           attribute: { name: 'k' },
-          style: { custom: { json: JSON.stringify({ enable: true, type: 'fill', paint: { 'circle-radius': 3 } }) }, rules: [{ value: 'a', color: '#ff0000', sprite: 'maki-marker-15', size: 20 }] },
+          style: {
+            custom: {
+              json: JSON.stringify({ enable: true, type: 'fill', paint: { 'circle-radius': 3 } }),
+            },
+            rules: [{ value: 'a', color: '#ff0000', sprite: 'maki-marker-15', size: 20 }],
+          },
         },
       },
     ]);
@@ -333,7 +411,9 @@ describe('ViewLayers recovery', () => {
     (idle as unknown as () => void)();
     ids = map.layers.map((l) => l.id);
     expect(ids).toContain('mx-view:C:r0:icon');
-    const icon = map.layers.find((l) => l.id === 'mx-view:C:r0:icon')?.spec as { layout: Record<string, unknown> };
+    const icon = map.layers.find((l) => l.id === 'mx-view:C:r0:icon')?.spec as {
+      layout: Record<string, unknown>;
+    };
     expect(icon.layout['icon-size']).toBe(1);
   });
 });
@@ -341,14 +421,35 @@ describe('ViewLayers recovery', () => {
 describe('ViewLayers raster views', () => {
   it('draws the raster tiles of a raster view', () => {
     const map = new FakeMap();
-    const [rt] = decodeViews([{ id: 'R', type: 'rt', data: { source: { type: 'raster', tiles: ['https://t.example/{z}/{x}/{y}.png'], tileSize: 256 } } }]);
+    const [rt] = decodeViews([
+      {
+        id: 'R',
+        type: 'rt',
+        data: {
+          source: { type: 'raster', tiles: ['https://t.example/{z}/{x}/{y}.png'], tileSize: 256 },
+        },
+      },
+    ]);
     if (!rt) throw new Error('view');
     const layers = new ViewLayers(map, VIEW_PALETTE);
     layers.setTiles(tileUrl('P', 'http://app.test'));
     layers.sync([rt]);
-    expect(map.sources.get(viewSourceId('R'))).toEqual({ type: 'raster', tiles: ['https://t.example/{z}/{x}/{y}.png'], tileSize: 256, scheme: 'xyz', minzoom: 0, maxzoom: 22 });
+    expect(map.sources.get(viewSourceId('R'))).toEqual({
+      type: 'raster',
+      tiles: ['https://t.example/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      scheme: 'xyz',
+      minzoom: 0,
+      maxzoom: 22,
+    });
     // A view needing the mirror proxy draws nothing.
-    const [mirrored] = decodeViews([{ id: 'M', type: 'rt', data: { source: { tiles: ['https://t.example/{z}/{x}/{y}.png'], useMirror: true } } }]);
+    const [mirrored] = decodeViews([
+      {
+        id: 'M',
+        type: 'rt',
+        data: { source: { tiles: ['https://t.example/{z}/{x}/{y}.png'], useMirror: true } },
+      },
+    ]);
     if (!mirrored) throw new Error('view');
     layers.sync([rt, mirrored]);
     expect(map.sources.has(viewSourceId('M'))).toBe(false);
@@ -378,9 +479,19 @@ describe('ViewLayers local views', () => {
     const layers = new ViewLayers(map, VIEW_PALETTE, (id) => hidden.push(id));
     layers.sync([polygon]);
     // Never the features on the page: a vector source on the worker's tiles.
-    expect(map.sources.get(viewSourceId('MX-GJ-POLY'))).toEqual({ type: 'vector', tiles: ['mxlocal://MX-GJ-POLY/{z}/{x}/{y}'], minzoom: 0, maxzoom: 14 });
+    expect(map.sources.get(viewSourceId('MX-GJ-POLY'))).toEqual({
+      type: 'vector',
+      tiles: ['mxlocal://MX-GJ-POLY/{z}/{x}/{y}'],
+      minzoom: 0,
+      maxzoom: 14,
+    });
     expect(map.layers[1]?.spec).toMatchObject({ 'source-layer': 'features' });
-    expect(map.layers.map((l) => l.id)).toEqual(['background', 'mx-view:MX-GJ-POLY:fill', 'mx-view:MX-GJ-POLY:outline', 'mxlayers']);
+    expect(map.layers.map((l) => l.id)).toEqual([
+      'background',
+      'mx-view:MX-GJ-POLY:fill',
+      'mx-view:MX-GJ-POLY:outline',
+      'mxlayers',
+    ]);
     const color = viewColor('MX-GJ-POLY', VIEW_PALETTE);
     expect(map.layers[1]?.spec).toMatchObject({ paint: { 'fill-color': color } });
     // In a project too (no tiles for it), and the opacity of its settings applies.

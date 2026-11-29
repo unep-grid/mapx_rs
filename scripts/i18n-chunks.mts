@@ -32,7 +32,10 @@ export function eagerScripts(html: string): string[] {
 
 /** The forms a text can take inside a chunk: raw, or with \u escapes. */
 function forms(text: string): string[] {
-  const escaped = text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  const escaped = text.replace(
+    /[^\x20-\x7e]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
   return escaped === text ? [text] : [text, escaped];
 }
 
@@ -46,7 +49,8 @@ const MIN_PROBE = 4;
  * bundle holds its texts quoted), not as a part of another text or of code.
  */
 const holdsLiteral = (chunk: string, text: string): boolean =>
-  [...text].length >= MIN_PROBE && forms(text).some((f) => ['"', "'", '`'].some((q) => chunk.includes(q + f + q)));
+  [...text].length >= MIN_PROBE &&
+  forms(text).some((f) => ['"', "'", '`'].some((q) => chunk.includes(q + f + q)));
 
 export function checkChunks(build: Build): string[] {
   const eager = eagerScripts(build.html);
@@ -67,7 +71,8 @@ export function checkChunks(build: Build): string[] {
     for (const name of eager) {
       const content = build.assets.get(name) ?? '';
       for (const text of own) {
-        if (holdsLiteral(content, text)) errors.push(`${lang}: text ${JSON.stringify(text)} is in eager chunk ${name}`);
+        if (holdsLiteral(content, text))
+          errors.push(`${lang}: text ${JSON.stringify(text)} is in eager chunk ${name}`);
       }
     }
   }
@@ -100,7 +105,12 @@ export function run(argv: string[], io: Io): number {
         .map((f) => [f.slice(0, -'.json'.length), readBundle(join(locales, f))] as const),
     );
     const html = readFileSync(join(dist, 'index.html'), 'utf8');
-    const errors = checkChunks({ html, assets, english: readBundle(join(locales, 'en.json')), bundles });
+    const errors = checkChunks({
+      html,
+      assets,
+      english: readBundle(join(locales, 'en.json')),
+      bundles,
+    });
     if (errors.length > 0) {
       for (const e of errors) io.error(`i18n-chunks: ${e}`);
       return 1;

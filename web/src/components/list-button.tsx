@@ -28,7 +28,15 @@ const listButtonClass = cn(
   focusRing,
 );
 
-export function ListButton({ icon: Icon, className, children, type = 'button', reason, onClick, ...props }: ListButtonProps) {
+export function ListButton({
+  icon: Icon,
+  className,
+  children,
+  type = 'button',
+  reason,
+  onClick,
+  ...props
+}: ListButtonProps) {
   const id = useId();
   return (
     <button
@@ -48,13 +56,15 @@ export function ListButton({ icon: Icon, className, children, type = 'button', r
           : onClick
       }
       className={cn(listButtonClass, className)}
-      {...props}
-    >
+      {...props}>
       <span id={`${id}-label`} className="min-w-0 flex-1 truncate">
         {children}
       </span>
       {reason && (
-        <span id={`${id}-reason`} data-slot="list-button-reason" className="shrink-0 rounded-full border border-border px-1.5 text-meta">
+        <span
+          id={`${id}-reason`}
+          data-slot="list-button-reason"
+          className="shrink-0 rounded-full border border-border px-1.5 text-meta">
           {reason}
         </span>
       )}
@@ -64,11 +74,21 @@ export function ListButton({ icon: Icon, className, children, type = 'button', r
 }
 
 /** A titled group of list buttons (Toolbox sections). */
-export function ListGroup({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+export function ListGroup({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <section aria-label={title} className={cn('flex flex-col gap-1', className)}>
       <h3 className="text-body text-foreground">{title}</h3>
-      <div className="flex flex-col gap-1 rounded-sm border border-input bg-surface-faded p-1">{children}</div>
+      <div className="flex flex-col gap-1 rounded-sm border border-input bg-surface-faded p-1">
+        {children}
+      </div>
     </section>
   );
 }

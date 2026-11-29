@@ -7,7 +7,8 @@ import { decodeView } from './decode';
 import type { ViewItem } from './types';
 import { actionsOf } from './view-actions';
 
-const t = ((key: Parameters<typeof translate>[0], params?: Record<string, string | number>) => translate(key, en, params)) as never;
+const t = ((key: Parameters<typeof translate>[0], params?: Record<string, string | number>) =>
+  translate(key, en, params)) as never;
 const tools = { zoom: async () => {}, showLegend: () => {}, showIssues: () => {} };
 
 const view = (row: Record<string, unknown>): ViewItem => {
@@ -16,23 +17,71 @@ const view = (row: Record<string, unknown>): ViewItem => {
   return v;
 };
 const ids = (v: ViewItem, signedIn = false, project = 'P') =>
-  actionsOf({ view: v, project, settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, onRemoveTemporary: () => {}, tools }, 'S', t, signedIn).map((a) => a.id);
+  actionsOf(
+    {
+      view: v,
+      project,
+      settingsOpen: false,
+      onSettings: () => {},
+      onReset: () => {},
+      onTable: () => {},
+      onRemoveTemporary: () => {},
+      tools,
+    },
+    'S',
+    t,
+    signedIn,
+  ).map((a) => a.id);
 
-const vt = { source: { layerInfo: { name: 'mx_src' } }, attribute: { name: 'kind' }, geometry: { type: 'polygon' } };
+const vt = {
+  source: { layerInfo: { name: 'mx_src' } },
+  attribute: { name: 'kind' },
+  geometry: { type: 'polygon' },
+};
 
 describe('actionsOf, as legacy view_controls.js', () => {
   it('a temporary view: unlink it, import it later (publishers), never its home project', () => {
     const v = { ...view({ type: 'vt', projectId: 'Q', data: vt }), temporary: true };
-    expect(ids(v, true)).toEqual(['zoom', 'zoom-visible', 'reset', 'settings', 'download', 'code', 'table', 'share', 'import', 'remove-temporary']);
+    expect(ids(v, true)).toEqual([
+      'zoom',
+      'zoom-visible',
+      'reset',
+      'settings',
+      'download',
+      'code',
+      'table',
+      'share',
+      'import',
+      'remove-temporary',
+    ]);
   });
 
   it('a vector view with an attribute and a geometry, read only, for a guest', () => {
-    expect(ids(view({ type: 'vt', data: vt }))).toEqual(['zoom', 'zoom-visible', 'reset', 'settings', 'download', 'code', 'table']);
+    expect(ids(view({ type: 'vt', data: vt }))).toEqual([
+      'zoom',
+      'zoom-visible',
+      'reset',
+      'settings',
+      'download',
+      'code',
+      'table',
+    ]);
   });
 
   it('an editor, signed in: edit, dashboard, style, remove, share', () => {
     expect(ids(view({ type: 'vt', editable: true, data: vt }), true)).toEqual([
-      'zoom', 'zoom-visible', 'reset', 'settings', 'download', 'code', 'table', 'edit', 'dashboard', 'style', 'delete', 'share',
+      'zoom',
+      'zoom-visible',
+      'reset',
+      'settings',
+      'download',
+      'code',
+      'table',
+      'edit',
+      'dashboard',
+      'style',
+      'delete',
+      'share',
     ]);
   });
 
@@ -43,8 +92,17 @@ describe('actionsOf, as legacy view_controls.js', () => {
   });
 
   it('a raster view zooms only from a WMS source', () => {
-    expect(ids(view({ type: 'rt', data: { source: { tiles: ['https://a.org/wms?service=WMS&bbox={bbox-epsg-3857}'] } } }))).toContain('zoom');
-    expect(ids(view({ type: 'rt', data: { source: { tiles: ['https://a.org/{z}/{x}/{y}.png'] } } }))).not.toContain('zoom');
+    expect(
+      ids(
+        view({
+          type: 'rt',
+          data: { source: { tiles: ['https://a.org/wms?service=WMS&bbox={bbox-epsg-3857}'] } },
+        }),
+      ),
+    ).toContain('zoom');
+    expect(
+      ids(view({ type: 'rt', data: { source: { tiles: ['https://a.org/{z}/{x}/{y}.png'] } } })),
+    ).not.toContain('zoom');
   });
 
   it('a shared view: no edit right here, a link to its project', () => {
@@ -53,11 +111,30 @@ describe('actionsOf, as legacy view_controls.js', () => {
   });
 
   it('a story map: read, and edit for its editors', () => {
-    expect(ids(view({ type: 'sm', editable: true, data: {} }), true)).toEqual(['story', 'edit-story', 'edit', 'delete', 'share']);
+    expect(ids(view({ type: 'sm', editable: true, data: {} }), true)).toEqual([
+      'story',
+      'edit-story',
+      'edit',
+      'delete',
+      'share',
+    ]);
   });
 
   it('unavailable actions say why', () => {
-    const code = actionsOf({ view: view({ type: 'vt', data: vt }), project: 'P', settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, tools }, 'S', t, false).find((a) => a.id === 'code');
+    const code = actionsOf(
+      {
+        view: view({ type: 'vt', data: vt }),
+        project: 'P',
+        settingsOpen: false,
+        onSettings: () => {},
+        onReset: () => {},
+        onTable: () => {},
+        tools,
+      },
+      'S',
+      t,
+      false,
+    ).find((a) => a.id === 'code');
     expect(code).toMatchObject({ disabled: true, hint: 'Not available yet' });
   });
 });
@@ -69,9 +146,30 @@ describe('actionsOf, local views', () => {
       id: 'MX-GJ-A',
       project: 'P',
       title: 'a',
-      data: { geometry: 'point', extent: [0, 0, 1, 1], attributes: [], count: 0, filename: 'a.geojson', addedAt: 1 },
+      data: {
+        geometry: 'point',
+        extent: [0, 0, 1, 1],
+        attributes: [],
+        count: 0,
+        filename: 'a.geojson',
+        addedAt: 1,
+      },
     });
-    const out = actionsOf({ view: v, project: 'P', settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, onRemoveLocal: () => {}, tools }, 'S', t, true);
+    const out = actionsOf(
+      {
+        view: v,
+        project: 'P',
+        settingsOpen: false,
+        onSettings: () => {},
+        onReset: () => {},
+        onTable: () => {},
+        onRemoveLocal: () => {},
+        tools,
+      },
+      'S',
+      t,
+      true,
+    );
     expect(out.map((a) => a.id)).toEqual(['zoom', 'reset', 'remove-local']);
     expect(out.every((a) => !a.disabled)).toBe(true);
   });

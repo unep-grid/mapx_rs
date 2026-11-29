@@ -61,7 +61,9 @@ describe('LoginDialog', () => {
     fireEvent.click(logIn);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(s.signIn).toHaveBeenCalledWith('ada@example.org', 'GBB-28E-KZ4-C18-KH0', 'en');
-    expect(screen.getByRole('button', { name: 'User status: ada@example.org' })).toHaveTextContent('ada@example.org');
+    expect(screen.getByRole('button', { name: 'User status: ada@example.org' })).toHaveTextContent(
+      'ada@example.org',
+    );
   });
 
   it('shows refusals in the dialog and marks the field', async () => {
@@ -79,7 +81,9 @@ describe('LoginDialog', () => {
     s.signIn.mockResolvedValueOnce({ ok: false, error: 'code_invalid' });
     fireEvent.change(code(), { target: { value: 'GBB-28E-KZ4-C18-KH1' } });
     fireEvent.submit(code());
-    expect(await screen.findByRole('alert')).toHaveTextContent('This code is not valid, or it has expired.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This code is not valid, or it has expired.',
+    );
     expect(code()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
@@ -98,7 +102,12 @@ describe('LoginDialog', () => {
   });
 
   it('shows the user status with Log out when signed in', async () => {
-    const s = setup(fakeSession({ status: 'signed_in', user: { id: 1, email: 'ada@example.org', language: null } }));
+    const s = setup(
+      fakeSession({
+        status: 'signed_in',
+        user: { id: 1, email: 'ada@example.org', language: null },
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'User status: ada@example.org' }));
     const dialog = await screen.findByRole('dialog', { name: 'User status' });
     expect(dialog).toHaveTextContent('Signed in as ada@example.org');
@@ -133,11 +142,18 @@ describe('LoginDialog', () => {
     fireEvent.change(code(), { target: { value: 'gbb28e٠١٢c18kh0' } });
     expect(code()).toHaveValue('GBB-28E-012-C18-KH0');
     fireEvent.submit(code());
-    await waitFor(() => expect(s.signIn).toHaveBeenCalledWith('first@x.org', 'GBB-28E-012-C18-KH0', 'en'));
+    await waitFor(() =>
+      expect(s.signIn).toHaveBeenCalledWith('first@x.org', 'GBB-28E-012-C18-KH0', 'en'),
+    );
   });
 
   it('keeps the dialog open with a message when signing out fails', async () => {
-    const s = setup(fakeSession({ status: 'signed_in', user: { id: 1, email: 'ada@example.org', language: null } }));
+    const s = setup(
+      fakeSession({
+        status: 'signed_in',
+        user: { id: 1, email: 'ada@example.org', language: null },
+      }),
+    );
     s.signOut.mockResolvedValueOnce({ ok: false, error: 'unavailable' });
     fireEvent.click(screen.getByRole('button', { name: 'User status: ada@example.org' }));
     await screen.findByRole('dialog', { name: 'User status' });
@@ -149,7 +165,9 @@ describe('LoginDialog', () => {
   it('describes the dialog with its hint', async () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Login' }));
-    expect(await screen.findByRole('dialog')).toHaveAccessibleDescription('Please enter your email to receive a single usage secure password');
+    expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(
+      'Please enter your email to receive a single usage secure password',
+    );
   });
 
   it('has no axe violations in either step', async () => {

@@ -11,7 +11,10 @@ import { E2E_ASSET_BASE, THIRD_PARTY_HOSTS } from './lib/assets';
 import { idle, mapPixel, rgb, waitForMap } from './lib/map';
 import { appErrors, expect, test } from './lib/test';
 
-test.skip(Boolean(process.env.MAPX_E2E_BASE_URL), 'needs the e2e dev server (map hook, asset stand-in); unset MAPX_E2E_BASE_URL');
+test.skip(
+  Boolean(process.env.MAPX_E2E_BASE_URL),
+  'needs the e2e dev server (map hook, asset stand-in); unset MAPX_E2E_BASE_URL',
+);
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 async function open(page: Page, hash = '#map=2/0/0'): Promise<string[]> {
@@ -26,16 +29,27 @@ const water = (id: ThemeId) => rgb(getTheme(id).colors.mx_map_water.color);
 const land = (id: ThemeId) => rgb(getTheme(id).colors.mx_map_background.color);
 const uiBackground = (id: ThemeId) => rgb(getTheme(id).colors.mx_ui_background.color);
 
-test('the map reads only the MapX asset store and the style tile hosts; no RTL plugin', async ({ page }) => {
+test('the map reads only the MapX asset store and the style tile hosts; no RTL plugin', async ({
+  page,
+}) => {
   const hosts = new Set<string>();
   page.on('request', (r) => hosts.add(new URL(r.url()).host));
   const errors = await open(page);
   await idle(page);
-  const allowed = new Set([new URL(page.url()).host, new URL(E2E_ASSET_BASE).host, ...THIRD_PARTY_HOSTS]);
-  expect([...hosts].filter((h) => !allowed.has(h)), 'unexpected hosts').toEqual([]);
+  const allowed = new Set([
+    new URL(page.url()).host,
+    new URL(E2E_ASSET_BASE).host,
+    ...THIRD_PARTY_HOSTS,
+  ]);
+  expect(
+    [...hosts].filter((h) => !allowed.has(h)),
+    'unexpected hosts',
+  ).toEqual([]);
   expect([...hosts]).toContain(new URL(E2E_ASSET_BASE).host);
   expect(errors).toEqual([]);
-  expect(await page.evaluate(() => window.__mapx_map?.getStyle().sources.protomaps_basemap)).toMatchObject({
+  expect(
+    await page.evaluate(() => window.__mapx_map?.getStyle().sources.protomaps_basemap),
+  ).toMatchObject({
     url: `pmtiles://${E2E_ASSET_BASE}/layers/protomaps_basemap__v0.pmtiles`,
   });
 });
@@ -50,20 +64,29 @@ test('UN boundaries by default, with the MapX attribution line', async ({ page }
   expect(visibility).toEqual({ un: 'visible', osm: 'none', wmo: 'none' });
   await expect(page.locator('[data-slot="map-attribution"]')).toContainText('© UNEP/GRID MapX');
   await expect(page.locator('[data-slot="map-attribution"]')).toContainText('© UN Geospatial');
-  await expect(page.locator('[data-slot="map-attribution"]')).toContainText('© OpenStreetMap contributors');
+  await expect(page.locator('[data-slot="map-attribution"]')).toContainText(
+    '© OpenStreetMap contributors',
+  );
 });
 
 test('map labels follow the language switch, live, on the same map', async ({ page }) => {
   await open(page);
   await page.evaluate(() => (window.__mapx_before = window.__mapx_map));
-  const field = () => page.evaluate(() => JSON.stringify(window.__mapx_map?.getLayoutProperty('country_un_0_label_0', 'text-field')));
+  const field = () =>
+    page.evaluate(() =>
+      JSON.stringify(window.__mapx_map?.getLayoutProperty('country_un_0_label_0', 'text-field')),
+    );
   expect(await field()).toContain('"name:en"');
   for (const [lang, key] of [
     ['fr', 'name:fr'],
     ['ar', 'name:ar'],
     ['zh', 'name:zh'],
   ] as const) {
-    await page.locator('select').filter({ has: page.locator(`option[value="${lang}"]`) }).first().selectOption(lang);
+    await page
+      .locator('select')
+      .filter({ has: page.locator(`option[value="${lang}"]`) })
+      .first()
+      .selectOption(lang);
     await expect.poll(field).toContain(`["get","${key}"]`);
   }
   expect(await page.evaluate(() => window.__mapx_before === window.__mapx_map)).toBe(true);
@@ -74,7 +97,8 @@ test('theme toggles restyle interface and map in place, and persist', async ({ p
   await page.evaluate(() => {
     window.__mapx_before = window.__mapx_map;
     window.__mapx_events = [];
-    for (const type of ['load', 'style.load'] as const) window.__mapx_map?.on(type, () => window.__mapx_events?.push(type));
+    for (const type of ['load', 'style.load'] as const)
+      window.__mapx_map?.on(type, () => window.__mapx_events?.push(type));
   });
   const html = page.locator('html');
   const bodyBg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -97,7 +121,10 @@ test('theme toggles restyle interface and map in place, and persist', async ({ p
   await expect(html).toHaveAttribute('data-mx-theme', 'classic_dark');
   expect(await mapPixel(page, 0.25, 0.5), 'open sea, classic_dark').toBe(water('classic_dark'));
 
-  expect(await page.evaluate(() => window.__mapx_before === window.__mapx_map), 'same map instance').toBe(true);
+  expect(
+    await page.evaluate(() => window.__mapx_before === window.__mapx_map),
+    'same map instance',
+  ).toBe(true);
   expect(await page.evaluate(() => window.__mapx_events), 'no style reload').toEqual([]);
   expect(errors).toEqual([]);
 
@@ -112,15 +139,20 @@ test('live: the real MapX basemap renders (MAPX_E2E_LIVE=1)', async ({ page }) =
   // Forward the stand-in base to the real asset store (D-14).
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.route(`${E2E_ASSET_BASE}/**`, async (route) => {
-    const response = await route.fetch({ url: route.request().url().replace(E2E_ASSET_BASE, 'https://api.mapx.org/s3') });
+    const response = await route.fetch({
+      url: route.request().url().replace(E2E_ASSET_BASE, 'https://api.mapx.org/s3'),
+    });
     await route.fulfill({ response });
   });
   await open(page, '#map=4/46.2/6.1');
   await idle(page);
   const count = await page.evaluate(
     () =>
-      window.__mapx_map?.queryRenderedFeatures({ layers: ['earth', 'boundary_un_1', 'country_un_0_label_0'].filter((id) => window.__mapx_map?.getLayer(id)) })
-        .length ?? 0,
+      window.__mapx_map?.queryRenderedFeatures({
+        layers: ['earth', 'boundary_un_1', 'country_un_0_label_0'].filter((id) =>
+          window.__mapx_map?.getLayer(id),
+        ),
+      }).length ?? 0,
   );
   expect(count, 'rendered basemap features').toBeGreaterThan(0);
 });

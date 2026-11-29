@@ -16,7 +16,11 @@ export interface ViewFilters {
 }
 
 const isDefault = (s: ViewFilterState): boolean =>
-  s.legend.length === 0 && s.values.length === 0 && s.numeric === null && s.time === null && s.opacity === 1;
+  s.legend.length === 0 &&
+  s.values.length === 0 &&
+  s.numeric === null &&
+  s.time === null &&
+  s.opacity === 1;
 
 export function createViewFilters(): ViewFilters {
   let states: ReadonlyMap<string, ViewFilterState> = new Map();

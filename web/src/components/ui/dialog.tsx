@@ -17,9 +17,14 @@ export function DialogTrigger(props: React.ComponentProps<typeof DialogPrimitive
   return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
 }
 
-export function DialogPortal({ container, ...props }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
+export function DialogPortal({
+  container,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Portal>) {
   const scoped = usePortalContainer();
-  return <DialogPrimitive.Portal data-slot="dialog-portal" container={container ?? scoped} {...props} />;
+  return (
+    <DialogPrimitive.Portal data-slot="dialog-portal" container={container ?? scoped} {...props} />
+  );
 }
 
 export function DialogClose(props: React.ComponentProps<typeof DialogPrimitive.Close>) {
@@ -30,8 +35,17 @@ export function DialogClose(props: React.ComponentProps<typeof DialogPrimitive.C
 export const dialogOverlayClass =
   'fixed inset-0 z-50 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0';
 
-export function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
-  return <DialogPrimitive.Overlay data-slot="dialog-overlay" className={cn(dialogOverlayClass, className)} {...props} />;
+export function DialogOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+  return (
+    <DialogPrimitive.Overlay
+      data-slot="dialog-overlay"
+      className={cn(dialogOverlayClass, className)}
+      {...props}
+    />
+  );
 }
 
 export const dialogContentClass = cn(
@@ -58,7 +72,10 @@ export function DialogContent({
   return (
     <DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Content data-slot="dialog-content" className={cn(dialogContentClass, className)} {...props}>
+      <DialogPrimitive.Content
+        data-slot="dialog-content"
+        className={cn(dialogContentClass, className)}
+        {...props}>
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" className={dialogCloseClass}>
@@ -75,7 +92,10 @@ export function DialogHeader({ className, ...props }: React.ComponentProps<'div'
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col gap-1 border-b border-input px-10 py-2.5 text-center', className)}
+      className={cn(
+        'flex flex-col gap-1 border-b border-input px-10 py-2.5 text-center',
+        className,
+      )}
       {...props}
     />
   );
@@ -85,13 +105,19 @@ export function DialogFooter({ className, ...props }: React.ComponentProps<'div'
   return (
     <div
       data-slot="dialog-footer"
-      className={cn('flex flex-wrap items-center justify-start gap-2 border-t border-input px-3 py-2', className)}
+      className={cn(
+        'flex flex-wrap items-center justify-start gap-2 border-t border-input px-3 py-2',
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
+export function DialogTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
@@ -103,10 +129,22 @@ export function DialogTitle({ className, ...props }: React.ComponentProps<typeof
 
 /** The scrolling body between title bar and footer. */
 export function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="dialog-body" className={cn('flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 text-small', className)} {...props} />;
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn(
+        'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 text-small',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
-export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
+export function DialogDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"

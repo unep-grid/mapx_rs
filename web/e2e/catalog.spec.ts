@@ -6,7 +6,9 @@
 import { axeBuilder } from './lib/axe';
 import { appErrors, expect, test } from './lib/test';
 
-test('the catalog finds a public view, marks the match, filters, and opens its metadata and its project', async ({ page }) => {
+test('the catalog finds a public view, marks the match, filters, and opens its metadata and its project', async ({
+  page,
+}) => {
   const errors = appErrors(page);
   await page.goto('/');
   await page.getByRole('tab', { name: 'Catalog' }).click();
@@ -30,7 +32,11 @@ test('the catalog finds a public view, marks the match, filters, and opens its m
   await expect(panel.getByRole('checkbox', { name: /Vector/ })).toBeChecked();
   await expect(panel.getByRole('slider', { name: 'Start year' })).toBeVisible();
   const axe = await axeBuilder(page).include('[data-slot="catalog"]').analyze();
-  expect(axe.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} ${n.failureSummary ?? ''}`))).toEqual([]);
+  expect(
+    axe.violations.flatMap((v) =>
+      v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} ${n.failureSummary ?? ''}`),
+    ),
+  ).toEqual([]);
   await type.click();
   await expect(type).toHaveAttribute('aria-pressed', 'false');
   await expect(card).toBeVisible();
@@ -46,7 +52,9 @@ test('the catalog finds a public view, marks the match, filters, and opens its m
   await expect(activate).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('tab', { name: "Project's views" }).click();
   const list = page.getByRole('list', { name: "Project's views" });
-  await expect(list.locator('[data-nav][aria-pressed="true"]').filter({ hasText: 'Dev public view' })).toBeVisible();
+  await expect(
+    list.locator('[data-nav][aria-pressed="true"]').filter({ hasText: 'Dev public view' }),
+  ).toBeVisible();
   await page.getByRole('tab', { name: 'Catalog' }).click();
   // Its project.
   await card.getByRole('button', { name: 'Open its project' }).click();

@@ -33,7 +33,13 @@ const FONT_FALLBACK = 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, s
 
 /** Noto Sans covers Latin, Cyrillic and Greek; its sister families the other UN scripts and Bengali (as upstream). */
 const SCRIPT_FAMILIES: Readonly<Record<string, readonly string[]>> = {
-  'Noto Sans': ['Noto Sans', 'Noto Sans Arabic', 'Noto Sans Armenian', 'Noto Sans Bengali', 'Noto Sans SC'],
+  'Noto Sans': [
+    'Noto Sans',
+    'Noto Sans Arabic',
+    'Noto Sans Armenian',
+    'Noto Sans Bengali',
+    'Noto Sans SC',
+  ],
 };
 
 export function entryColor(entry: ColorEntry): string {
@@ -54,5 +60,6 @@ export function uiVariables(colors: ThemeColors): UiVariables {
 
 /** Writes the variables on `el` (the document root, or a scoped region). */
 export function applyUiVariables(el: HTMLElement, colors: ThemeColors): void {
-  for (const [name, value] of Object.entries(uiVariables(colors))) el.style.setProperty(name, value);
+  for (const [name, value] of Object.entries(uiVariables(colors)))
+    el.style.setProperty(name, value);
 }

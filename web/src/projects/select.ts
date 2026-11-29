@@ -30,7 +30,13 @@ export interface BrowserState {
   sort: ProjectSort;
 }
 
-export const DEFAULT_BROWSER_STATE: BrowserState = { search: '', scope: 'all', role: 'any', topics: [], sort: 'default' };
+export const DEFAULT_BROWSER_STATE: BrowserState = {
+  search: '',
+  scope: 'all',
+  role: 'any',
+  topics: [],
+  sort: 'default',
+};
 
 export interface ProjectEntry {
   project: Project;
@@ -45,7 +51,11 @@ export interface ProjectEntry {
  * Resolved, searchable entries for a language (memoise per language).
  * `themeLabel` gives the displayed theme names, searched too (as legacy).
  */
-export function indexProjects(projects: readonly Project[], lang: Language, themeLabel: (topic: string) => string = (t) => t): ProjectEntry[] {
+export function indexProjects(
+  projects: readonly Project[],
+  lang: Language,
+  themeLabel: (topic: string) => string = (t) => t,
+): ProjectEntry[] {
   return projects.map((project) => {
     const { text: title, lang: titleLang } = resolveText(project.title, lang);
     const { text: description } = resolveText(project.description, lang);
@@ -54,14 +64,26 @@ export function indexProjects(projects: readonly Project[], lang: Language, them
       title: title || project.id,
       titleLang,
       description,
-      folded: foldText([title, description, project.orgName ?? '', project.id, ...project.topics.map(themeLabel)].join(' ')),
+      folded: foldText(
+        [
+          title,
+          description,
+          project.orgName ?? '',
+          project.id,
+          ...project.topics.map(themeLabel),
+        ].join(' '),
+      ),
     };
   });
 }
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) || 0 : 0);
 
-export function selectProjects(entries: readonly ProjectEntry[], state: BrowserState, lang: Language): ProjectEntry[] {
+export function selectProjects(
+  entries: readonly ProjectEntry[],
+  state: BrowserState,
+  lang: Language,
+): ProjectEntry[] {
   const words = foldText(state.search).split(/\s+/).filter(Boolean);
   const collator = new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
   const byTitle = (a: ProjectEntry, b: ProjectEntry) => collator.compare(a.title, b.title);
@@ -76,8 +98,10 @@ export function selectProjects(entries: readonly ProjectEntry[], state: BrowserS
       const [p, q] = [a.project, b.project];
       if (p.isFavorite !== q.isFavorite) return p.isFavorite ? -1 : 1;
       if (p.isFavorite) return byTitle(a, b);
-      if ((p.featuredRank !== null) !== (q.featuredRank !== null)) return p.featuredRank !== null ? -1 : 1;
-      if (p.featuredRank !== null && q.featuredRank !== null) return p.featuredRank - q.featuredRank || byTitle(a, b);
+      if ((p.featuredRank !== null) !== (q.featuredRank !== null))
+        return p.featuredRank !== null ? -1 : 1;
+      if (p.featuredRank !== null && q.featuredRank !== null)
+        return p.featuredRank - q.featuredRank || byTitle(a, b);
       if (p.archived !== q.archived) return p.archived ? 1 : -1;
       return byTitle(a, b);
     },
@@ -95,4 +119,8 @@ export function selectProjects(entries: readonly ProjectEntry[], state: BrowserS
 
 /** Whether the state narrows the list (Reset all is offered). */
 export const isFiltered = (s: BrowserState) =>
-  s.search.trim() !== '' || s.scope !== 'all' || s.role !== 'any' || s.topics.length > 0 || s.sort !== 'default';
+  s.search.trim() !== '' ||
+  s.scope !== 'all' ||
+  s.role !== 'any' ||
+  s.topics.length > 0 ||
+  s.sort !== 'default';

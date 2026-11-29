@@ -21,7 +21,9 @@
 }
 
 .mx-attribute-table .tabulator-header .tabulator-col:hover,
-.mx-attribute-table .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover {
+.mx-attribute-table
+  .tabulator-header
+  .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover {
   background-color: var(--color-surface-contrast);
 }
 
@@ -60,7 +62,6 @@
 .mx-attribute-table .tabulator-row .tabulator-cell {
   border-color: var(--color-border);
 }
-
 
 .mx-attribute-table .tabulator-row .tabulator-cell {
   padding: 4px 8px;

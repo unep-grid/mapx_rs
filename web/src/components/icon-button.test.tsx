@@ -22,7 +22,11 @@ describe('IconButton', () => {
 
   it('requires a label at typecheck time', () => {
     // @ts-expect-error aria-label is required
-    const missing = <IconButton><Settings /></IconButton>;
+    const missing = (
+      <IconButton>
+        <Settings />
+      </IconButton>
+    );
     expect(missing).toBeTruthy();
   });
 

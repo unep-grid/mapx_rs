@@ -40,7 +40,8 @@ export const DEFAULT_PROJECT_MAP: ProjectMap = {
   theme: null,
 };
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** Smallest side of an extent, degrees (legacy `validateBounds`). */
@@ -51,7 +52,12 @@ const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(mi
 export function normalizeExtent(w: number, s: number, e: number, n: number): Extent {
   const [west, east] = [clamp(Math.min(w, e), -180, 180), clamp(Math.max(w, e), -180, 180)];
   const [south, north] = [clamp(Math.min(s, n), -90, 90), clamp(Math.max(s, n), -90, 90)];
-  return [west, south, east - west < MIN_SPAN ? Math.min(180, west + MIN_SPAN) : east, north - south < MIN_SPAN ? Math.min(90, south + MIN_SPAN) : north];
+  return [
+    west,
+    south,
+    east - west < MIN_SPAN ? Math.min(180, west + MIN_SPAN) : east,
+    north - south < MIN_SPAN ? Math.min(90, south + MIN_SPAN) : north,
+  ];
 }
 
 const inRange = (v: number | null, max: number) => (v !== null && Math.abs(v) <= max ? v : null);
@@ -59,7 +65,8 @@ const inRange = (v: number | null, max: number) => (v !== null && Math.abs(v) <=
 function decodePosition(raw: unknown): ProjectPosition | null {
   if (!isObject(raw)) return null;
   const [w, s, e, n] = [num(raw.w), num(raw.s), num(raw.e), num(raw.n)];
-  const extent = w !== null && s !== null && e !== null && n !== null ? normalizeExtent(w, s, e, n) : null;
+  const extent =
+    w !== null && s !== null && e !== null && n !== null ? normalizeExtent(w, s, e, n) : null;
   const zoom = num(raw.z) ?? num(raw.zoom);
   return {
     // One legacy project stores `zoom`. Out of range values are dropped: MapLibre throws on a latitude past 90.
@@ -82,7 +89,9 @@ export function decodeProjectMap(raw: Record<string, unknown>): ProjectMap {
     globe: projection.name === 'globe',
     disableGlobe: projection.disableGlobe === true,
     boundaryType: BOUNDARY_TYPES.find((b) => b === raw.mapBoundaryType) ?? 'un',
-    countries: Array.isArray(raw.countries) ? raw.countries.filter((c): c is string => typeof c === 'string' && /^[A-Za-z]{3}$/.test(c)) : [],
+    countries: Array.isArray(raw.countries)
+      ? raw.countries.filter((c): c is string => typeof c === 'string' && /^[A-Za-z]{3}$/.test(c))
+      : [],
     theme: typeof raw.theme === 'string' && raw.theme.trim() ? raw.theme : null,
   };
 }
@@ -96,7 +105,13 @@ export function cameraOf(pos: ProjectPosition | null): Camera | null {
   if (!pos) return null;
   if (pos.fitToBounds && pos.extent) {
     const [w, s, e, n] = pos.extent;
-    return { kind: 'fit', bounds: [[w, s], [e, n]] };
+    return {
+      kind: 'fit',
+      bounds: [
+        [w, s],
+        [e, n],
+      ],
+    };
   }
   // A whole camera, with the legacy defaults: nothing of the previous project stays (tilt, rotation).
   return {
@@ -109,7 +124,9 @@ export function cameraOf(pos: ProjectPosition | null): Camera | null {
 }
 
 /** Panning limit of the project, or null (none). */
-export function maxBoundsOf(pos: ProjectPosition | null): [[number, number], [number, number]] | null {
+export function maxBoundsOf(
+  pos: ProjectPosition | null,
+): [[number, number], [number, number]] | null {
   if (!pos?.useMaxBounds || !pos.extent) return null;
   const [w, s, e, n] = pos.extent;
   return [
@@ -119,4 +136,5 @@ export function maxBoundsOf(pos: ProjectPosition | null): [[number, number], [nu
 }
 
 /** The globe is offered unless the project turns it off or limits panning (legacy: an extent cannot hold a globe). */
-export const globeAllowed = (m: ProjectMap): boolean => !m.disableGlobe && maxBoundsOf(m.position) === null;
+export const globeAllowed = (m: ProjectMap): boolean =>
+  !m.disableGlobe && maxBoundsOf(m.position) === null;

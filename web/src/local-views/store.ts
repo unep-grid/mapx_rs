@@ -15,7 +15,11 @@ export interface LocalViews {
   /** Shows the local views of `project` (none: null). */
   setProject(project: string | null): void;
   /** Adds a parsed file to `project` (the shown one); the view, and whether it is kept across reloads. */
-  add(project: string, filename: string, data: LocalPacked): Promise<{ view: ViewItem; kept: boolean } | null>;
+  add(
+    project: string,
+    filename: string,
+    data: LocalPacked,
+  ): Promise<{ view: ViewItem; kept: boolean } | null>;
   /** A view's features (GeoJSON text); null when they are gone. */
   data(id: string): Promise<Blob | null>;
   /** Removes a local view; false when this browser could not (it is listed again). */
@@ -58,20 +62,25 @@ export function localViewItem(r: LocalRecord): ViewItem {
   };
 }
 
-export function createLocalViews(db: LocalViewsDb | null, now: () => number = Date.now): LocalViews {
+export function createLocalViews(
+  db: LocalViewsDb | null,
+  now: () => number = Date.now,
+): LocalViews {
   let views: readonly ViewItem[] = [];
   let shown: string | null = null;
   /** Views this browser could not keep, by project: shown again for the session. */
   const session = new Map<string, ViewItem[]>();
   /** Features of the session views. */
   const blobs = new Map<string, Blob>();
-  const dataOf = async (id: string): Promise<Blob | null> => blobs.get(id) ?? (db ? db.data(id).catch(() => null) : null);
+  const dataOf = async (id: string): Promise<Blob | null> =>
+    blobs.get(id) ?? (db ? db.data(id).catch(() => null) : null);
   const listeners = new Set<() => void>();
   const set = (next: readonly ViewItem[]) => {
     views = next;
     for (const l of listeners) l();
   };
-  const newestFirst = (list: ViewItem[]) => list.sort((a, b) => (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0));
+  const newestFirst = (list: ViewItem[]) =>
+    list.sort((a, b) => (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0));
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -96,7 +105,12 @@ export function createLocalViews(db: LocalViewsDb | null, now: () => number = Da
     async add(project, filename, data) {
       if (project !== shown) return null;
       const { blob, ...summary } = data;
-      const record: LocalRecord = { id: localViewId(), project, title: titleOf(filename), data: { ...summary, filename, addedAt: now() } };
+      const record: LocalRecord = {
+        id: localViewId(),
+        project,
+        title: titleOf(filename),
+        data: { ...summary, filename, addedAt: now() },
+      };
       let kept = false;
       if (db) {
         try {
@@ -120,7 +134,10 @@ export function createLocalViews(db: LocalViewsDb | null, now: () => number = Da
       const view = views.find((v) => v.id === id);
       for (const [project, list] of session) {
         if (list.some((v) => v.id === id)) {
-          session.set(project, list.filter((v) => v.id !== id));
+          session.set(
+            project,
+            list.filter((v) => v.id !== id),
+          );
           blobs.delete(id);
           set(views.filter((v) => v.id !== id));
           return true;
@@ -133,7 +150,8 @@ export function createLocalViews(db: LocalViewsDb | null, now: () => number = Da
         return true;
       } catch {
         // Still in this browser: listed again.
-        if (shown === view.projectId && !views.some((v) => v.id === id)) set(newestFirst([...views, view]));
+        if (shown === view.projectId && !views.some((v) => v.id === id))
+          set(newestFirst([...views, view]));
         return false;
       }
     },

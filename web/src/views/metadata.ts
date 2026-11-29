@@ -68,9 +68,11 @@ export interface ViewMetadata {
   sources: SourceDoc[];
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const obj = (v: unknown): Record<string, unknown> => (isObject(v) ? v : {});
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
+const str = (v: unknown): string =>
+  typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
 
 /** An http(s) URL, else null: metadata links never run code (`javascript:`) on a click. */
@@ -100,7 +102,10 @@ function contact(v: unknown): Contact | null {
   const name = str(c.name);
   const email = EMAIL.test(str(c.email)) ? str(c.email) : null;
   if (!name && !email) return null;
-  const address = [c.address, c.postal_code, c.city, c.state, c.country].map(str).filter(Boolean).join(', ');
+  const address = [c.address, c.postal_code, c.city, c.state, c.country]
+    .map(str)
+    .filter(Boolean)
+    .join(', ');
   return { name, email, role: str(c.function), organisation: str(c.organisation_name), address };
 }
 
@@ -128,10 +133,16 @@ export function decodeSource(v: unknown): SourceDoc | null {
     keywordsM49: strs(kw.keys_m49),
     keywordsGemet: strs(kw.keys_gemet),
     topics: strs(kw.keys_topic),
-    languages: Array.isArray(obj(text.language).codes) ? (obj(text.language).codes as unknown[]).map((c) => str(obj(c).code)).filter(Boolean) : [],
-    contacts: Array.isArray(obj(m.contact).contacts) ? (obj(m.contact).contacts as unknown[]).flatMap((c) => contact(c) ?? []) : [],
+    languages: Array.isArray(obj(text.language).codes)
+      ? (obj(text.language).codes as unknown[]).map((c) => str(obj(c).code)).filter(Boolean)
+      : [],
+    contacts: Array.isArray(obj(m.contact).contacts)
+      ? (obj(m.contact).contacts as unknown[]).flatMap((c) => contact(c) ?? [])
+      : [],
     licenses: Array.isArray(obj(m.license).licenses)
-      ? (obj(m.license).licenses as unknown[]).map((l) => ({ name: str(obj(l).name), text: str(obj(l).text) })).filter((l) => l.name || l.text)
+      ? (obj(m.license).licenses as unknown[])
+          .map((l) => ({ name: str(obj(l).name), text: str(obj(l).text) }))
+          .filter((l) => l.name || l.text)
       : [],
     homepage: link(obj(m.origin).homepage),
     downloads: links(obj(obj(m.origin).source).urls),
@@ -142,7 +153,11 @@ export function decodeSource(v: unknown): SourceDoc | null {
     timeless: typeof range.is_timeless === 'boolean' ? range.is_timeless : null,
     startAt: str(range.start_at),
     endAt: str(range.end_at),
-    attributes: Object.entries(obj(text.attributes)).map(([name, d]) => ({ name, description: decodeI18n(d), alias: decodeI18n(aliases[name]) })),
+    attributes: Object.entries(obj(text.attributes)).map(([name, d]) => ({
+      name,
+      description: decodeI18n(d),
+      alias: decodeI18n(aliases[name]),
+    })),
   };
 }
 
@@ -160,7 +175,11 @@ export function decodeMetadata(body: unknown): ViewMetadata | null {
       createdAt: str(v.createdAt) || null,
       modifiedAt: str(v.modifiedAt) || null,
       project: str(v.project) || null,
-      projects: Array.isArray(v.projects) ? v.projects.flatMap((p) => (str(obj(p).id) ? [{ id: str(obj(p).id), title: decodeI18n(obj(p).title) }] : [])) : [],
+      projects: Array.isArray(v.projects)
+        ? v.projects.flatMap((p) =>
+            str(obj(p).id) ? [{ id: str(obj(p).id), title: decodeI18n(obj(p).title) }] : [],
+          )
+        : [],
       readers: strs(v.readers),
       editorGroups: strs(v.editorGroups),
       metadataUrl: safeUrl(v.metadataUrl),
@@ -169,9 +188,17 @@ export function decodeMetadata(body: unknown): ViewMetadata | null {
   };
 }
 
-export async function viewMetadata(project: string, view: string, signal?: AbortSignal, fetchFn: typeof fetch = (...a) => fetch(...a)): Promise<ViewMetadata | null> {
+export async function viewMetadata(
+  project: string,
+  view: string,
+  signal?: AbortSignal,
+  fetchFn: typeof fetch = (...a) => fetch(...a),
+): Promise<ViewMetadata | null> {
   try {
-    const res = await fetchFn(`/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view)}/metadata`, { credentials: 'same-origin', signal });
+    const res = await fetchFn(
+      `/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view)}/metadata`,
+      { credentials: 'same-origin', signal },
+    );
     return res.ok ? decodeMetadata(await res.json()) : null;
   } catch {
     return null;

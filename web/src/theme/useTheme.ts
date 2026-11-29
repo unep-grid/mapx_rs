@@ -13,6 +13,10 @@ export interface UseTheme extends ThemeState {
 export function useTheme(): UseTheme {
   const controller = useContext(ThemeContext);
   if (!controller) throw new Error('useTheme must be used inside a ThemeProvider');
-  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getServerState);
+  const state = useSyncExternalStore(
+    controller.subscribe,
+    controller.getState,
+    controller.getServerState,
+  );
   return { ...state, setPreference: controller.setPreference, toggle: controller.toggle };
 }

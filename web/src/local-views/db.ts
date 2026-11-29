@@ -45,7 +45,6 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
-
 /** The version of the store in this browser without opening it; null when the browser cannot say. */
 async function versionOf(factory: IDBFactory): Promise<number | null> {
   if (typeof factory.databases !== 'function') return null;
@@ -74,7 +73,10 @@ export function upgradeInWorker(deadline = 120_000): Promise<void> {
 }
 
 /** Local views in IndexedDB; null where the browser has none (or refuses it: private modes). */
-export function indexedDbLocalViews(factory: IDBFactory | undefined = globalThis.indexedDB, upgradeOld: () => Promise<void> = upgradeInWorker): LocalViewsDb | null {
+export function indexedDbLocalViews(
+  factory: IDBFactory | undefined = globalThis.indexedDB,
+  upgradeOld: () => Promise<void> = upgradeInWorker,
+): LocalViewsDb | null {
   if (!factory) return null;
   let opened: Promise<IDBDatabase> | null = null;
   // An open request still queued behind another tab: later ones would queue behind it, unanswered.
@@ -116,7 +118,11 @@ export function indexedDbLocalViews(factory: IDBFactory | undefined = globalThis
     },
     async data(id) {
       const db = await open();
-      const row = await request(db.transaction(DATA, 'readonly').objectStore(DATA).get(id) as IDBRequest<{ blob: Blob } | undefined>);
+      const row = await request(
+        db.transaction(DATA, 'readonly').objectStore(DATA).get(id) as IDBRequest<
+          { blob: Blob } | undefined
+        >,
+      );
       return row?.blob ?? null;
     },
     async put(record, data) {
@@ -141,7 +147,10 @@ export function memoryLocalViews(): LocalViewsDb {
   const records = new Map<string, LocalRecord>();
   const blobs = new Map<string, Blob>();
   return {
-    list: (project) => Promise.resolve([...records.values()].filter((r) => r.project === project).map((r) => structuredClone(r))),
+    list: (project) =>
+      Promise.resolve(
+        [...records.values()].filter((r) => r.project === project).map((r) => structuredClone(r)),
+      ),
     data: (id) => Promise.resolve(blobs.get(id) ?? null),
     put: (record, data) => {
       records.set(record.id, structuredClone(record));

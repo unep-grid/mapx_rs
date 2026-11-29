@@ -5,7 +5,13 @@
 // filter is a MapLibre expression added (`all`) to the layer's own filter.
 import type { ExpressionSpecification, FilterSpecification } from 'maplibre-gl';
 
-import { attributeOf, hasAttribute, nullClassFilter, vectorLegend, type VectorSpec } from '../map/vector-style';
+import {
+  attributeOf,
+  hasAttribute,
+  nullClassFilter,
+  vectorLegend,
+  type VectorSpec,
+} from '../map/vector-style';
 
 export interface ViewFilterState {
   /** Legend classes shown (indices in the legend); none: all. */
@@ -20,7 +26,13 @@ export interface ViewFilterState {
   opacity: number;
 }
 
-export const NO_FILTER: ViewFilterState = { legend: [], values: [], numeric: null, time: null, opacity: 1 };
+export const NO_FILTER: ViewFilterState = {
+  legend: [],
+  values: [],
+  numeric: null,
+  time: null,
+  opacity: 1,
+};
 
 export const isFiltered = (s: ViewFilterState): boolean =>
   s.legend.length > 0 || s.values.length > 0 || s.numeric !== null || s.time !== null;
@@ -30,7 +42,12 @@ const SEARCH_TYPES = new Set(['string', 'array', 'ARRAY', 'character varying', '
 const NUMERIC_TYPES = new Set(['number', 'double precision', 'integer', 'bigint']);
 
 /** The filter tools a vector view offers (legacy `elViewListFilters`). */
-export function filterTools(spec: VectorSpec | null): { legend: boolean; values: boolean; numeric: boolean; time: boolean } {
+export function filterTools(spec: VectorSpec | null): {
+  legend: boolean;
+  values: boolean;
+  numeric: boolean;
+  time: boolean;
+} {
   const type = spec?.attributeType ?? '';
   const attribute = Boolean(spec?.attribute);
   return {
@@ -51,7 +68,10 @@ export function filterExpressions(spec: VectorSpec, state: ViewFilterState): Fil
     if (chosen.length > 0) out.push(['any', ...chosen] as FilterSpecification);
   }
   if (attribute && state.values.length > 0) {
-    out.push(['any', ...state.values.map((v) => ['==', ['to-string', attributeOf(attribute)], v])] as FilterSpecification);
+    out.push([
+      'any',
+      ...state.values.map((v) => ['==', ['to-string', attributeOf(attribute)], v]),
+    ] as FilterSpecification);
   }
   if (attribute && state.numeric) {
     const [from, to] = state.numeric;
@@ -63,7 +83,11 @@ export function filterExpressions(spec: VectorSpec, state: ViewFilterState): Fil
     ] as FilterSpecification;
     // The null class stays on the map (legacy `_null_filter`).
     const nulls = nullClassFilter(spec);
-    out.push(nulls ? (['any', inRange, nulls] as FilterSpecification) : (['any', inRange] as FilterSpecification));
+    out.push(
+      nulls
+        ? (['any', inRange, nulls] as FilterSpecification)
+        : (['any', inRange] as FilterSpecification),
+    );
   }
   if (state.time) {
     out.push(timeFilter(spec, state.time));
@@ -76,7 +100,20 @@ function timeFilter(spec: VectorSpec, [from, to]: readonly [number, number]): Fi
   const t0: ExpressionSpecification = ['get', 'mx_t0'];
   const t1: ExpressionSpecification = ['get', 'mx_t1'];
   const hasT1 = spec.names.includes('mx_t1');
-  const range: ExpressionSpecification[] = hasT1 ? [['<=', t0, to], ['>=', t1, from]] : [['>=', t0, from], ['<=', t0, to]];
+  const range: ExpressionSpecification[] = hasT1
+    ? [
+        ['<=', t0, to],
+        ['>=', t1, from],
+      ]
+    : [
+        ['>=', t0, from],
+        ['<=', t0, to],
+      ];
   // Features whose time is text are kept, as legacy.
-  return ['any', ['==', ['typeof', t0], 'string'], ['==', ['typeof', t1], 'string'], ['all', ...range]] as FilterSpecification;
+  return [
+    'any',
+    ['==', ['typeof', t0], 'string'],
+    ['==', ['typeof', t1], 'string'],
+    ['all', ...range],
+  ] as FilterSpecification;
 }

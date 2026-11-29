@@ -3,12 +3,30 @@ import { DEFAULT_VIEW, formatMapHash, parseMapHash, withMapHash } from './hash';
 
 describe('parseMapHash', () => {
   it('reads zoom, latitude and longitude', () => {
-    expect(parseMapHash('#map=4.5/12.25/-70.5')).toEqual({ zoom: 4.5, lat: 12.25, lng: -70.5, bearing: 0, pitch: 0 });
+    expect(parseMapHash('#map=4.5/12.25/-70.5')).toEqual({
+      zoom: 4.5,
+      lat: 12.25,
+      lng: -70.5,
+      bearing: 0,
+      pitch: 0,
+    });
   });
 
   it('reads optional bearing and pitch', () => {
-    expect(parseMapHash('#map=3/1/2/45/30')).toEqual({ zoom: 3, lat: 1, lng: 2, bearing: 45, pitch: 30 });
-    expect(parseMapHash('map=3/1/2/-90')).toEqual({ zoom: 3, lat: 1, lng: 2, bearing: -90, pitch: 0 });
+    expect(parseMapHash('#map=3/1/2/45/30')).toEqual({
+      zoom: 3,
+      lat: 1,
+      lng: 2,
+      bearing: 45,
+      pitch: 30,
+    });
+    expect(parseMapHash('map=3/1/2/-90')).toEqual({
+      zoom: 3,
+      lat: 1,
+      lng: 2,
+      bearing: -90,
+      pitch: 0,
+    });
   });
 
   it('finds the map entry among other hash entries', () => {
@@ -41,23 +59,39 @@ describe('parseMapHash', () => {
 
 describe('formatMapHash', () => {
   it('writes zoom with two decimals and coordinates with a precision that follows zoom', () => {
-    expect(formatMapHash({ zoom: 2, lat: 20.123456, lng: 10.987654, bearing: 0, pitch: 0 })).toBe('map=2/20.1/11');
-    expect(formatMapHash({ zoom: 12.3456, lat: 46.2044, lng: 6.1432, bearing: 0, pitch: 0 })).toBe('map=12.35/46.2044/6.1432');
+    expect(formatMapHash({ zoom: 2, lat: 20.123456, lng: 10.987654, bearing: 0, pitch: 0 })).toBe(
+      'map=2/20.1/11',
+    );
+    expect(formatMapHash({ zoom: 12.3456, lat: 46.2044, lng: 6.1432, bearing: 0, pitch: 0 })).toBe(
+      'map=12.35/46.2044/6.1432',
+    );
   });
 
   it('adds bearing and pitch only when set', () => {
-    expect(formatMapHash({ zoom: 3, lat: 1, lng: 2, bearing: 45.04, pitch: 0 })).toBe('map=3/1/2/45');
-    expect(formatMapHash({ zoom: 3, lat: 1, lng: 2, bearing: 0, pitch: 30.26 })).toBe('map=3/1/2/0/30.3');
+    expect(formatMapHash({ zoom: 3, lat: 1, lng: 2, bearing: 45.04, pitch: 0 })).toBe(
+      'map=3/1/2/45',
+    );
+    expect(formatMapHash({ zoom: 3, lat: 1, lng: 2, bearing: 0, pitch: 30.26 })).toBe(
+      'map=3/1/2/0/30.3',
+    );
   });
 
   it('wraps longitude into -180..180 and round-trips through the parser', () => {
     const text = formatMapHash({ zoom: 5, lat: -33.5, lng: 190, bearing: 0, pitch: 0 });
     expect(text).toBe('map=5/-33.5/-170');
-    expect(parseMapHash(`#${text}`)).toEqual({ zoom: 5, lat: -33.5, lng: -170, bearing: 0, pitch: 0 });
+    expect(parseMapHash(`#${text}`)).toEqual({
+      zoom: 5,
+      lat: -33.5,
+      lng: -170,
+      bearing: 0,
+      pitch: 0,
+    });
   });
 
   it('never writes negative zero', () => {
-    expect(formatMapHash({ zoom: 1, lat: -0.0001, lng: -0.0001, bearing: -0.01, pitch: 0 })).toBe('map=1/0/0');
+    expect(formatMapHash({ zoom: 1, lat: -0.0001, lng: -0.0001, bearing: -0.01, pitch: 0 })).toBe(
+      'map=1/0/0',
+    );
   });
 });
 
@@ -79,7 +113,9 @@ describe('DEFAULT_VIEW', () => {
 
 describe('round trip at every zoom', () => {
   // Near-zero values at high zoom must not turn into exponent notation (1e-7).
-  const samples = [0, 1e-7, -1e-7, 3e-9, 0.123456789, -45.000000049, 89.99999999, -179.9999999, 12.5];
+  const samples = [
+    0, 1e-7, -1e-7, 3e-9, 0.123456789, -45.000000049, 89.99999999, -179.9999999, 12.5,
+  ];
   for (let zoom = 0; zoom <= 24; zoom += 0.5) {
     it(`formats plain decimals the parser accepts at zoom ${zoom}`, () => {
       for (const lat of samples.filter((v) => Math.abs(v) <= 90)) {

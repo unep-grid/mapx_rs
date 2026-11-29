@@ -47,7 +47,11 @@ describe('session', () => {
 
   it('keeps a signed-in state when a refresh fails', async () => {
     let up = true;
-    const s = createSession(fakeFetch(() => (up ? { status: 200, body: { user: ADA } } : Promise.reject(new TypeError('offline')))).fn);
+    const s = createSession(
+      fakeFetch(() =>
+        up ? { status: 200, body: { user: ADA } } : Promise.reject(new TypeError('offline')),
+      ).fn,
+    );
     await s.refresh();
     up = false;
     await s.refresh();
@@ -57,7 +61,11 @@ describe('session', () => {
   it('drops a refresh overtaken by a sign-in', async () => {
     let answer: (r: Reply) => void = () => {};
     const s = createSession(
-      fakeFetch((_url, init) => (init?.method === 'POST' ? { status: 200, body: ADA } : new Promise<Reply>((r) => (answer = r)))).fn,
+      fakeFetch((_url, init) =>
+        init?.method === 'POST'
+          ? { status: 200, body: ADA }
+          : new Promise<Reply>((r) => (answer = r)),
+      ).fn,
     );
     const pending = s.refresh();
     await s.signIn('ada@example.org', '012345', 'fr');
@@ -72,7 +80,10 @@ describe('session', () => {
     expect(await s.requestCode(' ada@example.org ', 'fr')).toEqual({ ok: true });
     expect(f.calls[0]?.url).toBe('/api/auth/code');
     expect(f.calls[0]?.init?.method).toBe('POST');
-    expect(JSON.parse(String(f.calls[0]?.init?.body))).toEqual({ email: 'ada@example.org', language: 'fr' });
+    expect(JSON.parse(String(f.calls[0]?.init?.body))).toEqual({
+      email: 'ada@example.org',
+      language: 'fr',
+    });
   });
 
   it('maps API errors to login errors', async () => {
@@ -93,12 +104,22 @@ describe('session', () => {
   });
 
   it('signs in, notifies, and signs out', async () => {
-    const f = fakeFetch((url, init) => (init?.method === 'DELETE' ? { status: 204 } : url.endsWith('/session') ? { status: 200, body: ADA } : { status: 401 }));
+    const f = fakeFetch((url, init) =>
+      init?.method === 'DELETE'
+        ? { status: 204 }
+        : url.endsWith('/session')
+          ? { status: 200, body: ADA }
+          : { status: 401 },
+    );
     const s = createSession(f.fn);
     const seen: string[] = [];
     s.subscribe(() => seen.push(s.getSnapshot().status));
     expect(await s.signIn('ada@example.org', ' 012345 ', 'fr')).toEqual({ ok: true });
-    expect(JSON.parse(String(f.calls[0]?.init?.body))).toEqual({ email: 'ada@example.org', code: '012345', language: 'fr' });
+    expect(JSON.parse(String(f.calls[0]?.init?.body))).toEqual({
+      email: 'ada@example.org',
+      code: '012345',
+      language: 'fr',
+    });
     expect(s.getSnapshot()).toEqual({ status: 'signed_in', user: ADA });
     expect(await s.signOut()).toEqual({ ok: true });
     expect(f.calls[1]?.init?.method).toBe('DELETE');
@@ -107,8 +128,15 @@ describe('session', () => {
   });
 
   it('stays signed in when signing out fails', async () => {
-    for (const handler of [() => ({ status: 500 }), () => Promise.reject(new TypeError('offline'))] as Handler[]) {
-      const s = createSession(fakeFetch((url, init) => (init?.method === 'POST' ? { status: 200, body: ADA } : handler(url, init))).fn);
+    for (const handler of [
+      () => ({ status: 500 }),
+      () => Promise.reject(new TypeError('offline')),
+    ] as Handler[]) {
+      const s = createSession(
+        fakeFetch((url, init) =>
+          init?.method === 'POST' ? { status: 200, body: ADA } : handler(url, init),
+        ).fn,
+      );
       await s.signIn('ada@example.org', '012345', 'fr');
       expect(await s.signOut()).toEqual({ ok: false, error: 'unavailable' });
       expect(s.getSnapshot().status).toBe('signed_in');
@@ -116,7 +144,13 @@ describe('session', () => {
   });
 
   it('keeps the session state on a refused code', async () => {
-    const s = createSession(fakeFetch((_url, init) => (init?.method === 'POST' ? { status: 401, body: { error: 'code_invalid' } } : { status: 200, body: { user: null } })).fn);
+    const s = createSession(
+      fakeFetch((_url, init) =>
+        init?.method === 'POST'
+          ? { status: 401, body: { error: 'code_invalid' } }
+          : { status: 200, body: { user: null } },
+      ).fn,
+    );
     await s.refresh();
     expect(await s.signIn('a@x.org', '000000', 'en')).toEqual({ ok: false, error: 'code_invalid' });
     expect(s.getSnapshot().status).toBe('signed_out');

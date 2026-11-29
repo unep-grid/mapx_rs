@@ -8,7 +8,14 @@ import { Slider } from './ui/slider';
 describe('Slider', () => {
   it('moves with the arrow keys and reports the value', () => {
     const onValueChange = vi.fn();
-    render(<Slider defaultValue={[40]} step={10} thumbLabels={['Opacity']} onValueChange={onValueChange} />);
+    render(
+      <Slider
+        defaultValue={[40]}
+        step={10}
+        thumbLabels={['Opacity']}
+        onValueChange={onValueChange}
+      />,
+    );
     const thumb = screen.getByRole('slider', { name: 'Opacity' });
     expect(thumb).toHaveAttribute('aria-valuenow', '40');
     fireEvent.keyDown(thumb, { key: 'ArrowRight' });
@@ -54,12 +61,17 @@ describe('Slider names', () => {
 
   it('names every thumb of a range', () => {
     render(<Slider defaultValue={[10, 80]} thumbLabels={['From', 'To']} />);
-    expect(screen.getAllByRole('slider').map((t) => t.getAttribute('aria-label'))).toEqual(['From', 'To']);
+    expect(screen.getAllByRole('slider').map((t) => t.getAttribute('aria-label'))).toEqual([
+      'From',
+      'To',
+    ]);
   });
 
   it('refuses a range without a name per thumb', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => render(<Slider aria-label="Years" defaultValue={[10, 80]} />)).toThrow(/thumbLabels/);
+    expect(() => render(<Slider aria-label="Years" defaultValue={[10, 80]} />)).toThrow(
+      /thumbLabels/,
+    );
     vi.restoreAllMocks();
   });
 });

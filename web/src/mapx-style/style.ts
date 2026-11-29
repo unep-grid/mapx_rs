@@ -32,7 +32,9 @@ const PLACEHOLDER = '__S3_BASE__';
 
 export function buildStyle({ base, sourceOverrides = {} }: StyleOptions): StyleSpecification {
   const root = base.replace(/\/+$/, '');
-  const style = JSON.parse(JSON.stringify(rawStyle).replaceAll(PLACEHOLDER, root)) as StyleSpecification;
+  const style = JSON.parse(
+    JSON.stringify(rawStyle).replaceAll(PLACEHOLDER, root),
+  ) as StyleSpecification;
 
   style.glyphs = glyphsUrl(root);
   style.sprite = spriteUrls(root);
@@ -42,10 +44,15 @@ export function buildStyle({ base, sourceOverrides = {} }: StyleOptions): StyleS
     if (src?.type === 'raster-dem') style.sources[id] = { ...src, tiles: [DEM_TILES] };
   }
 
-  style.sources = Object.fromEntries(Object.entries(style.sources).filter(([id]) => id !== CONTOUR_SOURCE));
-  style.layers = style.layers.filter((l: LayerSpecification) => !('source' in l) || l.source !== CONTOUR_SOURCE);
+  style.sources = Object.fromEntries(
+    Object.entries(style.sources).filter(([id]) => id !== CONTOUR_SOURCE),
+  );
+  style.layers = style.layers.filter(
+    (l: LayerSpecification) => !('source' in l) || l.source !== CONTOUR_SOURCE,
+  );
 
-  for (const [id, source] of Object.entries(sourceOverrides)) style.sources[id] = structuredClone(source);
+  for (const [id, source] of Object.entries(sourceOverrides))
+    style.sources[id] = structuredClone(source);
   return style;
 }
 

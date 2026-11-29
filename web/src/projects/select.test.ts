@@ -33,15 +33,41 @@ const ALL = [
   p('Gamma', { featuredRank: 1000 }),
   p('Delta', { isFavorite: true }),
   p('Epsilon', { isFavorite: true, featuredRank: 500 }),
-  p('Kappa', { role: 'publisher', isMember: true, topics: ['oceans'], viewCount: 9, memberCount: 2, createdAt: '2021-01-01T00:00:00Z' }),
-  p('Lambda', { role: 'admin', isMember: true, topics: ['oceans', 'biota'], viewCount: 3, memberCount: 7, createdAt: '2020-01-01T00:00:00Z', description: { en: 'Coral reefs' }, orgName: 'GRID-Arendal' }),
+  p('Kappa', {
+    role: 'publisher',
+    isMember: true,
+    topics: ['oceans'],
+    viewCount: 9,
+    memberCount: 2,
+    createdAt: '2021-01-01T00:00:00Z',
+  }),
+  p('Lambda', {
+    role: 'admin',
+    isMember: true,
+    topics: ['oceans', 'biota'],
+    viewCount: 3,
+    memberCount: 7,
+    createdAt: '2020-01-01T00:00:00Z',
+    description: { en: 'Coral reefs' },
+    orgName: 'GRID-Arendal',
+  }),
 ];
 const ids = (list: { project: Project }[]) => list.map((e) => e.project.id);
-const select = (over: Partial<typeof DEFAULT_BROWSER_STATE> = {}) => ids(selectProjects(indexProjects(ALL, 'en'), { ...DEFAULT_BROWSER_STATE, ...over }, 'en'));
+const select = (over: Partial<typeof DEFAULT_BROWSER_STATE> = {}) =>
+  ids(selectProjects(indexProjects(ALL, 'en'), { ...DEFAULT_BROWSER_STATE, ...over }, 'en'));
 
 describe('selectProjects', () => {
   it('orders by default: favourites, featured by rank, the rest by title, archived last', () => {
-    expect(select()).toEqual(['Delta', 'Epsilon', 'Gamma', 'Beta', 'Kappa', 'Lambda', 'Zeta', 'Alpha']);
+    expect(select()).toEqual([
+      'Delta',
+      'Epsilon',
+      'Gamma',
+      'Beta',
+      'Kappa',
+      'Lambda',
+      'Zeta',
+      'Alpha',
+    ]);
   });
 
   it('searches title, description, organisation and id, without case or accents', () => {

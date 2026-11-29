@@ -4,7 +4,15 @@ import { useSyncExternalStore } from 'react';
 import { useI18n } from '@/i18n/context';
 import { dismissToast, getToasts, subscribeToasts } from '@/lib/toast';
 
-import { Toast, ToastAction, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from './ui/toast';
+import {
+  Toast,
+  ToastAction,
+  ToastClose,
+  ToastDescription,
+  ToastProvider,
+  ToastTitle,
+  ToastViewport,
+} from './ui/toast';
 
 /** Renders the toasts queued with `toast()` (lib/toast.ts). Mount once. */
 export function Toaster() {
@@ -20,11 +28,12 @@ export function Toaster() {
           open={open}
           onOpenChange={(next) => {
             if (!next) dismissToast(id);
-          }}
-        >
+          }}>
           <div className="grid gap-1">
             <ToastTitle>{title}</ToastTitle>
-            {description && <ToastDescription className="whitespace-pre-line">{description}</ToastDescription>}
+            {description && (
+              <ToastDescription className="whitespace-pre-line">{description}</ToastDescription>
+            )}
           </div>
           {action && (
             <ToastAction altText={action.altText} onClick={action.onClick}>

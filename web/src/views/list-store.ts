@@ -51,10 +51,18 @@ function safe<T>(f: () => T, fallback: T): T {
   }
 }
 
-export function createListStore(storage: KeyValue | null = typeof localStorage === 'undefined' ? null : localStorage): ListStore {
+export function createListStore(
+  storage: KeyValue | null = typeof localStorage === 'undefined' ? null : localStorage,
+): ListStore {
   let project: string | null = null;
   let ids: readonly string[] = [];
-  let snapshot: ListSnapshot = { state: [], original: [], local: false, canUndo: false, groupless: false };
+  let snapshot: ListSnapshot = {
+    state: [],
+    original: [],
+    local: false,
+    canUndo: false,
+    groupless: false,
+  };
   let history: ListState[] = [];
   const listeners = new Set<() => void>();
   const emit = (next: ListSnapshot) => {
@@ -64,7 +72,10 @@ export function createListStore(storage: KeyValue | null = typeof localStorage =
   const store = (state: ListState | null) => {
     if (!project || !storage) return;
     const p = project;
-    safe(() => (state ? storage.setItem(key(p), JSON.stringify(state)) : storage.removeItem(key(p))), undefined);
+    safe(
+      () => (state ? storage.setItem(key(p), JSON.stringify(state)) : storage.removeItem(key(p))),
+      undefined,
+    );
   };
   return {
     subscribe(listener) {
@@ -80,10 +91,18 @@ export function createListStore(storage: KeyValue | null = typeof localStorage =
       const saved = next && storage ? safe(() => storage.getItem(key(next)), null) : null;
       const decoded = saved ? decodeState(safe(() => JSON.parse(saved) as unknown, null)) : [];
       // A copy that does not decode (corrupt, emptied): the project's state, the copy dropped.
-      if (saved && decoded.length === 0 && next && storage) safe(() => storage.removeItem(key(next)), undefined);
+      if (saved && decoded.length === 0 && next && storage)
+        safe(() => storage.removeItem(key(next)), undefined);
       const local = decoded.length > 0 ? reconcile(decoded, viewIds) : null;
-      const groupless = next && storage ? safe(() => storage.getItem(groupKey(next)), null) === '1' : false;
-      emit({ state: local ?? original, original, local: local !== null, canUndo: false, groupless });
+      const groupless =
+        next && storage ? safe(() => storage.getItem(groupKey(next)), null) === '1' : false;
+      emit({
+        state: local ?? original,
+        original,
+        local: local !== null,
+        canUndo: false,
+        groupless,
+      });
     },
     apply(change) {
       const next = reconcile(change(snapshot.state), ids);
@@ -110,7 +129,10 @@ export function createListStore(storage: KeyValue | null = typeof localStorage =
     setGroupless(on) {
       if (project && storage) {
         const p = project;
-        safe(() => (on ? storage.setItem(groupKey(p), '1') : storage.removeItem(groupKey(p))), undefined);
+        safe(
+          () => (on ? storage.setItem(groupKey(p), '1') : storage.removeItem(groupKey(p))),
+          undefined,
+        );
       }
       emit({ ...snapshot, groupless: on });
     },

@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 
 import { useAddLocalFiles } from './useAddLocalFiles';
 
-const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+const hasFiles = (e: DragEvent): boolean =>
+  Array.from(e.dataTransfer?.types ?? []).includes('Files');
 
 export function MapFileDrop() {
   const { t } = useI18n();
@@ -76,9 +77,10 @@ export function MapFileDrop() {
       ref={ref}
       data-slot="map-file-drop"
       hidden={!over}
-      className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6 outline-2 -outline-offset-8 outline-dashed outline-primary"
-    >
-      <p className={cn(cardClass, 'text-body max-w-md px-4 py-3 text-center')}>{t('app_local_drop_hint')}</p>
+      className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6 outline-2 -outline-offset-8 outline-dashed outline-primary">
+      <p className={cn(cardClass, 'text-body max-w-md px-4 py-3 text-center')}>
+        {t('app_local_drop_hint')}
+      </p>
     </div>
   );
 }

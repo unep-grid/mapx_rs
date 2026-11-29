@@ -8,7 +8,12 @@ import { formatColor, parseColor, withAlpha } from '@/mapx-style/color';
 import { UI_KEYS, uiVariables } from '@/mapx-style/css';
 import { LABEL_LAYERS, labelExpression } from '@/mapx-style/language';
 import { resolveLayers } from '@/mapx-style/layers';
-import { BOUNDARY_LAYERS, isExpectedDemMiss, type MapLike, MapxStyle } from '@/mapx-style/MapxStyle';
+import {
+  BOUNDARY_LAYERS,
+  isExpectedDemMiss,
+  type MapLike,
+  MapxStyle,
+} from '@/mapx-style/MapxStyle';
 import { buildStyle, DEM_TILES, VIEWS_ANCHOR_LAYER } from '@/mapx-style/style';
 import {
   getTheme,
@@ -27,7 +32,15 @@ describe('colour', () => {
     expect(parseColor('rgb(17,176,248)')).toEqual({ r: 17, g: 176, b: 248, a: 1 });
     expect(parseColor('rgba(53,53,53,0.5)')).toEqual({ r: 53, g: 53, b: 53, a: 0.5 });
     expect(parseColor('rgb(255, 255, 0)')).toEqual({ r: 255, g: 255, b: 0, a: 1 });
-    for (const bad of ['#fff', 'red', 'rgb(256,0,0)', 'rgba(1,2,3)', 'rgb(1,2,3,0.5)', 'rgba(1,2,3,2)', '']) {
+    for (const bad of [
+      '#fff',
+      'red',
+      'rgb(256,0,0)',
+      'rgba(1,2,3)',
+      'rgb(1,2,3,0.5)',
+      'rgba(1,2,3,2)',
+      '',
+    ]) {
       expect(parseColor(bad)).toBeNull();
     }
   });
@@ -56,12 +69,16 @@ describe('themes', () => {
     expect(toggleTheme('color_light', 'water')).toBe('tree_light');
     expect(toggleTheme('tree_light', 'tree')).toBe('classic_light');
     expect(toggleTheme('classic_dark', 'water')).toBe('water_dark');
-    for (const id of THEME_IDS) for (const f of ['dark', 'tree', 'water'] as const) expect(toggleTheme(toggleTheme(id, f), f)).toBe(id);
+    for (const id of THEME_IDS)
+      for (const f of ['dark', 'tree', 'water'] as const)
+        expect(toggleTheme(toggleTheme(id, f), f)).toBe(id);
   });
 
   it('rejects incomplete or invalid colours', () => {
     const colors = structuredClone(getTheme('color_light').colors) as Record<string, unknown>;
-    expect(validateThemeColors({ ...colors, mx_ui_text: { visibility: 'visible', color: '#000' } })).toBe(false);
+    expect(
+      validateThemeColors({ ...colors, mx_ui_text: { visibility: 'visible', color: '#000' } }),
+    ).toBe(false);
     delete colors.mx_map_water;
     expect(validateThemeColors(colors)).toBe(false);
   });
@@ -93,7 +110,9 @@ describe('interface variables', () => {
     const v = uiVariables(colors);
     expect(v['--mx_ui_border']).toMatch(/, 0\)$/);
     expect(v['--mx_ui_link']).toBe('rgba(17, 176, 248, 0.25)');
-    expect(uiVariables(getTheme('color_dark').colors)['--mx_ui_highlighter']).toBe('rgb(255, 255, 0)');
+    expect(uiVariables(getTheme('color_dark').colors)['--mx_ui_highlighter']).toBe(
+      'rgb(255, 255, 0)',
+    );
   });
 });
 
@@ -106,9 +125,15 @@ describe('style', () => {
   });
 
   it('reads the MapX layers and style assets from the asset base', () => {
-    expect(style.sources.protomaps_basemap).toMatchObject({ url: `pmtiles://${BASE}/layers/protomaps_basemap__v0.pmtiles` });
-    expect(style.sources.mapx_borders).toMatchObject({ url: `pmtiles://${BASE}/layers/mapx_borders__v2.pmtiles` });
-    expect(style.sources.mapx_bathymetry).toMatchObject({ url: `pmtiles://${BASE}/layers/bathymetry__v0.pmtiles` });
+    expect(style.sources.protomaps_basemap).toMatchObject({
+      url: `pmtiles://${BASE}/layers/protomaps_basemap__v0.pmtiles`,
+    });
+    expect(style.sources.mapx_borders).toMatchObject({
+      url: `pmtiles://${BASE}/layers/mapx_borders__v2.pmtiles`,
+    });
+    expect(style.sources.mapx_bathymetry).toMatchObject({
+      url: `pmtiles://${BASE}/layers/bathymetry__v0.pmtiles`,
+    });
     expect(style.glyphs).toBe(`${BASE}/style/v1/glyphs/{fontstack}/{range}.pbf`);
     expect(style.sprite).toEqual([
       { id: 'default', url: `${BASE}/style/v1/sprites/sprite` },
@@ -117,7 +142,11 @@ describe('style', () => {
   });
 
   it('uses native terrarium DEM tiles and leaves contours out (MapLibre 6)', () => {
-    expect(style.sources.terrain_hillshade).toMatchObject({ type: 'raster-dem', encoding: 'terrarium', tiles: [DEM_TILES] });
+    expect(style.sources.terrain_hillshade).toMatchObject({
+      type: 'raster-dem',
+      encoding: 'terrarium',
+      tiles: [DEM_TILES],
+    });
     expect(style.sources.contours).toBeUndefined();
     expect(style.layers.some((l) => l.id.startsWith('contour'))).toBe(false);
   });
@@ -128,15 +157,31 @@ describe('style', () => {
 
   it('only names layers that exist in the style', () => {
     const ids = new Set(style.layers.map((l) => l.id));
-    const named = [...resolveLayers(getTheme('color_light').colors).flatMap((u) => u.ids), ...LABEL_LAYERS, ...Object.values(BOUNDARY_LAYERS).flat()];
+    const named = [
+      ...resolveLayers(getTheme('color_light').colors).flatMap((u) => u.ids),
+      ...LABEL_LAYERS,
+      ...Object.values(BOUNDARY_LAYERS).flat(),
+    ];
     expect(named.filter((id) => !ids.has(id) && !id.startsWith('contour'))).toEqual([]);
   });
 });
 
 describe('label language', () => {
   it('prefers the language, then English, then the native name', () => {
-    expect(labelExpression('fr')).toEqual(['coalesce', ['get', 'name:fr'], ['get', 'name_fr'], ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']]);
-    expect(labelExpression('en')).toEqual(['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']]);
+    expect(labelExpression('fr')).toEqual([
+      'coalesce',
+      ['get', 'name:fr'],
+      ['get', 'name_fr'],
+      ['get', 'name:en'],
+      ['get', 'name_en'],
+      ['get', 'name'],
+    ]);
+    expect(labelExpression('en')).toEqual([
+      'coalesce',
+      ['get', 'name:en'],
+      ['get', 'name_en'],
+      ['get', 'name'],
+    ]);
     expect(labelExpression('zh')[1]).toEqual(['get', 'name:zh']);
     expect(labelExpression('zh')[2]).toEqual(['get', 'name:zh-Hans']);
   });
@@ -151,11 +196,16 @@ function fakeMap(layers: readonly string[], loaded = true) {
   const calls = { projection: [] as unknown[], terrain: [] as unknown[], repaint: 0 };
   let styleLoaded = loaded;
   const known = new Set(layers);
-  const add = (type: string, fn: () => void, once: boolean) => handlers.set(type, [...(handlers.get(type) ?? []), { fn, once }]);
+  const add = (type: string, fn: () => void, once: boolean) =>
+    handlers.set(type, [...(handlers.get(type) ?? []), { fn, once }]);
   const map = {
     on: (type: string, fn: () => void) => add(type, fn, false),
     once: (type: string, fn: () => void) => add(type, fn, true),
-    off: (type: string, fn: () => void) => handlers.set(type, (handlers.get(type) ?? []).filter((h) => h.fn !== fn)),
+    off: (type: string, fn: () => void) =>
+      handlers.set(
+        type,
+        (handlers.get(type) ?? []).filter((h) => h.fn !== fn),
+      ),
     isStyleLoaded: () => styleLoaded,
     getLayer: (id: string) => (known.has(id) ? { id } : undefined),
     setPaintProperty: (id: string, k: string, v: unknown) => void paint.set(`${id}/${k}`, v),
@@ -168,7 +218,10 @@ function fakeMap(layers: readonly string[], loaded = true) {
   };
   const emit = (type: string) => {
     const list = handlers.get(type) ?? [];
-    handlers.set(type, list.filter((h) => !h.once));
+    handlers.set(
+      type,
+      list.filter((h) => !h.once),
+    );
     for (const h of list) h.fn();
   };
   return {
@@ -188,7 +241,17 @@ function fakeMap(layers: readonly string[], loaded = true) {
 }
 
 const ALL_LAYERS = buildStyle({ base: BASE }).layers.map((l) => l.id);
-const mask = { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] };
+const mask = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+    ],
+  ],
+};
 const okFetch = (async () => new Response(JSON.stringify(mask))) as typeof fetch;
 
 describe('MapxStyle', () => {
@@ -200,12 +263,18 @@ describe('MapxStyle', () => {
     f.load();
     await attached;
     await vi.waitFor(() => expect(f.filters.get('places_locality_capital')).toBeDefined());
-    expect(f.paint.get('background/background-color')).toBe(getTheme('color_light').colors.mx_map_water.color);
+    expect(f.paint.get('background/background-color')).toBe(
+      getTheme('color_light').colors.mx_map_water.color,
+    );
     expect(f.layout.get('country_un_0_label_0/text-field')).toEqual(labelExpression('fr'));
     expect(f.layout.get('boundary_un_1/visibility')).toBe('visible');
     expect(f.layout.get('boundary_osm/visibility')).toBe('none');
     expect(f.layout.get('wmo_borders_line/visibility')).toBe('none');
-    expect(f.filters.get('places_locality_capital')).toEqual(['all', ['==', ['get', 'kind'], 'locality'], ['!', ['within', mask]]]);
+    expect(f.filters.get('places_locality_capital')).toEqual([
+      'all',
+      ['==', ['get', 'kind'], 'locality'],
+      ['!', ['within', mask]],
+    ]);
   });
 
   it('switches theme and language in place', async () => {
@@ -213,7 +282,9 @@ describe('MapxStyle', () => {
     const s = new MapxStyle({ base: BASE, mask: false });
     await s.attachMap(f.map);
     expect(s.setTheme('water_dark')).toBe(true);
-    expect(f.paint.get('earth/fill-color')).toBe(getTheme('water_dark').colors.mx_map_background.color);
+    expect(f.paint.get('earth/fill-color')).toBe(
+      getTheme('water_dark').colors.mx_map_background.color,
+    );
     s.setLanguage('ar');
     expect(f.layout.get('water-label-point/text-field')).toEqual(labelExpression('ar'));
     expect(s.getTheme().id).toBe('water_dark');
@@ -235,7 +306,11 @@ describe('MapxStyle', () => {
     const s = new MapxStyle({ base: BASE, mask: false });
     s.setCountryHighlight(['che', 'FRA']);
     await s.attachMap(f.map);
-    const filter = ['any', ['==', ['get', 'iso3code'], ''], ['!', ['in', ['get', 'iso3code'], ['literal', ['CHE', 'FRA']]]]];
+    const filter = [
+      'any',
+      ['==', ['get', 'iso3code'], ''],
+      ['!', ['in', ['get', 'iso3code'], ['literal', ['CHE', 'FRA']]]],
+    ];
     expect(f.filters.get('country-code')).toEqual(filter);
     expect(f.layout.get('country-code/visibility')).toBe('visible');
     // The theme resolver sets the mask visibility; the highlight wins.
@@ -270,7 +345,10 @@ describe('MapxStyle', () => {
     expect(f.filters.get('places_locality_minor')).toEqual(['==', ['get', 'kind'], 'locality']);
 
     const g = fakeMap(ALL_LAYERS);
-    const failing = new MapxStyle({ base: BASE, fetch: (async () => new Response('', { status: 404 })) as typeof fetch });
+    const failing = new MapxStyle({
+      base: BASE,
+      fetch: (async () => new Response('', { status: 404 })) as typeof fetch,
+    });
     await failing.attachMap(g.map);
     await new Promise((r) => setTimeout(r, 0));
     expect(g.filters.size).toBe(0);
@@ -289,7 +367,6 @@ describe('MapxStyle', () => {
     expect(f.paint.size).toBe(0);
   });
 
-
   it('applies changes at once after the first load, even while tiles load', async () => {
     const f = fakeMap(ALL_LAYERS);
     const s = new MapxStyle({ base: BASE, mask: false });
@@ -298,7 +375,9 @@ describe('MapxStyle', () => {
     s.setTheme('tree_dark');
     s.setTheme('water_light');
     s.setLanguage('ru');
-    expect(f.paint.get('earth/fill-color')).toBe(getTheme('water_light').colors.mx_map_background.color);
+    expect(f.paint.get('earth/fill-color')).toBe(
+      getTheme('water_light').colors.mx_map_background.color,
+    );
     expect(f.layout.get('road-label/text-field')).toEqual(labelExpression('ru'));
   });
 
@@ -311,7 +390,9 @@ describe('MapxStyle', () => {
     expect(f.paint.size).toBe(0);
     f.load();
     await attached;
-    expect(f.paint.get('earth/fill-color')).toBe(getTheme('classic_dark').colors.mx_map_background.color);
+    expect(f.paint.get('earth/fill-color')).toBe(
+      getTheme('classic_dark').colors.mx_map_background.color,
+    );
     expect(f.calls.projection.at(-1)).toEqual({ type: 'globe' });
   });
 
@@ -385,7 +466,9 @@ describe('MapxStyle', () => {
     const s = new MapxStyle({ base: BASE, mask: false, theme: custom });
     await s.attachMap(f.map);
     custom.colors.mx_map_water = { ...custom.colors.mx_map_water, color: 'rgb(1,2,3)' };
-    expect(s.getTheme().colors.mx_map_water.color).toBe(getTheme('color_light').colors.mx_map_water.color);
+    expect(s.getTheme().colors.mx_map_water.color).toBe(
+      getTheme('color_light').colors.mx_map_water.color,
+    );
   });
 
   it('never loads the RTL text plugin (MapLibre 6 shapes RTL itself)', async () => {
@@ -394,11 +477,29 @@ describe('MapxStyle', () => {
   });
 
   it('recognises the expected DEM miss over the sea', () => {
-    expect(isExpectedDemMiss({ error: { status: 404, message: 'https://tiles.mapterhorn.com/3/4/2.webp' } })).toBe(true);
-    expect(isExpectedDemMiss({ error: { status: 404, message: 'https://assets.test/s3/layers/x.pmtiles' } })).toBe(false);
-    expect(isExpectedDemMiss({ error: { status: 500, url: 'https://tiles.mapterhorn.com/404/4/2.webp' } })).toBe(false);
-    expect(isExpectedDemMiss({ error: { status: 404, url: 'https://tiles.mapterhorn.com/3/4/2.webp' } })).toBe(true);
-    expect(isExpectedDemMiss({ error: { message: 'Not Found (404): https://tiles.mapterhorn.com/3/4/2.webp' } })).toBe(true);
+    expect(
+      isExpectedDemMiss({
+        error: { status: 404, message: 'https://tiles.mapterhorn.com/3/4/2.webp' },
+      }),
+    ).toBe(true);
+    expect(
+      isExpectedDemMiss({
+        error: { status: 404, message: 'https://assets.test/s3/layers/x.pmtiles' },
+      }),
+    ).toBe(false);
+    expect(
+      isExpectedDemMiss({
+        error: { status: 500, url: 'https://tiles.mapterhorn.com/404/4/2.webp' },
+      }),
+    ).toBe(false);
+    expect(
+      isExpectedDemMiss({ error: { status: 404, url: 'https://tiles.mapterhorn.com/3/4/2.webp' } }),
+    ).toBe(true);
+    expect(
+      isExpectedDemMiss({
+        error: { message: 'Not Found (404): https://tiles.mapterhorn.com/3/4/2.webp' },
+      }),
+    ).toBe(true);
   });
 });
 

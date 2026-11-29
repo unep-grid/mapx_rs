@@ -16,15 +16,23 @@ export const checkboxClass = cn(
 );
 
 /** Checkbox; `checked="indeterminate"` shows a dash (mixed state). */
-export function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
+export function Checkbox({
+  className,
+  ...props
+}: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
   return (
-    <CheckboxPrimitive.Root data-slot="checkbox" className={cn(checkboxClass, className)} {...props}>
+    <CheckboxPrimitive.Root
+      data-slot="checkbox"
+      className={cn(checkboxClass, className)}
+      {...props}>
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="group flex items-center justify-center text-current transition-none"
-      >
+        className="group flex items-center justify-center text-current transition-none">
         <Check aria-hidden="true" className="size-3 group-data-[state=indeterminate]:hidden" />
-        <Minus aria-hidden="true" className="hidden size-3 group-data-[state=indeterminate]:block" />
+        <Minus
+          aria-hidden="true"
+          className="hidden size-3 group-data-[state=indeterminate]:block"
+        />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

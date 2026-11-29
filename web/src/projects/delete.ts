@@ -23,8 +23,10 @@ const KINDS: readonly BlockerKind[] = ['view', 'join', 'version', 'theme'];
 
 export type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : []);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const list = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v) ? v.filter(isObject) : [];
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 export function decodeAnalysis(raw: unknown): DeletionAnalysis | null {
@@ -36,7 +38,10 @@ export function decodeAnalysis(raw: unknown): DeletionAnalysis | null {
     views: list(raw.views).map((v) => str(v.id)),
     sources: list(raw.sources).map((s) => ({ id: str(s.id), title: decodeI18n(s.title) })),
     themes: list(raw.themes).map((t) => str(t.id)),
-    sharedWith: list(raw.sharedWith).map((u) => ({ viewId: str(u.viewId), projectId: str(u.projectId) })),
+    sharedWith: list(raw.sharedWith).map((u) => ({
+      viewId: str(u.viewId),
+      projectId: str(u.projectId),
+    })),
     // An unknown kind still blocks: shown as a view.
     usedElsewhere: list(raw.usedElsewhere).map((u) => ({
       kind: KINDS.find((k) => k === u.kind) ?? 'view',
@@ -53,7 +58,8 @@ export interface DeletionApi {
 }
 
 export function createDeletionApi(fetchFn: typeof fetch = (...a) => fetch(...a)): DeletionApi {
-  const errorOf = (body: unknown) => (isObject(body) && typeof body.error === 'string' ? body.error : 'failed');
+  const errorOf = (body: unknown) =>
+    isObject(body) && typeof body.error === 'string' ? body.error : 'failed';
   const base = (project: string) => `/api/projects/${encodeURIComponent(project)}`;
   return {
     async analyse(project) {

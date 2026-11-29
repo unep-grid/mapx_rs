@@ -11,14 +11,28 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { LoginDialog } from '@/auth/LoginDialog';
 import { useSession } from '@/auth/session';
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { resolveText } from '@/views/model';
 
-import { createInvitationsApi, type InvitationPreview, invitationOf, type InvitationsApi, withoutInvitation } from './invitations';
+import {
+  createInvitationsApi,
+  type InvitationPreview,
+  invitationOf,
+  type InvitationsApi,
+  withoutInvitation,
+} from './invitations';
 import { useProjectStore } from './store';
 
 export interface InvitationGateProps {
@@ -28,7 +42,11 @@ export interface InvitationGateProps {
   replace?: (href: string) => void;
 }
 
-type Loaded = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'found'; preview: InvitationPreview };
+type Loaded =
+  | { kind: 'loading' }
+  | { kind: 'missing' }
+  | { kind: 'failed' }
+  | { kind: 'found'; preview: InvitationPreview };
 
 export function InvitationGate({
   api: given,
@@ -71,7 +89,9 @@ export function InvitationGate({
 
   const preview = loaded.kind === 'found' ? loaded.preview : null;
   const invited = preview?.state === 'open' ? preview : null;
-  const project = invited ? resolveText(invited.projectTitle, language).text || invited.projectId : '';
+  const project = invited
+    ? resolveText(invited.projectTitle, language).text || invited.projectId
+    : '';
   const me = state.status === 'signed_in' ? state.user.email : null;
 
   const accept = async () => {
@@ -82,12 +102,23 @@ export function InvitationGate({
     const r = await api.accept(token);
     setBusy(false);
     if (!r.ok) {
-      setError(r.error === 'expired' ? t('app_invite_expired') : r.error === 'used' ? t('app_invite_used') : t('app_invite_failed'));
+      setError(
+        r.error === 'expired'
+          ? t('app_invite_expired')
+          : r.error === 'used'
+            ? t('app_invite_used')
+            : t('app_invite_failed'),
+      );
       return;
     }
     done();
     await store.switchTo(r.value.projectId);
-    notify({ title: t('app_invite_joined', { project }), level: 'success', project: null, owner: by });
+    notify({
+      title: t('app_invite_joined', { project }),
+      level: 'success',
+      project: null,
+      owner: by,
+    });
   };
 
   const switchAccount = async () => {
@@ -104,7 +135,8 @@ export function InvitationGate({
   else if (!preview) text = t('app_invite_invalid');
   else if (preview.state === 'expired') text = t('app_invite_expired');
   else if (!invited) text = t('app_invite_used');
-  else if (!me) text = `${t('app_invite_text', { project, email: invited.email })} ${t('app_invite_login')}`;
+  else if (!me)
+    text = `${t('app_invite_text', { project, email: invited.email })} ${t('app_invite_login')}`;
   else if (!invited.forYou) text = t('app_invite_wrong', { email: invited.email, me });
   else text = t('app_invite_text', { project, email: invited.email });
   const canAccept = Boolean(invited && me && invited.forYou);
@@ -118,8 +150,7 @@ export function InvitationGate({
         onOpenChange={(o) => {
           setOpen(o);
           if (!o) done();
-        }}
-      >
+        }}>
         <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
           <DialogHeader className="text-start">
             <DialogTitle className="text-title">{t('app_invite_title')}</DialogTitle>
@@ -135,17 +166,28 @@ export function InvitationGate({
           <DialogFooter className="flex-wrap justify-end gap-2">
             <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
             {canLogIn && (
-              <button type="button" className={cn(roundButtonClass, 'border-ring')} onClick={() => setLoginOpen(true)}>
+              <button
+                type="button"
+                className={cn(roundButtonClass, 'border-ring')}
+                onClick={() => setLoginOpen(true)}>
                 {t('login_label')}
               </button>
             )}
             {canSwitch && invited && (
-              <button type="button" className={cn(roundButtonClass, 'border-ring')} disabled={busy} onClick={() => void switchAccount()}>
+              <button
+                type="button"
+                className={cn(roundButtonClass, 'border-ring')}
+                disabled={busy}
+                onClick={() => void switchAccount()}>
                 {t('app_invite_switch', { email: invited.email })}
               </button>
             )}
             {canAccept && (
-              <button type="button" className={cn(roundButtonClass, 'border-ring')} disabled={busy} onClick={() => void accept()}>
+              <button
+                type="button"
+                className={cn(roundButtonClass, 'border-ring')}
+                disabled={busy}
+                onClick={() => void accept()}>
                 {t('project_invite_message_accept', { project })}
               </button>
             )}

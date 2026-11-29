@@ -4,7 +4,15 @@
 // for everyone (docs/views.md, "List order").
 import { useContext, useState, useSyncExternalStore } from 'react';
 
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
 import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
@@ -23,11 +31,19 @@ export interface SaveListStateDialogProps {
 
 const noSubscribe = () => () => {};
 
-export function SaveListStateDialog({ projectId, open, onOpenChange, save = saveViewsState }: SaveListStateDialogProps) {
+export function SaveListStateDialog({
+  projectId,
+  open,
+  onOpenChange,
+  save = saveViewsState,
+}: SaveListStateDialogProps) {
   const { t } = useI18n();
   const views = useContext(ViewsContext);
   const list: ListStore | null = views && views.project === projectId ? views.list : null;
-  const snapshot = useSyncExternalStore(list?.subscribe ?? noSubscribe, () => list?.getSnapshot() ?? null);
+  const snapshot = useSyncExternalStore(
+    list?.subscribe ?? noSubscribe,
+    () => list?.getSnapshot() ?? null,
+  );
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const groups = snapshot?.state.filter((e) => e.type === 'group').length ?? 0;
@@ -57,8 +73,7 @@ export function SaveListStateDialog({ projectId, open, onOpenChange, save = save
       onOpenChange={(o) => {
         if (!o) setFailed(false);
         onOpenChange(o);
-      }}
-    >
+      }}>
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{t('btn_show_project_views_states')}</DialogTitle>
@@ -66,7 +81,9 @@ export function SaveListStateDialog({ projectId, open, onOpenChange, save = save
         <DialogBody className="flex flex-col gap-2 text-body">
           <p>{t('app_list_state_save_text')}</p>
           <p className="text-small text-muted-foreground">
-            {snapshot ? t('app_list_state_counts', { views: items, groups }) : t('app_list_state_unavailable')}
+            {snapshot
+              ? t('app_list_state_counts', { views: items, groups })
+              : t('app_list_state_unavailable')}
           </p>
         </DialogBody>
         <DialogFooter className="items-center justify-between gap-3">
@@ -75,7 +92,11 @@ export function SaveListStateDialog({ projectId, open, onOpenChange, save = save
           </p>
           <div className="flex shrink-0 gap-2">
             <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
-            <button type="button" className={cn(roundButtonClass, 'border-ring')} disabled={busy || !snapshot} onClick={() => void submit()}>
+            <button
+              type="button"
+              className={cn(roundButtonClass, 'border-ring')}
+              disabled={busy || !snapshot}
+              onClick={() => void submit()}>
               {t('btn_save')}
             </button>
           </div>

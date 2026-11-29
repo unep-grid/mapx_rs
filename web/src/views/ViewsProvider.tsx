@@ -16,7 +16,14 @@ import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
 import { fetchProjectViews, loadFixture, viewsFixture, viewsOpenParam } from './source';
 import { createViewFilters, type ViewFilters } from './filter-store';
 import { createListStore } from './list-store';
-import { type ActiveViews, createActiveViews, createOpenTable, createTemporaryViews, ViewsContext, type ViewsState } from './store';
+import {
+  type ActiveViews,
+  createActiveViews,
+  createOpenTable,
+  createTemporaryViews,
+  ViewsContext,
+  type ViewsState,
+} from './store';
 import type { ViewItem } from './types';
 
 export interface ViewsProviderProps {
@@ -49,7 +56,12 @@ function devFixture(): (() => Promise<unknown>) | undefined {
  * store reloads after a sign-in or sign-out (the active views still listed
  * stay on).
  */
-export function ViewsProvider({ children, load: given, loadProject = fetchProjectViews, localDb }: ViewsProviderProps) {
+export function ViewsProvider({
+  children,
+  load: given,
+  loadProject = fetchProjectViews,
+  localDb,
+}: ViewsProviderProps) {
   // Read once: the source of a fixed list does not change while mounted.
   const [load] = useState(() => given ?? devFixture());
   const [active] = useState(() => createActiveViews());
@@ -60,7 +72,9 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const [temporary] = useState(() => createTemporaryViews());
   const temporaryViews = useSyncExternalStore(temporary.subscribe, temporary.getSnapshot);
   // Without IndexedDB, local views are shown for the session only (and said so).
-  const [local] = useState(() => createLocalViews(localDb === undefined ? indexedDbLocalViews() : localDb));
+  const [local] = useState(() =>
+    createLocalViews(localDb === undefined ? indexedDbLocalViews() : localDb),
+  );
   const localViews = useSyncExternalStore(local.subscribe, local.getSnapshot);
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
   /** Bumped when an upload of the project ends: its new view is read. */
@@ -75,12 +89,20 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   }, [caller, table, metadata]);
   // What to show: null waits (the project store is loading), "" is no
   // project, undefined keeps what is shown (the project store failed).
-  const project = load ? null : projects.status === 'loading' ? null : projects.status === 'ready' ? (projects.current?.id ?? '') : undefined;
+  const project = load
+    ? null
+    : projects.status === 'loading'
+      ? null
+      : projects.status === 'ready'
+        ? (projects.current?.id ?? '')
+        : undefined;
   // A list belongs to a project and a caller: another one is not shown, even for a moment.
   const wanted = load ? FIXED : project ? `${caller}|${project}` : null;
   const shownProject = useRef<string | null>(null);
   /** The views of a direct link (`viewsOpen`), put on the map with the first project shown. */
-  const toOpen = useRef<string[] | null>(typeof window === 'undefined' ? null : viewsOpenParam(window.location.search));
+  const toOpen = useRef<string[] | null>(
+    typeof window === 'undefined' ? null : viewsOpenParam(window.location.search),
+  );
 
   useEffect(() => {
     if (!load) return;
@@ -90,7 +112,11 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
         if (!current) return;
         const { views: raw, state } = splitBody(body);
         const views = decodeViews(raw);
-        list.load(null, state, views.map((v) => v.id));
+        list.load(
+          null,
+          state,
+          views.map((v) => v.id),
+        );
         setLoaded({ key: FIXED, views, error: false });
       },
       () => current && setLoaded({ key: FIXED, views: [], error: true }),
@@ -118,11 +144,24 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
         if (abort.signal.aborted) return;
         const { views: raw, state } = splitBody(body);
         const views = decodeViews(raw);
-        list.load(project, state, views.map((v) => v.id));
+        list.load(
+          project,
+          state,
+          views.map((v) => v.id),
+        );
         // The temporary and local views of this project stay on (a reload after a sign-in).
-        active.retain(new Set([...views.map((v) => v.id), ...temporary.getSnapshot().map((v) => v.id), ...local.getSnapshot().map((v) => v.id)]));
+        active.retain(
+          new Set([
+            ...views.map((v) => v.id),
+            ...temporary.getSnapshot().map((v) => v.id),
+            ...local.getSnapshot().map((v) => v.id),
+          ]),
+        );
         // Only in the project of the link (another one may show first: a default, a fallback).
-        const linked = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('project');
+        const linked =
+          typeof window === 'undefined'
+            ? null
+            : new URLSearchParams(window.location.search).get('project');
         if (toOpen.current && linked === project) {
           const open = toOpen.current;
           toOpen.current = null;
@@ -141,14 +180,31 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   // The project store failed: keep the list only if it is this caller's.
   const kept = project === undefined && loaded.key?.startsWith(`${caller}|`);
   // The project of the list on screen: kept while the project store reports an error.
-  const listProject = loaded.key && loaded.key !== FIXED ? loaded.key.slice(loaded.key.indexOf('|') + 1) || null : null;
+  const listProject =
+    loaded.key && loaded.key !== FIXED
+      ? loaded.key.slice(loaded.key.indexOf('|') + 1) || null
+      : null;
   const shown: Pick<Loaded, 'views' | 'error'> =
-    project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
+    project === ''
+      ? NONE
+      : project === undefined
+        ? kept
+          ? loaded
+          : FAILED
+        : loaded.key === wanted
+          ? loaded
+          : LOADING;
   // The list on screen is this caller's for its project: the one asked for, or
   // the one kept while the project store reports an error. Local and temporary
   // views, and adding to the project, go only with it.
   const ownList = !load && shown === loaded && (loaded.key === wanted || Boolean(kept));
-  const shownProjectId = load ? null : project === undefined ? (kept ? listProject : null) : project || null;
+  const shownProjectId = load
+    ? null
+    : project === undefined
+      ? kept
+        ? listProject
+        : null
+      : project || null;
   // The list with the local views first, then the temporary ones (those already in the project left out).
   const views = useMemo(() => {
     // Of the project on screen only (the local store may already show the next one).
@@ -160,12 +216,29 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
     return [...locals, ...temps.filter((v) => !listed.has(v.id)), ...shown.views];
   }, [shown.views, temporaryViews, localViews, ownList, load, shownProjectId]);
   const value = useMemo<ViewsState>(
-    () => ({ views, error: shown.error, active, filters, table, metadata, list, temporary, local, project: shownProjectId }),
+    () => ({
+      views,
+      error: shown.error,
+      active,
+      filters,
+      table,
+      metadata,
+      list,
+      temporary,
+      local,
+      project: shownProjectId,
+    }),
     [views, shown.error, active, filters, table, metadata, list, temporary, local, shownProjectId],
   );
   return (
     <ViewsContext value={value}>
-      <ViewLayersSync views={views} active={active} filters={filters} project={shownProjectId} localData={local.data} />
+      <ViewLayersSync
+        views={views}
+        active={active}
+        filters={filters}
+        project={shownProjectId}
+        localData={local.data}
+      />
       {children}
     </ViewsContext>
   );
@@ -176,7 +249,10 @@ const FIXED = 'fixed';
 /** A list answer: `{views, state}` (the API), or the views alone (a fixture). */
 function splitBody(body: unknown): { views: unknown; state: unknown } {
   if (typeof body === 'object' && body !== null && !Array.isArray(body) && 'views' in body) {
-    return { views: (body as { views: unknown }).views, state: (body as { state?: unknown }).state ?? null };
+    return {
+      views: (body as { views: unknown }).views,
+      state: (body as { state?: unknown }).state ?? null,
+    };
   }
   return { views: body, state: null };
 }
@@ -187,7 +263,10 @@ const FAILED = { views: [], error: true } as const;
 /** Who calls the API: the views of a project differ by caller (grants by user id). */
 function useCallerKey(): string {
   const session = useContext(SessionContext);
-  const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot() ?? null);
+  const state = useSyncExternalStore(
+    session?.subscribe ?? noSubscribe,
+    () => session?.getSnapshot() ?? null,
+  );
   if (!state) return 'none';
   return state.status === 'signed_in' ? `user:${state.user.id}` : state.status;
 }

@@ -7,7 +7,11 @@ import { axeViolations } from '@/test/axe';
 
 import { Splitter, SplitterButtons, type SplitterProps } from './splitter';
 
-function Harness({ initial = 300, dir = 'ltr', ...props }: Partial<SplitterProps> & { initial?: number; dir?: 'ltr' | 'rtl' }) {
+function Harness({
+  initial = 300,
+  dir = 'ltr',
+  ...props
+}: Partial<SplitterProps> & { initial?: number; dir?: 'ltr' | 'rtl' }) {
   const [value, setValue] = useState(initial);
   return (
     <Direction.Provider dir={dir}>
@@ -160,8 +164,10 @@ describe('SplitterButtons', () => {
 
 describe('Splitter step buttons', () => {
   const steps = { narrower: 'Narrower', wider: 'Wider' };
-  const press = (sep: HTMLElement, x: number, y: number, pointerId = 1) => fireEvent.pointerDown(sep, { button: 0, clientX: x, clientY: y, pointerId });
-  const release = (sep: HTMLElement, x: number, y: number, pointerId = 1) => fireEvent.pointerUp(sep, { clientX: x, clientY: y, pointerId });
+  const press = (sep: HTMLElement, x: number, y: number, pointerId = 1) =>
+    fireEvent.pointerDown(sep, { button: 0, clientX: x, clientY: y, pointerId });
+  const release = (sep: HTMLElement, x: number, y: number, pointerId = 1) =>
+    fireEvent.pointerUp(sep, { clientX: x, clientY: y, pointerId });
 
   it('shows them on a tap, not after a drag or a vertical swipe', () => {
     render(<Harness steps={steps} />);

@@ -32,15 +32,34 @@ type T = ReturnType<typeof useI18n>['t'];
  * The action bar, as legacy `view_controls.js` builds it for each type and
  * right. Actions of later milestones show disabled, saying so.
  */
-export function actionsOf(p: ActionsInput, settingsId: string, t: T, signedIn: boolean): ViewAction[] {
+export function actionsOf(
+  p: ActionsInput,
+  settingsId: string,
+  t: T,
+  signedIn: boolean,
+): ViewAction[] {
   const { view } = p;
   const later = t('app_coming_soon');
   // A local view (legacy gj): zoom, reset, upload to the project (publishers), removal from this browser.
   if (view.local) {
-    const out: ViewAction[] = [{ id: 'zoom', icon: I.zoomAll, label: t('btn_opt_zoom_all'), onSelect: () => void p.tools.zoom(view) }];
+    const out: ViewAction[] = [
+      {
+        id: 'zoom',
+        icon: I.zoomAll,
+        label: t('btn_opt_zoom_all'),
+        onSelect: () => void p.tools.zoom(view),
+      },
+    ];
     out.push({ id: 'reset', icon: I.reset, label: t('btn_opt_reset'), onSelect: p.onReset });
-    if (p.onUploadLocal) out.push({ id: 'upload', icon: I.upload, label: t('btn_upload'), onSelect: p.onUploadLocal });
-    if (p.onRemoveLocal) out.push({ id: 'remove-local', icon: I.remove, label: t('app_local_remove'), onSelect: p.onRemoveLocal });
+    if (p.onUploadLocal)
+      out.push({ id: 'upload', icon: I.upload, label: t('btn_upload'), onSelect: p.onUploadLocal });
+    if (p.onRemoveLocal)
+      out.push({
+        id: 'remove-local',
+        icon: I.remove,
+        label: t('app_local_remove'),
+        onSelect: p.onRemoveLocal,
+      });
     return out;
   }
   const vt = view.type === 'vt';
@@ -52,29 +71,62 @@ export function actionsOf(p: ActionsInput, settingsId: string, t: T, signedIn: b
   const rtWms = rt && isWmsUrl(view.raster?.tiles[0]);
   const shared = view.projectId !== null && p.project !== null && view.projectId !== p.project;
   const edit = view.editable && !shared;
-  const soon = (id: string, icon: ViewAction['icon'], label: string): ViewAction => ({ id, icon, label, disabled: true, hint: later });
+  const soon = (id: string, icon: ViewAction['icon'], label: string): ViewAction => ({
+    id,
+    icon,
+    label,
+    disabled: true,
+    hint: later,
+  });
   const out: ViewAction[] = [];
   if (sm) out.push(soon('story', I.readStory, t('btn_opt_start_story')));
   if (sm && edit) out.push(soon('edit-story', I.editStory, t('btn_opt_edit_story')));
-  if (vtGeom || rtWms) out.push({ id: 'zoom', icon: I.zoomAll, label: t('btn_opt_zoom_all'), onSelect: () => void p.tools.zoom(view) });
+  if (vtGeom || rtWms)
+    out.push({
+      id: 'zoom',
+      icon: I.zoomAll,
+      label: t('btn_opt_zoom_all'),
+      onSelect: () => void p.tools.zoom(view),
+    });
   if (vtGeom) out.push(soon('zoom-visible', I.zoomFeatures, t('btn_opt_zoom_visible')));
   if (!sm) out.push({ id: 'reset', icon: I.reset, label: t('btn_opt_reset'), onSelect: p.onReset });
   if (vt || rt) {
-    out.push({ id: 'settings', icon: I.settings, label: t('btn_opt_settings'), onSelect: p.onSettings, expanded: p.settingsOpen, controls: p.settingsOpen ? settingsId : undefined });
+    out.push({
+      id: 'settings',
+      icon: I.settings,
+      label: t('btn_opt_settings'),
+      onSelect: p.onSettings,
+      expanded: p.settingsOpen,
+      controls: p.settingsOpen ? settingsId : undefined,
+    });
   }
   if (rt || cc || vtAttr) out.push(soon('download', I.download, t('btn_opt_download')));
   if (vtAttr) out.push(soon('code', I.code, t('btn_opt_code_integration')));
-  if (vtAttr) out.push({ id: 'table', icon: I.table, label: t('btn_opt_attribute_table'), onSelect: p.onTable });
+  if (vtAttr)
+    out.push({
+      id: 'table',
+      icon: I.table,
+      label: t('btn_opt_attribute_table'),
+      onSelect: p.onTable,
+    });
   if (edit && (vt || rt || cc || sm)) out.push(soon('edit', I.edit, t('btn_opt_edit_config')));
-  if (edit && (vt || rt || cc)) out.push(soon('dashboard', I.dashboard, t('btn_opt_edit_dashboard')));
+  if (edit && (vt || rt || cc))
+    out.push(soon('dashboard', I.dashboard, t('btn_opt_edit_dashboard')));
   if (edit && cc) out.push(soon('edit-code', I.editCode, t('btn_opt_edit_custom_code')));
   if (edit && vtGeom) out.push(soon('style', I.style, t('btn_opt_edit_style')));
   if (edit) out.push(soon('delete', I.remove, t('btn_opt_delete')));
   if (signedIn) out.push(soon('share', I.share, t('btn_opt_share_to_project')));
   if (shared && !view.temporary) out.push(soon('home', I.home, t('btn_opt_home_project')));
   // A temporary view (legacy): imported as an external view later; unlinked now.
-  if (view.temporary && signedIn) out.push(soon('import', I.import, t('btn_opt_import_view_linked')));
-  if (view.temporary && p.onRemoveTemporary) out.push({ id: 'remove-temporary', icon: I.removeTemp, label: t('btn_opt_remove_linked'), onSelect: p.onRemoveTemporary });
+  if (view.temporary && signedIn)
+    out.push(soon('import', I.import, t('btn_opt_import_view_linked')));
+  if (view.temporary && p.onRemoveTemporary)
+    out.push({
+      id: 'remove-temporary',
+      icon: I.removeTemp,
+      label: t('btn_opt_remove_linked'),
+      onSelect: p.onRemoveTemporary,
+    });
   return out;
 }
 

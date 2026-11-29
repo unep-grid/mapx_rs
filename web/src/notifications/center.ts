@@ -35,7 +35,12 @@ export interface NotifyOptions {
 
 export interface TaskHandle {
   readonly id: string;
-  update(patch: { title?: string; description?: string; progress?: number | null; level?: Level }): void;
+  update(patch: {
+    title?: string;
+    description?: string;
+    progress?: number | null;
+    level?: Level;
+  }): void;
   /** Adds or replaces the line `key` (a step, a file of a batch). */
   line(key: string, text: string, options?: { level?: Level; progress?: number | null }): void;
   /** The job ended well. */
@@ -96,7 +101,10 @@ export interface CenterOptions {
 }
 
 const newestFirst = (a: Note, b: Note) => b.at - a.at || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
-const randomId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+const randomId = (): string =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random()}`;
 
 export function createCenter({ db, now = Date.now, newId = randomId }: CenterOptions): Center {
   let owner: string | null = null;
@@ -126,11 +134,25 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
   let created = 0;
   let reveals = 0;
   let revealed: string | null = null;
-  let snapshot: CenterSnapshot = { notes: [], unread: 0, running: 0, more: false, announcement: null, reveals: 0, revealed: null };
+  let snapshot: CenterSnapshot = {
+    notes: [],
+    unread: 0,
+    running: 0,
+    more: false,
+    announcement: null,
+    reveals: 0,
+    revealed: null,
+  };
   const listeners = new Set<() => void>();
 
-  const scopes = (): string[] => (owner === null ? [] : project === null ? [scopeOf(owner, null)] : [scopeOf(owner, project), scopeOf(owner, null)]);
-  const shown = (n: Pick<Note, 'owner' | 'project'>) => owner !== null && n.owner === owner && (n.project === null || n.project === project);
+  const scopes = (): string[] =>
+    owner === null
+      ? []
+      : project === null
+        ? [scopeOf(owner, null)]
+        : [scopeOf(owner, project), scopeOf(owner, null)];
+  const shown = (n: Pick<Note, 'owner' | 'project'>) =>
+    owner !== null && n.owner === owner && (n.project === null || n.project === project);
   const seenOf = (n: Note) => seen.get(scopeOf(n.owner, n.project)) ?? 0;
 
   const emit = () => {
@@ -142,7 +164,8 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
       };
       toSay = [];
     }
-    const serverNotes = server && server.owner === owner && server.project === project ? server.notes : [];
+    const serverNotes =
+      server && server.owner === owner && server.project === project ? server.notes : [];
     const notes = [...serverNotes, ...local].sort(newestFirst).map((n) => {
       const scope = scopeOf(n.owner, n.project);
       const since = viewSince ? (viewSince.get(scope) ?? 0) : null;
@@ -239,7 +262,8 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
   /** Running jobs of other pages, shown here: read again, ended or stopped when quiet. */
   let foreignTimer: ReturnType<typeof setInterval> | null = null;
   const watchForeign = () => {
-    const foreign = () => local.filter((n) => n.state === 'running' && n.source === 'local' && !live.has(n.id));
+    const foreign = () =>
+      local.filter((n) => n.state === 'running' && n.source === 'local' && !live.has(n.id));
     if (foreign().length > 0 && !foreignTimer) {
       foreignTimer = setInterval(() => {
         const mine = generation;
@@ -249,7 +273,8 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
           local = local.map((n) => {
             if (n.state !== 'running' || live.has(n.id) || n.source !== 'local') return n;
             const row = byId.get(n.id) ?? n;
-            if (row.state === 'running' && now() - (row.beat ?? row.changedAt) > STALE_MS) return { ...row, state: 'interrupted', progress: undefined };
+            if (row.state === 'running' && now() - (row.beat ?? row.changedAt) > STALE_MS)
+              return { ...row, state: 'interrupted', progress: undefined };
             return row;
           });
           if (foreign().length === 0 && foreignTimer) {
@@ -268,7 +293,9 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
     const pages = await Promise.all(
       wanted.map(async (s) => {
         const before = cursors.get(s) ?? null;
-        const list = await db.list(s, before === 'end' ? null : before, PAGE).catch(() => [] as Note[]);
+        const list = await db
+          .list(s, before === 'end' ? null : before, PAGE)
+          .catch(() => [] as Note[]);
         return { s, list };
       }),
     );
@@ -280,7 +307,8 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
       for (const n of list) {
         const own = live.get(n.id);
         if (own) fetched.push(own);
-        else if (n.state === 'running' && now() - (n.beat ?? n.changedAt) > STALE_MS) fetched.push({ ...n, state: 'interrupted', progress: undefined });
+        else if (n.state === 'running' && now() - (n.beat ?? n.changedAt) > STALE_MS)
+          fetched.push({ ...n, state: 'interrupted', progress: undefined });
         else fetched.push(n);
       }
     }
@@ -331,7 +359,9 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
         if (viewSince) viewSince = new Map(seen);
         const added = await loadPage(mine);
         if (!added) return;
-        const changed = await Promise.all(ss.map((s) => db.countChanged(s, seen.get(s) ?? 0).catch(() => 0)));
+        const changed = await Promise.all(
+          ss.map((s) => db.countChanged(s, seen.get(s) ?? 0).catch(() => 0)),
+        );
         if (mine !== generation) return;
         const loadedUnread = local.filter((n) => n.changedAt > seenOf(n)).length;
         hiddenUnread = Math.max(0, changed.reduce((a, b) => a + b, 0) - loadedUnread);
@@ -342,7 +372,10 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
       const mine = generation;
       const added = await loadPage(mine);
       if (!added) return;
-      hiddenUnread = Math.max(0, hiddenUnread - added.filter((n) => n.changedAt > seenOf(n)).length);
+      hiddenUnread = Math.max(
+        0,
+        hiddenUnread - added.filter((n) => n.changedAt > seenOf(n)).length,
+      );
       emit();
     },
     notify(o) {
@@ -366,7 +399,13 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
         // The latest copy (a heartbeat may have written one); a job ended stays ended.
         const current = live.get(id);
         if (!current) return;
-        const next: Note = { ...current, ...patch, ...(end ? { state: end, progress: undefined, changedAt: Math.max(now(), current.changedAt + 1) } : {}) };
+        const next: Note = {
+          ...current,
+          ...patch,
+          ...(end
+            ? { state: end, progress: undefined, changedAt: Math.max(now(), current.changedAt + 1) }
+            : {}),
+        };
         if (end) live.delete(id);
         else live.set(id, next);
         local = local.map((n) => (n.id === id ? next : n));
@@ -381,8 +420,15 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
         line(key, text, options) {
           const current = live.get(id);
           if (!current) return;
-          const line: NoteLine = { key, text, level: options?.level ?? 'info', ...(options && 'progress' in options ? { progress: options.progress } : {}) };
-          const lines = current.lines.some((l) => l.key === key) ? current.lines.map((l) => (l.key === key ? line : l)) : [...current.lines, line];
+          const line: NoteLine = {
+            key,
+            text,
+            level: options?.level ?? 'info',
+            ...(options && 'progress' in options ? { progress: options.progress } : {}),
+          };
+          const lines = current.lines.some((l) => l.key === key)
+            ? current.lines.map((l) => (l.key === key ? line : l))
+            : [...current.lines, line];
           set({ lines });
         },
         done: (patch) => set({ ...patch, level: patch?.level ?? 'success' }, 'done'),
@@ -417,7 +463,12 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
     project: () => project,
     setServerNotes(p, notes) {
       if (owner === null) return;
-      const before = new Map((server && server.owner === owner && server.project === p ? server.notes : []).map((n) => [n.id, n.state]));
+      const before = new Map(
+        (server && server.owner === owner && server.project === p ? server.notes : []).map((n) => [
+          n.id,
+          n.state,
+        ]),
+      );
       server = { owner, project: p, notes };
       // A job seen running here and now ended: said, and the panel opens.
       for (const n of notes) {
@@ -429,6 +480,5 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
   };
   return center;
 }
-
 
 export { HISTORY_MAX };

@@ -9,8 +9,10 @@ import { cn } from '@/lib/utils';
 
 import { IconButton } from './icon-button';
 
-export interface SplitterProps
-  extends Omit<React.ComponentProps<'div'>, 'role' | 'aria-label' | 'aria-valuenow' | 'aria-controls' | 'children'> {
+export interface SplitterProps extends Omit<
+  React.ComponentProps<'div'>,
+  'role' | 'aria-label' | 'aria-valuenow' | 'aria-controls' | 'children'
+> {
   /** Accessible name, e.g. "Resize Project's views". */
   'aria-label': string;
   /** id of the pane whose size the splitter sets. */
@@ -85,14 +87,16 @@ export function Splitter({
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current || e.pointerId !== drag.current.pointer) return;
     // Any movement (a vertical swipe too) is no click; width follows x only.
-    if (Math.abs(e.clientX - drag.current.x) + Math.abs(e.clientY - drag.current.y) >= 3) moved.current = true;
+    if (Math.abs(e.clientX - drag.current.x) + Math.abs(e.clientY - drag.current.y) >= 3)
+      moved.current = true;
     if (moved.current) set(drag.current.value + sign * (e.clientX - drag.current.x));
   };
   const end = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current || e.pointerId !== drag.current.pointer) return;
     drag.current = null;
     setDragging(false);
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId))
+      e.currentTarget.releasePointerCapture(e.pointerId);
     // A click, not a drag: the step buttons.
     if (steps && e.type === 'pointerup' && !moved.current) setOpen((o) => !o);
   };
@@ -132,8 +136,18 @@ export function Splitter({
     <div className={cn('flex', className)}>
       {separator}
       {open && (
-        <div data-slot="splitter-steps" className="absolute start-full top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg bg-background p-1 shadow-sm">
-          <SplitterButtons controls={controls} value={value} min={min} max={max} onValueChange={onValueChange} narrowerLabel={steps.narrower} widerLabel={steps.wider} />
+        <div
+          data-slot="splitter-steps"
+          className="absolute start-full top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg bg-background p-1 shadow-sm">
+          <SplitterButtons
+            controls={controls}
+            value={value}
+            min={min}
+            max={max}
+            onValueChange={onValueChange}
+            narrowerLabel={steps.narrower}
+            widerLabel={steps.wider}
+          />
         </div>
       )}
     </div>
@@ -157,7 +171,16 @@ export interface SplitterButtonsProps {
  * Narrower and wider buttons: the single-pointer alternative to dragging a
  * splitter (WCAG 2.5.7), for a panel header.
  */
-export function SplitterButtons({ controls, value, min, max, onValueChange, step = 64, narrowerLabel, widerLabel }: SplitterButtonsProps) {
+export function SplitterButtons({
+  controls,
+  value,
+  min,
+  max,
+  onValueChange,
+  step = 64,
+  narrowerLabel,
+  widerLabel,
+}: SplitterButtonsProps) {
   return (
     <>
       <IconButton
@@ -165,8 +188,7 @@ export function SplitterButtons({ controls, value, min, max, onValueChange, step
         aria-controls={controls}
         size="sm"
         disabled={value <= min}
-        onClick={() => onValueChange(Math.max(min, value - step))}
-      >
+        onClick={() => onValueChange(Math.max(min, value - step))}>
         <FoldHorizontal />
       </IconButton>
       <IconButton
@@ -174,8 +196,7 @@ export function SplitterButtons({ controls, value, min, max, onValueChange, step
         aria-controls={controls}
         size="sm"
         disabled={value >= max}
-        onClick={() => onValueChange(Math.min(max, value + step))}
-      >
+        onClick={() => onValueChange(Math.min(max, value + step))}>
         <UnfoldHorizontal />
       </IconButton>
     </>

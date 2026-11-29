@@ -119,7 +119,9 @@ test.describe('mailpit helper against a fake Mailpit', () => {
         const limit = Number(u.searchParams.get('limit'));
         starts.push(String(start));
         const page = hits.slice(start, start + limit);
-        res.end(JSON.stringify({ messages: page, messages_count: hits.length, count: page.length }));
+        res.end(
+          JSON.stringify({ messages: page, messages_count: hits.length, count: page.length }),
+        );
       } else if (u.pathname === '/api/v1/message/3') {
         res.end(
           JSON.stringify({

@@ -133,7 +133,8 @@ export function auditLock(
     const label = `${name}@${version} (${isDev ? 'dev' : 'production'})`;
     const allow = isDev ? [...policy.prod, ...policy.devOnly] : policy.prod;
     const scopedOk = Object.entries(policy.scoped ?? {}).some(
-      ([licence, prefixes]) => entry.license === licence && prefixes.some((p) => name.startsWith(p)),
+      ([licence, prefixes]) =>
+        entry.license === licence && prefixes.some((p) => name.startsWith(p)),
     );
     if (!scopedOk && !licenceAllowed(entry.license, allow)) {
       problems.push(`${label}: ${entry.license || 'no licence'}`);
@@ -225,7 +226,10 @@ function main(argv: readonly string[]): number {
   const head = readFileSync(join(root, 'scripts/third-party-head.md'), 'utf8');
   const { text: notices, missing } = renderNotices(head, prod, (p) => {
     const reviewed = join(root, 'scripts/licence-texts', `${p.name.replace('/', '__')}.txt`);
-    return readLicenceFiles(root, p.path) ?? (existsSync(reviewed) ? readFileSync(reviewed, 'utf8') : undefined);
+    return (
+      readLicenceFiles(root, p.path) ??
+      (existsSync(reviewed) ? readFileSync(reviewed, 'utf8') : undefined)
+    );
   });
   for (const m of missing) {
     problems.push(`${m} (production): no licence file; add scripts/licence-texts/<name>.txt`);

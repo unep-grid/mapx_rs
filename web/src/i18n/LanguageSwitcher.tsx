@@ -26,12 +26,16 @@ export function LanguageSwitcher({ className }: { className?: string }) {
       </label>
       <select
         id={id}
-        className={cn('min-h-6 cursor-pointer appearance-none rounded-sm border-0 bg-transparent text-foreground', focusRing, className, 'ps-8')}
+        className={cn(
+          'min-h-6 cursor-pointer appearance-none rounded-sm border-0 bg-transparent text-foreground',
+          focusRing,
+          className,
+          'ps-8',
+        )}
         value={requestedLanguage}
         onChange={(e) => {
           if (isLanguage(e.target.value)) void setLanguage(e.target.value);
-        }}
-      >
+        }}>
         {LANGUAGES.map((lang) => (
           <option key={lang} value={lang} lang={lang} dir={isRtl(lang) ? 'rtl' : 'ltr'}>
             {LANGUAGE_NAMES[lang]}

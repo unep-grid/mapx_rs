@@ -68,7 +68,14 @@ export function FloatingWindow({
   /** The size before "Maximize", to restore. */
   const [restore, setRestore] = useState<WindowRect | null>(null);
   /** The drag in progress: one pointer only, the one that started it. */
-  const drag = useRef<{ kind: 'move' | 'resize'; pointer: number; x: number; y: number; start: WindowRect; moved: boolean } | null>(null);
+  const drag = useRef<{
+    kind: 'move' | 'resize';
+    pointer: number;
+    x: number;
+    y: number;
+    start: WindowRect;
+    moved: boolean;
+  } | null>(null);
   /** A click without dragging on a handle: its step buttons (single pointer). */
   const [steps, setSteps] = useState<'move' | 'resize' | null>(null);
   const dragged = useRef(false);
@@ -99,7 +106,14 @@ export function FloatingWindow({
   const begin = (kind: 'move' | 'resize', e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || drag.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { kind, pointer: e.pointerId, x: e.clientX, y: e.clientY, start: rect, moved: false };
+    drag.current = {
+      kind,
+      pointer: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      start: rect,
+      moved: false,
+    };
     dragged.current = false;
   };
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
@@ -111,7 +125,13 @@ export function FloatingWindow({
     d.moved = true;
     dragged.current = true;
     setRestore(null);
-    setRect(fit(d.kind === 'move' ? { ...d.start, x: d.start.x + dx, y: d.start.y + dy } : { ...d.start, width: d.start.width + dx, height: d.start.height + dy }));
+    setRect(
+      fit(
+        d.kind === 'move'
+          ? { ...d.start, x: d.start.x + dx, y: d.start.y + dy }
+          : { ...d.start, width: d.start.width + dx, height: d.start.height + dy },
+      ),
+    );
   };
   const end = (e: React.PointerEvent<HTMLElement>) => {
     if (drag.current?.pointer === e.pointerId) drag.current = null;
@@ -126,16 +146,33 @@ export function FloatingWindow({
   };
   const step = (kind: 'move' | 'resize', dx: number, dy: number) => {
     setRestore(null);
-    setRect((r) => fit(kind === 'move' ? { ...r, x: r.x + dx, y: r.y + dy } : { ...r, width: r.width + dx, height: r.height + dy }));
+    setRect((r) =>
+      fit(
+        kind === 'move'
+          ? { ...r, x: r.x + dx, y: r.y + dy }
+          : { ...r, width: r.width + dx, height: r.height + dy },
+      ),
+    );
   };
   const nudge = (kind: 'move' | 'resize', e: React.KeyboardEvent) => {
     const step = e.shiftKey ? BIG_STEP : STEP;
-    const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
     const d = delta[e.key];
     if (!d) return;
     e.preventDefault();
     setRestore(null);
-    setRect((r) => fit(kind === 'move' ? { ...r, x: r.x + d[0], y: r.y + d[1] } : { ...r, width: r.width + d[0], height: r.height + d[1] }));
+    setRect((r) =>
+      fit(
+        kind === 'move'
+          ? { ...r, x: r.x + d[0], y: r.y + d[1] }
+          : { ...r, width: r.width + d[0], height: r.height + d[1] },
+      ),
+    );
   };
   const toggleMax = () => {
     if (restore) {
@@ -165,82 +202,105 @@ export function FloatingWindow({
         }
       }}
       className={cn(cardClass, 'pointer-events-auto fixed z-30 outline-hidden', className)}
-      style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
-    >
+      style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
       {/* The content, clipped to the rounded card (clip-path: Chromium can
           paint a long composited scroller past overflow: hidden); the shadow
           stays on the outer box. */}
       <div className="flex h-full flex-col overflow-hidden rounded-lg [clip-path:inset(0_round_10px)]">
-      <div className="relative flex min-h-10 items-center gap-2 border-b border-input px-2">
-        {/* The title bar moves the window: a button, for the keyboard too. */}
-        <button
-          type="button"
-          aria-label={t('app_window_move')}
-          title={t('app_window_move')}
-          onPointerDown={(e) => begin('move', e)}
-          onPointerMove={onPointerMove}
-          onPointerUp={end}
-          onPointerCancel={end}
-          onLostPointerCapture={end}
-          onKeyDown={(e) => nudge('move', e)}
-          onClick={() => onHandleClick('move')}
-          aria-expanded={steps === 'move'}
-          className="absolute inset-0 cursor-move touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        />
-        <h2 id={titleId} className="pointer-events-none relative m-0 min-w-0 flex-1 truncate text-center text-body">
-          {title}
-        </h2>
-        {aside && <span className="pointer-events-none relative text-small text-muted-foreground tabular-nums">{aside}</span>}
-        <button type="button" onClick={toggleMax} aria-pressed={restore !== null} className={cn(iconButton, 'relative')}>
-          {restore ? <Minimize2 aria-hidden="true" className="size-3.5" /> : <Maximize2 aria-hidden="true" className="size-3.5" />}
-          <span className="sr-only">{t('app_window_maximize')}</span>
-        </button>
-        <button type="button" onClick={onClose} className={cn(iconButton, 'relative')}>
-          <X aria-hidden="true" className="size-3.5" />
-          <span className="sr-only">{t('btn_close')}</span>
-        </button>
-      </div>
-      {steps && (
-        <div role="group" aria-label={t(steps === 'move' ? 'app_window_move' : 'app_window_resize')} data-slot="window-steps" className="flex justify-center gap-1 border-b border-input py-1">
-          {(
-            [
-              ['left', -STEP, 0, ArrowLeft],
-              ['right', STEP, 0, ArrowRight],
-              ['up', 0, -STEP, ArrowUp],
-              ['down', 0, STEP, ArrowDown],
-            ] as const
-          ).map(([dir, dx, dy, Icon]) => (
-            <button key={dir} type="button" onClick={() => step(steps, dx, dy)} className={iconButton}>
-              <Icon aria-hidden="true" className="size-3.5" />
-              <span className="sr-only">{t(`app_window_${dir}`)}</span>
-            </button>
-          ))}
+        <div className="relative flex min-h-10 items-center gap-2 border-b border-input px-2">
+          {/* The title bar moves the window: a button, for the keyboard too. */}
+          <button
+            type="button"
+            aria-label={t('app_window_move')}
+            title={t('app_window_move')}
+            onPointerDown={(e) => begin('move', e)}
+            onPointerMove={onPointerMove}
+            onPointerUp={end}
+            onPointerCancel={end}
+            onLostPointerCapture={end}
+            onKeyDown={(e) => nudge('move', e)}
+            onClick={() => onHandleClick('move')}
+            aria-expanded={steps === 'move'}
+            className="absolute inset-0 cursor-move touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          />
+          <h2
+            id={titleId}
+            className="pointer-events-none relative m-0 min-w-0 flex-1 truncate text-center text-body">
+            {title}
+          </h2>
+          {aside && (
+            <span className="pointer-events-none relative text-small text-muted-foreground tabular-nums">
+              {aside}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={toggleMax}
+            aria-pressed={restore !== null}
+            className={cn(iconButton, 'relative')}>
+            {restore ? (
+              <Minimize2 aria-hidden="true" className="size-3.5" />
+            ) : (
+              <Maximize2 aria-hidden="true" className="size-3.5" />
+            )}
+            <span className="sr-only">{t('app_window_maximize')}</span>
+          </button>
+          <button type="button" onClick={onClose} className={cn(iconButton, 'relative')}>
+            <X aria-hidden="true" className="size-3.5" />
+            <span className="sr-only">{t('btn_close')}</span>
+          </button>
         </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      <div className="relative flex min-h-10 items-center gap-2 border-t border-input px-2 py-1.5 pe-8">
-        {footer}
-        {/* The grip resizes the window: a button, for the keyboard too. */}
-        <button
-          type="button"
-          aria-label={t('app_window_resize')}
-          title={t('app_window_resize')}
-          onPointerDown={(e) => begin('resize', e)}
-          onPointerMove={onPointerMove}
-          onPointerUp={end}
-          onPointerCancel={end}
-          onLostPointerCapture={end}
-          onKeyDown={(e) => nudge('resize', e)}
-          onClick={() => onHandleClick('resize')}
-          aria-expanded={steps === 'resize'}
-          data-slot="window-grip"
-          className="absolute end-0 bottom-0 size-6 cursor-nwse-resize touch-none rounded-ee-lg text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rtl:cursor-nesw-resize"
-        >
-          <svg aria-hidden="true" viewBox="0 0 12 12" className="absolute end-1 bottom-1 size-3 rtl:-scale-x-100">
-            <path d="M11 4 4 11M11 8 8 11" stroke="currentColor" strokeWidth="1.2" fill="none" />
-          </svg>
-        </button>
-      </div>
+        {steps && (
+          <div
+            role="group"
+            aria-label={t(steps === 'move' ? 'app_window_move' : 'app_window_resize')}
+            data-slot="window-steps"
+            className="flex justify-center gap-1 border-b border-input py-1">
+            {(
+              [
+                ['left', -STEP, 0, ArrowLeft],
+                ['right', STEP, 0, ArrowRight],
+                ['up', 0, -STEP, ArrowUp],
+                ['down', 0, STEP, ArrowDown],
+              ] as const
+            ).map(([dir, dx, dy, Icon]) => (
+              <button
+                key={dir}
+                type="button"
+                onClick={() => step(steps, dx, dy)}
+                className={iconButton}>
+                <Icon aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">{t(`app_window_${dir}`)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        <div className="relative flex min-h-10 items-center gap-2 border-t border-input px-2 py-1.5 pe-8">
+          {footer}
+          {/* The grip resizes the window: a button, for the keyboard too. */}
+          <button
+            type="button"
+            aria-label={t('app_window_resize')}
+            title={t('app_window_resize')}
+            onPointerDown={(e) => begin('resize', e)}
+            onPointerMove={onPointerMove}
+            onPointerUp={end}
+            onPointerCancel={end}
+            onLostPointerCapture={end}
+            onKeyDown={(e) => nudge('resize', e)}
+            onClick={() => onHandleClick('resize')}
+            aria-expanded={steps === 'resize'}
+            data-slot="window-grip"
+            className="absolute end-0 bottom-0 size-6 cursor-nwse-resize touch-none rounded-ee-lg text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rtl:cursor-nesw-resize">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 12 12"
+              className="absolute end-1 bottom-1 size-3 rtl:-scale-x-100">
+              <path d="M11 4 4 11M11 8 8 11" stroke="currentColor" strokeWidth="1.2" fill="none" />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   );

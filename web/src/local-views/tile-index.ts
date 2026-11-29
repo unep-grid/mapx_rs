@@ -17,7 +17,9 @@ export type TileRequest =
   | { type: 'drop'; id: string };
 
 /** Every load and tile request gets its reply, by its number (`null` data: nothing to draw). */
-export type TileReply = { type: 'loaded'; req: number; ok: boolean } | { type: 'tile'; req: number; data: ArrayBuffer | null };
+export type TileReply =
+  | { type: 'loaded'; req: number; ok: boolean }
+  | { type: 'tile'; req: number; data: ArrayBuffer | null };
 
 export type TileIndexes = Map<string, Promise<Index | null>>;
 
@@ -29,20 +31,34 @@ export interface TileState {
 
 export interface TileLibs {
   GeoJSONVT: new (data: GeoJSON.GeoJSON, options?: Record<string, unknown>) => Index;
-  fromGeojsonVt: (layers: Record<string, GeoJSONVTTile>, options?: { version: number; extent: number }) => Uint8Array;
+  fromGeojsonVt: (
+    layers: Record<string, GeoJSONVTTile>,
+    options?: { version: number; extent: number },
+  ) => Uint8Array;
 }
 
 async function build(blob: Blob, libs: TileLibs): Promise<Index | null> {
   try {
     const data = JSON.parse(await blob.text()) as GeoJSON.GeoJSON;
     // Tiles of 512 px: tolerance 0.375 px (MapLibre's GeoJSON default), a 32 px buffer (circles and outlines at tile edges).
-    return new libs.GeoJSONVT(data, { maxZoom: LOCAL_TILE_MAXZOOM, indexMaxZoom: 5, extent: EXTENT, buffer: 256, tolerance: 3 });
+    return new libs.GeoJSONVT(data, {
+      maxZoom: LOCAL_TILE_MAXZOOM,
+      indexMaxZoom: 5,
+      extent: EXTENT,
+      buffer: 256,
+      tolerance: 3,
+    });
   } catch {
     return null;
   }
 }
 
-export async function handleTileMessage(state: TileState, msg: TileRequest, reply: (r: TileReply, transfer?: Transferable[]) => void, libs: TileLibs): Promise<void> {
+export async function handleTileMessage(
+  state: TileState,
+  msg: TileRequest,
+  reply: (r: TileReply, transfer?: Transferable[]) => void,
+  libs: TileLibs,
+): Promise<void> {
   const { indexes } = state;
   if (msg.type === 'cancel') {
     // A cancel can cross the reply it was too late for: kept bounded.
@@ -73,7 +89,9 @@ export async function handleTileMessage(state: TileState, msg: TileRequest, repl
   let bytes: Uint8Array | null = null;
   try {
     const tile = index?.getTile(msg.z, msg.x, msg.y) ?? null;
-    bytes = tile ? libs.fromGeojsonVt({ [LOCAL_TILE_LAYER]: tile }, { version: 2, extent: EXTENT }) : null;
+    bytes = tile
+      ? libs.fromGeojsonVt({ [LOCAL_TILE_LAYER]: tile }, { version: 2, extent: EXTENT })
+      : null;
   } catch {
     // A tile that cannot be made: empty, the others go on.
   }
@@ -82,6 +100,9 @@ export async function handleTileMessage(state: TileState, msg: TileRequest, repl
     return;
   }
   // Its own buffer, handed over (not copied) to the page, then to MapLibre's worker.
-  const data = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? (bytes.buffer as ArrayBuffer) : (bytes.slice().buffer as ArrayBuffer);
+  const data =
+    bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+      ? (bytes.buffer as ArrayBuffer)
+      : (bytes.slice().buffer as ArrayBuffer);
   reply({ type: 'tile', req: msg.req, data }, [data]);
 }

@@ -19,7 +19,8 @@ export function makeZip(members: Member[]): Uint8Array<ArrayBuffer> {
   const locals: number[] = [];
   const central: number[] = [];
   const u16 = (out: number[], v: number) => out.push(v & 0xff, (v >> 8) & 0xff);
-  const u32 = (out: number[], v: number) => out.push(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff);
+  const u32 = (out: number[], v: number) =>
+    out.push(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff);
   for (const m of members) {
     const method = m.method ?? 8;
     const body = method === 8 ? new Uint8Array(deflateRawSync(m.data)) : m.data;

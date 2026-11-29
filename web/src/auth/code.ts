@@ -19,7 +19,9 @@ function asciiDigit(c: number): string | null {
 export function formatCode(raw: string): string {
   let symbols = '';
   for (const ch of raw) {
-    const s = (asciiDigit(ch.codePointAt(0) ?? 0) ?? ch.toUpperCase()).replace('O', '0').replace(/[IL]/, '1');
+    const s = (asciiDigit(ch.codePointAt(0) ?? 0) ?? ch.toUpperCase())
+      .replace('O', '0')
+      .replace(/[IL]/, '1');
     if (ALPHABET.includes(s) && s.length === 1) symbols += s;
     if (symbols.length === SYMBOLS) break;
   }

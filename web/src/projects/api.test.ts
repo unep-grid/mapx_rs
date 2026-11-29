@@ -41,13 +41,26 @@ describe('decodeProject', () => {
 
   it('defaults what is missing or of another type', () => {
     const p = decodeProject({ id: 'X', role: 'guest' });
-    expect(p).toMatchObject({ title: {}, description: {}, orgName: null, topics: [], featuredRank: null, archived: false, viewCount: 0, isFavorite: false });
+    expect(p).toMatchObject({
+      title: {},
+      description: {},
+      orgName: null,
+      topics: [],
+      featuredRank: null,
+      archived: false,
+      viewCount: 0,
+      isFavorite: false,
+    });
   });
 });
 
 describe('decodeProjects', () => {
   it('reads {projects: [...]}, dropping bad rows and repeated ids', () => {
-    expect(decodeProjects({ projects: [RAW, { id: 'MX-A3M', role: 'guest' }, null, { ...RAW, id: 'B' }] }).map((p) => p.id)).toEqual(['MX-A3M', 'B']);
+    expect(
+      decodeProjects({
+        projects: [RAW, { id: 'MX-A3M', role: 'guest' }, null, { ...RAW, id: 'B' }],
+      }).map((p) => p.id),
+    ).toEqual(['MX-A3M', 'B']);
     expect(decodeProjects({})).toEqual([]);
   });
 });

@@ -65,7 +65,10 @@ export type Palette = readonly string[];
 // equal another's (`a` and `a-outline` would collide with plain suffixes).
 export const viewSourceId = (id: string): string => `mx-view-src:${id}`;
 /** Fill layer, then outline layer. */
-export const viewLayerIds = (id: string): [fill: string, outline: string] => [`mx-view-fill:${id}`, `mx-view-line:${id}`];
+export const viewLayerIds = (id: string): [fill: string, outline: string] => [
+  `mx-view-fill:${id}`,
+  `mx-view-line:${id}`,
+];
 
 export interface PlaceholderFeature {
   type: 'Feature';
@@ -80,26 +83,74 @@ export function placeholderFeature(view: ViewItem): PlaceholderFeature | null {
   return {
     type: 'Feature',
     properties: { id: view.id },
-    geometry: { type: 'Polygon', coordinates: [[[lng1, lat1], [lng2, lat1], [lng2, lat2], [lng1, lat2], [lng1, lat1]]] },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [lng1, lat1],
+          [lng2, lat1],
+          [lng2, lat2],
+          [lng1, lat2],
+          [lng1, lat1],
+        ],
+      ],
+    },
   };
 }
 
 /** Layer ids a local view may draw (the feature popup reads them). */
-export const localLayerIds = (id: string): string[] => ['point', 'line', 'fill', 'outline'].map((k) => `mx-view:${id}:${k}`);
+export const localLayerIds = (id: string): string[] =>
+  ['point', 'line', 'fill', 'outline'].map((k) => `mx-view:${id}:${k}`);
 
 /** Layers of a local view: its geometry family in one colour (legacy dropped files drew one colour too). */
-export function localLayers(id: string, geometry: GeometryFamily, source: string, color: string): LayerSpecification[] {
+export function localLayers(
+  id: string,
+  geometry: GeometryFamily,
+  source: string,
+  color: string,
+): LayerSpecification[] {
   const p = `mx-view:${id}:`;
   const tiles = { source, 'source-layer': LOCAL_TILE_LAYER };
   switch (geometry) {
     case 'point':
-      return [{ id: `${p}point`, type: 'circle', ...tiles, paint: { 'circle-color': color, 'circle-radius': 5, 'circle-stroke-width': 1, 'circle-stroke-color': color, 'circle-opacity': 0.8 } }];
+      return [
+        {
+          id: `${p}point`,
+          type: 'circle',
+          ...tiles,
+          paint: {
+            'circle-color': color,
+            'circle-radius': 5,
+            'circle-stroke-width': 1,
+            'circle-stroke-color': color,
+            'circle-opacity': 0.8,
+          },
+        },
+      ];
     case 'line':
-      return [{ id: `${p}line`, type: 'line', ...tiles, paint: { 'line-color': color, 'line-width': 2, 'line-opacity': 1 }, layout: { 'line-join': 'round', 'line-cap': 'round' } }];
+      return [
+        {
+          id: `${p}line`,
+          type: 'line',
+          ...tiles,
+          paint: { 'line-color': color, 'line-width': 2, 'line-opacity': 1 },
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+        },
+      ];
     case 'polygon':
       return [
-        { id: `${p}fill`, type: 'fill', ...tiles, paint: { 'fill-color': color, 'fill-opacity': 0.5 } },
-        { id: `${p}outline`, type: 'line', ...tiles, paint: { 'line-color': color, 'line-width': 1, 'line-opacity': 1 } },
+        {
+          id: `${p}fill`,
+          type: 'fill',
+          ...tiles,
+          paint: { 'fill-color': color, 'fill-opacity': 0.5 },
+        },
+        {
+          id: `${p}outline`,
+          type: 'line',
+          ...tiles,
+          paint: { 'line-color': color, 'line-width': 1, 'line-opacity': 1 },
+        },
       ];
   }
 }
@@ -126,7 +177,10 @@ export class ViewLayers {
   /** Filters and opacity of the views (filter-store.ts). */
   private filters: ReadonlyMap<string, ViewFilterState> = new Map();
   /** Own filter and opacity of each drawn layer: filters are added to them. */
-  private base = new Map<string, { filter: FilterSpecification | null; opacity: string | null; value: unknown }>();
+  private base = new Map<
+    string,
+    { filter: FilterSpecification | null; opacity: string | null; value: unknown }
+  >();
   private waiting = false;
 
   /** A local view left the map: its tiles' index is freed (local-views/tiles.ts). */
@@ -176,7 +230,8 @@ export class ViewLayers {
     this.filters = filters;
     if (!this.ready()) return;
     for (const view of this.wanted) {
-      if ((before.get(view.id) ?? NO_FILTER) !== (filters.get(view.id) ?? NO_FILTER)) this.applyFilters(view);
+      if ((before.get(view.id) ?? NO_FILTER) !== (filters.get(view.id) ?? NO_FILTER))
+        this.applyFilters(view);
     }
   }
 
@@ -189,12 +244,19 @@ export class ViewLayers {
       if (!base || !this.map.getLayer(id)) continue;
       if (view.vector) {
         const own = base.filter ? [base.filter] : [];
-        this.map.setFilter(id, extra.length === 0 ? base.filter : (['all', ...own, ...extra] as FilterSpecification));
+        this.map.setFilter(
+          id,
+          extra.length === 0 ? base.filter : (['all', ...own, ...extra] as FilterSpecification),
+        );
       }
       // An opacity that is an expression (a custom style) is kept: it cannot be scaled as a whole.
       if (base.opacity && (base.value === undefined || typeof base.value === 'number')) {
         const own = typeof base.value === 'number' ? base.value : 1;
-        this.map.setPaintProperty(id, base.opacity, state.opacity === 1 ? own : own * state.opacity);
+        this.map.setPaintProperty(
+          id,
+          base.opacity,
+          state.opacity === 1 ? own : own * state.opacity,
+        );
       }
     }
   }
@@ -269,10 +331,16 @@ export class ViewLayers {
     const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
     if (!this.map.getSource(source)) this.map.addSource(source, { type: 'geojson', data: feature });
     if (!this.map.getLayer(fill)) {
-      this.map.addLayer({ id: fill, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': 0.12 } }, before);
+      this.map.addLayer(
+        { id: fill, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': 0.12 } },
+        before,
+      );
     }
     if (!this.map.getLayer(outline)) {
-      this.map.addLayer({ id: outline, type: 'line', source, paint: { 'line-color': color, 'line-width': 2 } }, before);
+      this.map.addLayer(
+        { id: outline, type: 'line', source, paint: { 'line-color': color, 'line-width': 2 } },
+        before,
+      );
     }
     this.shown.set(view.id, viewLayerIds(view.id));
     this.placeholders.add(view.id);
@@ -325,7 +393,12 @@ export class ViewLayers {
     const { layers } = vectorLayers(view.vector, ctx);
     const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
     if (!this.map.getSource(source)) {
-      this.map.addSource(source, { type: 'vector', tiles: [tiles(view.id)], minzoom: 0, maxzoom: 22 });
+      this.map.addSource(source, {
+        type: 'vector',
+        tiles: [tiles(view.id)],
+        minzoom: 0,
+        maxzoom: 22,
+      });
     }
     const added = this.addLayers(layers, before);
     // A custom style MapLibre refuses (imported data): the rules instead.
@@ -352,7 +425,8 @@ export class ViewLayers {
       if (this.map.getLayer(layer.id)) {
         added.push(layer.id);
         const opacity = OPACITY[layer.type] ?? null;
-        const paint = ('paint' in layer ? layer.paint : undefined) as Record<string, unknown> | undefined;
+        const paint = ('paint' in layer ? layer.paint : undefined) as
+          Record<string, unknown> | undefined;
         this.base.set(layer.id, {
           filter: ('filter' in layer ? layer.filter : undefined) ?? null,
           opacity,
@@ -369,8 +443,20 @@ export class ViewLayers {
     const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
     this.localShown.add(view.id);
     // Vector tiles made in a worker: never the features on the main thread.
-    if (!this.map.getSource(source)) this.map.addSource(source, { type: 'vector', tiles: [localTileUrl(view.id)], minzoom: 0, maxzoom: LOCAL_TILE_MAXZOOM });
-    this.shown.set(view.id, this.addLayers(localLayers(view.id, view.local.geometry, source, viewColor(view.id, this.chart)), before));
+    if (!this.map.getSource(source))
+      this.map.addSource(source, {
+        type: 'vector',
+        tiles: [localTileUrl(view.id)],
+        minzoom: 0,
+        maxzoom: LOCAL_TILE_MAXZOOM,
+      });
+    this.shown.set(
+      view.id,
+      this.addLayers(
+        localLayers(view.id, view.local.geometry, source, viewColor(view.id, this.chart)),
+        before,
+      ),
+    );
   }
 
   private addRaster(view: ViewItem): void {
@@ -378,7 +464,10 @@ export class ViewLayers {
     const source = viewSourceId(view.id);
     const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
     if (!this.map.getSource(source)) this.map.addSource(source, rasterSource(view.raster));
-    this.shown.set(view.id, this.addLayers([rasterLayer(`mx-view:${view.id}:raster`, source)], before));
+    this.shown.set(
+      view.id,
+      this.addLayers([rasterLayer(`mx-view:${view.id}:raster`, source)], before),
+    );
   }
 
   /** Removes a view from the map; `keepIndex`: a local view shown again at once keeps its tiles' index. */

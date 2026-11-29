@@ -13,7 +13,10 @@ describe('cn', () => {
 describe('cn with the MapX type scale', () => {
   it('keeps a MapX text size next to a text colour', () => {
     for (const size of ['title', 'body', 'control', 'small', 'attribution', 'meta']) {
-      expect(cn(`text-${size}`, 'text-foreground').split(' ')).toEqual([`text-${size}`, 'text-foreground']);
+      expect(cn(`text-${size}`, 'text-foreground').split(' ')).toEqual([
+        `text-${size}`,
+        'text-foreground',
+      ]);
     }
   });
 

@@ -2,7 +2,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { axeViolations } from '@/test/axe';
-import { createActiveViews, createTemporaryViews, ViewsContext, type ViewsState } from '@/views/store';
+import {
+  createActiveViews,
+  createTemporaryViews,
+  ViewsContext,
+  type ViewsState,
+} from '@/views/store';
 
 import { NO_FILTERS } from './catalog';
 import { CatalogTab, yearBounds } from './CatalogTab';
@@ -10,18 +15,37 @@ import { CatalogTab, yearBounds } from './CatalogTab';
 const PAGE = {
   hits: [
     {
-      id: 'V1', type: 'vt', title: '\u0002Water\u0003 quality', abstract: 'Rivers', project: { id: 'P', title: 'World' },
-      keywords: ['water', 'pollution'], gemet: ['lake'], places: ['CHE', 'm49_150'], years: [2010, 2022],
+      id: 'V1',
+      type: 'vt',
+      title: '\u0002Water\u0003 quality',
+      abstract: 'Rivers',
+      project: { id: 'P', title: 'World' },
+      keywords: ['water', 'pollution'],
+      gemet: ['lake'],
+      places: ['CHE', 'm49_150'],
+      years: [2010, 2022],
     },
   ],
   total: 1,
-  facets: { types: { vt: 1 }, keywords: { water: 1, pollution: 1 }, gemet: { lake: 1 }, places: { CHE: 1, m49_150: 1 } },
+  facets: {
+    types: { vt: 1 },
+    keywords: { water: 1, pollution: 1 },
+    gemet: { lake: 1 },
+    places: { CHE: 1, m49_150: 1 },
+  },
   places: { CHE: 'Switzerland', m49_150: 'Europe' },
 };
 
 /** The views context of a test: no open project unless given. */
 const base = (over: Partial<ViewsState> = {}) =>
-  ({ metadata: { open: vi.fn() }, active: createActiveViews(), temporary: createTemporaryViews(), views: [], project: null, ...over }) as unknown as ViewsState;
+  ({
+    metadata: { open: vi.fn() },
+    active: createActiveViews(),
+    temporary: createTemporaryViews(),
+    views: [],
+    project: null,
+    ...over,
+  }) as unknown as ViewsState;
 
 function setup() {
   const fetchFn = vi.fn(async (url: string) => new Response(url && JSON.stringify(PAGE)));
@@ -44,10 +68,22 @@ describe('CatalogTab', () => {
     const { open } = setup();
     const card = await screen.findByRole('article', { name: 'Water quality' });
     expect(within(card).getByText('Water').tagName).toBe('MARK');
-    expect(within(card).getByRole('link', { name: 'Direct link' })).toHaveAttribute('href', expect.stringContaining('viewsOpen=V1'));
+    expect(within(card).getByRole('link', { name: 'Direct link' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('viewsOpen=V1'),
+    );
     fireEvent.click(within(card).getByRole('button', { name: 'Metadata' }));
     expect(open).toHaveBeenCalledWith('P\nV1');
-    for (const name of ['water', 'pollution', 'lake', 'Switzerland', 'Europe', 'Vector', 'From 2010', 'Until 2022']) {
+    for (const name of [
+      'water',
+      'pollution',
+      'lake',
+      'Switzerland',
+      'Europe',
+      'Vector',
+      'From 2010',
+      'Until 2022',
+    ]) {
       expect(within(card).getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
     }
     expect(await axeViolations(document.body)).toEqual([]);
@@ -58,13 +94,18 @@ describe('CatalogTab', () => {
     const card = await screen.findByRole('article', { name: 'Water quality' });
     fireEvent.click(within(card).getByRole('button', { name: 'Switzerland' }));
     await waitFor(() => expect(last().getAll('place')).toEqual(['CHE']));
-    expect(within(card).getByRole('button', { name: 'Switzerland' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(card).getByRole('button', { name: 'Switzerland' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     fireEvent.click(within(card).getByRole('button', { name: 'From 2010' }));
     await waitFor(() => expect(last().get('from')).toBe('2010'));
     fireEvent.click(within(card).getByRole('button', { name: 'Switzerland' }));
     await waitFor(() => expect(last().getAll('place')).toEqual([]));
     // The filters button says how many are on; Clear drops them.
-    expect(screen.getByRole('button', { name: 'Advanced filtering options (1)' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Advanced filtering options (1)' }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     await waitFor(() => expect(last().get('from')).toBeNull());
   });
@@ -78,7 +119,11 @@ describe('CatalogTab', () => {
     await waitFor(() => expect(last().getAll('keyword')).toEqual(['pollution']));
     expect(within(panel).getByRole('group', { name: 'Region' })).toHaveTextContent('Europe');
     expect(within(panel).getByRole('group', { name: 'Country' })).toHaveTextContent('Switzerland');
-    expect(within(panel).getAllByRole('slider').map((s) => s.getAttribute('aria-label'))).toEqual(['Start year', 'End year']);
+    expect(
+      within(panel)
+        .getAllByRole('slider')
+        .map((s) => s.getAttribute('aria-label')),
+    ).toEqual(['Start year', 'End year']);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
@@ -101,7 +146,9 @@ describe('CatalogTab', () => {
       { ...PAGE, total: 3, next: 3, hits: [hit, { ...hit, id: 'V2', title: 'Second' }] },
     ];
     let call = 0;
-    const fetchFn = vi.fn(async (url: string) => new Response(url && JSON.stringify(pages[Math.min(call++, 1)])));
+    const fetchFn = vi.fn(
+      async (url: string) => new Response(url && JSON.stringify(pages[Math.min(call++, 1)])),
+    );
     vi.stubGlobal('fetch', fetchFn);
     render(
       <ViewsContext value={base()}>
@@ -110,7 +157,9 @@ describe('CatalogTab', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Show more results' }));
     await screen.findByRole('article', { name: 'Second' });
-    expect(new URL(String(fetchFn.mock.calls[1]?.[0]), 'http://x').searchParams.get('offset')).toBe('2');
+    expect(new URL(String(fetchFn.mock.calls[1]?.[0]), 'http://x').searchParams.get('offset')).toBe(
+      '2',
+    );
     expect(screen.getAllByRole('article', { name: 'Water quality' })).toHaveLength(1);
     // Everything shown: no more button.
     expect(screen.queryByRole('button', { name: 'Show more results' })).toBeNull();
@@ -121,7 +170,11 @@ describe('CatalogTab', () => {
     // The page asked by "more" never answers until aborted.
     const fetchFn = vi.fn((url: string, init?: RequestInit) =>
       url.includes('offset=1')
-        ? new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+        ? new Promise<Response>((_, reject) =>
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError')),
+            ),
+          )
         : Promise.resolve(new Response(JSON.stringify(first))),
     );
     vi.stubGlobal('fetch', fetchFn);
@@ -133,13 +186,26 @@ describe('CatalogTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Show more results' }));
     expect(screen.getByRole('button', { name: 'Show more results' })).toBeDisabled();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lakes' } });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Show more results' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Show more results' })).toBeEnabled(),
+    );
   });
 
   it('activates a view of the catalog in the open project as a temporary view, and off again', async () => {
     const fetchFn = vi.fn(async (url: string) =>
       url.startsWith('/api/projects/R/views/V1')
-        ? new Response(JSON.stringify({ view: { id: 'V1', type: 'vt', versionId: '1', projectId: 'P', readers: ['public'], data: { title: { en: 'Water quality' } } } }))
+        ? new Response(
+            JSON.stringify({
+              view: {
+                id: 'V1',
+                type: 'vt',
+                versionId: '1',
+                projectId: 'P',
+                readers: ['public'],
+                data: { title: { en: 'Water quality' } },
+              },
+            }),
+          )
         : new Response(JSON.stringify(PAGE)),
     );
     vi.stubGlobal('fetch', fetchFn);
@@ -171,7 +237,9 @@ describe('CatalogTab', () => {
   it('adds nothing when another project is shown before the view arrives', async () => {
     let answer: (r: Response) => void = () => {};
     const fetchFn = vi.fn((url: string) =>
-      url.startsWith('/api/projects/R/views/V1') ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(new Response(JSON.stringify(PAGE))),
+      url.startsWith('/api/projects/R/views/V1')
+        ? new Promise<Response>((r) => (answer = r))
+        : Promise.resolve(new Response(JSON.stringify(PAGE))),
     );
     vi.stubGlobal('fetch', fetchFn);
     const views = base({ project: 'R' });
@@ -188,7 +256,9 @@ describe('CatalogTab', () => {
     await waitFor(() => expect(toggle).toHaveAttribute('aria-busy', 'true'));
     expect(toggle).not.toBeDisabled();
     views.temporary.setProject('S');
-    answer(new Response(JSON.stringify({ view: { id: 'V1', type: 'vt', versionId: '1', data: {} } })));
+    answer(
+      new Response(JSON.stringify({ view: { id: 'V1', type: 'vt', versionId: '1', data: {} } })),
+    );
     await waitFor(() => expect(toggle).not.toHaveAttribute('aria-busy'));
     expect(views.temporary.getSnapshot()).toEqual([]);
     expect(views.active.getSnapshot()).toEqual([]);

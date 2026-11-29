@@ -4,7 +4,15 @@
 import { useId, useState } from 'react';
 import type * as React from 'react';
 
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
@@ -21,7 +29,11 @@ export interface CreateProjectDialogProps {
   create?: (name: string) => Promise<CreateResult>;
 }
 
-export function CreateProjectDialog({ open, onOpenChange, create = (name) => createProject(name) }: CreateProjectDialogProps) {
+export function CreateProjectDialog({
+  open,
+  onOpenChange,
+  create = (name) => createProject(name),
+}: CreateProjectDialogProps) {
   const { t } = useI18n();
   const store = useProjectStore();
   const [name, setName] = useState('');
@@ -52,11 +64,21 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
     onOpenChange(false);
     const opened = await store.switchTo(r.project.id);
     if (!opened) {
-      notify({ title: t('app_project_created_not_opened', { name: value }), level: 'success', project: null, owner: by });
+      notify({
+        title: t('app_project_created_not_opened', { name: value }),
+        level: 'success',
+        project: null,
+        owner: by,
+      });
       return;
     }
     if (store.getSnapshot().listStatus !== 'idle') void store.loadList();
-    notify({ title: t('app_project_created', { name: value }), level: 'success', project: null, owner: by });
+    notify({
+      title: t('app_project_created', { name: value }),
+      level: 'success',
+      project: null,
+      owner: by,
+    });
   };
 
   return (
@@ -67,8 +89,7 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
         if (busy) return;
         if (!o) setError(null);
         onOpenChange(o);
-      }}
-    >
+      }}>
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{t('project_manage_create_title')}</DialogTitle>
@@ -97,7 +118,11 @@ export function CreateProjectDialog({ open, onOpenChange, create = (name) => cre
           <DialogClose className={roundButtonClass} disabled={busy}>
             {t('btn_cancel')}
           </DialogClose>
-          <button type="submit" form={ids.form} className={cn(roundButtonClass, 'border-ring')} disabled={busy || name.trim().length === 0}>
+          <button
+            type="submit"
+            form={ids.form}
+            className={cn(roundButtonClass, 'border-ring')}
+            disabled={busy || name.trim().length === 0}>
             {t('project_manage_btn_create')}
           </button>
         </DialogFooter>

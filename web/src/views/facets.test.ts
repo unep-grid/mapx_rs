@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { accessOf, activeFacetCount, facetCounts, matchesFacets, NO_FACETS, toggleFacet } from './facets';
+import {
+  accessOf,
+  activeFacetCount,
+  facetCounts,
+  matchesFacets,
+  NO_FACETS,
+  toggleFacet,
+} from './facets';
 import type { ViewItem } from './types';
 
 const v = (id: string, type: ViewItem['type'], isPublic: boolean): ViewItem => ({
@@ -18,7 +25,13 @@ const v = (id: string, type: ViewItem['type'], isPublic: boolean): ViewItem => (
   isPublic,
 });
 
-const VIEWS = [v('a', 'vt', true), v('b', 'vt', false), v('c', 'rt', true), v('d', 'sm', true), v('e', 'cc', false)];
+const VIEWS = [
+  v('a', 'vt', true),
+  v('b', 'vt', false),
+  v('c', 'rt', true),
+  v('d', 'sm', true),
+  v('e', 'cc', false),
+];
 
 describe('facets', () => {
   it('reads access from the public flag', () => {
@@ -53,6 +66,9 @@ describe('facets', () => {
     // Types are counted among public views; access among vector views.
     expect(counts.type).toEqual({ vt: 1, rt: 1, sm: 1, cc: 0, gj: 0 });
     expect(counts.access).toEqual({ public: 1, restricted: 1 });
-    expect(facetCounts(VIEWS, NO_FACETS)).toEqual({ type: { vt: 2, rt: 1, sm: 1, cc: 1, gj: 0 }, access: { public: 3, restricted: 2 } });
+    expect(facetCounts(VIEWS, NO_FACETS)).toEqual({
+      type: { vt: 2, rt: 1, sm: 1, cc: 1, gj: 0 },
+      access: { public: 3, restricted: 2 },
+    });
   });
 });

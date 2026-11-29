@@ -14,19 +14,21 @@ export interface User {
   isProjectCreator?: boolean;
 }
 
-export type SessionState = { status: 'unknown' } | { status: 'signed_out' } | { status: 'signed_in'; user: User };
+export type SessionState =
+  { status: 'unknown' } | { status: 'signed_out' } | { status: 'signed_in'; user: User };
 
 /** What the login dialog can tell the user went wrong. */
 export type LoginError =
-  | 'email_invalid'
-  | 'too_many_requests'
-  | 'mail_failed'
-  | 'code_invalid'
-  | 'unavailable';
+  'email_invalid' | 'too_many_requests' | 'mail_failed' | 'code_invalid' | 'unavailable';
 
 export type Result = { ok: true } | { ok: false; error: LoginError };
 
-const KNOWN: readonly LoginError[] = ['email_invalid', 'too_many_requests', 'mail_failed', 'code_invalid'];
+const KNOWN: readonly LoginError[] = [
+  'email_invalid',
+  'too_many_requests',
+  'mail_failed',
+  'code_invalid',
+];
 
 export interface Session {
   subscribe(listener: () => void): () => void;
@@ -51,7 +53,14 @@ async function errorOf(res: Response): Promise<LoginError> {
 }
 
 function isUser(v: unknown): v is User {
-  return typeof v === 'object' && v !== null && 'id' in v && typeof v.id === 'number' && 'email' in v && typeof v.email === 'string';
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    'id' in v &&
+    typeof v.id === 'number' &&
+    'email' in v &&
+    typeof v.email === 'string'
+  );
 }
 
 export function createSession(fetchFn: typeof fetch = (...a) => fetch(...a)): Session {

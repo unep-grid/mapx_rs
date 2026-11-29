@@ -8,7 +8,15 @@ import type * as React from 'react';
 
 import { SessionContext } from '@/auth/session';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
@@ -16,7 +24,18 @@ import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
-import { changesOf, type Column, COLUMNS, createMembersApi, type Member, memberErrorKey, type MembersApi, rebase, ticked, toggle } from './members';
+import {
+  changesOf,
+  type Column,
+  COLUMNS,
+  createMembersApi,
+  type Member,
+  memberErrorKey,
+  type MembersApi,
+  rebase,
+  ticked,
+  toggle,
+} from './members';
 
 export interface MembersDialogProps {
   projectId: string;
@@ -31,7 +50,9 @@ export function MembersDialog({ projectId, open, onOpenChange, onSaved, api }: M
   const { t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="h-[min(48rem,calc(100dvh-2rem))] overflow-hidden sm:max-w-3xl" aria-describedby={undefined}>
+      <DialogContent
+        className="h-[min(48rem,calc(100dvh-2rem))] overflow-hidden sm:max-w-3xl"
+        aria-describedby={undefined}>
         <DialogHeader className="text-start">
           <DialogTitle className="text-title">{t('project_roles_matrix_title')}</DialogTitle>
         </DialogHeader>
@@ -50,7 +71,15 @@ const COLUMN_LABEL: Record<Column, MessageKey> = {
 
 const noSubscribe = () => () => {};
 
-function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved?: () => void; api?: MembersApi }) {
+function Matrix({
+  projectId,
+  onSaved,
+  api: given,
+}: {
+  projectId: string;
+  onSaved?: () => void;
+  api?: MembersApi;
+}) {
   const { t, language } = useI18n();
   const [api] = useState(() => given ?? createMembersApi());
   const session = useContext(SessionContext);
@@ -97,12 +126,17 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
 
   const changed = new Set(changes.map((c) => c.userId));
   // An admin never removes their own admin role (legacy): their admin and lower cells stay.
-  const locked = (m: Member, c: Column) => m.id === me && saved.some((s) => s.id === me && s.role === 'admin') && c !== 'contact';
+  const locked = (m: Member, c: Column) =>
+    m.id === me && saved.some((s) => s.id === me && s.role === 'admin') && c !== 'contact';
 
   const recapLine = (added: Column[], removed: Column[]) =>
     [
-      added.length > 0 ? `${t('role_added')} ${added.map((c) => t(COLUMN_LABEL[c])).join(', ')}` : '',
-      removed.length > 0 ? `${t('role_removed')} ${removed.map((c) => t(COLUMN_LABEL[c])).join(', ')}` : '',
+      added.length > 0
+        ? `${t('role_added')} ${added.map((c) => t(COLUMN_LABEL[c])).join(', ')}`
+        : '',
+      removed.length > 0
+        ? `${t('role_removed')} ${removed.map((c) => t(COLUMN_LABEL[c])).join(', ')}`
+        : '',
     ]
       .filter(Boolean)
       .join('; ');
@@ -117,7 +151,12 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
     if (r.ok) {
       setSaved(r.members);
       setDraft(r.members);
-      notify({ title: t('project_roles_saved_successfully'), level: 'success', project: projectId, owner: by });
+      notify({
+        title: t('project_roles_saved_successfully'),
+        level: 'success',
+        project: projectId,
+        owner: by,
+      });
       onSaved?.();
     } else setMessage(t(memberErrorKey(r.error) as MessageKey));
   };
@@ -148,7 +187,14 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
             {t('app_members_add_label')}
           </label>
           <div className="flex gap-2">
-            <Input id={ids.add} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('email')} />
+            <Input
+              id={ids.add}
+              type="email"
+              autoComplete="off"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={t('email')}
+            />
             <button type="submit" className={roundButtonClass} disabled={busy || !email.trim()}>
               {t('btn_add')}
             </button>
@@ -165,7 +211,9 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
       </div>
       <DialogBody className="p-0">
         {draft.length === 0 ? (
-          <p className="p-12 text-center text-title text-muted-foreground">{t('project_roles_no_users')}</p>
+          <p className="p-12 text-center text-title text-muted-foreground">
+            {t('project_roles_no_users')}
+          </p>
         ) : (
           <table className="w-full border-collapse text-small">
             <caption className="sr-only">{t('project_roles_matrix_title')}</caption>
@@ -183,14 +231,23 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
             </thead>
             <tbody>
               {shown.map((m) => (
-                <tr key={m.id} data-changed={changed.has(m.id) || undefined} className="border-t border-border data-changed:bg-surface-contrast">
-                  <th scope="row" className="max-w-0 truncate px-4 py-1.5 text-start font-normal" title={m.email}>
+                <tr
+                  key={m.id}
+                  data-changed={changed.has(m.id) || undefined}
+                  className="border-t border-border data-changed:bg-surface-contrast">
+                  <th
+                    scope="row"
+                    className="max-w-0 truncate px-4 py-1.5 text-start font-normal"
+                    title={m.email}>
                     {m.email}
                   </th>
                   {COLUMNS.map((c) => (
                     <td key={c} className="px-2 py-1.5 text-center">
                       <Checkbox
-                        aria-label={t('app_members_cell', { role: t(COLUMN_LABEL[c]), email: m.email })}
+                        aria-label={t('app_members_cell', {
+                          role: t(COLUMN_LABEL[c]),
+                          email: m.email,
+                        })}
                         checked={ticked(m, c)}
                         disabled={busy || locked(m, c)}
                         onCheckedChange={(v) => setDraft((d) => toggle(d, m.id, c, v === true))}
@@ -212,7 +269,8 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
             <ul className="mt-1 flex flex-col gap-0.5">
               {summary.map((s) => (
                 <li key={s.email}>
-                  <span className="text-foreground">{s.email}</span>: {recapLine(s.added, s.removed)}
+                  <span className="text-foreground">{s.email}</span>:{' '}
+                  {recapLine(s.added, s.removed)}
                 </li>
               ))}
             </ul>
@@ -224,7 +282,11 @@ function Matrix({ projectId, onSaved, api: given }: { projectId: string; onSaved
           </p>
           <div className="flex shrink-0 gap-2">
             <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
-            <button type="button" className={cn(roundButtonClass, 'border-ring')} disabled={busy || changes.length === 0} onClick={() => void save()}>
+            <button
+              type="button"
+              className={cn(roundButtonClass, 'border-ring')}
+              disabled={busy || changes.length === 0}
+              onClick={() => void save()}>
               {t('app_members_save', { count: changes.length })}
             </button>
           </div>

@@ -10,14 +10,25 @@ import { translate } from '@/i18n/translate';
 import { notificationCenter } from '@/notifications';
 import { createViewFilters } from '@/views/filter-store';
 import { createListStore } from '@/views/list-store';
-import { createActiveViews, createOpenTable, createTemporaryViews, ViewsContext, type ViewsState } from '@/views/store';
+import {
+  createActiveViews,
+  createOpenTable,
+  createTemporaryViews,
+  ViewsContext,
+  type ViewsState,
+} from '@/views/store';
 
 import { AddLocalFilesButton } from './AddLocalFilesButton';
 import { memoryLocalViews } from './db';
 import { MapFileDrop } from './MapFileDrop';
 import { createLocalViews } from './store';
 
-const i18n: I18n = { language: 'en', requestedLanguage: 'en', setLanguage: async () => {}, t: (k, p) => translate(k, {}, p) };
+const i18n: I18n = {
+  language: 'en',
+  requestedLanguage: 'en',
+  setLanguage: async () => {},
+  t: (k, p) => translate(k, {}, p),
+};
 
 function setup(project: string | null = 'P') {
   notificationCenter.setScope('u1', project);
@@ -45,12 +56,28 @@ function setup(project: string | null = 'P') {
 }
 
 const geojson = (name: string) =>
-  new File([JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { a: 1 }, geometry: { type: 'Point', coordinates: [6, 46] } }] })], name);
+  new File(
+    [
+      JSON.stringify({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: { a: 1 },
+            geometry: { type: 'Point', coordinates: [6, 46] },
+          },
+        ],
+      }),
+    ],
+    name,
+  );
 
 /** A drag event carrying files (jsdom has no DataTransfer). */
 function dragWith(type: string, target: Element, files: File[] = []) {
   const event = new Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], files, dropEffect: 'none' } });
+  Object.defineProperty(event, 'dataTransfer', {
+    value: { types: ['Files'], files, dropEffect: 'none' },
+  });
   act(() => {
     target.dispatchEvent(event);
   });
@@ -60,11 +87,16 @@ function dragWith(type: string, target: Element, files: File[] = []) {
 const settle = () => act(() => new Promise((r) => setTimeout(r, 100)));
 const noteTitles = () => notificationCenter.getSnapshot().notes.map((n) => n.title);
 
-
 describe('MapFileDrop', () => {
   it('shows what it reads while files are over the map, and adds the dropped ones as local views', async () => {
     const { local, active, wrap } = setup();
-    const { container } = render(wrap(<main data-testid="map"><MapFileDrop /></main>));
+    const { container } = render(
+      wrap(
+        <main data-testid="map">
+          <MapFileDrop />
+        </main>,
+      ),
+    );
     const map = screen.getByTestId('map');
     const overlay = container.querySelector('[data-slot="map-file-drop"]');
     expect(overlay).toHaveAttribute('hidden');
@@ -83,15 +115,26 @@ describe('MapFileDrop', () => {
     expect(active.getSnapshot()).toEqual([views[0]?.id]);
     // One job in the panel (the one place it shows), the refused file said with its reason.
     expect(noteTitles()).toContain('places added to the map, kept in this browser only');
-    const job = notificationCenter.getSnapshot().notes.find((n) => n.title.startsWith('places added'));
+    const job = notificationCenter
+      .getSnapshot()
+      .notes.find((n) => n.title.startsWith('places added'));
     expect(job).toMatchObject({ state: 'done', level: 'warning' });
     expect(job?.description).toContain('big.gpkg: not a GeoJSON');
-    expect(job?.lines.map((l) => l.text)).toEqual(['places.geojson: 1 features added', expect.stringContaining('big.gpkg: not a GeoJSON')]);
+    expect(job?.lines.map((l) => l.text)).toEqual([
+      'places.geojson: 1 features added',
+      expect.stringContaining('big.gpkg: not a GeoJSON'),
+    ]);
   });
 
   it('ignores drags without files (text, a view row)', () => {
     const { wrap } = setup();
-    const { container } = render(wrap(<main data-testid="map"><MapFileDrop /></main>));
+    const { container } = render(
+      wrap(
+        <main data-testid="map">
+          <MapFileDrop />
+        </main>,
+      ),
+    );
     const event = new Event('dragenter', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'dataTransfer', { value: { types: ['text/plain'], files: [] } });
     act(() => {
@@ -103,18 +146,39 @@ describe('MapFileDrop', () => {
 
   it('never lets a file dropped off the map open in the tab', () => {
     const { wrap } = setup();
-    render(wrap(<><main data-testid="map"><MapFileDrop /></main><aside data-testid="panel" /></>));
+    render(
+      wrap(
+        <>
+          <main data-testid="map">
+            <MapFileDrop />
+          </main>
+          <aside data-testid="panel" />
+        </>,
+      ),
+    );
     const outside = dragWith('drop', screen.getByTestId('panel'), [geojson('a.geojson')]);
     expect(outside.defaultPrevented).toBe(true);
   });
 
   it('sums up a batch: one message for the added files, one for the refused ones', async () => {
     const { local, wrap } = setup();
-    render(wrap(<main data-testid="map"><MapFileDrop /></main>));
-    dragWith('drop', screen.getByTestId('map'), [geojson('a.geojson'), geojson('b.geojson'), new File(['x'], 'c.txt'), new File(['{'], 'd.geojson')]);
+    render(
+      wrap(
+        <main data-testid="map">
+          <MapFileDrop />
+        </main>,
+      ),
+    );
+    dragWith('drop', screen.getByTestId('map'), [
+      geojson('a.geojson'),
+      geojson('b.geojson'),
+      new File(['x'], 'c.txt'),
+      new File(['{'], 'd.geojson'),
+    ]);
     await settle();
     expect(local.getSnapshot()).toHaveLength(2);
-    const find = () => notificationCenter.getSnapshot().notes.find((n) => n.title === '2 files added to the map');
+    const find = () =>
+      notificationCenter.getSnapshot().notes.find((n) => n.title === '2 files added to the map');
     await waitFor(() => expect(find()).toBeDefined());
     const done = find();
     expect(done?.description).toContain('c.txt: not a GeoJSON');
@@ -123,7 +187,13 @@ describe('MapFileDrop', () => {
 
   it('says a project is needed', async () => {
     const { local, wrap } = setup(null);
-    render(wrap(<main data-testid="map"><MapFileDrop /></main>));
+    render(
+      wrap(
+        <main data-testid="map">
+          <MapFileDrop />
+        </main>,
+      ),
+    );
     dragWith('drop', screen.getByTestId('map'), [geojson('a.geojson')]);
     await settle();
     expect(local.getSnapshot()).toEqual([]);
@@ -146,6 +216,9 @@ describe('AddLocalFilesButton', () => {
   it('is unavailable with its reason, outside a project', () => {
     const { wrap } = setup(null);
     render(wrap(<AddLocalFilesButton reason="Open a project" />));
-    expect(screen.getByRole('button', { name: 'Add files to the map' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Add files to the map' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });

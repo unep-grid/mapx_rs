@@ -31,8 +31,17 @@ import { NotificationSync } from '@/notifications/NotificationSync';
 import { FeatureInfo } from './FeatureInfo';
 
 const AttributeTable = lazy(() => import('@/views/AttributeTable'));
-const ViewMetadataWindow = lazy(() => import('@/views/ViewMetadata').then((m) => ({ default: m.ViewMetadataWindow })));
-import { browserStorage, clampWidth, DEFAULT_LAYOUT, type Layout, readLayout, writeLayout } from './layout';
+const ViewMetadataWindow = lazy(() =>
+  import('@/views/ViewMetadata').then((m) => ({ default: m.ViewMetadataWindow })),
+);
+import {
+  browserStorage,
+  clampWidth,
+  DEFAULT_LAYOUT,
+  type Layout,
+  readLayout,
+  writeLayout,
+} from './layout';
 import { MainPanel } from './MainPanel';
 import { MapControls } from './MapControls';
 import { NARROW_QUERY, useMediaQuery, useViewportWidth } from './viewport';
@@ -40,7 +49,11 @@ import { NARROW_QUERY, useMediaQuery, useViewportWidth } from './viewport';
 // MapLibre and PMTiles: their own chunk, loaded after the shell paints.
 const MapView = lazy(() => import('@/map/MapView'));
 
-const IDS = { panel: 'mx-main-panel', controls: 'mx-map-controls', notifications: 'mx-notifications' } as const;
+const IDS = {
+  panel: 'mx-main-panel',
+  controls: 'mx-map-controls',
+  notifications: 'mx-notifications',
+} as const;
 
 /** Header title when no project is open (none visible, or still loading). */
 const NO_PROJECT = 'MapX';
@@ -52,7 +65,9 @@ export function Shell() {
   const { t, language } = useI18n();
   const projects = useProjects();
   const store = useProjectStore();
-  const projectTitle = projects.current ? resolveText(projects.current.title, language).text || projects.current.id : NO_PROJECT;
+  const projectTitle = projects.current
+    ? resolveText(projects.current.title, language).text || projects.current.id
+    : NO_PROJECT;
   // A URL naming a project the visitor may not see: say so once (the default
   // project is open instead).
   useEffect(() => {
@@ -88,10 +103,14 @@ export function Shell() {
 
   const panelOpen = narrow ? sheetOpen : layout.panel.open;
   const togglePanel = () =>
-    narrow ? setSheetOpen((o) => !o) : setLayout((l) => ({ ...l, panel: { ...l.panel, open: !l.panel.open } }));
+    narrow
+      ? setSheetOpen((o) => !o)
+      : setLayout((l) => ({ ...l, panel: { ...l.panel, open: !l.panel.open } }));
   const controlsOpen = narrow ? narrowControls : layout.controls.open;
   const toggleControls = () =>
-    narrow ? setNarrowControls((o) => !o) : setLayout((l) => ({ ...l, controls: { open: !l.controls.open } }));
+    narrow
+      ? setNarrowControls((o) => !o)
+      : setLayout((l) => ({ ...l, controls: { open: !l.controls.open } }));
   const width = Math.min(layout.panel.width, maxPanelWidth(viewport));
   // An open sheet covers the map: everything under it is inert, so focus stays in the sheet.
   const covered = narrow && sheetOpen ? true : undefined;
@@ -116,14 +135,18 @@ export function Shell() {
               data-slot="panel-region"
               onKeyDown={(e) => {
                 // A floating surface in the sheet (popover, menu, dialog) closes first.
-                const floating = e.target instanceof Element && e.target.closest('[data-radix-popper-content-wrapper], [role="dialog"]');
+                const floating =
+                  e.target instanceof Element &&
+                  e.target.closest('[data-radix-popper-content-wrapper], [role="dialog"]');
                 if (narrow && sheetOpen && e.key === 'Escape' && !floating) {
                   setSheetOpen(false);
                   panelHandle.current?.focus();
                 }
               }}
-              className={cn('pointer-events-none absolute z-10', narrow ? 'inset-0' : 'start-[15px] top-[15px] bottom-[60px]')}
-            >
+              className={cn(
+                'pointer-events-none absolute z-10',
+                narrow ? 'inset-0' : 'start-[15px] top-[15px] bottom-[60px]',
+              )}>
               <PanelHandle
                 ref={panelHandle}
                 label={t('btn_panel_main')}
@@ -131,7 +154,10 @@ export function Shell() {
                 expanded={panelOpen}
                 controls={IDS.panel}
                 onClick={togglePanel}
-                className={cn('pointer-events-auto absolute z-10', narrow ? 'start-[15px] top-[15px]' : 'start-0 top-0')}
+                className={cn(
+                  'pointer-events-auto absolute z-10',
+                  narrow ? 'start-[15px] top-[15px]' : 'start-0 top-0',
+                )}
               />
               {panelOpen && (
                 <MainPanel
@@ -139,7 +165,9 @@ export function Shell() {
                   project={projectTitle}
                   width={width}
                   maxWidth={maxPanelWidth(viewport)}
-                  onWidthChange={(w) => setLayout((l) => ({ ...l, panel: { ...l.panel, width: w } }))}
+                  onWidthChange={(w) =>
+                    setLayout((l) => ({ ...l, panel: { ...l.panel, width: w } }))
+                  }
                   sheet={narrow}
                   onResetLayout={() => setLayout(DEFAULT_LAYOUT)}
                 />
@@ -148,7 +176,9 @@ export function Shell() {
 
             {/* 2 · map controls and their handle */}
             {/* Open, the handle and the controls are one surface (attached handle). */}
-            <div className="pointer-events-none absolute end-[15px] top-[15px] flex flex-col items-end" inert={covered}>
+            <div
+              className="pointer-events-none absolute end-[15px] top-[15px] flex flex-col items-end"
+              inert={covered}>
               <PanelHandle
                 label={t('btn_panel_controls')}
                 icon={panelIcons.controlsHandle}
@@ -164,8 +194,16 @@ export function Shell() {
             {/* 4 · notifications: the bell, and its panel above it (one surface, open) */}
             <NotificationSync center={notificationCenter} />
             <NotificationAnnouncer center={notificationCenter} />
-            <div className="pointer-events-none absolute start-[15px] bottom-[15px] z-20 flex flex-col-reverse items-start" inert={covered}>
-              <NotificationPanel center={notificationCenter} id={IDS.notifications} open={notificationsOpen} onOpenChange={setNotificationsOpen} covered={covered} />
+            <div
+              className="pointer-events-none absolute start-[15px] bottom-[15px] z-20 flex flex-col-reverse items-start"
+              inert={covered}>
+              <NotificationPanel
+                center={notificationCenter}
+                id={IDS.notifications}
+                open={notificationsOpen}
+                onOpenChange={setNotificationsOpen}
+                covered={covered}
+              />
             </div>
 
             {/* The attribute table of a view: a floating window (docs/views.md). */}
@@ -176,7 +214,9 @@ export function Shell() {
             </Suspense>
 
             {/* 5 · feature popup, above the attribution line */}
-            <div className="pointer-events-none absolute end-[15px] bottom-[30px] flex max-w-[calc(100%-30px)] flex-col items-end" inert={covered}>
+            <div
+              className="pointer-events-none absolute end-[15px] bottom-[30px] flex max-w-[calc(100%-30px)] flex-col items-end"
+              inert={covered}>
               <FeatureInfo />
             </div>
           </div>

@@ -51,7 +51,14 @@ export interface CatalogFilters {
 
 export type FacetKey = 'types' | 'keywords' | 'gemet' | 'places';
 
-export const NO_FILTERS: CatalogFilters = { types: [], keywords: [], gemet: [], places: [], from: null, to: null };
+export const NO_FILTERS: CatalogFilters = {
+  types: [],
+  keywords: [],
+  gemet: [],
+  places: [],
+  from: null,
+  to: null,
+};
 
 /** The filters with `value` of `key` on or off. */
 export function toggled(f: CatalogFilters, key: FacetKey, value: string): CatalogFilters {
@@ -61,11 +68,18 @@ export function toggled(f: CatalogFilters, key: FacetKey, value: string): Catalo
 
 /** How many filters are on (each value, each year bound). */
 export const activeFilters = (f: CatalogFilters): number =>
-  f.types.length + f.keywords.length + f.gemet.length + f.places.length + (f.from === null ? 0 : 1) + (f.to === null ? 0 : 1);
+  f.types.length +
+  f.keywords.length +
+  f.gemet.length +
+  f.places.length +
+  (f.from === null ? 0 : 1) +
+  (f.to === null ? 0 : 1);
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : []);
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : [];
 const year = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
 function counts(v: unknown): Counts {
@@ -79,7 +93,10 @@ export function decodeCatalog(body: unknown): CatalogPage | null {
   const hits = body.hits.flatMap((h): CatalogHit[] => {
     if (!isObject(h) || !str(h.id)) return [];
     const p = isObject(h.project) ? h.project : {};
-    const y = Array.isArray(h.years) && year(h.years[0]) && year(h.years[1]) ? ([h.years[0], h.years[1]] as [number, number]) : null;
+    const y =
+      Array.isArray(h.years) && year(h.years[0]) && year(h.years[1])
+        ? ([h.years[0], h.years[1]] as [number, number])
+        : null;
     return [
       {
         id: str(h.id),
@@ -96,12 +113,18 @@ export function decodeCatalog(body: unknown): CatalogPage | null {
   });
   const f = isObject(body.facets) ? body.facets : {};
   const names: Record<string, string> = {};
-  if (isObject(body.places)) for (const [k, n] of Object.entries(body.places)) if (typeof n === 'string') names[k] = n;
+  if (isObject(body.places))
+    for (const [k, n] of Object.entries(body.places)) if (typeof n === 'string') names[k] = n;
   return {
     hits,
     total: typeof body.total === 'number' ? body.total : hits.length,
     next: typeof body.next === 'number' ? body.next : hits.length,
-    facets: { types: counts(f.types), keywords: counts(f.keywords), gemet: counts(f.gemet), places: counts(f.places) },
+    facets: {
+      types: counts(f.types),
+      keywords: counts(f.keywords),
+      gemet: counts(f.gemet),
+      places: counts(f.places),
+    },
     names,
   };
 }
@@ -123,7 +146,8 @@ export function marked(text: string): [string, boolean][] {
 }
 
 /** The text without its marks. */
-export const unmarked = (text: string): string => text.split('\u0002').join('').split('\u0003').join('');
+export const unmarked = (text: string): string =>
+  text.split('\u0002').join('').split('\u0003').join('');
 
 /** A place is a region (M49 code, or the world) rather than a country. */
 export const isRegion = (code: string): boolean => code === 'WLD' || code.startsWith('m49_');
@@ -136,8 +160,17 @@ export interface CatalogQuery {
   limit: number;
 }
 
-export async function searchCatalog(query: CatalogQuery, signal?: AbortSignal, fetchFn: typeof fetch = (...a) => fetch(...a)): Promise<CatalogPage | null> {
-  const p = new URLSearchParams({ q: query.q, lang: query.lang, offset: String(query.offset), limit: String(query.limit) });
+export async function searchCatalog(
+  query: CatalogQuery,
+  signal?: AbortSignal,
+  fetchFn: typeof fetch = (...a) => fetch(...a),
+): Promise<CatalogPage | null> {
+  const p = new URLSearchParams({
+    q: query.q,
+    lang: query.lang,
+    offset: String(query.offset),
+    limit: String(query.limit),
+  });
   const f = query.filters;
   for (const v of f.types) p.append('type', v);
   for (const v of f.keywords) p.append('keyword', v);

@@ -10,7 +10,13 @@ import { useSession } from '@/auth/session';
 import { createProjectsApi } from './api';
 import { createProjectStore, type ProjectStore, ProjectsContext } from './store';
 
-export function ProjectsProvider({ children, store: given }: { children: React.ReactNode; store?: ProjectStore }) {
+export function ProjectsProvider({
+  children,
+  store: given,
+}: {
+  children: React.ReactNode;
+  store?: ProjectStore;
+}) {
   const session = useSession();
   const [store] = useState(() => given ?? createProjectStore({ api: createProjectsApi() }));
 

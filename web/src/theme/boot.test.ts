@@ -10,7 +10,11 @@ import { applyThemeAttributes, createThemeController, STORAGE_KEY } from './cont
 const html = readFileSync(path.join(import.meta.dirname, '../../index.html'), 'utf8');
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? '');
 
-const snapshot = (el: HTMLElement) => ({ mx: el.dataset.mxTheme, theme: el.dataset.theme, scheme: el.style.colorScheme });
+const snapshot = (el: HTMLElement) => ({
+  mx: el.dataset.mxTheme,
+  theme: el.dataset.theme,
+  scheme: el.style.colorScheme,
+});
 
 /** Run the inline boot script against a stored value and an OS preference. */
 function boot(stored: string | null | Error, systemDark: boolean) {
@@ -24,7 +28,9 @@ function boot(stored: string | null | Error, systemDark: boolean) {
       return k === STORAGE_KEY ? stored : null;
     },
   });
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(prefers-color-scheme: dark)' && systemDark }));
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q === '(prefers-color-scheme: dark)' && systemDark,
+  }));
   new Function(inline[0] ?? '')();
   return snapshot(root);
 }
@@ -47,7 +53,18 @@ describe('index.html boot script', () => {
     for (const id of THEME_IDS) expect(inline[0]).toContain(`'${id}'`);
   });
 
-  const stored = ['system', ...THEME_IDS, 'light', 'dark', null, 'sepia', 'constructor', 'toString', '__proto__', new Error('blocked')] as const;
+  const stored = [
+    'system',
+    ...THEME_IDS,
+    'light',
+    'dark',
+    null,
+    'sepia',
+    'constructor',
+    'toString',
+    '__proto__',
+    new Error('blocked'),
+  ] as const;
   it.each(stored.flatMap((s) => [false, true].map((dark) => [s, dark] as const)))(
     'stored %s, system dark %s: matches the controller',
     (value, dark) => {
@@ -59,7 +76,11 @@ describe('index.html boot script', () => {
           },
           setItem: () => undefined,
         },
-        media: { matches: dark, addEventListener: () => undefined, removeEventListener: () => undefined },
+        media: {
+          matches: dark,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        },
         root: null,
       });
       const expected = document.createElement('div');

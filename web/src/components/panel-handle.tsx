@@ -11,7 +11,10 @@ import { cn } from '@/lib/utils';
 
 import type { LucideIcon } from './icons';
 
-export interface PanelHandleProps extends Omit<React.ComponentProps<'button'>, 'aria-label' | 'children'> {
+export interface PanelHandleProps extends Omit<
+  React.ComponentProps<'button'>,
+  'aria-label' | 'children'
+> {
   label: string;
   icon: LucideIcon;
   /** Whether the controlled panel is shown. */
@@ -36,14 +39,27 @@ const panelHandleClass = cn(
   focusRing,
 );
 
-export function PanelHandle({ label, icon: Icon, expanded, controls, count, attached, above, className, type = 'button', ...props }: PanelHandleProps) {
+export function PanelHandle({
+  label,
+  icon: Icon,
+  expanded,
+  controls,
+  count,
+  attached,
+  above,
+  className,
+  type = 'button',
+  ...props
+}: PanelHandleProps) {
   const merged = attached && expanded;
   return (
     <button
       type={type}
       data-slot="panel-handle"
       // A shown counter is part of the name (WCAG 2.5.3, label in name).
-      aria-label={[label, count ? (count > 99 ? '99+' : String(count)) : null].filter(Boolean).join(', ')}
+      aria-label={[label, count ? (count > 99 ? '99+' : String(count)) : null]
+        .filter(Boolean)
+        .join(', ')}
       title={label}
       aria-expanded={expanded}
       aria-controls={controls}
@@ -53,17 +69,18 @@ export function PanelHandle({ label, icon: Icon, expanded, controls, count, atta
         // Merged: the panel surface; hover fades the icon instead of inverting the shape.
         merged && 'shadow-none hover:text-foreground hover:[&_svg]:opacity-70',
         // Above (notifications): it opens over the side panel too, on the solid surface.
-        merged && (above ? 'rounded-t-none bg-background hover:bg-background' : 'rounded-b-none bg-surface-transparent hover:bg-surface-transparent'),
+        merged &&
+          (above
+            ? 'rounded-t-none bg-background hover:bg-background'
+            : 'rounded-b-none bg-surface-transparent hover:bg-surface-transparent'),
         className,
       )}
-      {...props}
-    >
+      {...props}>
       <Icon aria-hidden="true" className="size-5" />
       {count !== undefined && count > 0 && (
         <span
           aria-hidden="true"
-          className="absolute -end-1 -top-1 inline-flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-meta text-destructive-foreground"
-        >
+          className="absolute -end-1 -top-1 inline-flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-meta text-destructive-foreground">
           {count > 99 ? '99+' : count}
         </span>
       )}

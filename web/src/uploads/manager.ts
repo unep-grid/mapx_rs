@@ -52,10 +52,25 @@ export interface ManagerSnapshot {
   batch: boolean;
 }
 
-const DEFAULTS: ItemOptions = { createView: true, enableWms: false, enableDownload: false, sourceSrs: null, attribute: null };
+const DEFAULTS: ItemOptions = {
+  createView: true,
+  enableWms: false,
+  enableDownload: false,
+  sourceSrs: null,
+  attribute: null,
+};
 
 /** Refusals the messages name; others read as `failed`. */
-const KNOWN = new Set(['too_large', 'too_many_uploads', 'storage_full', 'unsupported_format', 'sign_in_required', 'forbidden', 'not_found', 'network']);
+const KNOWN = new Set([
+  'too_large',
+  'too_many_uploads',
+  'storage_full',
+  'unsupported_format',
+  'sign_in_required',
+  'forbidden',
+  'not_found',
+  'network',
+]);
 
 export function errorOf(e: unknown): string {
   if (e instanceof DOMException && e.name === 'AbortError') return 'canceled';
@@ -77,10 +92,16 @@ export interface Manager {
   /** A local view's data (its stored GeoJSON Blob), as a file (its "Upload" tool). */
   /** The user and project datasets are added to now (a local view read before it is added keeps the one of its click). */
   scope(): { owner: string; project: string | null };
-  addLocal(view: { id: string; title: string; blob: Blob; attributes: readonly string[] }, scope?: { owner: string; project: string | null }): void;
+  addLocal(
+    view: { id: string; title: string; blob: Blob; attributes: readonly string[] },
+    scope?: { owner: string; project: string | null },
+  ): void;
   /** Files dropped on a dataset: its missing parts join it, the rest are new datasets. */
   addParts(key: string, files: readonly File[]): void;
-  update(key: string, patch: Partial<Pick<UploadItem, 'title'>> & { options?: Partial<ItemOptions> }): void;
+  update(
+    key: string,
+    patch: Partial<Pick<UploadItem, 'title'>> & { options?: Partial<ItemOptions> },
+  ): void;
   remove(key: string): void;
   /** Removes what is not being sent. */
   reset(): void;
@@ -90,14 +111,20 @@ export interface Manager {
   cancel(key: string): void;
 }
 
-export const canSend = (i: UploadItem): boolean => (i.state === 'ready' || i.state === 'failed') && i.source.issues.length === 0 && i.title.trim() !== '';
+export const canSend = (i: UploadItem): boolean =>
+  (i.state === 'ready' || i.state === 'failed') &&
+  i.source.issues.length === 0 &&
+  i.title.trim() !== '';
 
 /** The upload's state on the server (a try again: resume, done already, or a new one). */
 export type UploadStatus = (project: string, id: string) => Promise<UploadAnswer | null>;
 
 const fetchStatus: UploadStatus = async (project, id) => {
   try {
-    const r = await fetch(`/api/projects/${encodeURIComponent(project)}/uploads/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+    const r = await fetch(
+      `/api/projects/${encodeURIComponent(project)}/uploads/${encodeURIComponent(id)}`,
+      { credentials: 'same-origin' },
+    );
     return r.ok ? ((await r.json()) as UploadAnswer) : null;
   } catch {
     return null;
@@ -153,12 +180,18 @@ export function createManager(
   /** Shapefile parts go to their own incomplete card when there is one; the rest are new datasets. */
   const place = (files: readonly File[]) => {
     let rest = [...files];
-    for (const item of all.filter((i) => mine(i) && i.state !== 'sending' && i.source.issues.some((x) => x.code === 'missing_part'))) {
+    for (const item of all.filter(
+      (i) =>
+        mine(i) && i.state !== 'sending' && i.source.issues.some((x) => x.code === 'missing_part'),
+    )) {
       const r = addParts(item.source, rest);
-      if (r.item !== item.source) patch(item.key, { source: r.item, total: r.item.files.reduce((n, f) => n + f.size, 0) });
+      if (r.item !== item.source)
+        patch(item.key, { source: r.item, total: r.item.files.reduce((n, f) => n + f.size, 0) });
       rest = r.rest;
     }
-    const made = groupFiles(rest).map((s) => make(s)).filter((i): i is UploadItem => i !== null);
+    const made = groupFiles(rest)
+      .map((s) => make(s))
+      .filter((i): i is UploadItem => i !== null);
     all = [...all, ...made];
   };
   const manager: Manager = {
@@ -194,8 +227,13 @@ export function createManager(
       // Once: the same view twice is the same dataset.
       const existing = all.find((i) => mine(i) && i.localView === view.id && i.state !== 'sent');
       if (!existing) {
-        const file = new File([view.blob], `${view.title}.geojson`, { type: 'application/geo+json' });
-        const item = make({ files: [file], filename: file.name, spatial: true, issues: [] }, { title: view.title, attributes: view.attributes, localView: view.id });
+        const file = new File([view.blob], `${view.title}.geojson`, {
+          type: 'application/geo+json',
+        });
+        const item = make(
+          { files: [file], filename: file.name, spatial: true, issues: [] },
+          { title: view.title, attributes: view.attributes, localView: view.id },
+        );
         if (item) all = [...all, item];
       }
       open = true;
@@ -205,7 +243,8 @@ export function createManager(
       const item = all.find((i) => i.key === key);
       if (!item || item.state === 'sending') return;
       const r = addParts(item.source, files);
-      if (r.item !== item.source) patch(key, { source: r.item, total: r.item.files.reduce((n, f) => n + f.size, 0) });
+      if (r.item !== item.source)
+        patch(key, { source: r.item, total: r.item.files.reduce((n, f) => n + f.size, 0) });
       if (r.rest.length > 0) {
         place(r.rest);
         emit();
@@ -214,7 +253,10 @@ export function createManager(
     update(key, p) {
       const item = all.find((i) => i.key === key);
       if (!item || item.state === 'sending') return;
-      patch(key, { ...(p.title !== undefined ? { title: p.title } : {}), ...(p.options ? { options: { ...item.options, ...p.options } } : {}) });
+      patch(key, {
+        ...(p.title !== undefined ? { title: p.title } : {}),
+        ...(p.options ? { options: { ...item.options, ...p.options } } : {}),
+      });
     },
     remove(key) {
       aborts.get(key)?.abort();

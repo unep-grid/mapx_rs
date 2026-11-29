@@ -17,9 +17,22 @@ import type { FilterSpecification, Map as MaplibreMap, StyleSpecification } from
 
 import { maskUrl } from './assets';
 import { LABEL_LAYERS, labelExpression } from './language';
-import { type LayoutName, type LayoutValue, type PaintName, PLACE_LABEL_LAYERS, resolveLayers, type StyleValue } from './layers';
+import {
+  type LayoutName,
+  type LayoutValue,
+  type PaintName,
+  PLACE_LABEL_LAYERS,
+  resolveLayers,
+  type StyleValue,
+} from './layers';
 import { buildStyle, type StyleOptions } from './style';
-import { DEFAULT_THEME_ID, getTheme, type Theme, type ThemeId, validateThemeColors } from './themes';
+import {
+  DEFAULT_THEME_ID,
+  getTheme,
+  type Theme,
+  type ThemeId,
+  validateThemeColors,
+} from './themes';
 
 /** The map methods MapxStyle uses: a real MapLibre map, or a test double. */
 export type MapLike = Pick<
@@ -46,7 +59,15 @@ export const BOUNDARY_TYPES = ['un', 'wmo', 'osm', 'none'] as const;
 export type BoundaryType = (typeof BOUNDARY_TYPES)[number];
 
 export const BOUNDARY_LAYERS: Record<Exclude<BoundaryType, 'none'>, readonly string[]> = {
-  un: ['boundary_un_1', 'boundary_un_2', 'boundary_un_3', 'boundary_un_4', 'boundary_un_8', 'boundary_un_9', 'boundary_un_6'],
+  un: [
+    'boundary_un_1',
+    'boundary_un_2',
+    'boundary_un_3',
+    'boundary_un_4',
+    'boundary_un_8',
+    'boundary_un_9',
+    'boundary_un_6',
+  ],
   wmo: ['wmo_borders_line', 'wmo_borders_poly'],
   osm: ['boundary_osm'],
 };
@@ -65,7 +86,12 @@ const DEM_TILE_IN_TEXT = /https:\/\/tiles\.mapterhorn\.com\/\d+\/\d+\/\d+\.webp/
  * decides (a 500 is never expected).
  */
 export function isExpectedDemMiss(e: unknown): boolean {
-  const err = (e ?? {}) as { status?: number; message?: string; url?: string; error?: { status?: number; message?: string; url?: string } };
+  const err = (e ?? {}) as {
+    status?: number;
+    message?: string;
+    url?: string;
+    error?: { status?: number; message?: string; url?: string };
+  };
   const status = err.error?.status ?? err.status;
   const url = err.error?.url ?? err.url;
   const text = `${err.message ?? ''} ${err.error?.message ?? ''}`;
@@ -131,7 +157,14 @@ export class MapxStyle {
   private snapshot: Readonly<MapxStyleState> | null = null;
   private readonly onIdle = () => this.settle();
 
-  constructor({ theme = DEFAULT_THEME_ID, language = 'en', boundary = 'un', mask = true, fetch: f, ...style }: MapxStyleOptions) {
+  constructor({
+    theme = DEFAULT_THEME_ID,
+    language = 'en',
+    boundary = 'un',
+    mask = true,
+    fetch: f,
+    ...style
+  }: MapxStyleOptions) {
     this.options = style;
     this.base = style.base.replace(/\/+$/, '');
     this.fetcher = f ?? ((...a) => fetch(...a));
@@ -379,8 +412,10 @@ export class MapxStyle {
     for (const { ids, paint, layout } of resolveLayers(this.theme.colors)) {
       for (const id of ids) {
         if (!map.getLayer(id)) continue;
-        for (const [k, v] of Object.entries(paint ?? {}) as [PaintName, StyleValue][]) map.setPaintProperty(id, k, v);
-        for (const [k, v] of Object.entries(layout ?? {}) as [LayoutName, LayoutValue][]) map.setLayoutProperty(id, k, v);
+        for (const [k, v] of Object.entries(paint ?? {}) as [PaintName, StyleValue][])
+          map.setPaintProperty(id, k, v);
+        for (const [k, v] of Object.entries(layout ?? {}) as [LayoutName, LayoutValue][])
+          map.setLayoutProperty(id, k, v);
       }
     }
   }
@@ -403,7 +438,8 @@ export class MapxStyle {
     const map = this.att?.map;
     if (!map) return;
     const expr = labelExpression(this.language);
-    for (const id of LABEL_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', expr);
+    for (const id of LABEL_LAYERS)
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', expr);
   }
 
   private applyBoundaries(): void {
@@ -412,7 +448,11 @@ export class MapxStyle {
     const shown = this.boundary === 'none' ? [] : BOUNDARY_LAYERS[this.boundary];
     for (const id of Object.values(BOUNDARY_LAYERS).flat()) {
       if (!map.getLayer(id)) continue;
-      map.setLayoutProperty(id, 'visibility', shown.includes(id) ? this.boundaryVisibility(id) : 'none');
+      map.setLayoutProperty(
+        id,
+        'visibility',
+        shown.includes(id) ? this.boundaryVisibility(id) : 'none',
+      );
     }
   }
 
@@ -423,7 +463,11 @@ export class MapxStyle {
     // The filter first, so the world is never masked for a frame.
     if (active) {
       const codes = [...this.highlighted];
-      map.setFilter(COUNTRY_MASK_LAYER, ['any', ['==', ['get', 'iso3code'], ''], ['!', ['in', ['get', 'iso3code'], ['literal', codes]]]]);
+      map.setFilter(COUNTRY_MASK_LAYER, [
+        'any',
+        ['==', ['get', 'iso3code'], ''],
+        ['!', ['in', ['get', 'iso3code'], ['literal', codes]]],
+      ]);
       this.maskFiltered = true;
     } else if (this.maskFiltered) {
       // No filter of a previous project left behind (legacy resets it too).
@@ -436,7 +480,8 @@ export class MapxStyle {
   private setVisibility(ids: readonly string[], on: boolean): void {
     const map = this.att?.map;
     if (!map) return;
-    for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    for (const id of ids)
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   }
 
   /** A shown boundary layer still follows its theme entry's visibility. */
@@ -474,10 +519,16 @@ export class MapxStyle {
       const map = att.map;
       for (const id of PLACE_LABEL_LAYERS) {
         if (!map.getLayer(id)) continue;
-        if (!this.originalFilters.has(id)) this.originalFilters.set(id, (map.getFilter(id) ?? null) as FilterSpecification | null);
+        if (!this.originalFilters.has(id))
+          this.originalFilters.set(id, (map.getFilter(id) ?? null) as FilterSpecification | null);
         const base = this.originalFilters.get(id);
-        const conditions = Array.isArray(base) && base[0] === 'all' ? base.slice(1) : base ? [base] : [];
-        map.setFilter(id, ['all', ...conditions, ['!', ['within', this.maskGeojson]]] as FilterSpecification);
+        const conditions =
+          Array.isArray(base) && base[0] === 'all' ? base.slice(1) : base ? [base] : [];
+        map.setFilter(id, [
+          'all',
+          ...conditions,
+          ['!', ['within', this.maskGeojson]],
+        ] as FilterSpecification);
       }
     } finally {
       if (this.att === att) {
@@ -492,7 +543,8 @@ export class MapxStyle {
   private removeMask(): void {
     const map = this.att?.map;
     if (!map) return;
-    for (const [id, filter] of this.originalFilters) if (map.getLayer(id)) map.setFilter(id, filter);
+    for (const [id, filter] of this.originalFilters)
+      if (map.getLayer(id)) map.setFilter(id, filter);
     this.originalFilters.clear();
   }
 }

@@ -26,8 +26,11 @@ export function FeaturePopup({ label, blocks, noValue, className }: FeaturePopup
     <section
       aria-label={label}
       data-slot="feature-popup"
-      className={cn(cardClass, 'flex max-h-80 w-80 max-w-full flex-col gap-4 overflow-y-auto p-5', className)}
-    >
+      className={cn(
+        cardClass,
+        'flex max-h-80 w-80 max-w-full flex-col gap-4 overflow-y-auto p-5',
+        className,
+      )}>
       {blocks.map((b) => (
         <article key={b.id} className="flex flex-col gap-1">
           <h3 className="text-body text-foreground">{b.title}</h3>

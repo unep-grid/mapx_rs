@@ -28,11 +28,21 @@ const LEVEL_COLOR: Record<Note['level'], string> = {
 };
 
 function NoteIcon({ note }: { note: Pick<Note, 'level' | 'state'> }) {
-  const Icon = note.state === 'running' ? noteIcons.running : note.state === 'interrupted' ? noteIcons.interrupted : noteIcons[note.level];
+  const Icon =
+    note.state === 'running'
+      ? noteIcons.running
+      : note.state === 'interrupted'
+        ? noteIcons.interrupted
+        : noteIcons[note.level];
   return (
     <Icon
       aria-hidden="true"
-      className={cn('mt-0.5 size-4 shrink-0', note.state === 'running' ? 'animate-spin text-primary motion-reduce:animate-none' : LEVEL_COLOR[note.level])}
+      className={cn(
+        'mt-0.5 size-4 shrink-0',
+        note.state === 'running'
+          ? 'animate-spin text-primary motion-reduce:animate-none'
+          : LEVEL_COLOR[note.level],
+      )}
     />
   );
 }
@@ -47,10 +57,12 @@ function Progress({ value, label }: { value: number | null | undefined; label: s
       aria-valuemin={0}
       aria-valuemax={100}
       {...(known ? { 'aria-valuenow': Math.round(value) } : {})}
-      className="h-1 w-full overflow-hidden rounded-full bg-muted"
-    >
+      className="h-1 w-full overflow-hidden rounded-full bg-muted">
       <div
-        className={cn('h-full rounded-full bg-primary', known ? 'transition-[width]' : 'w-1/3 animate-pulse')}
+        className={cn(
+          'h-full rounded-full bg-primary',
+          known ? 'transition-[width]' : 'w-1/3 animate-pulse',
+        )}
         style={known ? { width: `${Math.max(0, Math.min(100, value))}%` } : undefined}
       />
     </div>
@@ -60,7 +72,14 @@ function Progress({ value, label }: { value: number | null | undefined; label: s
 function Line({ line, running }: { line: NoteLine; running: boolean }) {
   return (
     <li className="flex flex-col gap-1">
-      <span className={cn('whitespace-pre-line', line.level === 'error' && 'text-destructive', line.level === 'warning' && 'text-warning')}>{line.text}</span>
+      <span
+        className={cn(
+          'whitespace-pre-line',
+          line.level === 'error' && 'text-destructive',
+          line.level === 'warning' && 'text-warning',
+        )}>
+        {line.text}
+      </span>
       {running && <Progress value={line.progress} label={line.text} />}
     </li>
   );
@@ -82,26 +101,39 @@ function Entry({ note, time, revealed }: { note: ShownNote; time: string; reveal
       data-revealed={revealed || undefined}
       data-fresh={note.fresh || undefined}
       ref={ref}
-      className="flex gap-2 rounded-md p-2 text-small"
-    >
+      className="flex gap-2 rounded-md p-2 text-small">
       <NoteIcon note={note} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 break-words text-foreground">{note.title}</span>
           {note.fresh && (
-            <span data-slot="note-new" className="shrink-0 rounded-full bg-link-soft px-1.5 text-meta text-link">
+            <span
+              data-slot="note-new"
+              className="shrink-0 rounded-full bg-link-soft px-1.5 text-meta text-link">
               {t('app_nc_new')}
             </span>
           )}
-          <time className="shrink-0 text-meta text-muted-foreground" dateTime={new Date(note.at).toISOString()}>
+          <time
+            className="shrink-0 text-meta text-muted-foreground"
+            dateTime={new Date(note.at).toISOString()}>
             {time}
           </time>
         </div>
         {state && <span className="text-meta text-muted-foreground">{state}</span>}
         {/* A job with lines says each one there (its description is the preview's summary of them). */}
-        {note.description && note.lines.length === 0 && <p className="whitespace-pre-line break-words text-muted-foreground">{note.description}</p>}
+        {note.description && note.lines.length === 0 && (
+          <p className="whitespace-pre-line break-words text-muted-foreground">
+            {note.description}
+          </p>
+        )}
         {note.state === 'running' && <Progress value={note.progress} label={note.title} />}
-        {note.lines.length > 0 && <ul className="flex flex-col gap-1.5 text-muted-foreground">{note.lines.map((l) => <Line key={l.key} line={l} running={note.state === 'running'} />)}</ul>}
+        {note.lines.length > 0 && (
+          <ul className="flex flex-col gap-1.5 text-muted-foreground">
+            {note.lines.map((l) => (
+              <Line key={l.key} line={l} running={note.state === 'running'} />
+            ))}
+          </ul>
+        )}
       </div>
     </li>
   );
@@ -135,7 +167,13 @@ export function NotificationAnnouncer({ center }: { center: Center }) {
   );
 }
 
-export function NotificationPanel({ center, id, open, onOpenChange, covered = false }: NotificationPanelProps) {
+export function NotificationPanel({
+  center,
+  id,
+  open,
+  onOpenChange,
+  covered = false,
+}: NotificationPanelProps) {
   const { t, language } = useI18n();
   const snap = useSyncExternalStore(center.subscribe, center.getSnapshot, center.getSnapshot);
   const sentinel = useRef<HTMLLIElement>(null);
@@ -195,7 +233,8 @@ export function NotificationPanel({ center, id, open, onOpenChange, covered = fa
   const today = new Date().toDateString();
   const timeFormat = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' });
   const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' });
-  const timeOf = (at: number) => (new Date(at).toDateString() === today ? timeFormat.format(at) : dateFormat.format(at));
+  const timeOf = (at: number) =>
+    new Date(at).toDateString() === today ? timeFormat.format(at) : dateFormat.format(at);
 
   return (
     <>
@@ -226,8 +265,7 @@ export function NotificationPanel({ center, id, open, onOpenChange, covered = fa
             setAuto(false);
           }}
           onPointerDown={() => setAuto(false)}
-          className="pointer-events-auto flex max-h-[min(60svh,32rem)] w-[min(22rem,calc(100vw-30px))] flex-col gap-1 rounded-lg rounded-es-none bg-background p-[5px] text-foreground shadow-sm"
-        >
+          className="pointer-events-auto flex max-h-[min(60svh,32rem)] w-[min(22rem,calc(100vw-30px))] flex-col gap-1 rounded-lg rounded-es-none bg-background p-[5px] text-foreground shadow-sm">
           <div className="flex items-center justify-between gap-2 px-2 pt-1">
             <h2 className="text-body">{t('nc_button')}</h2>
             {snap.notes.length > 0 && (

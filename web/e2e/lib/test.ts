@@ -15,7 +15,10 @@ export { expect };
  */
 export function isOfflineAssetMiss(msg: ConsoleMessage): boolean {
   const url = msg.location().url;
-  return /status of 404/.test(msg.text()) && THIRD_PARTY_HOSTS.some((h) => url.startsWith(`https://${h}/`));
+  return (
+    /status of 404/.test(msg.text()) &&
+    THIRD_PARTY_HOSTS.some((h) => url.startsWith(`https://${h}/`))
+  );
 }
 
 /** Collects console errors and page errors of the app (offline asset misses excluded). */

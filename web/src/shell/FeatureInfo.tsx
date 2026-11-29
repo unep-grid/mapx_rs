@@ -21,7 +21,10 @@ export function FeatureInfo() {
   const { views, active } = useViews();
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const [point, setPoint] = useState<Point | null>(null);
-  const titles = useMemo(() => new Map((views ? indexViews(views, language) : []).map((e) => [e.view.id, e.title])), [views, language]);
+  const titles = useMemo(
+    () => new Map((views ? indexViews(views, language) : []).map((e) => [e.view.id, e.title])),
+    [views, language],
+  );
 
   useEffect(() => {
     if (!map) return;
@@ -46,7 +49,17 @@ export function FeatureInfo() {
     return () => window.removeEventListener('keydown', onKey);
   }, [point]);
 
-  const blocks = useMemo(() => (map && point && activeIds.length > 0 ? inspect(map, point, activeIds, titles) : null), [map, point, activeIds, titles]);
+  const blocks = useMemo(
+    () => (map && point && activeIds.length > 0 ? inspect(map, point, activeIds, titles) : null),
+    [map, point, activeIds, titles],
+  );
   if (!blocks) return null;
-  return <FeaturePopup label={t('app_feature_info')} noValue={t('noValue')} blocks={blocks} className="pointer-events-auto" />;
+  return (
+    <FeaturePopup
+      label={t('app_feature_info')}
+      noValue={t('noValue')}
+      blocks={blocks}
+      className="pointer-events-auto"
+    />
+  );
 }

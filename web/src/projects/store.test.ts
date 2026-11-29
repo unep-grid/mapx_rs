@@ -185,7 +185,7 @@ describe('project store: races, history and failures', () => {
     expect(new URL(loc.href).searchParams.get('project')).toBe('A');
   });
 
-  it('drops the previous user\'s projects at once on a session change, and their late list', async () => {
+  it("drops the previous user's projects at once on a session change, and their late list", async () => {
     const lateList = deferred<Project[]>();
     const api = fakeApi({ HOME: p('HOME'), PRIV: p('PRIV', { role: 'admin', isMember: true }) });
     const s = createProjectStore({ api, ...fakeLocation('http://app.test/?project=PRIV') });
@@ -230,7 +230,11 @@ describe('project store: races, history and failures', () => {
     await s.loadList();
     visible.A = p('A', { title: { en: 'Renamed' }, isPublic: false });
     await s.reloadProject('A');
-    expect(s.getSnapshot().current).toMatchObject({ id: 'A', title: { en: 'Renamed' }, isPublic: false });
+    expect(s.getSnapshot().current).toMatchObject({
+      id: 'A',
+      title: { en: 'Renamed' },
+      isPublic: false,
+    });
     expect(s.getSnapshot().list?.find((x) => x.id === 'A')?.title).toEqual({ en: 'Renamed' });
     expect(where.loc.pushed).toEqual([]);
     // Another project open meanwhile: left as is.

@@ -20,14 +20,18 @@ describe('zip reader', () => {
     const entries = zipEntries(zip);
     expect(entries.map((e) => e.name)).toEqual(['a.txt', 'b.txt']);
     expect(new TextDecoder().decode(await zipRead(zip, at(entries, 0), 100))).toBe('hello');
-    expect(new TextDecoder().decode(await zipRead(zip, at(entries, 1), 100))).toBe('world world world');
+    expect(new TextDecoder().decode(await zipRead(zip, at(entries, 1), 100))).toBe(
+      'world world world',
+    );
   });
 
   it('stops a member that inflates past the budget, even one that declares less (a zip bomb)', async () => {
     const zip = makeZip([{ name: 'bomb.shp', data: new Uint8Array(1_000_000), declared: 10 }]);
-        await expect(zipRead(zip, at(zipEntries(zip), 0), 64 * 1024)).rejects.toThrow('too large');
+    await expect(zipRead(zip, at(zipEntries(zip), 0), 64 * 1024)).rejects.toThrow('too large');
     const honest = makeZip([{ name: 'big.shp', data: new Uint8Array(1_000_000) }]);
-    await expect(zipRead(honest, at(zipEntries(honest), 0), 64 * 1024)).rejects.toThrow('too large');
+    await expect(zipRead(honest, at(zipEntries(honest), 0), 64 * 1024)).rejects.toThrow(
+      'too large',
+    );
   });
 
   it('refuses a member whose bytes do not match its CRC or length', async () => {
@@ -44,7 +48,9 @@ describe('zip reader', () => {
   it('refuses a member whose data runs into the central directory', async () => {
     const zip = makeZip([{ name: 'a.dbf', data: text('attribute value'), method: 0 }]);
     const entry = at(zipEntries(zip), 0);
-    await expect(zipRead(zip, { ...entry, compressedSize: entry.compressedSize + 10 }, 1000)).rejects.toThrow('bad member');
+    await expect(
+      zipRead(zip, { ...entry, compressedSize: entry.compressedSize + 10 }, 1000),
+    ).rejects.toThrow('bad member');
   });
 
   it('refuses damaged archives and too many members, without looping', () => {
@@ -52,7 +58,13 @@ describe('zip reader', () => {
     expect(() => zipEntries(zip.subarray(0, zip.length - 5))).toThrow();
     expect(() => zipEntries(text('not a zip at all'))).toThrow('not a zip');
     expect(() => zipEntries(new Uint8Array(0))).toThrow();
-    const many = makeZip(Array.from({ length: ZIP_MAX_ENTRIES + 1 }, (_, i) => ({ name: `${i}.txt`, data: text('x'), method: 0 as const })));
+    const many = makeZip(
+      Array.from({ length: ZIP_MAX_ENTRIES + 1 }, (_, i) => ({
+        name: `${i}.txt`,
+        data: text('x'),
+        method: 0 as const,
+      })),
+    );
     expect(() => zipEntries(many)).toThrow('too many members');
   });
 });

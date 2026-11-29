@@ -5,9 +5,16 @@ import { translate } from '@/i18n/translate';
 
 import { createCenter } from './center';
 import { memoryNotes } from './db';
-import { POLL_MS, refreshServerJobs, type UploadRow, uploadNote, watchServerJobs } from './server-jobs';
+import {
+  POLL_MS,
+  refreshServerJobs,
+  type UploadRow,
+  uploadNote,
+  watchServerJobs,
+} from './server-jobs';
 
-const t = ((k: Parameters<typeof translate>[0], p?: Record<string, string | number>) => translate(k, {}, p)) as never;
+const t = ((k: Parameters<typeof translate>[0], p?: Record<string, string | number>) =>
+  translate(k, {}, p)) as never;
 const row = (over: Partial<UploadRow>): UploadRow => ({
   id: 'u1',
   filename: 'rivers.gpkg',
@@ -23,17 +30,53 @@ afterEach(() => vi.useRealTimers());
 
 describe('upload notes', () => {
   it('follow the upload: sending, waiting, importing, then imported or failed with its reason', () => {
-    expect(uploadNote(row({}), 'P', 'u1', t)).toMatchObject({ id: 'upload:u1', state: 'running', progress: 25, description: 'Sending the file', source: 'server' });
-    expect(uploadNote(row({ state: 'queued' }), 'P', 'u1', t)).toMatchObject({ state: 'running', progress: null });
-    expect(uploadNote(row({ state: 'importing', progress: 60 }), 'P', 'u1', t)).toMatchObject({ progress: 60, description: 'Importing' });
-    expect(uploadNote(row({ state: 'done' }), 'P', 'u1', t)).toMatchObject({ state: 'done', level: 'success' });
-    const warned = uploadNote(row({ state: 'done', messages: [{ level: 'warning', code: 'invalid_geometries', count: 3 }] }), 'P', 'u1', t);
+    expect(uploadNote(row({}), 'P', 'u1', t)).toMatchObject({
+      id: 'upload:u1',
+      state: 'running',
+      progress: 25,
+      description: 'Sending the file',
+      source: 'server',
+    });
+    expect(uploadNote(row({ state: 'queued' }), 'P', 'u1', t)).toMatchObject({
+      state: 'running',
+      progress: null,
+    });
+    expect(uploadNote(row({ state: 'importing', progress: 60 }), 'P', 'u1', t)).toMatchObject({
+      progress: 60,
+      description: 'Importing',
+    });
+    expect(uploadNote(row({ state: 'done' }), 'P', 'u1', t)).toMatchObject({
+      state: 'done',
+      level: 'success',
+    });
+    const warned = uploadNote(
+      row({
+        state: 'done',
+        messages: [{ level: 'warning', code: 'invalid_geometries', count: 3 }],
+      }),
+      'P',
+      'u1',
+      t,
+    );
     expect(warned).toMatchObject({ level: 'warning' });
     expect(warned.description).toContain('3 invalid geometries kept');
     const failed = uploadNote(row({ state: 'failed', error: { code: 'no_crs' } }), 'P', 'u1', t);
-    expect(failed).toMatchObject({ state: 'failed', level: 'error', description: 'The file has no coordinate system: give its EPSG code' });
-    expect(uploadNote(row({ state: 'failed', error: { code: 'weird', detail: 'GDAL said' } }), 'P', 'u1', t).description).toBe('The import failed\nGDAL said');
-    expect(uploadNote(row({ state: 'canceled' }), 'P', 'u1', t)).toMatchObject({ description: 'Canceled' });
+    expect(failed).toMatchObject({
+      state: 'failed',
+      level: 'error',
+      description: 'The file has no coordinate system: give its EPSG code',
+    });
+    expect(
+      uploadNote(
+        row({ state: 'failed', error: { code: 'weird', detail: 'GDAL said' } }),
+        'P',
+        'u1',
+        t,
+      ).description,
+    ).toBe('The import failed\nGDAL said');
+    expect(uploadNote(row({ state: 'canceled' }), 'P', 'u1', t)).toMatchObject({
+      description: 'Canceled',
+    });
     expect(uploadNote(row({ state: 'canceled' }), 'P', 'u1', t).state).toBeUndefined();
   });
 
@@ -69,7 +112,9 @@ describe('upload notes', () => {
       () => new Response(JSON.stringify({ uploads: [row({ state: 'done' })], userId: 1 })),
       () => new Response('', { status: 403 }),
     ];
-    const fetchFn = vi.fn(async () => (answers.shift() ?? (() => new Response('', { status: 500 })))());
+    const fetchFn = vi.fn(async () =>
+      (answers.shift() ?? (() => new Response('', { status: 500 })))(),
+    );
     const stop = watchServerJobs(center, 'P', 'u1', t, fetchFn as never);
     await vi.waitFor(() => expect(center.getSnapshot().running).toBe(1));
     await vi.advanceTimersByTimeAsync(POLL_MS);
@@ -85,7 +130,10 @@ describe('upload notes', () => {
   it('drop the uploads of another account (signed in in another tab)', async () => {
     const center = createCenter({ db: memoryNotes() });
     center.setScope('u1', 'P');
-    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ uploads: [row({ state: 'importing' })], userId: 2 })));
+    const fetchFn = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ uploads: [row({ state: 'importing' })], userId: 2 })),
+    );
     const stop = watchServerJobs(center, 'P', 'u1', t, fetchFn as never);
     await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
     await Promise.resolve();

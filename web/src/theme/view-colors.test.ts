@@ -8,7 +8,10 @@ import { VIEW_COLORS } from './view-colors';
 const css = readFileSync(path.join(import.meta.dirname, '../index.css'), 'utf8');
 
 describe('view colours', () => {
-  it.each(Object.entries(VIEW_COLORS))('--mx_ui_view_%s in index.css equals the map value', (key, value) => {
-    expect(css).toContain(`--mx_ui_view_${key}: ${value};`);
-  });
+  it.each(Object.entries(VIEW_COLORS))(
+    '--mx_ui_view_%s in index.css equals the map value',
+    (key, value) => {
+      expect(css).toContain(`--mx_ui_view_${key}: ${value};`);
+    },
+  );
 });

@@ -20,23 +20,32 @@ import type { LocalError } from './types';
 export const PARSE_DEADLINE_MS = 120_000;
 
 /** Reads a file with its progress (0–100). */
-export function readWithProgress(file: Blob, onProgress: (percent: number) => void): Promise<ArrayBuffer> {
+export function readWithProgress(
+  file: Blob,
+  onProgress: (percent: number) => void,
+): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onprogress = (e) => {
       if (e.lengthComputable && e.total > 0) onProgress((100 * e.loaded) / e.total);
     };
-    reader.onload = () => (reader.result instanceof ArrayBuffer ? resolve(reader.result) : reject(new Error('read')));
+    reader.onload = () =>
+      reader.result instanceof ArrayBuffer ? resolve(reader.result) : reject(new Error('read'));
     reader.onerror = () => reject(reader.error ?? new Error('read'));
     reader.readAsArrayBuffer(file);
   });
 }
 
 /** Checks the bytes of a file: GeoJSON and zipped shapefiles in a worker (XML needs the page's DOM parser). */
-export async function parseInBackground(name: string, bytes: ArrayBuffer, deadline = PARSE_DEADLINE_MS): Promise<Packed> {
+export async function parseInBackground(
+  name: string,
+  bytes: ArrayBuffer,
+  deadline = PARSE_DEADLINE_MS,
+): Promise<Packed> {
   const format = formatOf(name);
   // KML and GPX: on the page (small, 20 MB at most).
-  if (typeof Worker === 'undefined' || format === 'kml' || format === 'gpx' || format === null) return pack(await parseLocalBytes(name, bytes));
+  if (typeof Worker === 'undefined' || format === 'kml' || format === 'gpx' || format === null)
+    return pack(await parseLocalBytes(name, bytes));
   return new Promise((resolve) => {
     const worker = new Worker(new URL('./parse.worker.ts', import.meta.url), { type: 'module' });
     const timer = setTimeout(() => end({ ok: false, error: 'timeout' }), deadline);
@@ -61,9 +70,10 @@ export interface AddLocalFilesOptions {
 }
 
 /** Adds files as local views; returns how many were added. */
-export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackground }: AddLocalFilesOptions = {}): (
-  files: Iterable<File>,
-) => Promise<number> {
+export function useAddLocalFiles({
+  read = readWithProgress,
+  parse = parseInBackground,
+}: AddLocalFilesOptions = {}): (files: Iterable<File>) => Promise<number> {
   // Outside the views (a Toolbox rendered alone): nothing to add to.
   const views = useContext(ViewsContext);
   const project = views?.project ?? null;
@@ -80,17 +90,24 @@ export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackg
         return 0;
       }
       const message = (file: File, error: LocalError) =>
-        t(`app_local_error_${error}`, { file: file.name, max: megabytes(maxBytesOf(formatOf(file.name) ?? 'geojson')) });
+        t(`app_local_error_${error}`, {
+          file: file.name,
+          max: megabytes(maxBytesOf(formatOf(file.name) ?? 'geojson')),
+        });
       const first = list[0];
       const job: TaskHandle = startTask({
-        title: list.length === 1 && first ? t('app_local_batch_one', { file: first.name }) : t('app_local_batch', { count: list.length }),
+        title:
+          list.length === 1 && first
+            ? t('app_local_batch_one', { file: first.name })
+            : t('app_local_batch', { count: list.length }),
         project,
       });
       const added: { title: string; kept: boolean }[] = [];
       const failed: string[] = [];
       for (const [i, file] of list.entries()) {
         const key = String(i);
-        const step = (fraction: number) => job.update({ progress: (100 * (i + fraction)) / list.length });
+        const step = (fraction: number) =>
+          job.update({ progress: (100 * (i + fraction)) / list.length });
         const refuse = (error: LocalError) => {
           const text = message(file, error);
           failed.push(text);
@@ -114,7 +131,10 @@ export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackg
         }
         job.line(key, t('app_local_checking', { file: file.name }), { progress: null });
         // A worker the browser refuses to start reads as a broken file: the batch goes on.
-        const parsed = await parse(file.name, bytes).catch((): Packed => ({ ok: false, error: 'invalid_file' }));
+        const parsed = await parse(file.name, bytes).catch((): Packed => ({
+          ok: false,
+          error: 'invalid_file',
+        }));
         if (!parsed.ok) {
           refuse(parsed.error);
           continue;
@@ -129,9 +149,13 @@ export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackg
         active.set(r.view.id, true);
         if (added.length === 0 && map) zoomToExtent(map, parsed.data.extent);
         added.push({ title: r.view.title.en ?? file.name, kept: r.kept });
-        job.line(key, t('app_local_line_done', { file: file.name, count: parsed.data.count }), { level: r.kept ? 'success' : 'warning' });
+        job.line(key, t('app_local_line_done', { file: file.name, count: parsed.data.count }), {
+          level: r.kept ? 'success' : 'warning',
+        });
       }
-      const session = added.filter((a) => !a.kept).map((a) => t('app_local_added_session', { title: a.title }));
+      const session = added
+        .filter((a) => !a.kept)
+        .map((a) => t('app_local_added_session', { title: a.title }));
       const [one] = added;
       const title =
         added.length === 1 && one
@@ -142,9 +166,18 @@ export function useAddLocalFiles({ read = readWithProgress, parse = parseInBackg
               ? (failed[0] ?? '')
               : t('app_local_errors', { count: failed.length });
       // Added files: the refused ones said below the title (each with its reason).
-      const description = [...(added.length > 1 ? session : []), ...(added.length > 0 ? failed : [])].join('\n');
-      if (added.length === 0) job.fail({ title, ...(failed.length > 1 ? { description: failed.join('\n') } : {}) });
-      else job.done({ title, ...(description ? { description } : {}), level: failed.length > 0 || session.length > 0 ? 'warning' : 'success' });
+      const description = [
+        ...(added.length > 1 ? session : []),
+        ...(added.length > 0 ? failed : []),
+      ].join('\n');
+      if (added.length === 0)
+        job.fail({ title, ...(failed.length > 1 ? { description: failed.join('\n') } : {}) });
+      else
+        job.done({
+          title,
+          ...(description ? { description } : {}),
+          level: failed.length > 0 || session.length > 0 ? 'warning' : 'success',
+        });
       return added.length;
     },
     [project, local, active, map, t, read, parse],

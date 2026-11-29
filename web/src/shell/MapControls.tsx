@@ -47,9 +47,22 @@ export function MapControls({ id, className }: { id: string; className?: string 
 
   return (
     // Bounded by the viewport (short landscape screens): the grid scrolls.
-    <ControlGroup id={id} label={t('app_map_controls')} className={cn('pointer-events-auto max-h-[calc(100svh-80px)] overflow-y-auto', className)}>
-      <MapControlButton label={t('btn_zoom_in')} icon={controlIcons.zoomIn} disabled={!ready} onClick={() => map?.zoomIn()} />
-      <MapControlButton label={t('btn_zoom_out')} icon={controlIcons.zoomOut} disabled={!ready} onClick={() => map?.zoomOut()} />
+    <ControlGroup
+      id={id}
+      label={t('app_map_controls')}
+      className={cn('pointer-events-auto max-h-[calc(100svh-80px)] overflow-y-auto', className)}>
+      <MapControlButton
+        label={t('btn_zoom_in')}
+        icon={controlIcons.zoomIn}
+        disabled={!ready}
+        onClick={() => map?.zoomIn()}
+      />
+      <MapControlButton
+        label={t('btn_zoom_out')}
+        icon={controlIcons.zoomOut}
+        disabled={!ready}
+        onClick={() => map?.zoomOut()}
+      />
       <MapControlButton
         label={t('btn_map_rotate_left')}
         icon={controlIcons.rotateLeft}
@@ -62,9 +75,23 @@ export function MapControls({ id, className }: { id: string; className?: string 
         disabled={!ready}
         onClick={() => map?.easeTo({ bearing: map.getBearing() + ROTATE_STEP })}
       />
-      <MapControlButton label={t('btn_north_arrow')} icon={controlIcons.north} disabled={!ready} onClick={() => map?.resetNorthPitch()} />
-      <MapControlButton label={t('btn_fullscreen')} icon={controlIcons.fullscreen} onClick={fullscreen} />
-      <MapControlButton label={t('gc_geocoder')} icon={controlIcons.geocoder} disabled title={t('app_coming_soon')} />
+      <MapControlButton
+        label={t('btn_north_arrow')}
+        icon={controlIcons.north}
+        disabled={!ready}
+        onClick={() => map?.resetNorthPitch()}
+      />
+      <MapControlButton
+        label={t('btn_fullscreen')}
+        icon={controlIcons.fullscreen}
+        onClick={fullscreen}
+      />
+      <MapControlButton
+        label={t('gc_geocoder')}
+        icon={controlIcons.geocoder}
+        disabled
+        title={t('app_coming_soon')}
+      />
       <ThemeToggleButtons />
       <MapControlButton
         label={t('btn_3d_terrain')}
@@ -88,12 +115,29 @@ export function MapControls({ id, className }: { id: string; className?: string 
         disabled={!style || !globeAllowed(current?.map ?? DEFAULT_PROJECT_MAP)}
         onClick={() => style?.setGlobe(!state.globe)}
       />
-      <MapControlButton label={t('btn_map_composer')} icon={controlIcons.composer} onClick={later} />
-      <MapControlButton label={t('draw_btn_toggle')} icon={controlIcons.draw} disabled title={t('app_coming_soon')} />
+      <MapControlButton
+        label={t('btn_map_composer')}
+        icon={controlIcons.composer}
+        onClick={later}
+      />
+      <MapControlButton
+        label={t('draw_btn_toggle')}
+        icon={controlIcons.draw}
+        disabled
+        title={t('app_coming_soon')}
+      />
       <MapControlButton label={t('btn_share')} icon={controlIcons.share} onClick={later} />
       <MapControlButton label={t('btn_report')} icon={controlIcons.report} onClick={later} />
-      <MapControlButton label={t('btn_doc_wiki')} icon={controlIcons.docs} onClick={() => open(DOCS_URL)} />
-      <MapControlButton label={t('btn_source_code')} icon={controlIcons.source} onClick={() => open(SOURCE_URL)} />
+      <MapControlButton
+        label={t('btn_doc_wiki')}
+        icon={controlIcons.docs}
+        onClick={() => open(DOCS_URL)}
+      />
+      <MapControlButton
+        label={t('btn_source_code')}
+        icon={controlIcons.source}
+        onClick={() => open(SOURCE_URL)}
+      />
       <MapControlButton label={t('btn_about')} icon={controlIcons.about} onClick={later} />
     </ControlGroup>
   );

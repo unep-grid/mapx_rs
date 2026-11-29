@@ -11,7 +11,15 @@ import { cn } from '@/lib/utils';
 
 import { type Epsg, searchEpsg } from './epsg';
 
-export function EpsgPicker({ value, onChange, disabled }: { value: number | null; onChange: (srid: number) => void; disabled?: boolean }) {
+export function EpsgPicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: number | null;
+  onChange: (srid: number) => void;
+  disabled?: boolean;
+}) {
   const { t } = useI18n();
   const id = useId();
   const [q, setQ] = useState(value ? String(value) : '');
@@ -32,7 +40,14 @@ export function EpsgPicker({ value, onChange, disabled }: { value: number | null
       <label htmlFor={id} className="text-small text-muted-foreground">
         {t('up_select_epsg_code')}
       </label>
-      <Input id={id} type="search" value={q} placeholder={t('app_up_epsg_search')} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
+      <Input
+        id={id}
+        type="search"
+        value={q}
+        placeholder={t('app_up_epsg_search')}
+        disabled={disabled}
+        onChange={(e) => setQ(e.target.value)}
+      />
       {value !== null && chosen && (
         <p className="text-small" aria-live="polite">
           {t('app_up_epsg_chosen', { srid: chosen.srid, name: chosen.name })}
@@ -41,7 +56,9 @@ export function EpsgPicker({ value, onChange, disabled }: { value: number | null
       {codes.length === 0 ? (
         <p className="text-small text-muted-foreground">{t('app_up_epsg_none')}</p>
       ) : (
-        <ul className="flex max-h-40 flex-col overflow-y-auto rounded-md border border-border" aria-label={t('up_select_epsg_code')}>
+        <ul
+          className="flex max-h-40 flex-col overflow-y-auto rounded-md border border-border"
+          aria-label={t('up_select_epsg_code')}>
           {codes.map((c) => (
             <li key={c.srid}>
               <button
@@ -49,8 +66,11 @@ export function EpsgPicker({ value, onChange, disabled }: { value: number | null
                 disabled={disabled}
                 aria-pressed={c.srid === value}
                 onClick={() => onChange(c.srid)}
-                className={cn('flex w-full gap-2 px-2 py-1 text-start text-small hover:bg-accent', focusRing, c.srid === value && 'text-link')}
-              >
+                className={cn(
+                  'flex w-full gap-2 px-2 py-1 text-start text-small hover:bg-accent',
+                  focusRing,
+                  c.srid === value && 'text-link',
+                )}>
                 <span className="shrink-0 tabular-nums">{c.srid}</span>
                 <span className="min-w-0 truncate text-muted-foreground">{c.name}</span>
               </button>

@@ -16,8 +16,7 @@ describe('Panel', () => {
           <IconButton aria-label="Layer settings" size="sm">
             <Settings />
           </IconButton>
-        }
-      >
+        }>
         Layer list
       </Panel>,
     );
@@ -51,7 +50,10 @@ describe('Panel', () => {
         Hidden
       </Panel>,
     );
-    expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('has no axe violations', async () => {

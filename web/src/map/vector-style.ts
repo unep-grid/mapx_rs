@@ -61,7 +61,8 @@ export interface VectorSpec {
 }
 
 const LANGS = ['en', 'fr', 'es', 'ru', 'zh', 'ar', 'de', 'bn', 'fa', 'ps'] as const;
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, fallback: number): number => {
   const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
   return typeof n === 'number' && Number.isFinite(n) ? n : fallback;
@@ -85,15 +86,27 @@ function decodeRule(raw: unknown): StyleRule | null {
     const text = raw[`label_${l}`];
     if (typeof text === 'string' && text.trim()) label[l] = text.trim();
   }
-  const color = typeof raw.color === 'string' && HEX.test(raw.color.trim()) ? raw.color.trim() : '#a9a9a9';
+  const color =
+    typeof raw.color === 'string' && HEX.test(raw.color.trim()) ? raw.color.trim() : '#a9a9a9';
   const to = raw.value_to;
   return {
     value,
-    valueTo: typeof to === 'number' && Number.isFinite(to) ? to : typeof to === 'string' && to.trim() !== '' && Number.isFinite(Number(to)) ? Number(to) : null,
+    valueTo:
+      typeof to === 'number' && Number.isFinite(to)
+        ? to
+        : typeof to === 'string' && to.trim() !== '' && Number.isFinite(Number(to))
+          ? Number(to)
+          : null,
     color,
     opacity: Math.min(1, Math.max(0, num(raw.opacity, 0.5))),
-    size: raw.size === undefined || raw.size === null || raw.size === '' ? null : Math.max(0, num(raw.size, 0)),
-    sprite: typeof raw.sprite === 'string' && raw.sprite.trim() && raw.sprite !== 'none' ? raw.sprite.trim() : null,
+    size:
+      raw.size === undefined || raw.size === null || raw.size === ''
+        ? null
+        : Math.max(0, num(raw.size, 0)),
+    sprite:
+      typeof raw.sprite === 'string' && raw.sprite.trim() && raw.sprite !== 'none'
+        ? raw.sprite.trim()
+        : null,
     label,
   };
 }
@@ -107,7 +120,8 @@ function decodeCustom(raw: unknown): CustomStyle | null {
     return null;
   }
   if (!isObject(parsed) || parsed.enable !== true) return null;
-  const type = typeof parsed.type === 'string' && CUSTOM_TYPES.has(parsed.type) ? parsed.type : 'circle';
+  const type =
+    typeof parsed.type === 'string' && CUSTOM_TYPES.has(parsed.type) ? parsed.type : 'circle';
   return {
     type,
     paint: isObject(parsed.paint) ? parsed.paint : {},
@@ -122,24 +136,38 @@ const CUSTOM_TYPES = new Set(['circle', 'line', 'fill', 'symbol', 'fill-extrusio
 
 /** The vector style of a view document; null when it is not a drawable vector view. */
 export function decodeVector(data: Record<string, unknown>): VectorSpec | null {
-  const source = isObject(data.source) && isObject(data.source.layerInfo) ? data.source.layerInfo.name : null;
+  const source =
+    isObject(data.source) && isObject(data.source.layerInfo) ? data.source.layerInfo.name : null;
   if (typeof source !== 'string' || !source.trim()) return null;
-  const attribute = isObject(data.attribute) && typeof data.attribute.name === 'string' && data.attribute.name.trim() ? data.attribute.name : null;
+  const attribute =
+    isObject(data.attribute) &&
+    typeof data.attribute.name === 'string' &&
+    data.attribute.name.trim()
+      ? data.attribute.name
+      : null;
   const attributeType = isObject(data.attribute) ? data.attribute.type : null;
   const geometryType = isObject(data.geometry) ? data.geometry.type : null;
-  const geometry: GeometryKind = geometryType === 'line' || geometryType === 'polygon' ? geometryType : 'point';
+  const geometry: GeometryKind =
+    geometryType === 'line' || geometryType === 'polygon' ? geometryType : 'point';
   const style = isObject(data.style) ? data.style : {};
   const zoom = isObject(style.zoomConfig) ? style.zoomConfig : {};
   const border = isObject(style.polygonBorderConfig) ? style.polygonBorderConfig : {};
-  const rules = (Array.isArray(style.rules) ? style.rules : []).map(decodeRule).filter((r): r is StyleRule => r !== null);
+  const rules = (Array.isArray(style.rules) ? style.rules : [])
+    .map(decodeRule)
+    .filter((r): r is StyleRule => r !== null);
   return {
     source,
     attribute,
     numeric: attributeType === 'number',
-    attributeType: typeof attributeType === 'string' && attributeType.trim() ? attributeType.trim() : null,
-    names: isObject(data.attribute) && Array.isArray(data.attribute.names) ? data.attribute.names.filter((n): n is string => typeof n === 'string' && n.trim() !== '') : [],
+    attributeType:
+      typeof attributeType === 'string' && attributeType.trim() ? attributeType.trim() : null,
+    names:
+      isObject(data.attribute) && Array.isArray(data.attribute.names)
+        ? data.attribute.names.filter((n): n is string => typeof n === 'string' && n.trim() !== '')
+        : [],
     geometry,
-    geometryKnown: geometryType === 'point' || geometryType === 'line' || geometryType === 'polygon',
+    geometryKnown:
+      geometryType === 'point' || geometryType === 'line' || geometryType === 'polygon',
     rules,
     nulls: nullsOf(style.nulls),
     hideNulls: bool(style.hideNulls),
@@ -173,12 +201,19 @@ function nullsOf(raw: unknown): StyleRule | null {
     if (typeof text === 'string' && text.trim()) label[l] = text.trim();
   }
   return {
-    value: typeof r.value === 'number' || (typeof r.value === 'string' && r.value.trim() !== '') ? (r.value as string | number) : '',
+    value:
+      typeof r.value === 'number' || (typeof r.value === 'string' && r.value.trim() !== '')
+        ? (r.value as string | number)
+        : '',
     valueTo: null,
     color: typeof r.color === 'string' && HEX.test(r.color) ? r.color : '#a9a9a9',
     opacity: Math.min(1, Math.max(0, num(r.opacity, 0.5))),
-    size: r.size === undefined || r.size === null || r.size === '' ? null : Math.max(0, num(r.size, 0)),
-    sprite: typeof r.sprite === 'string' && r.sprite.trim() && r.sprite !== 'none' ? r.sprite.trim() : null,
+    size:
+      r.size === undefined || r.size === null || r.size === '' ? null : Math.max(0, num(r.size, 0)),
+    sprite:
+      typeof r.sprite === 'string' && r.sprite.trim() && r.sprite !== 'none'
+        ? r.sprite.trim()
+        : null,
     label,
   };
 }
@@ -194,18 +229,26 @@ function rgb(color: string): [number, number, number] {
     const [h, s, l] = [Number(m[1]) % 360, Number(m[2]) / 100, Number(m[3]) / 100];
     const k = (n: number) => (n + h / 30) % 12;
     const a = s * Math.min(l, 1 - l);
-    return [0, 8, 4].map((n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))))) as [number, number, number];
+    return [0, 8, 4].map((n) =>
+      Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))),
+    ) as [number, number, number];
   }
   const h = color.replace('#', '');
   const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as [number, number, number];
 }
 
-const rgba = ([r, g, b]: [number, number, number], a: number) => `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
+const rgba = ([r, g, b]: [number, number, number], a: number) =>
+  `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
 /** Towards black (`amount` < 0) or white (> 0), by a share of the distance. */
 const shade = (c: [number, number, number], amount: number): [number, number, number] =>
-  c.map((v) => Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount)) as [number, number, number];
-const luminance = ([r, g, b]: [number, number, number]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  c.map((v) => Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount)) as [
+    number,
+    number,
+    number,
+  ];
+const luminance = ([r, g, b]: [number, number, number]) =>
+  (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
 /** Fill colour of a rule with its opacity. */
 export const ruleColor = (rule: StyleRule): string => rgba(rgb(rule.color), rule.opacity);
@@ -214,7 +257,8 @@ export const ruleColor = (rule: StyleRule): string => rgba(rgb(rule.color), rule
 export function borderColor(spec: VectorSpec, rule: StyleRule): string {
   if (!spec.border.enable) return 'rgba(0,0,0,0)';
   const base = rgb(rule.color);
-  if (spec.border.auto) return rgba(shade(base, luminance(base) > 0.5 ? -0.4 : 0.4), spec.border.opacity);
+  if (spec.border.auto)
+    return rgba(shade(base, luminance(base) > 0.5 ? -0.4 : 0.4), spec.border.opacity);
   return rgba(spec.border.color ? rgb(spec.border.color) : shade(base, -0.4), spec.border.opacity);
 }
 
@@ -254,7 +298,8 @@ export interface LegendItem {
 /** A numeric class: from, to (null: open), and whether each bound is included. */
 export type LegendRange = [number, number | null, boolean, boolean];
 
-export type LegendMatch = { value: string } | { range: LegendRange } | { nulls: true } | { all: true } | { none: true };
+export type LegendMatch =
+  { value: string } | { range: LegendRange } | { nulls: true } | { all: true } | { none: true };
 
 export interface VectorLayers {
   /** Bottom to top. */
@@ -268,7 +313,15 @@ const DEFAULT_SIZE: Record<GeometryKind, number> = { point: 10, line: 2, polygon
 function size(spec: VectorSpec, value: number, factor = 1): number | ExpressionSpecification {
   const { min, max, factorMin, factorMax, exponent } = spec.zoom;
   if (factorMin === 0 && factorMax === 0) return value * factor;
-  return ['interpolate', ['exponential', exponent], ['zoom'], min, factorMin * value * factor, Math.max(max, min + 1), factorMax * value * factor];
+  return [
+    'interpolate',
+    ['exponential', exponent],
+    ['zoom'],
+    min,
+    factorMin * value * factor,
+    Math.max(max, min + 1),
+    factorMax * value * factor,
+  ];
 }
 
 /**
@@ -298,13 +351,19 @@ function bound(value: string | number | boolean): number | null {
  * without a null value, the null class is the features missing the
  * attribute; with one, the features holding it.
  */
-function nullFilters(spec: VectorSpec, attribute: string): { withValue: FilterSpecification; nullOnes: FilterSpecification } {
+function nullFilters(
+  spec: VectorSpec,
+  attribute: string,
+): { withValue: FilterSpecification; nullOnes: FilterSpecification } {
   const present = has(attribute);
   const nullValue = spec.hideNulls ? '' : (spec.nulls?.value ?? '');
-  if (nullValue === '') return { withValue: present as FilterSpecification, nullOnes: ['!', present] };
+  if (nullValue === '')
+    return { withValue: present as FilterSpecification, nullOnes: ['!', present] };
   const sentinel = spec.numeric ? bound(nullValue) : null;
   const isNull: ExpressionSpecification =
-    sentinel !== null ? ['==', numberOf(attribute), sentinel] : ['==', ['to-string', attr(attribute)], String(nullValue)];
+    sentinel !== null
+      ? ['==', numberOf(attribute), sentinel]
+      : ['==', ['to-string', attr(attribute)], String(nullValue)];
   return { withValue: ['all', present, ['!', isNull]], nullOnes: ['all', present, isNull] };
 }
 
@@ -320,7 +379,12 @@ interface Classed {
 function ruleFilters(spec: VectorSpec, attribute: string, rules: readonly StyleRule[]): Classed[] {
   if (!spec.numeric) {
     // Categories compare as stored: 1, "1" and true are three classes.
-    return rules.map((rule, index) => ({ rule, index, filter: ['==', attr(attribute), rule.value] as FilterSpecification, match: { value: String(rule.value) } }));
+    return rules.map((rule, index) => ({
+      rule,
+      index,
+      filter: ['==', attr(attribute), rule.value] as FilterSpecification,
+      match: { value: String(rule.value) },
+    }));
   }
   const v = numberOf(attribute);
   const out: Classed[] = [];
@@ -341,13 +405,31 @@ function ruleFilters(spec: VectorSpec, attribute: string, rules: readonly StyleR
     else if (to === null) filter = [fromOp, v, from] as FilterSpecification;
     else filter = ['all', [fromOp, v, from], [toOp, v, to]] as FilterSpecification;
     lastUpper = to;
-    out.push({ rule, index, filter, match: { range: [from, to, to === from || fromOp === '>=', to === null || to === from || toOp === '<='] } });
+    out.push({
+      rule,
+      index,
+      filter,
+      match: {
+        range: [
+          from,
+          to,
+          to === from || fromOp === '>=',
+          to === null || to === from || toOp === '<=',
+        ],
+      },
+    });
   });
   return out;
 }
 
 /** The layers drawing one rule: the geometry, a pattern over polygons, or an icon for points. */
-function ruleLayers(spec: VectorSpec, ctx: LayerContext, rule: StyleRule, filter: FilterSpecification, key: string): LayerSpecification[] {
+function ruleLayers(
+  spec: VectorSpec,
+  ctx: LayerContext,
+  rule: StyleRule,
+  filter: FilterSpecification,
+  key: string,
+): LayerSpecification[] {
   const base = {
     source: ctx.source,
     'source-layer': ctx.sourceLayer,
@@ -376,9 +458,23 @@ function ruleLayers(spec: VectorSpec, ctx: LayerContext, rule: StyleRule, filter
     return out;
   }
   if (spec.geometry === 'polygon') {
-    out.push({ ...base, id: `${ctx.prefix}${key}:fill`, type: 'fill', paint: { 'fill-color': color, 'fill-outline-color': borderColor(spec, rule) } });
+    out.push({
+      ...base,
+      id: `${ctx.prefix}${key}:fill`,
+      type: 'fill',
+      paint: { 'fill-color': color, 'fill-outline-color': borderColor(spec, rule) },
+    });
     if (sprite) {
-      out.push({ ...base, id: `${ctx.prefix}${key}:pattern`, type: 'fill', paint: { 'fill-pattern': sprite.image, 'fill-antialias': false, 'fill-opacity': rule.opacity } });
+      out.push({
+        ...base,
+        id: `${ctx.prefix}${key}:pattern`,
+        type: 'fill',
+        paint: {
+          'fill-pattern': sprite.image,
+          'fill-antialias': false,
+          'fill-opacity': rule.opacity,
+        },
+      });
     }
     return out;
   }
@@ -392,11 +488,22 @@ function ruleLayers(spec: VectorSpec, ctx: LayerContext, rule: StyleRule, filter
     });
     return out;
   }
-  out.push({ ...base, id: `${ctx.prefix}${key}:circle`, type: 'circle', paint: { 'circle-color': color, 'circle-radius': size(spec, sized, 0.5) } });
+  out.push({
+    ...base,
+    id: `${ctx.prefix}${key}:circle`,
+    type: 'circle',
+    paint: { 'circle-color': color, 'circle-radius': size(spec, sized, 0.5) },
+  });
   return out;
 }
 
-function legendItem(spec: VectorSpec, rule: StyleRule, isNull: boolean, filter: FilterSpecification, match: LegendMatch): LegendItem {
+function legendItem(
+  spec: VectorSpec,
+  rule: StyleRule,
+  isNull: boolean,
+  filter: FilterSpecification,
+  match: LegendMatch,
+): LegendItem {
   return {
     filter,
     match,
@@ -428,10 +535,13 @@ export function vectorLegend(spec: VectorSpec): LegendItem[] {
     const classed = new Map(ruleFilters(spec, attribute, spec.rules).map((c) => [c.index, c]));
     items = spec.rules.map((r, i) => {
       const c = classed.get(i);
-      return c ? legendItem(spec, r, false, ['all', withValue, c.filter] as FilterSpecification, c.match) : legendItem(spec, r, false, ['boolean', false], { none: true });
+      return c
+        ? legendItem(spec, r, false, ['all', withValue, c.filter] as FilterSpecification, c.match)
+        : legendItem(spec, r, false, ['boolean', false], { none: true });
     });
   }
-  if (!spec.hideNulls && spec.nulls && Object.keys(spec.nulls.label).length > 0) items.push(legendItem(spec, spec.nulls, true, nullOnes, nullMatch(spec)));
+  if (!spec.hideNulls && spec.nulls && Object.keys(spec.nulls.label).length > 0)
+    items.push(legendItem(spec, spec.nulls, true, nullOnes, nullMatch(spec)));
   return items;
 }
 
@@ -443,7 +553,9 @@ function nullMatch(spec: VectorSpec): LegendMatch {
   const nullValue = spec.nulls?.value ?? '';
   if (nullValue === '') return { nulls: true };
   const sentinel = spec.numeric ? bound(nullValue) : null;
-  return sentinel !== null ? { range: [sentinel, sentinel, true, true] } : { value: String(nullValue) };
+  return sentinel !== null
+    ? { range: [sentinel, sentinel, true, true] }
+    : { value: String(nullValue) };
 }
 
 /** The features of the null class, when the map draws it (kept by the numeric filter, as legacy). */
@@ -478,21 +590,40 @@ export function vectorLayers(spec: VectorSpec, ctx: LayerContext): VectorLayers 
   const all = spec.rules.find((r) => r.value === 'all');
   // No attribute or no rule: one style for every feature (legacy default).
   if (!attribute || (spec.rules.length === 0 && !all)) {
-    const rule: StyleRule = { value: 'all', valueTo: null, color: ctx.fallbackColor, opacity: 0.7, size: null, sprite: null, label: {} };
+    const rule: StyleRule = {
+      value: 'all',
+      valueTo: null,
+      color: ctx.fallbackColor,
+      opacity: 0.7,
+      size: null,
+      sprite: null,
+      label: {},
+    };
     return { layers: ruleLayers(spec, ctx, rule, ['all'], 'all'), legend: [] };
   }
   const { withValue, nullOnes } = nullFilters(spec, attribute);
   const layers: LayerSpecification[] = [];
   // The null rule, at the bottom (legacy: shown unless hidden).
   if (!spec.hideNulls) {
-    const nullRule: StyleRule = spec.nulls ?? { value: '', valueTo: null, color: '#a9a9a9', opacity: 0.5, size: 2, sprite: null, label: {} };
+    const nullRule: StyleRule = spec.nulls ?? {
+      value: '',
+      valueTo: null,
+      color: '#a9a9a9',
+      opacity: 0.5,
+      size: 2,
+      sprite: null,
+      label: {},
+    };
     layers.push(...ruleLayers(spec, ctx, nullRule, nullOnes, 'null'));
   }
   if (all) {
     layers.push(...ruleLayers(spec, ctx, all, withValue, 'all'));
   } else {
     const rules = spec.rules.filter((r) => r.value !== 'all');
-    const drawn = ruleFilters(spec, attribute, rules).map((c) => ({ ...c, filter: ['all', withValue, c.filter] as FilterSpecification }));
+    const drawn = ruleFilters(spec, attribute, rules).map((c) => ({
+      ...c,
+      filter: ['all', withValue, c.filter] as FilterSpecification,
+    }));
     // Legacy draws the first rule on top unless `reverseLayer`; layers here go bottom to top.
     const order = spec.reverseLayer ? drawn : [...drawn].reverse();
     for (const d of order) layers.push(...ruleLayers(spec, ctx, d.rule, d.filter, `r${d.index}`));

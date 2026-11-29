@@ -21,7 +21,10 @@ export function parseCredit(raw: string): Credit | null {
 }
 
 /** Credits of the sources shown by default (satellite only when switched on). */
-export function attributionsOf(style: StyleSpecification, opts: { satellite?: boolean } = {}): Credit[] {
+export function attributionsOf(
+  style: StyleSpecification,
+  opts: { satellite?: boolean } = {},
+): Credit[] {
   const out: Credit[] = [MAPX_CREDIT];
   for (const [id, src] of Object.entries(style.sources)) {
     if (id === 'satellite' && !opts.satellite) continue;

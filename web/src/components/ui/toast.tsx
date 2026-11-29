@@ -10,7 +10,10 @@ import { cn } from '@/lib/utils';
 
 export const ToastProvider = ToastPrimitive.Provider;
 
-export function ToastViewport({ className, ...props }: React.ComponentProps<typeof ToastPrimitive.Viewport>) {
+export function ToastViewport({
+  className,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.Viewport>) {
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
@@ -40,7 +43,8 @@ export const toastVariants = cva(
   },
 );
 
-export type ToastProps = React.ComponentProps<typeof ToastPrimitive.Root> & VariantProps<typeof toastVariants>;
+export type ToastProps = React.ComponentProps<typeof ToastPrimitive.Root> &
+  VariantProps<typeof toastVariants>;
 
 export function Toast({ className, variant, ...props }: ToastProps) {
   return (
@@ -54,7 +58,8 @@ export function Toast({ className, variant, ...props }: ToastProps) {
 }
 
 /** Focus ring on a destructive toast: its foreground, checked against the fill. */
-const onDestructive = 'group-data-[variant=destructive]:focus-visible:outline-destructive-foreground';
+const onDestructive =
+  'group-data-[variant=destructive]:focus-visible:outline-destructive-foreground';
 
 export const toastActionClass = cn(
   'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-input bg-transparent px-3 text-small transition-colors hover:bg-secondary hover:text-secondary-foreground disabled:pointer-events-none disabled:opacity-50',
@@ -63,7 +68,10 @@ export const toastActionClass = cn(
   onDestructive,
 );
 
-export function ToastAction({ className, ...props }: React.ComponentProps<typeof ToastPrimitive.Action>) {
+export function ToastAction({
+  className,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.Action>) {
   return (
     <ToastPrimitive.Action
       data-slot="toast-action"
@@ -90,17 +98,34 @@ export function ToastClose({
       data-slot="toast-close"
       aria-label={label}
       className={cn(toastCloseClass, className)}
-      {...props}
-    >
+      {...props}>
       <X aria-hidden="true" className="size-4" />
     </ToastPrimitive.Close>
   );
 }
 
-export function ToastTitle({ className, ...props }: React.ComponentProps<typeof ToastPrimitive.Title>) {
-  return <ToastPrimitive.Title data-slot="toast-title" className={cn('text-small', className)} {...props} />;
+export function ToastTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.Title>) {
+  return (
+    <ToastPrimitive.Title
+      data-slot="toast-title"
+      className={cn('text-small', className)}
+      {...props}
+    />
+  );
 }
 
-export function ToastDescription({ className, ...props }: React.ComponentProps<typeof ToastPrimitive.Description>) {
-  return <ToastPrimitive.Description data-slot="toast-description" className={cn('text-small', className)} {...props} />;
+export function ToastDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.Description>) {
+  return (
+    <ToastPrimitive.Description
+      data-slot="toast-description"
+      className={cn('text-small', className)}
+      {...props}
+    />
+  );
 }

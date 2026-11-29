@@ -10,12 +10,20 @@ import { controlIcons, panelIcons, viewActionIcons } from './icons';
 import { ListButton, ListGroup } from './list-button';
 import { ControlGroup, MapControlButton } from './map-control';
 import { PanelHandle } from './panel-handle';
-import { RingToggle, ViewActionBar, ViewDescription, ViewItem, ViewLegend, ViewSection } from './view-item';
+import {
+  RingToggle,
+  ViewActionBar,
+  ViewDescription,
+  ViewItem,
+  ViewLegend,
+  ViewSection,
+} from './view-item';
 
 const BADGE_LABELS = {
   public: 'Public',
   shared: 'Shared',
-  temporary: 'Temporary', local: 'Local',
+  temporary: 'Temporary',
+  local: 'Local',
   metadata: 'Metadata',
   issue: 'Metadata issue',
   editable: 'Editable',
@@ -32,12 +40,17 @@ describe('map controls', () => {
         <MapControlButton label="Toggle dark theme" icon={controlIcons.dark} pressed />
       </ControlGroup>,
     );
-    expect(screen.getByRole('group', { name: 'Map controls' }).className).toContain('grid-cols-[40px_40px]');
+    expect(screen.getByRole('group', { name: 'Map controls' }).className).toContain(
+      'grid-cols-[40px_40px]',
+    );
     const zoom = screen.getByRole('button', { name: 'Zoom in' });
     expect(zoom).not.toHaveAttribute('aria-pressed');
     fireEvent.click(zoom);
     expect(onClick).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Toggle dark theme' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Toggle dark theme' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(zoom.className).toContain('size-10');
     expect(zoom.className).toContain('rounded-full');
     expect(await axeViolations(container)).toEqual([]);
@@ -49,27 +62,57 @@ describe('panel handle', () => {
     const { container } = render(
       <>
         <PanelHandle label="Main panel" icon={panelIcons.mainHandle} expanded controls="main" />
-        <PanelHandle label="Notifications" icon={panelIcons.notifications} expanded={false} controls="nc" count={3} />
+        <PanelHandle
+          label="Notifications"
+          icon={panelIcons.notifications}
+          expanded={false}
+          controls="nc"
+          count={3}
+        />
         <div id="main" />
         <div id="nc" />
       </>,
     );
-    expect(screen.getByRole('button', { name: 'Main panel' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Notifications, 3' })).toHaveAttribute('aria-controls', 'nc');
+    expect(screen.getByRole('button', { name: 'Main panel' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Notifications, 3' })).toHaveAttribute(
+      'aria-controls',
+      'nc',
+    );
     expect(screen.getByText('3')).toHaveAttribute('aria-hidden', 'true');
     expect(await axeViolations(container)).toEqual([]);
   });
 
   it('merges with its open panel when attached: one surface, no gap, a curved join', () => {
-    const { rerender } = render(<PanelHandle label="Controls panel" icon={panelIcons.controlsHandle} expanded attached controls="c" />);
+    const { rerender } = render(
+      <PanelHandle
+        label="Controls panel"
+        icon={panelIcons.controlsHandle}
+        expanded
+        attached
+        controls="c"
+      />,
+    );
     const handle = screen.getByRole('button', { name: 'Controls panel' });
     expect(handle).toHaveAttribute('data-attached', 'true');
     expect(handle.className).toContain('rounded-b-none');
     expect(handle.className).toContain('bg-surface-transparent');
     expect(handle.className).toContain('shadow-none');
     // Closed, it is a plain handle again.
-    rerender(<PanelHandle label="Controls panel" icon={panelIcons.controlsHandle} expanded={false} attached controls="c" />);
-    expect(screen.getByRole('button', { name: 'Controls panel' })).not.toHaveAttribute('data-attached');
+    rerender(
+      <PanelHandle
+        label="Controls panel"
+        icon={panelIcons.controlsHandle}
+        expanded={false}
+        attached
+        controls="c"
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Controls panel' })).not.toHaveAttribute(
+      'data-attached',
+    );
   });
 
   it('uses distinct icons: layers for the views panel, a menu for the map controls', () => {
@@ -99,13 +142,22 @@ describe('view item', () => {
     expect(ring?.className).toContain('border-view-vt');
     expect(ring?.className).toContain('border-[3px]');
     rerender(<RingToggle kind="vt" on />);
-    expect(document.querySelector('[data-slot="ring-toggle"]')?.className).toContain('border-[5px]');
-    expect(document.querySelector('[data-slot="ring-toggle"]')?.className).toContain('border-view-vt-on');
+    expect(document.querySelector('[data-slot="ring-toggle"]')?.className).toContain(
+      'border-[5px]',
+    );
+    expect(document.querySelector('[data-slot="ring-toggle"]')?.className).toContain(
+      'border-view-vt-on',
+    );
   });
 
   it('shows title and named badges closed, legend and action bar open', async () => {
     const { container } = render(
-      <ViewItem title="Protected areas" kind="vt" on badges={['public', 'issue']} badgeLabels={BADGE_LABELS}>
+      <ViewItem
+        title="Protected areas"
+        kind="vt"
+        on
+        badges={['public', 'issue']}
+        badgeLabels={BADGE_LABELS}>
         <ViewSection label="Legend">
           <p>1 - 2</p>
         </ViewSection>
@@ -122,7 +174,10 @@ describe('view item', () => {
     expect(screen.getByText('Public')).toHaveClass('sr-only');
     expect(screen.getByText('Metadata issue')).toHaveClass('sr-only');
     expect(screen.getByRole('group', { name: 'View actions' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Attribute table' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Attribute table' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(await axeViolations(container)).toEqual([]);
   });
 });
@@ -160,7 +215,12 @@ describe('open view item parts (mx_view_toggle.css)', () => {
   });
 
   it('shows the action bar faded until hovered or focused', () => {
-    render(<ViewActionBar label="View actions" actions={[{ id: 'zoom', label: 'Zoom to all features', icon: viewActionIcons.zoomAll }]} />);
+    render(
+      <ViewActionBar
+        label="View actions"
+        actions={[{ id: 'zoom', label: 'Zoom to all features', icon: viewActionIcons.zoomAll }]}
+      />,
+    );
     const b = screen.getByRole('button', { name: 'Zoom to all features' });
     expect(b.className).toContain('opacity-50');
     expect(b.className).toContain('hover:opacity-100');

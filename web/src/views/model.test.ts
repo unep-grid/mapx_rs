@@ -1,11 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { generateViews, HAND_WRITTEN } from './fixture';
 import { type StateEntry, toTree } from './list-state';
-import { categoryOf, foldText, indexViews, navigate, OTHER, resolveText, type Row, searchViews, treeRows } from './model';
+import {
+  categoryOf,
+  foldText,
+  indexViews,
+  navigate,
+  OTHER,
+  resolveText,
+  type Row,
+  searchViews,
+  treeRows,
+} from './model';
 import { decodeViews } from './decode';
 import type { ViewItem } from './types';
 
-const view = (id: string, title: ViewItem['title'], collections: string[] = ['Water'], type: ViewItem['type'] = 'vt'): ViewItem => ({
+const view = (
+  id: string,
+  title: ViewItem['title'],
+  collections: string[] = ['Water'],
+  type: ViewItem['type'] = 'vt',
+): ViewItem => ({
   id,
   versionId: '1',
   type,
@@ -23,14 +38,23 @@ const view = (id: string, title: ViewItem['title'], collections: string[] = ['Wa
 
 describe('resolveText', () => {
   it('takes the language, then English, then any other language', () => {
-    expect(resolveText({ en: 'Rivers', fr: 'Rivières' }, 'fr')).toEqual({ text: 'Rivières', lang: 'fr' });
-    expect(resolveText({ en: 'Rivers', fr: 'Rivières' }, 'de')).toEqual({ text: 'Rivers', lang: 'en' });
+    expect(resolveText({ en: 'Rivers', fr: 'Rivières' }, 'fr')).toEqual({
+      text: 'Rivières',
+      lang: 'fr',
+    });
+    expect(resolveText({ en: 'Rivers', fr: 'Rivières' }, 'de')).toEqual({
+      text: 'Rivers',
+      lang: 'en',
+    });
     expect(resolveText({ ar: 'الأنهار' }, 'fr')).toEqual({ text: 'الأنهار', lang: 'ar' });
   });
 
   it('then takes any other language tag, keeping it', () => {
     expect(resolveText({ it: 'Lago' }, 'en')).toEqual({ text: 'Lago', lang: 'it' });
-    expect(resolveText({ 'pt-BR': 'Lagoa', it: 'Lago' }, 'fr')).toEqual({ text: 'Lago', lang: 'it' });
+    expect(resolveText({ 'pt-BR': 'Lagoa', it: 'Lago' }, 'fr')).toEqual({
+      text: 'Lago',
+      lang: 'it',
+    });
     expect(resolveText({ it: 'Lago', ar: 'بحيرة' }, 'en')).toEqual({ text: 'بحيرة', lang: 'ar' });
   });
 
@@ -69,7 +93,8 @@ describe('searchViews', () => {
     view('3', { fr: 'Écosystèmes côtiers' }, ['Coast']),
     view('4', { en: 'Population density' }, []),
   ];
-  const ids = (lang: 'en' | 'fr', q: string) => searchViews(indexViews(views, lang), q).map((e) => e.view.id);
+  const ids = (lang: 'en' | 'fr', q: string) =>
+    searchViews(indexViews(views, lang), q).map((e) => e.view.id);
 
   it('filters by resolved title in the current language, ignoring case and diacritics', () => {
     expect(ids('fr', 'lac')).toEqual(['2']);
@@ -94,14 +119,30 @@ describe('searchViews', () => {
 // A list state: view 1 at the top, group W (views 2, then group X holding view 3), view 4.
 const STATE: StateEntry[] = [
   { id: '1', type: 'item', group: 'root' },
-  { id: 'W', type: 'group', group: 'root', title: { en: 'Water' }, color: '#3366ff', collapsed: false },
+  {
+    id: 'W',
+    type: 'group',
+    group: 'root',
+    title: { en: 'Water' },
+    color: '#3366ff',
+    collapsed: false,
+  },
   { id: '2', type: 'item', group: 'W' },
   { id: 'X', type: 'group', group: 'W', title: { en: 'Coast' }, color: null, collapsed: true },
   { id: '3', type: 'item', group: 'X' },
   { id: '4', type: 'item', group: 'root' },
 ];
-const ENTRIES = new Map(indexViews(['1', '2', '3', '4'].map((id) => view(id, { en: `View ${id}` })), 'en').map((e) => [e.view.id, e]));
-const rowsOf = (shown = ['1', '2', '3', '4'], folded: Record<string, boolean> = {}, filtering = false) =>
+const ENTRIES = new Map(
+  indexViews(
+    ['1', '2', '3', '4'].map((id) => view(id, { en: `View ${id}` })),
+    'en',
+  ).map((e) => [e.view.id, e]),
+);
+const rowsOf = (
+  shown = ['1', '2', '3', '4'],
+  folded: Record<string, boolean> = {},
+  filtering = false,
+) =>
   treeRows(toTree(STATE), ENTRIES, new Set(shown), (id, stored) => folded[id] ?? stored, filtering);
 
 describe('treeRows', () => {
@@ -109,13 +150,42 @@ describe('treeRows', () => {
     const rows = rowsOf();
     // X is folded in the state: its views are left out.
     expect(rows.map((r) => r.key)).toEqual(['v:1', 'g:W', 'v:2', 'g:X', 'v:4']);
-    expect(rows[1]).toMatchObject({ kind: 'group', level: 1, parent: -1, posinset: 2, setsize: 3, count: 2, expanded: true, color: '#3366ff' });
-    expect(rows[2]).toMatchObject({ kind: 'view', level: 2, parent: 1, group: 'W', posinset: 1, setsize: 2 });
-    expect(rows[3]).toMatchObject({ kind: 'group', level: 2, parent: 1, count: 1, expanded: false });
+    expect(rows[1]).toMatchObject({
+      kind: 'group',
+      level: 1,
+      parent: -1,
+      posinset: 2,
+      setsize: 3,
+      count: 2,
+      expanded: true,
+      color: '#3366ff',
+    });
+    expect(rows[2]).toMatchObject({
+      kind: 'view',
+      level: 2,
+      parent: 1,
+      group: 'W',
+      posinset: 1,
+      setsize: 2,
+    });
+    expect(rows[3]).toMatchObject({
+      kind: 'group',
+      level: 2,
+      parent: 1,
+      count: 1,
+      expanded: false,
+    });
   });
 
   it('unfolds a group on demand, and leaves out groups without matches while filtering', () => {
-    expect(rowsOf(undefined, { X: false }).map((r) => r.key)).toEqual(['v:1', 'g:W', 'v:2', 'g:X', 'v:3', 'v:4']);
+    expect(rowsOf(undefined, { X: false }).map((r) => r.key)).toEqual([
+      'v:1',
+      'g:W',
+      'v:2',
+      'g:X',
+      'v:3',
+      'v:4',
+    ]);
     expect(rowsOf(['3'], { X: false }, true).map((r) => r.key)).toEqual(['g:W', 'g:X', 'v:3']);
     // Not filtering: empty groups show.
     expect(rowsOf(['1'], {}, false).map((r) => r.key)).toEqual(['v:1', 'g:W', 'g:X']);
@@ -125,7 +195,8 @@ describe('treeRows', () => {
 describe('navigate', () => {
   const open = rowsOf(undefined, { X: false }); // v:1 g:W v:2 g:X v:3 v:4
   const closed = rowsOf(undefined, { W: true }); // v:1 g:W v:4
-  const nav = (rows: Row[], index: number, key: string, dir: 'ltr' | 'rtl' = 'ltr') => navigate(rows, index, key, dir);
+  const nav = (rows: Row[], index: number, key: string, dir: 'ltr' | 'rtl' = 'ltr') =>
+    navigate(rows, index, key, dir);
 
   it('moves up, down, home and end, stopping at the ends', () => {
     expect(nav(open, 0, 'ArrowDown')).toEqual({ type: 'focus', index: 1 });
@@ -151,7 +222,11 @@ describe('navigate', () => {
   });
 
   it('mirrors left and right in right-to-left languages', () => {
-    expect(nav(closed, 1, 'ArrowLeft', 'rtl')).toEqual({ type: 'expand', group: 'W', expanded: true });
+    expect(nav(closed, 1, 'ArrowLeft', 'rtl')).toEqual({
+      type: 'expand',
+      group: 'W',
+      expanded: true,
+    });
     expect(nav(open, 2, 'ArrowRight', 'rtl')).toEqual({ type: 'focus', index: 1 });
   });
 
@@ -188,7 +263,15 @@ describe('fixtures', () => {
     expect(new Set(a.map((v) => v.id)).size).toBe(1000);
     for (const v of a) {
       const e = decodeViews([v])[0]?.extent;
-      expect(e && e.lng1 < e.lng2 && e.lat1 < e.lat2 && e.lng1 >= -180 && e.lng2 <= 180 && e.lat1 >= -85 && e.lat2 <= 85).toBe(true);
+      expect(
+        e &&
+          e.lng1 < e.lng2 &&
+          e.lat1 < e.lat2 &&
+          e.lng1 >= -180 &&
+          e.lng2 <= 180 &&
+          e.lat1 >= -85 &&
+          e.lat2 <= 85,
+      ).toBe(true);
     }
     expect(new Set(decodeViews(a).map(categoryOf)).size).toBeGreaterThan(5);
   });

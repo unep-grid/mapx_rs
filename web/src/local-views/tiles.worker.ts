@@ -16,5 +16,8 @@ const scope = globalThis as unknown as {
 const state: TileState = { indexes: new Map(), canceled: new Set() };
 
 scope.onmessage = (e) => {
-  void handleTileMessage(state, e.data, (reply, transfer) => scope.postMessage(reply, transfer), { GeoJSONVT, fromGeojsonVt });
+  void handleTileMessage(state, e.data, (reply, transfer) => scope.postMessage(reply, transfer), {
+    GeoJSONVT,
+    fromGeojsonVt,
+  });
 };

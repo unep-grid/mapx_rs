@@ -15,7 +15,10 @@ const SAVED: Member[] = [
 ];
 
 function session(id: number): Session {
-  const state = { status: 'signed_in', user: { id, email: 'me@x.org', language: 'en' } } as SessionState;
+  const state = {
+    status: 'signed_in',
+    user: { id, email: 'me@x.org', language: 'en' },
+  } as SessionState;
   return {
     subscribe: () => () => {},
     getSnapshot: () => state,
@@ -26,7 +29,10 @@ function session(id: number): Session {
   };
 }
 
-function fakeApi(update: MembersResult = { ok: true, members: SAVED }, add: MembersResult = { ok: false, error: 'no_account' }): MembersApi {
+function fakeApi(
+  update: MembersResult = { ok: true, members: SAVED },
+  add: MembersResult = { ok: false, error: 'no_account' },
+): MembersApi {
   return {
     list: vi.fn(async () => ({ ok: true as const, members: structuredClone(SAVED) })),
     update: vi.fn(async () => update),
@@ -47,7 +53,8 @@ async function open(api: MembersApi, onSaved = vi.fn()) {
   return { dialog, onSaved };
 }
 
-const cell = (dialog: HTMLElement, role: string, email: string) => within(dialog).getByRole('checkbox', { name: `${role}: ${email}` });
+const cell = (dialog: HTMLElement, role: string, email: string) =>
+  within(dialog).getByRole('checkbox', { name: `${role}: ${email}` });
 
 describe('MembersDialog', () => {
   it('shows the roles, keeps my own admin role, and saves the recap of the changes', async () => {
@@ -64,10 +71,14 @@ describe('MembersDialog', () => {
     fireEvent.click(cell(dialog, 'Member', 'pub@x.org'));
     expect(cell(dialog, 'Publisher', 'pub@x.org')).not.toBeChecked();
 
-    const recap = within(dialog).getByRole('region', { name: 'The following changes will be applied:' });
+    const recap = within(dialog).getByRole('region', {
+      name: 'The following changes will be applied:',
+    });
     expect(recap).toHaveTextContent('pub@x.org: removed Publisher, Member');
     expect(recap).toHaveTextContent('mem@x.org: added Contact, Admin, Publisher');
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes (3)' })));
+    await act(async () =>
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes (3)' })),
+    );
     expect(api.update).toHaveBeenCalledWith('P', [
       { userId: 1, role: 'admin', contact: false, expected: { role: 'admin', contact: true } },
       { userId: 2, role: null, contact: false, expected: { role: 'publisher', contact: false } },
@@ -77,13 +88,25 @@ describe('MembersDialog', () => {
   });
 
   it('says why the API refused, and adds an existing account by its address', async () => {
-    const api = fakeApi({ ok: false, error: 'one_contact' }, { ok: true, members: [...SAVED, { id: 4, email: 'new@x.org', role: 'member', contact: false }] });
+    const api = fakeApi(
+      { ok: false, error: 'one_contact' },
+      {
+        ok: true,
+        members: [...SAVED, { id: 4, email: 'new@x.org', role: 'member', contact: false }],
+      },
+    );
     const { dialog } = await open(api);
     fireEvent.click(cell(dialog, 'Admin', 'mem@x.org'));
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes (1)' })));
-    expect(within(dialog).getByRole('status')).toHaveTextContent('Only one contact is allowed per project');
+    await act(async () =>
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes (1)' })),
+    );
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'Only one contact is allowed per project',
+    );
 
-    fireEvent.change(within(dialog).getByLabelText('Add an existing account by its address'), { target: { value: 'new@x.org' } });
+    fireEvent.change(within(dialog).getByLabelText('Add an existing account by its address'), {
+      target: { value: 'new@x.org' },
+    });
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Add' })));
     expect(api.add).toHaveBeenCalledWith('P', 'new@x.org');
     expect(cell(dialog, 'Member', 'new@x.org')).toBeChecked();
@@ -94,7 +117,9 @@ describe('MembersDialog', () => {
 
   it('filters by address and passes axe', async () => {
     const { dialog } = await open(fakeApi());
-    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Filter by address' }), { target: { value: 'PUB' } });
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Filter by address' }), {
+      target: { value: 'PUB' },
+    });
     expect(within(dialog).getAllByRole('row')).toHaveLength(2);
     expect(await axeViolations(dialog)).toEqual([]);
   });

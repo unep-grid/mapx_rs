@@ -16,13 +16,33 @@ function fakes() {
     (name: string) =>
     (...args: unknown[]) =>
       void calls.push([name, ...args]);
-  const map = { stop: rec('stop'), setMaxBounds: rec('maxBounds'), fitBounds: rec('fit'), jumpTo: rec('jump'), easeTo: rec('ease') };
-  const style = { setGlobe: rec('globe'), setBoundaryType: rec('boundary'), setCountryHighlight: rec('countries') };
+  const map = {
+    stop: rec('stop'),
+    setMaxBounds: rec('maxBounds'),
+    fitBounds: rec('fit'),
+    jumpTo: rec('jump'),
+    easeTo: rec('ease'),
+  };
+  const style = {
+    setGlobe: rec('globe'),
+    setBoundaryType: rec('boundary'),
+    setCountryHighlight: rec('countries'),
+  };
   return { map, style, calls };
 }
 
 const ALPS = decodeProjectMap({
-  mapPosition: { z: 5, lat: 46, lng: 6, n: 48, s: 44, e: 11, w: 2, fitToBounds: false, useMaxBounds: true },
+  mapPosition: {
+    z: 5,
+    lat: 46,
+    lng: 6,
+    n: 48,
+    s: 44,
+    e: 11,
+    w: 2,
+    fitToBounds: false,
+    useMaxBounds: true,
+  },
   mapProjection: { name: 'globe', disableGlobe: false },
   mapBoundaryType: 'wmo',
   countries: ['CHE'],
@@ -34,7 +54,13 @@ describe('applyProjectMap', () => {
     applyProjectMap(map, style, ALPS, { move: true, animate: false });
     expect(calls).toEqual([
       ['stop'],
-      ['maxBounds', [[2, 44], [11, 48]]],
+      [
+        'maxBounds',
+        [
+          [2, 44],
+          [11, 48],
+        ],
+      ],
       // A panning limit leaves no globe (legacy).
       ['globe', false],
       ['boundary', 'wmo'],
@@ -45,11 +71,21 @@ describe('applyProjectMap', () => {
 
   it('fits the extent when asked, animated on a switch; keeps the camera when told', () => {
     const { map, style, calls } = fakes();
-    const fit = { ...ALPS, position: ALPS.position && { ...ALPS.position, fitToBounds: true, useMaxBounds: false } };
+    const fit = {
+      ...ALPS,
+      position: ALPS.position && { ...ALPS.position, fitToBounds: true, useMaxBounds: false },
+    };
     applyProjectMap(map, style, fit, { move: true, animate: true });
     expect(calls.at(1)).toEqual(['maxBounds', null]);
     expect(calls.at(2)).toEqual(['globe', true]);
-    expect(calls.at(-1)).toEqual(['fit', [[2, 44], [11, 48]], { animate: true }]);
+    expect(calls.at(-1)).toEqual([
+      'fit',
+      [
+        [2, 44],
+        [11, 48],
+      ],
+      { animate: true },
+    ]);
     calls.length = 0;
     applyProjectMap(map, style, fit, { move: false, animate: true });
     expect(calls.map((c) => c[0])).toEqual(['stop', 'maxBounds', 'globe', 'boundary', 'countries']);
@@ -58,7 +94,10 @@ describe('applyProjectMap', () => {
 
 describe('ProjectMapSync', () => {
   async function setup(positionInUrl: boolean) {
-    const store = await projectStore([project('P', { map: ALPS }), project('Q')], 'http://app.test/?project=P');
+    const store = await projectStore(
+      [project('P', { map: ALPS }), project('Q')],
+      'http://app.test/?project=P',
+    );
     const f = fakes();
     const ui = (
       <ProjectsContext value={store}>
@@ -94,7 +133,9 @@ describe('ProjectMapSync', () => {
     const { store, calls } = await setup(false);
     const moves = () => calls.filter((c) => c[0] === 'jump' || c[0] === 'ease').length;
     expect(moves()).toBe(1);
-    vi.mocked(store.api.get).mockResolvedValue(project('P', { map: { ...ALPS, countries: ['FRA'] } }));
+    vi.mocked(store.api.get).mockResolvedValue(
+      project('P', { map: { ...ALPS, countries: ['FRA'] } }),
+    );
     await act(() => store.reloadProject('P'));
     expect(calls).toContainEqual(['countries', ['FRA']]);
     expect(moves()).toBe(1);
@@ -106,6 +147,11 @@ describe('ProjectMapSync', () => {
     vi.mocked(store.api.defaultId).mockResolvedValue(null);
     await act(() => store.refresh());
     expect(store.getSnapshot()).toMatchObject({ status: 'ready', current: null });
-    expect(calls.slice(-4)).toEqual([['maxBounds', null], ['globe', false], ['boundary', 'un'], ['countries', []]]);
+    expect(calls.slice(-4)).toEqual([
+      ['maxBounds', null],
+      ['globe', false],
+      ['boundary', 'un'],
+      ['countries', []],
+    ]);
   });
 });

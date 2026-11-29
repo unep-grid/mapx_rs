@@ -23,10 +23,7 @@ export const switchThumbClass =
 export function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {
   return (
     <SwitchPrimitive.Root data-slot="switch" className={cn(switchClass, className)} {...props}>
-      <SwitchPrimitive.Thumb
-        data-slot="switch-thumb"
-        className={switchThumbClass}
-      />
+      <SwitchPrimitive.Thumb data-slot="switch-thumb" className={switchThumbClass} />
     </SwitchPrimitive.Root>
   );
 }

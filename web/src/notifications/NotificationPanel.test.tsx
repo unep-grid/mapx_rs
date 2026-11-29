@@ -11,14 +11,25 @@ import { type Center, createCenter, PAGE } from './center';
 import { memoryNotes } from './db';
 import { AUTO_CLOSE_MS, NotificationAnnouncer, NotificationPanel } from './NotificationPanel';
 
-const i18n: I18n = { language: 'en', requestedLanguage: 'en', setLanguage: async () => {}, t: (k, p) => translate(k, {}, p) };
+const i18n: I18n = {
+  language: 'en',
+  requestedLanguage: 'en',
+  setLanguage: async () => {},
+  t: (k, p) => translate(k, {}, p),
+};
 
 function Harness({ center, covered = false }: { center: Center; covered?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <I18nContext value={i18n}>
       <NotificationAnnouncer center={center} />
-      <NotificationPanel center={center} id="nc" open={open} onOpenChange={setOpen} covered={covered} />
+      <NotificationPanel
+        center={center}
+        id="nc"
+        open={open}
+        onOpenChange={setOpen}
+        covered={covered}
+      />
     </I18nContext>
   );
 }
@@ -38,13 +49,22 @@ describe('NotificationPanel', () => {
   it('counts unread notes on the bell, lists them newest first when open, and marks them seen', async () => {
     const center = scoped();
     center.notify({ title: 'Settings saved', level: 'success', reveal: false });
-    center.notify({ title: 'Could not save', level: 'error', description: 'Try again', reveal: false });
+    center.notify({
+      title: 'Could not save',
+      level: 'error',
+      description: 'Try again',
+      reveal: false,
+    });
     await flush();
     render(<Harness center={center} />);
     const bell = screen.getByRole('button', { name: 'Notifications, 2' });
     fireEvent.click(bell);
     const panel = screen.getByRole('region', { name: 'Notifications' });
-    expect(within(panel).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent)).toEqual(['Could not save', 'Settings saved']);
+    expect(
+      within(panel)
+        .getAllByRole('listitem')
+        .map((li) => li.querySelector('span')?.textContent),
+    ).toEqual(['Could not save', 'Settings saved']);
     expect(within(panel).getByText('Try again')).toBeInTheDocument();
     // Unread when it opened: marked "New" (MapX blue), no other emphasis, while it stays open.
     expect(within(panel).getAllByText('New')).toHaveLength(2);
@@ -86,7 +106,11 @@ describe('NotificationPanel', () => {
       job.line('b', 'b.geojson: checking', { progress: null });
     });
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
-    expect(screen.getAllByRole('progressbar').map((b) => b.getAttribute('aria-valuenow'))).toEqual(['40', '80', null]);
+    expect(screen.getAllByRole('progressbar').map((b) => b.getAttribute('aria-valuenow'))).toEqual([
+      '40',
+      '80',
+      null,
+    ]);
     expect(screen.getByText('Running')).toBeInTheDocument();
     act(() => job.done({ title: '2 files added' }));
     expect(screen.queryAllByRole('progressbar')).toHaveLength(0);

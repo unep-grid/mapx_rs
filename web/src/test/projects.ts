@@ -28,7 +28,10 @@ export const project = (id: string, over: Partial<Project> = {}): Project => ({
 });
 
 /** A started store over `projects`; the first one is the default project. */
-export async function projectStore(projects: Project[], href = 'http://app.test/'): Promise<ProjectStore & { api: ProjectsApi }> {
+export async function projectStore(
+  projects: Project[],
+  href = 'http://app.test/',
+): Promise<ProjectStore & { api: ProjectsApi }> {
   const byId = new Map(projects.map((p) => [p.id, p]));
   const api: ProjectsApi = {
     list: vi.fn(async () => [...byId.values()]),

@@ -97,7 +97,8 @@ export function validateThemeColors(colors: unknown): colors is ThemeColors {
 
 function toTheme(id: ThemeId, raw: unknown): Theme {
   const t = raw as Record<string, unknown>;
-  if (t.id !== id || !validateThemeColors(t.colors)) throw new Error(`mapx-style: invalid built-in theme ${id}`);
+  if (t.id !== id || !validateThemeColors(t.colors))
+    throw new Error(`mapx-style: invalid built-in theme ${id}`);
   return deepFreeze({
     id,
     label: (t.label ?? {}) as Theme['label'],
@@ -109,7 +110,9 @@ function toTheme(id: ThemeId, raw: unknown): Theme {
   });
 }
 
-const BUILT_IN: ReadonlyMap<ThemeId, Theme> = new Map(THEME_IDS.map((id) => [id, toTheme(id, RAW[id])]));
+const BUILT_IN: ReadonlyMap<ThemeId, Theme> = new Map(
+  THEME_IDS.map((id) => [id, toTheme(id, RAW[id])]),
+);
 
 /** A built-in theme (frozen; never mutate). */
 export function getTheme(id: ThemeId): Theme {

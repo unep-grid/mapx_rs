@@ -41,7 +41,15 @@ const BADGE_COLOR: Record<ViewBadge, string> = {
 };
 
 /** The ring toggle: 30 px circle, 3 px border, 5 px when on (or hovered). */
-export function RingToggle({ kind, on, className }: { kind: ViewKind; on: boolean; className?: string }) {
+export function RingToggle({
+  kind,
+  on,
+  className,
+}: {
+  kind: ViewKind;
+  on: boolean;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -49,8 +57,10 @@ export function RingToggle({ kind, on, className }: { kind: ViewKind; on: boolea
       data-state={on ? 'on' : 'off'}
       className={cn(
         'block size-[30px] shrink-0 rounded-full transition-[border-width] duration-100',
-        on ? cn('border-[5px]', RING[kind].on) : cn('border-[3px] group-hover/view:border-[5px]', RING[kind].off),
-        className
+        on
+          ? cn('border-[5px]', RING[kind].on)
+          : cn('border-[3px] group-hover/view:border-[5px]', RING[kind].off),
+        className,
       )}
     />
   );
@@ -72,33 +82,37 @@ export function ViewBadges({ badges, labels, id, onBadge }: ViewBadgesProps) {
     <span
       id={id}
       data-slot="view-badges"
-      className="flex shrink-0 items-center gap-1 opacity-40 saturate-50 transition-[opacity,filter] group-hover/view:opacity-100 group-hover/view:saturate-100"
-    >
+      className="flex shrink-0 items-center gap-1 opacity-40 saturate-50 transition-[opacity,filter] group-hover/view:opacity-100 group-hover/view:saturate-100">
       {badges.map((b) => {
         const Icon: LucideIcon = badgeIcons[b];
-        return (
-          onBadge?.[b] ? (
-            // A badge with an action (the metadata issues) is a button, as legacy.
-            <button
-              key={b}
-              type="button"
-              title={labels[b]}
-              data-badge={b}
-              className={cn('-m-[5px] inline-flex size-6 cursor-pointer items-center justify-center rounded-sm', BADGE_COLOR[b], 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
-              onClick={(e) => {
-                e.stopPropagation();
-                onBadge[b]?.();
-              }}
-            >
-              <Icon aria-hidden="true" className="size-3.5" />
-              <span className="sr-only">{labels[b]}</span>
-            </button>
-          ) : (
-            <span key={b} title={labels[b]} data-badge={b} className={cn('inline-flex', BADGE_COLOR[b])}>
-              <Icon aria-hidden="true" className="size-3.5" />
-              <span className="sr-only">{labels[b]}</span>
-            </span>
-          )
+        return onBadge?.[b] ? (
+          // A badge with an action (the metadata issues) is a button, as legacy.
+          <button
+            key={b}
+            type="button"
+            title={labels[b]}
+            data-badge={b}
+            className={cn(
+              '-m-[5px] inline-flex size-6 cursor-pointer items-center justify-center rounded-sm',
+              BADGE_COLOR[b],
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            )}
+            onClick={(e) => {
+              e.stopPropagation();
+              onBadge[b]?.();
+            }}>
+            <Icon aria-hidden="true" className="size-3.5" />
+            <span className="sr-only">{labels[b]}</span>
+          </button>
+        ) : (
+          <span
+            key={b}
+            title={labels[b]}
+            data-badge={b}
+            className={cn('inline-flex', BADGE_COLOR[b])}>
+            <Icon aria-hidden="true" className="size-3.5" />
+            <span className="sr-only">{labels[b]}</span>
+          </span>
         );
       })}
     </span>
@@ -127,17 +141,41 @@ export interface ViewItemProps extends Omit<React.ComponentProps<'div'>, 'title'
   actions?: React.ReactNode;
 }
 
-export function ViewItem({ title, kind, on, badges = [], badgeLabels, badgesId, onBadge, titleId, titleLang, titleClassName, actions, children, className, ...props }: ViewItemProps) {
+export function ViewItem({
+  title,
+  kind,
+  on,
+  badges = [],
+  badgeLabels,
+  badgesId,
+  onBadge,
+  titleId,
+  titleLang,
+  titleClassName,
+  actions,
+  children,
+  className,
+  ...props
+}: ViewItemProps) {
   return (
     <div
       data-slot="view-item"
       data-state={on ? 'on' : 'off'}
-      className={cn('group/view flex min-h-[60px] w-full flex-col', cardClass, cardPadding, className)}
-      {...props}
-    >
+      className={cn(
+        'group/view flex min-h-[60px] w-full flex-col',
+        cardClass,
+        cardPadding,
+        className,
+      )}
+      {...props}>
       <div className="flex min-h-[50px] items-center gap-3 px-2.5">
         <RingToggle kind={kind} on={on} />
-        <span id={titleId} data-slot="view-title" lang={titleLang} dir="auto" className={cn('min-w-0 flex-1 text-body break-words', titleClassName)}>
+        <span
+          id={titleId}
+          data-slot="view-title"
+          lang={titleLang}
+          dir="auto"
+          className={cn('min-w-0 flex-1 text-body break-words', titleClassName)}>
           {title}
         </span>
         <ViewBadges badges={badges} labels={badgeLabels} id={badgesId} onBadge={onBadge} />
@@ -152,7 +190,9 @@ export function ViewItem({ title, kind, on, badges = [], badgeLabels, badgesId, 
 export function ViewSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col">
-      <span className="border-b border-border pb-0.5 text-small text-muted-foreground">{label}</span>
+      <span className="border-b border-border pb-0.5 text-small text-muted-foreground">
+        {label}
+      </span>
       {children}
     </div>
   );
@@ -171,9 +211,15 @@ export interface LegendRule {
 export function ViewLegend({ label, rules }: { label: string; rules: readonly LegendRule[] }) {
   const [ref, overflows] = useOverflows<HTMLUListElement>();
   return (
-    <ul ref={ref} aria-label={label} tabIndex={overflows ? 0 : undefined} className="flex max-h-[156px] flex-col overflow-y-auto border-b border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+    <ul
+      ref={ref}
+      aria-label={label}
+      tabIndex={overflows ? 0 : undefined}
+      className="flex max-h-[156px] flex-col overflow-y-auto border-b border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
       {rules.map((rule) => (
-        <li key={rule.label} className="flex min-h-[27px] items-center gap-3 rounded-sm px-1 text-body hover:bg-surface-contrast">
+        <li
+          key={rule.label}
+          className="flex min-h-[27px] items-center gap-3 rounded-sm px-1 text-body hover:bg-surface-contrast">
           <span
             aria-hidden="true"
             data-slot="legend-swatch"
@@ -198,8 +244,7 @@ export function ViewDescription({ children, lang }: { children: React.ReactNode;
       lang={lang}
       dir="auto"
       tabIndex={overflows ? 0 : undefined}
-      className="max-h-[220px] overflow-y-auto border-y border-border p-2.5 text-body break-words whitespace-pre-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-    >
+      className="max-h-[220px] overflow-y-auto border-y border-border p-2.5 text-body break-words whitespace-pre-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
       {children}
     </p>
   );
@@ -219,30 +264,45 @@ export interface ViewAction {
 }
 
 /** The action bar at the foot of an open view item (board 03). */
-export function ViewActionBar({ label, actions }: { label: string; actions: readonly ViewAction[] }) {
+export function ViewActionBar({
+  label,
+  actions,
+}: {
+  label: string;
+  actions: readonly ViewAction[];
+}) {
   const hints = useId();
-  const hintIds = new Map([...new Set(actions.flatMap((a) => (a.hint ? [a.hint] : [])))].map((h, i) => [h, `${hints}-${i}`]));
+  const hintIds = new Map(
+    [...new Set(actions.flatMap((a) => (a.hint ? [a.hint] : [])))].map((h, i) => [
+      h,
+      `${hints}-${i}`,
+    ]),
+  );
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 py-2.5">
-      {actions.map(({ id, label: name, icon: Icon, onSelect, disabled, expanded, controls, hint }) => (
-        <button
-          key={id}
-          type="button"
-          data-action={id}
-          title={hint ? `${name} (${hint})` : name}
-          aria-label={name}
-          aria-expanded={expanded}
-          aria-controls={controls}
-          // Unavailable actions stay focusable and say why (aria-disabled, a described hint).
-          aria-disabled={disabled || undefined}
-          aria-describedby={hint ? hintIds.get(hint) : undefined}
-          onClick={disabled ? undefined : onSelect}
-          // MapX view controls (mx_base.css): faded until pointed at.
-          className="inline-flex size-[25px] items-center justify-center rounded-sm text-foreground opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 aria-disabled:opacity-25 aria-disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Icon aria-hidden="true" className="size-4" />
-        </button>
-      ))}
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 py-2.5">
+      {actions.map(
+        ({ id, label: name, icon: Icon, onSelect, disabled, expanded, controls, hint }) => (
+          <button
+            key={id}
+            type="button"
+            data-action={id}
+            title={hint ? `${name} (${hint})` : name}
+            aria-label={name}
+            aria-expanded={expanded}
+            aria-controls={controls}
+            // Unavailable actions stay focusable and say why (aria-disabled, a described hint).
+            aria-disabled={disabled || undefined}
+            aria-describedby={hint ? hintIds.get(hint) : undefined}
+            onClick={disabled ? undefined : onSelect}
+            // MapX view controls (mx_base.css): faded until pointed at.
+            className="inline-flex size-[25px] items-center justify-center rounded-sm text-foreground opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 aria-disabled:opacity-25 aria-disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <Icon aria-hidden="true" className="size-4" />
+          </button>
+        ),
+      )}
       {[...hintIds].map(([hint, id]) => (
         <span key={id} id={id} hidden>
           {hint}
@@ -262,4 +322,3 @@ export interface LegendEntry {
   /** Left out by the legend filter of the view: dimmed. */
   off?: boolean;
 }
-

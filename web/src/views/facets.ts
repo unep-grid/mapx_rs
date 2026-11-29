@@ -36,9 +36,14 @@ export function matchesFacets(view: ViewItem, facets: Facets, skip?: FacetName):
 }
 
 /** Selected values, all facets together. */
-export const activeFacetCount = (facets: Facets): number => NAMES.reduce((n, name) => n + facets[name].size, 0);
+export const activeFacetCount = (facets: Facets): number =>
+  NAMES.reduce((n, name) => n + facets[name].size, 0);
 
-export function toggleFacet<K extends FacetName>(facets: Facets, name: K, value: FacetValue<K>): Facets {
+export function toggleFacet<K extends FacetName>(
+  facets: Facets,
+  name: K,
+  value: FacetValue<K>,
+): Facets {
   const next = new Set<FacetValue<K>>(facets[name] as ReadonlySet<FacetValue<K>>);
   if (next.has(value)) next.delete(value);
   else next.add(value);

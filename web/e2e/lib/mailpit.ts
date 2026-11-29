@@ -101,7 +101,10 @@ async function getJson<T>(baseUrl: string, path: string, deadline: number): Prom
  * True when the Mailpit API answers, false when nothing answers in time.
  * An HTTP error or a non-JSON answer throws: Mailpit is there but broken.
  */
-export async function mailpitReachable(baseUrl = mailpitUrl(), timeoutMs = 3_000): Promise<boolean> {
+export async function mailpitReachable(
+  baseUrl = mailpitUrl(),
+  timeoutMs = 3_000,
+): Promise<boolean> {
   try {
     await getJson(baseUrl, '/api/v1/info', Date.now() + timeoutMs);
     return true;
@@ -128,14 +131,19 @@ async function findLatest(
   subject?: string,
 ): Promise<Summary | undefined> {
   // `addressed:` covers To, Cc, Bcc (and From); it is not exact, so filter here.
-  for (let start = 0; ; ) {
+  for (let start = 0; ;) {
     const query = new URLSearchParams({
       query: `addressed:"${address}"`,
       start: String(start),
       limit: String(pageSize),
     });
     const page = await getJson<SearchPage>(baseUrl, `/api/v1/search?${query.toString()}`, deadline);
-    const hit = page.messages.find((m) => addressed(m, address) && (since === undefined || Date.parse(m.Created) >= since) && (subject === undefined || m.Subject === subject));
+    const hit = page.messages.find(
+      (m) =>
+        addressed(m, address) &&
+        (since === undefined || Date.parse(m.Created) >= since) &&
+        (subject === undefined || m.Subject === subject),
+    );
     if (hit) return hit;
     start += page.messages.length;
     if (page.messages.length === 0 || start >= page.messages_count) return undefined;
@@ -149,7 +157,14 @@ const list = (a: Address[] | null) => (a ?? []).map((x) => x.Address);
  * polling until one arrives or `timeoutMs` (all requests included) expires.
  */
 export async function latestMailFor(address: string, options: WaitOptions = {}): Promise<Mail> {
-  const { timeoutMs = 10_000, intervalMs = 200, pageSize = 50, baseUrl = mailpitUrl(), since, subject } = options;
+  const {
+    timeoutMs = 10_000,
+    intervalMs = 200,
+    pageSize = 50,
+    baseUrl = mailpitUrl(),
+    since,
+    subject,
+  } = options;
   const deadline = Date.now() + timeoutMs;
   try {
     for (;;) {

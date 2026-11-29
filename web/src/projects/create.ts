@@ -5,7 +5,10 @@ import { decodeProject, type Project } from './api';
 
 export type CreateResult = { ok: true; project: Project } | { ok: false; error: string };
 
-export async function createProject(name: string, fetchFn: typeof fetch = (...a) => fetch(...a)): Promise<CreateResult> {
+export async function createProject(
+  name: string,
+  fetchFn: typeof fetch = (...a) => fetch(...a),
+): Promise<CreateResult> {
   try {
     const res = await fetchFn('/api/projects', {
       method: 'POST',
@@ -16,7 +19,10 @@ export async function createProject(name: string, fetchFn: typeof fetch = (...a)
     const body: unknown = await res.json().catch(() => null);
     const project = res.status === 201 ? decodeProject(body) : null;
     if (project) return { ok: true, project };
-    const error = typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string' ? body.error : 'failed';
+    const error =
+      typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
+        ? body.error
+        : 'failed';
     return { ok: false, error };
   } catch {
     return { ok: false, error: 'failed' };

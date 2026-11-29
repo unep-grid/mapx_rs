@@ -7,8 +7,19 @@ import { indexViews, treeRows } from './model';
 import type { ViewItem } from './types';
 
 const view = (id: string): ViewItem => ({
-  id, versionId: '1', type: 'vt', projectId: null, modifiedAt: null, editable: false, metadataCheck: null, vector: null, raster: null,
-  title: { en: id }, collections: [], extent: null, isPublic: true,
+  id,
+  versionId: '1',
+  type: 'vt',
+  projectId: null,
+  modifiedAt: null,
+  editable: false,
+  metadataCheck: null,
+  vector: null,
+  raster: null,
+  title: { en: id },
+  collections: [],
+  extent: null,
+  isPublic: true,
 });
 const STATE: StateEntry[] = [
   { id: 'A', type: 'item', group: 'root' },
@@ -33,10 +44,30 @@ describe('dropAt', () => {
 
 describe('dropMove', () => {
   it('moves a view before or after another, into a group, or nowhere onto itself', () => {
-    expect(flat(dropMove(STATE, rows, 'C', { index: 0, where: 'before' }))).toEqual(['C@root', 'A@root', 'G@root', 'B@G']);
-    expect(flat(dropMove(STATE, rows, 'A', { index: 3, where: 'after' }))).toEqual(['G@root', 'B@G', 'C@root', 'A@root']);
-    expect(flat(dropMove(STATE, rows, 'C', { index: 1, where: 'into' }))).toEqual(['A@root', 'G@root', 'C@G', 'B@G']);
-    expect(flat(dropMove(STATE, rows, 'A', { index: 2, where: 'before' }))).toEqual(['G@root', 'A@G', 'B@G', 'C@root']);
+    expect(flat(dropMove(STATE, rows, 'C', { index: 0, where: 'before' }))).toEqual([
+      'C@root',
+      'A@root',
+      'G@root',
+      'B@G',
+    ]);
+    expect(flat(dropMove(STATE, rows, 'A', { index: 3, where: 'after' }))).toEqual([
+      'G@root',
+      'B@G',
+      'C@root',
+      'A@root',
+    ]);
+    expect(flat(dropMove(STATE, rows, 'C', { index: 1, where: 'into' }))).toEqual([
+      'A@root',
+      'G@root',
+      'C@G',
+      'B@G',
+    ]);
+    expect(flat(dropMove(STATE, rows, 'A', { index: 2, where: 'before' }))).toEqual([
+      'G@root',
+      'A@G',
+      'B@G',
+      'C@root',
+    ]);
     expect(dropMove(STATE, rows, 'A', { index: 0, where: 'after' })).toBeNull();
   });
 

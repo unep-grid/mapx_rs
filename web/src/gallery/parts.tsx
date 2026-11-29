@@ -16,7 +16,15 @@ export function Section({ name, children }: { name: SectionName; children: React
 }
 
 /** A labelled row of samples. */
-export function Row({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+export function Row({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-meta text-muted-foreground">{label}</p>
@@ -30,11 +38,16 @@ export function Row({ label, children, className }: { label: string; children: R
  * classes. Hidden from assistive technology and inert: the live control next
  * to it is the accessible one.
  */
-export function Specimen({ children, className }: { children: React.ReactNode; className?: string }) {
+export function Specimen({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <div aria-hidden="true" inert className={cn('flex flex-wrap items-start gap-3', className)}>
       {children}
     </div>
   );
 }
-

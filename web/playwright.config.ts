@@ -27,7 +27,12 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /\.perf\.spec\.ts$/ },
     // Timings (long tasks): after the others, alone, not sharing the machine with them.
-    { name: 'perf', use: { ...devices['Desktop Chrome'] }, testMatch: /\.perf\.spec\.ts$/, dependencies: ['chromium'] },
+    {
+      name: 'perf',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: /\.perf\.spec\.ts$/,
+      dependencies: ['chromium'],
+    },
   ],
   // Own port, never reused: a server from another checkout would be tested
   // by mistake.

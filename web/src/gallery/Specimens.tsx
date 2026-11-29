@@ -2,7 +2,18 @@
 // Every component in every state, for one theme (rendered once per theme by
 // Gallery.tsx). Developer page: labels are plain English, not translated.
 // Each sample carries a `data-state-id` from the inventory in sections.ts.
-import { Bell, Check, ChevronRight, Circle, Info, Layers, Plus, Settings, Trash2, X } from 'lucide-react';
+import {
+  Bell,
+  Check,
+  ChevronRight,
+  Circle,
+  Info,
+  Layers,
+  Plus,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 import type * as React from 'react';
 
@@ -43,7 +54,12 @@ import {
   menuItemClass,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, popoverContentClass, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Popover,
+  PopoverContent,
+  popoverContentClass,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -60,7 +76,12 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger, tabsTriggerClass } from '@/components/ui/tabs';
 import { toastActionClass, toastCloseClass, toastVariants } from '@/components/ui/toast';
-import { Tooltip, TooltipContent, tooltipContentClass, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  tooltipContentClass,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
@@ -74,7 +95,11 @@ type Interaction = (typeof INTERACTION_STATES)[number];
 
 /** The state to force for a sample; rest and disabled are real states. */
 function forcedState(state: Interaction): ForcedState | undefined {
-  return state === 'rest' || state === 'disabled' ? undefined : state === 'focus' ? 'focus-visible' : state;
+  return state === 'rest' || state === 'disabled'
+    ? undefined
+    : state === 'focus'
+      ? 'focus-visible'
+      : state;
 }
 
 function ButtonSection() {
@@ -89,8 +114,7 @@ function ButtonSection() {
               variant={variant}
               disabled={state === 'disabled'}
               {...forced(forcedState(state))}
-              {...sid(`button/${variant}/${state}`)}
-            >
+              {...sid(`button/${variant}/${state}`)}>
               {state === 'rest' ? 'Button' : state}
             </Button>
           ))}
@@ -120,8 +144,7 @@ function IconButtonSection() {
               variant={variant}
               disabled={state === 'disabled'}
               {...forced(forcedState(state))}
-              {...sid(`icon-button/${variant}/${state}`)}
-            >
+              {...sid(`icon-button/${variant}/${state}`)}>
               <Settings />
             </IconButton>
           ))}
@@ -134,8 +157,7 @@ function IconButtonSection() {
             aria-label={`Layers (${size})`}
             size={size}
             variant="outline"
-            {...sid(`icon-button/size/${size}`)}
-          >
+            {...sid(`icon-button/size/${size}`)}>
             <Layers />
           </IconButton>
         ))}
@@ -186,11 +208,19 @@ function InputSection() {
           {({ id }) => <Input id={id} disabled defaultValue="Read only" />}
         </Field>
         <Field label="Invalid" state="input/invalid" hint="Enter a number">
-          {({ id, hintId }) => <Input id={id} aria-invalid aria-describedby={hintId} defaultValue="abc" />}
+          {({ id, hintId }) => (
+            <Input id={id} aria-invalid aria-describedby={hintId} defaultValue="abc" />
+          )}
         </Field>
         <Field label="Invalid, focus" state="input/invalid-focus" hint="Enter a number">
           {({ id, hintId }) => (
-            <Input id={id} aria-invalid aria-describedby={hintId} defaultValue="abc" {...forced('focus-visible')} />
+            <Input
+              id={id}
+              aria-invalid
+              aria-describedby={hintId}
+              defaultValue="abc"
+              {...forced('focus-visible')}
+            />
           )}
         </Field>
         <Field label="File" state="input/file">
@@ -239,8 +269,7 @@ function BasemapSelect({
             size={size}
             aria-invalid={invalid || undefined}
             aria-describedby={hint ? hintId : undefined}
-            {...forced(force)}
-          >
+            {...forced(force)}>
             <SelectValue placeholder="Choose" />
           </SelectTrigger>
           <SelectContent>
@@ -259,21 +288,31 @@ function SelectSection() {
         <BasemapSelect label="Basemap" state="select/placeholder" />
         <BasemapSelect label="With value" state="select/value" defaultValue="satellite" />
         <BasemapSelect label="Small" state="select/small" size="sm" defaultValue="streets" />
-        <BasemapSelect label="Focus" state="select/focus" defaultValue="streets" force="focus-visible" />
+        <BasemapSelect
+          label="Focus"
+          state="select/focus"
+          defaultValue="streets"
+          force="focus-visible"
+        />
         <BasemapSelect label="Disabled" state="select/disabled" disabled defaultValue="streets" />
         <BasemapSelect label="Invalid" state="select/invalid" hint="Required" invalid />
       </Row>
       <Row label="Open (static preview): label, selected, highlighted, separator, disabled">
         <Specimen>
           <div className={cn(selectContentClass, 'relative w-48 p-1')}>
-            <div className="px-2 py-1.5 text-meta text-muted-foreground" {...sid('select/open/label')}>
+            <div
+              className="px-2 py-1.5 text-meta text-muted-foreground"
+              {...sid('select/open/label')}>
               Basemaps
             </div>
             <div className={selectItemClass} {...sid('select/open/selected')}>
               Streets
               <Check className="absolute end-2 size-4" />
             </div>
-            <div className={selectItemClass} data-highlighted="" {...sid('select/open/highlighted')}>
+            <div
+              className={selectItemClass}
+              data-highlighted=""
+              {...sid('select/open/highlighted')}>
               Satellite
             </div>
             <div className="-mx-1 my-1 h-px bg-border" {...sid('select/open/separator')} />
@@ -308,16 +347,32 @@ function LabelledControl({
 }
 
 function CheckboxSection() {
-  const samples: { label: string; state: string; props: React.ComponentProps<typeof Checkbox> & ForcedStateProps }[] = [
+  const samples: {
+    label: string;
+    state: string;
+    props: React.ComponentProps<typeof Checkbox> & ForcedStateProps;
+  }[] = [
     { label: 'Unchecked', state: 'unchecked', props: {} },
     { label: 'Checked', state: 'checked', props: { defaultChecked: true } },
     { label: 'Mixed', state: 'mixed', props: { checked: 'indeterminate' } },
     { label: 'Focus', state: 'focus', props: forced('focus-visible') },
     { label: 'Disabled', state: 'disabled', props: { disabled: true } },
-    { label: 'Disabled checked', state: 'disabled-checked', props: { disabled: true, defaultChecked: true } },
-    { label: 'Disabled mixed', state: 'disabled-mixed', props: { disabled: true, checked: 'indeterminate' } },
+    {
+      label: 'Disabled checked',
+      state: 'disabled-checked',
+      props: { disabled: true, defaultChecked: true },
+    },
+    {
+      label: 'Disabled mixed',
+      state: 'disabled-mixed',
+      props: { disabled: true, checked: 'indeterminate' },
+    },
     { label: 'Invalid', state: 'invalid', props: { 'aria-invalid': true } },
-    { label: 'Invalid checked', state: 'invalid-checked', props: { 'aria-invalid': true, defaultChecked: true } },
+    {
+      label: 'Invalid checked',
+      state: 'invalid-checked',
+      props: { 'aria-invalid': true, defaultChecked: true },
+    },
   ];
   return (
     <Section name="Checkbox">
@@ -333,7 +388,11 @@ function CheckboxSection() {
 }
 
 function SwitchSection() {
-  const samples: { label: string; state: string; props: React.ComponentProps<typeof Switch> & ForcedStateProps }[] = [
+  const samples: {
+    label: string;
+    state: string;
+    props: React.ComponentProps<typeof Switch> & ForcedStateProps;
+  }[] = [
     { label: 'Off', state: 'off', props: {} },
     { label: 'On', state: 'on', props: { defaultChecked: true } },
     { label: 'Focus', state: 'focus', props: forced('focus-visible') },
@@ -360,10 +419,19 @@ function SliderSection() {
     <Section name="Slider">
       <div className="flex max-w-sm flex-col gap-4">
         <Row label={`Single value: ${value[0]}`}>
-          <Slider value={value} onValueChange={setValue} aria-label="Opacity" {...sid('slider/single')} />
+          <Slider
+            value={value}
+            onValueChange={setValue}
+            aria-label="Opacity"
+            {...sid('slider/single')}
+          />
         </Row>
         <Row label="Range">
-          <Slider defaultValue={[20, 70]} thumbLabels={['Minimum year', 'Maximum year']} {...sid('slider/range')} />
+          <Slider
+            defaultValue={[20, 70]}
+            thumbLabels={['Minimum year', 'Maximum year']}
+            {...sid('slider/range')}
+          />
         </Row>
         <Row label="Disabled">
           <Slider defaultValue={[60]} disabled aria-label="Disabled" {...sid('slider/disabled')} />
@@ -429,7 +497,12 @@ function TabsSection() {
 }
 
 function BadgeSection() {
-  const variants: NonNullable<BadgeProps['variant']>[] = ['default', 'secondary', 'destructive', 'outline'];
+  const variants: NonNullable<BadgeProps['variant']>[] = [
+    'default',
+    'secondary',
+    'destructive',
+    'outline',
+  ];
   return (
     <Section name="Badge">
       <Row label="Variants, with icon, as a link (rest, hover, focus)">
@@ -506,17 +579,24 @@ function DialogSection() {
       <Row label="Open (static preview, without scrim; close button focused in the second)">
         <Specimen>
           {(['open', 'close-focus'] as const).map((state) => (
-            <div key={state} className={cn(dialogContentClass, staticDialog)} {...sid(`dialog/${state}`)}>
+            <div
+              key={state}
+              className={cn(dialogContentClass, staticDialog)}
+              {...sid(`dialog/${state}`)}>
               <div className="flex flex-col gap-1 border-b border-input px-10 py-2.5 text-center">
                 <p className="text-body">Share view</p>
-                <p className="text-small text-muted-foreground">Anyone with the link can open this view.</p>
+                <p className="text-small text-muted-foreground">
+                  Anyone with the link can open this view.
+                </p>
               </div>
               <div className="px-4 py-3 text-small">The link opens the map at this view.</div>
               <div className="flex justify-start gap-2 border-t border-input px-3 py-2">
                 <span className={buttonVariants({ variant: 'outline' })}>Cancel</span>
                 <span className={buttonVariants()}>Copy link</span>
               </div>
-              <span className={dialogCloseClass} {...forced(state === 'close-focus' ? 'focus-visible' : undefined)}>
+              <span
+                className={dialogCloseClass}
+                {...forced(state === 'close-focus' ? 'focus-visible' : undefined)}>
                 <X />
               </span>
             </div>
@@ -665,7 +745,10 @@ function MenuSection() {
               <ChevronRight className="ms-auto size-4 rtl:rotate-180" />
             </div>
             <div className="-mx-1 my-1 h-px bg-border" {...sid('menu/open/separator')} />
-            <div className={menuItemClass} data-variant="destructive" {...sid('menu/open/destructive')}>
+            <div
+              className={menuItemClass}
+              data-variant="destructive"
+              {...sid('menu/open/destructive')}>
               <Trash2 />
               Remove
             </div>
@@ -684,8 +767,7 @@ function ToastSection() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => toast({ title: 'View saved', description: 'Forest cover, 2020' })}
-          >
+            onClick={() => toast({ title: 'View saved', description: 'Forest cover, 2020' })}>
             Show toast
           </Button>
           <Button
@@ -700,17 +782,19 @@ function ToastSection() {
                   onClick: () => toast({ title: 'Layer restored' }),
                 },
               })
-            }
-          >
+            }>
             Toast with action
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() =>
-              toast({ title: 'Upload failed', description: 'The file is too large.', variant: 'destructive' })
-            }
-          >
+              toast({
+                title: 'Upload failed',
+                description: 'The file is too large.',
+                variant: 'destructive',
+              })
+            }>
             Destructive toast
           </Button>
         </div>
@@ -718,7 +802,11 @@ function ToastSection() {
       <Row label="Shown (static preview): default, destructive, with action, action hover, close focus">
         <Specimen className="flex-col">
           <ToastPreview state="default" title="View saved" description="Forest cover, 2020" />
-          <ToastPreview state="destructive" title="Upload failed" description="The file is too large." />
+          <ToastPreview
+            state="destructive"
+            title="Upload failed"
+            description="The file is too large."
+          />
           <ToastPreview state="with-action" title="Layer removed" action />
           <ToastPreview state="action-hover" title="Layer removed" action />
           <ToastPreview state="close-focus" title="View saved" description="Forest cover, 2020" />
@@ -741,17 +829,24 @@ function ToastPreview({
 }) {
   const variant = state === 'destructive' ? 'destructive' : 'default';
   return (
-    <div data-variant={variant} className={cn(toastVariants({ variant }), 'w-80')} {...sid(`toast/${state}`)}>
+    <div
+      data-variant={variant}
+      className={cn(toastVariants({ variant }), 'w-80')}
+      {...sid(`toast/${state}`)}>
       <div className="grid gap-1">
         <p className="text-small">{title}</p>
         {description && <p className="text-small">{description}</p>}
       </div>
       {action && (
-        <span className={toastActionClass} {...forced(state === 'action-hover' ? 'hover' : undefined)}>
+        <span
+          className={toastActionClass}
+          {...forced(state === 'action-hover' ? 'hover' : undefined)}>
           Undo
         </span>
       )}
-      <span className={toastCloseClass} {...forced(state === 'close-focus' ? 'focus-visible' : undefined)}>
+      <span
+        className={toastCloseClass}
+        {...forced(state === 'close-focus' ? 'focus-visible' : undefined)}>
         <X className="size-4" />
       </span>
     </div>
@@ -773,14 +868,18 @@ function PanelSection() {
               <Plus />
             </IconButton>
           }
-          {...sid('panel/actions')}
-        >
+          {...sid('panel/actions')}>
           <p className="text-small text-muted-foreground">Static panel with an action.</p>
         </Panel>
         <Panel title="Legend" headingLevel={4} collapsible {...sid('panel/collapsible-open')}>
           <p className="text-small text-muted-foreground">Collapsible, open.</p>
         </Panel>
-        <Panel title="Filters" headingLevel={4} collapsible defaultOpen={false} {...sid('panel/collapsible-closed')}>
+        <Panel
+          title="Filters"
+          headingLevel={4}
+          collapsible
+          defaultOpen={false}
+          {...sid('panel/collapsible-closed')}>
           <p className="text-small text-muted-foreground">Collapsible, closed.</p>
         </Panel>
         <div {...forced('focus-visible')} {...sid('panel/toggle-focus')}>
@@ -799,10 +898,20 @@ type SplitterState = 'rest' | 'hover' | 'active' | 'focus' | 'min' | 'max';
 function SplitterSample({ state }: { state: SplitterState }) {
   const pane = useId();
   const [width, setWidth] = useState(state === 'min' ? 96 : state === 'max' ? 192 : 144);
-  const force = state === 'hover' ? 'hover' : state === 'active' ? 'active' : state === 'focus' ? 'focus-visible' : undefined;
+  const force =
+    state === 'hover'
+      ? 'hover'
+      : state === 'active'
+        ? 'active'
+        : state === 'focus'
+          ? 'focus-visible'
+          : undefined;
   return (
     <div className="flex h-24 items-stretch rounded-lg border bg-muted p-1">
-      <div id={pane} style={{ width }} className="rounded-md border bg-card p-2 text-meta text-muted-foreground">
+      <div
+        id={pane}
+        style={{ width }}
+        className="rounded-md border bg-card p-2 text-meta text-muted-foreground">
         {state}
       </div>
       <Splitter
@@ -826,8 +935,13 @@ function SplitterButtonsSample({ atMax }: { atMax: boolean }) {
   const pane = useId();
   const [width, setWidth] = useState(atMax ? 192 : 144);
   return (
-    <div className="flex items-center gap-2 rounded-lg border bg-muted p-1" {...sid(atMax ? 'splitter/buttons-at-max' : 'splitter/buttons')}>
-      <div id={pane} style={{ width }} className="rounded-md border bg-card p-2 text-meta text-muted-foreground">
+    <div
+      className="flex items-center gap-2 rounded-lg border bg-muted p-1"
+      {...sid(atMax ? 'splitter/buttons-at-max' : 'splitter/buttons')}>
+      <div
+        id={pane}
+        style={{ width }}
+        className="rounded-md border bg-card p-2 text-meta text-muted-foreground">
         {width} px
       </div>
       <SplitterButtons

@@ -5,7 +5,8 @@ import { type LocalViewsDb, memoryLocalViews } from './db';
 import type { LocalPacked } from './parse';
 import { createLocalViews, localViewId, titleOf } from './store';
 
-const FEATURES = '{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"a":1},"geometry":{"type":"Point","coordinates":[6,46]}}]}';
+const FEATURES =
+  '{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"a":1},"geometry":{"type":"Point","coordinates":[6,46]}}]}';
 const data: LocalPacked = {
   blob: new Blob([FEATURES], { type: 'application/geo+json' }),
   geometry: 'point',
@@ -34,7 +35,13 @@ describe('local views', () => {
     expect(first?.kept).toBe(true);
     expect(a.getSnapshot().map((v) => v.title.en)).toEqual(['two', 'one']);
     const view = a.getSnapshot()[1];
-    expect(view).toMatchObject({ type: 'gj', projectId: 'P', extent: { lng1: 6, lat1: 46 }, abstract: { en: 'one.geojson' }, editable: true });
+    expect(view).toMatchObject({
+      type: 'gj',
+      projectId: 'P',
+      extent: { lng1: 6, lat1: 46 },
+      abstract: { en: 'one.geojson' },
+      editable: true,
+    });
     expect(view?.local).toMatchObject({ count: 1, attributes: ['a'], filename: 'one.geojson' });
 
     // Another project shows its own; the first comes back from the store.
@@ -58,7 +65,14 @@ describe('local views', () => {
     const id = r?.view.id ?? '';
     // Neither the list nor the stored record holds the features.
     expect(JSON.stringify(s.getSnapshot())).not.toContain('coordinates');
-    expect(Object.keys(s.getSnapshot()[0]?.local ?? {}).sort()).toEqual(['addedAt', 'attributes', 'count', 'extent', 'filename', 'geometry']);
+    expect(Object.keys(s.getSnapshot()[0]?.local ?? {}).sort()).toEqual([
+      'addedAt',
+      'attributes',
+      'count',
+      'extent',
+      'filename',
+      'geometry',
+    ]);
     expect(JSON.stringify(await db.list('P'))).not.toContain('coordinates');
     expect(await s.data(id)).toBe(data.blob);
     expect(await s.remove(id)).toBe(true);
@@ -97,7 +111,12 @@ describe('local views', () => {
   });
 
   it('are shown for the session when the browser cannot keep them, with their features', async () => {
-    const failing: LocalViewsDb = { list: () => Promise.resolve([]), data: () => Promise.resolve(null), put: () => Promise.reject(new Error('quota')), remove: () => Promise.resolve() };
+    const failing: LocalViewsDb = {
+      list: () => Promise.resolve([]),
+      data: () => Promise.resolve(null),
+      put: () => Promise.reject(new Error('quota')),
+      remove: () => Promise.resolve(),
+    };
     const s = createLocalViews(failing);
     s.setProject('P');
     const r = await s.add('P', 'x.geojson', data);

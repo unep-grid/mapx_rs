@@ -23,14 +23,19 @@ describe('themes.css', () => {
       const start = css.indexOf(`[data-mx-theme='${id}'] {`);
       expect(start).toBeGreaterThan(0);
       const body = css.slice(start, css.indexOf('}', start));
-      for (const [k, v] of Object.entries(uiVariables(getTheme(id).colors))) expect(body).toContain(`${k}: ${v};`);
+      for (const [k, v] of Object.entries(uiVariables(getTheme(id).colors)))
+        expect(body).toContain(`${k}: ${v};`);
       expect(body).toContain(`color-scheme: ${getTheme(id).dark ? 'dark' : 'light'};`);
     }
   });
 
   it('follows the system before any script runs', () => {
     const css = renderThemesCss();
-    expect(css).toMatch(/^:root:not\(\[data-mx-theme\]\) \{\n {2}--mx_ui_text: rgb\(53, 53, 53\);/m);
-    expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\n {2}:root:not\(\[data-mx-theme\]\) \{/);
+    expect(css).toMatch(
+      /^:root:not\(\[data-mx-theme\]\) \{\n {2}--mx_ui_text: rgb\(53, 53, 53\);/m,
+    );
+    expect(css).toMatch(
+      /@media \(prefers-color-scheme: dark\) \{\n {2}:root:not\(\[data-mx-theme\]\) \{/,
+    );
   });
 });

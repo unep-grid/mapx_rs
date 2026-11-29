@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { getTheme } from '@/mapx-style/themes';
 
-import { browserEnv, createThemeController, readPreference, STORAGE_KEY, type ThemeEnv } from './controller';
+import {
+  browserEnv,
+  createThemeController,
+  readPreference,
+  STORAGE_KEY,
+  type ThemeEnv,
+} from './controller';
 
 /** Minimal MediaQueryList stand-in whose `matches` the test can flip. */
 function fakeMedia(initial: boolean) {
@@ -9,7 +15,8 @@ function fakeMedia(initial: boolean) {
   const media = {
     matches: initial,
     addEventListener: (_: 'change', l: (e: { matches: boolean }) => void) => void listeners.add(l),
-    removeEventListener: (_: 'change', l: (e: { matches: boolean }) => void) => void listeners.delete(l),
+    removeEventListener: (_: 'change', l: (e: { matches: boolean }) => void) =>
+      void listeners.delete(l),
   };
   return {
     media,
@@ -23,7 +30,11 @@ function fakeMedia(initial: boolean) {
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
-  return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+  return {
+    data,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+  };
 }
 
 function setup(opts: { dark?: boolean; stored?: string } = {}) {
@@ -36,7 +47,10 @@ function setup(opts: { dark?: boolean; stored?: string } = {}) {
 
 describe('theme controller', () => {
   it('follows the system with color_light / color_dark by default', () => {
-    expect(setup().controller.getState()).toMatchObject({ preference: 'system', id: 'color_light' });
+    expect(setup().controller.getState()).toMatchObject({
+      preference: 'system',
+      id: 'color_light',
+    });
     const { controller } = setup({ dark: true });
     expect(controller.getState()).toMatchObject({ preference: 'system', id: 'color_dark' });
     expect(controller.getState().theme).toBe(getTheme('color_dark'));
@@ -86,13 +100,30 @@ describe('theme controller', () => {
     expect(readPreference(memoryStorage({ [STORAGE_KEY]: 'dark' }))).toBe('color_dark');
     expect(readPreference(memoryStorage({ [STORAGE_KEY]: 'light' }))).toBe('color_light');
     expect(readPreference(memoryStorage({ [STORAGE_KEY]: 'sepia' }))).toBe('system');
-    for (const key of ['constructor', 'toString', '__proto__']) expect(readPreference(memoryStorage({ [STORAGE_KEY]: key }))).toBe('system');
-    expect(readPreference({ getItem: () => { throw new Error('blocked'); }, setItem: () => undefined })).toBe('system');
+    for (const key of ['constructor', 'toString', '__proto__'])
+      expect(readPreference(memoryStorage({ [STORAGE_KEY]: key }))).toBe('system');
+    expect(
+      readPreference({
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => undefined,
+      }),
+    ).toBe('system');
     expect(readPreference(null)).toBe('system');
   });
 
   it('keeps working when storage writes are blocked', () => {
-    const env: ThemeEnv = { media: null, root: null, storage: { getItem: () => null, setItem: () => { throw new Error('quota'); } } };
+    const env: ThemeEnv = {
+      media: null,
+      root: null,
+      storage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('quota');
+        },
+      },
+    };
     const controller = createThemeController(env);
     controller.setPreference('water_light');
     expect(controller.getState().id).toBe('water_light');

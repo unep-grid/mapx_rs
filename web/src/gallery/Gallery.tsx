@@ -22,8 +22,7 @@ function ThemeColumn({ theme }: { theme: ThemeId }) {
       data-mx-theme={theme}
       data-theme={getTheme(theme).dark ? 'dark' : 'light'}
       aria-labelledby={headingId}
-      className="min-w-0 rounded-lg border bg-background p-4 text-foreground"
-    >
+      className="min-w-0 rounded-lg border bg-background p-4 text-foreground">
       <h2 id={headingId} className="mb-4 text-title">
         {getTheme(theme).label.en ?? theme}
       </h2>
@@ -36,13 +35,16 @@ function ThemeColumn({ theme }: { theme: ThemeId }) {
 
 export function Gallery() {
   return (
-    <main id="gallery-top" data-gallery="" className="mx-auto flex max-w-[110rem] flex-col gap-4 p-4">
+    <main
+      id="gallery-top"
+      data-gallery=""
+      className="mx-auto flex max-w-[110rem] flex-col gap-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-title">Component gallery</h1>
           <p className="text-small text-muted-foreground">
-            Hover, active and focus samples are drawn at rest from the components&apos; own classes; open surfaces
-            are shown as static previews next to the live controls.
+            Hover, active and focus samples are drawn at rest from the components&apos; own classes;
+            open surfaces are shown as static previews next to the live controls.
           </p>
         </div>
         <ThemeToggle />

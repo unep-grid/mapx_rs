@@ -19,7 +19,8 @@ export interface UserPage {
   total: number;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export function decodeUsers(raw: unknown): UserPage | null {
   if (!isObject(raw) || !Array.isArray(raw.users)) return null;
@@ -45,7 +46,14 @@ export function decodeUsers(raw: unknown): UserPage | null {
 type F = typeof fetch;
 const fetcher: F = (...a) => fetch(...a);
 
-async function call<T>(method: string, path: string, body: unknown, read: (b: unknown) => T, fetchFn: F, signal?: AbortSignal): Promise<AccountAnswer<T>> {
+async function call<T>(
+  method: string,
+  path: string,
+  body: unknown,
+  read: (b: unknown) => T,
+  fetchFn: F,
+  signal?: AbortSignal,
+): Promise<AccountAnswer<T>> {
   try {
     const res = await fetchFn(`/api/users${path}`, {
       method,
@@ -57,8 +65,14 @@ async function call<T>(method: string, path: string, body: unknown, read: (b: un
     const json: unknown = res.status === 204 ? null : await res.json().catch(() => null);
     if (!res.ok) {
       const b = isObject(json) ? json : {};
-      const projects = Array.isArray(b.projects) ? b.projects.filter((p): p is string => typeof p === 'string') : undefined;
-      return { ok: false, error: typeof b.error === 'string' ? b.error : `http_${res.status}`, ...(projects ? { projects } : {}) };
+      const projects = Array.isArray(b.projects)
+        ? b.projects.filter((p): p is string => typeof p === 'string')
+        : undefined;
+      return {
+        ok: false,
+        error: typeof b.error === 'string' ? b.error : `http_${res.status}`,
+        ...(projects ? { projects } : {}),
+      };
     }
     return { ok: true, value: read(json) };
   } catch {
@@ -66,7 +80,22 @@ async function call<T>(method: string, path: string, body: unknown, read: (b: un
   }
 }
 
-export const listUsers = (q: string, offset: number, limit: number, signal?: AbortSignal, fetchFn: F = fetcher) =>
-  call('GET', `?${new URLSearchParams({ q, offset: String(offset), limit: String(limit) })}`, undefined, decodeUsers, fetchFn, signal);
-export const setUserDisabled = (id: number, disabled: boolean, fetchFn: F = fetcher) => call('PUT', `/${id}/disabled`, { disabled }, () => disabled, fetchFn);
-export const deleteUser = (id: number, fetchFn: F = fetcher) => call('DELETE', `/${id}`, undefined, () => true, fetchFn);
+export const listUsers = (
+  q: string,
+  offset: number,
+  limit: number,
+  signal?: AbortSignal,
+  fetchFn: F = fetcher,
+) =>
+  call(
+    'GET',
+    `?${new URLSearchParams({ q, offset: String(offset), limit: String(limit) })}`,
+    undefined,
+    decodeUsers,
+    fetchFn,
+    signal,
+  );
+export const setUserDisabled = (id: number, disabled: boolean, fetchFn: F = fetcher) =>
+  call('PUT', `/${id}/disabled`, { disabled }, () => disabled, fetchFn);
+export const deleteUser = (id: number, fetchFn: F = fetcher) =>
+  call('DELETE', `/${id}`, undefined, () => true, fetchFn);

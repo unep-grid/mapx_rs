@@ -28,7 +28,8 @@ export interface NotesDb {
 }
 
 /** The history scope of an owner in a project (null: the notes of no project). */
-export const scopeOf = (owner: string, project: string | null): string => `${owner}|${project ?? ''}`;
+export const scopeOf = (owner: string, project: string | null): string =>
+  `${owner}|${project ?? ''}`;
 
 const NAME = 'mapx-notifications';
 const NOTES = 'notes';
@@ -61,7 +62,9 @@ const strip = ({ scope: _scope, ...note }: Stored): Note => {
 };
 
 /** Notes in IndexedDB; null where the browser has none. */
-export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.indexedDB): NotesDb | null {
+export function indexedDbNotes(
+  factory: IDBFactory | undefined = globalThis.indexedDB,
+): NotesDb | null {
   if (!factory) return null;
   let opened: Promise<IDBDatabase> | null = null;
   const open = (): Promise<IDBDatabase> => {
@@ -84,7 +87,12 @@ export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.inde
     return opened;
   };
   /** Walks the notes of `scope` newest first from `before`, until `visit` says stop. */
-  const walk = async (scope: string, before: Cursor | null, mode: IDBTransactionMode, visit: (c: IDBCursorWithValue) => boolean): Promise<void> => {
+  const walk = async (
+    scope: string,
+    before: Cursor | null,
+    mode: IDBTransactionMode,
+    visit: (c: IDBCursorWithValue) => boolean,
+  ): Promise<void> => {
     const db = await open();
     const tx = db.transaction(NOTES, mode);
     const upper = before ? [scope, before[0], before[1]] : [scope, Infinity, ''];
@@ -112,12 +120,17 @@ export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.inde
     async countChanged(scope, since) {
       const db = await open();
       const range = IDBKeyRange.bound([scope, since], [scope, Infinity], true, false);
-      return request(db.transaction(NOTES, 'readonly').objectStore(NOTES).index(BY_CHANGE).count(range));
+      return request(
+        db.transaction(NOTES, 'readonly').objectStore(NOTES).index(BY_CHANGE).count(range),
+      );
     },
     async put(note) {
       const db = await open();
       const tx = db.transaction(NOTES, 'readwrite');
-      tx.objectStore(NOTES).put({ ...note, scope: scopeOf(note.owner, note.project) } satisfies Stored);
+      tx.objectStore(NOTES).put({
+        ...note,
+        scope: scopeOf(note.owner, note.project),
+      } satisfies Stored);
       await done(tx);
     },
     async clear(scope) {
@@ -136,12 +149,20 @@ export function indexedDbNotes(factory: IDBFactory | undefined = globalThis.inde
     },
     async get(id) {
       const db = await open();
-      const r = await request(db.transaction(NOTES, 'readonly').objectStore(NOTES).get(id) as IDBRequest<Stored | undefined>);
+      const r = await request(
+        db.transaction(NOTES, 'readonly').objectStore(NOTES).get(id) as IDBRequest<
+          Stored | undefined
+        >,
+      );
       return r ? strip(r) : null;
     },
     async seen(scope) {
       const db = await open();
-      const r = await request(db.transaction(SEEN, 'readonly').objectStore(SEEN).get(scope) as IDBRequest<{ at: number } | undefined>);
+      const r = await request(
+        db.transaction(SEEN, 'readonly').objectStore(SEEN).get(scope) as IDBRequest<
+          { at: number } | undefined
+        >,
+      );
       return r?.at ?? 0;
     },
     async setSeen(scope, at) {
@@ -158,12 +179,20 @@ export function memoryNotes(): NotesDb & { all(): Note[] } {
   const notes = new Map<string, Note>();
   const seen = new Map<string, number>();
   const newer = (a: Note, b: Note) => b.at - a.at || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
-  const of = (scope: string) => [...notes.values()].filter((n) => scopeOf(n.owner, n.project) === scope).sort(newer);
+  const of = (scope: string) =>
+    [...notes.values()].filter((n) => scopeOf(n.owner, n.project) === scope).sort(newer);
   const older = (n: Note, c: Cursor) => n.at < c[0] || (n.at === c[0] && n.id < c[1]);
   return {
     all: () => [...notes.values()],
-    list: (scope, before, limit) => Promise.resolve(of(scope).filter((n) => !before || older(n, before)).slice(0, limit).map((n) => structuredClone(n))),
-    countChanged: (scope, since) => Promise.resolve(of(scope).filter((n) => n.changedAt > since).length),
+    list: (scope, before, limit) =>
+      Promise.resolve(
+        of(scope)
+          .filter((n) => !before || older(n, before))
+          .slice(0, limit)
+          .map((n) => structuredClone(n)),
+      ),
+    countChanged: (scope, since) =>
+      Promise.resolve(of(scope).filter((n) => n.changedAt > since).length),
     put: (note) => {
       notes.set(note.id, structuredClone(note));
       return Promise.resolve();

@@ -31,8 +31,10 @@ async function open(page: Page, path = '/?views=fixture'): Promise<string[]> {
 
 const tree = (page: Page): Locator => page.getByRole('list', { name: "Project's views" });
 /** The toggle (header button) of a view card. */
-const viewToggle = (page: Page, name: RegExp): Locator => tree(page).locator('[data-nav][aria-pressed]').filter({ hasText: name });
-const searchBox = (page: Page): Locator => page.getByRole('searchbox', { name: 'Filter views within current project...' });
+const viewToggle = (page: Page, name: RegExp): Locator =>
+  tree(page).locator('[data-nav][aria-pressed]').filter({ hasText: name });
+const searchBox = (page: Page): Locator =>
+  page.getByRole('searchbox', { name: 'Filter views within current project...' });
 const focused = (page: Page): Locator => page.locator(':focus');
 
 /** Layer and source of a view on the map, and the number of its drawn features. */
@@ -40,7 +42,10 @@ async function onMap(page: Page, id: string): Promise<{ layer: boolean; source: 
   return page.evaluate((viewId) => {
     const map = window.__mapx_map;
     if (!map) throw new Error('no map');
-    return { layer: map.getLayer(`mx-view-fill:${viewId}`) !== undefined, source: map.getSource(`mx-view-src:${viewId}`) !== undefined };
+    return {
+      layer: map.getLayer(`mx-view-fill:${viewId}`) !== undefined,
+      source: map.getSource(`mx-view-src:${viewId}`) !== undefined,
+    };
   }, id);
 }
 
@@ -50,7 +55,9 @@ async function drawn(page: Page, id: string): Promise<number> {
       new Promise<number>((resolve) => {
         const map = window.__mapx_map;
         if (!map) throw new Error('no map');
-        map.once('idle', () => resolve(map.queryRenderedFeatures({ layers: [`mx-view-fill:${viewId}`] }).length));
+        map.once('idle', () =>
+          resolve(map.queryRenderedFeatures({ layers: [`mx-view-fill:${viewId}`] }).length),
+        );
         map.triggerRepaint();
       }),
     id,
@@ -58,9 +65,13 @@ async function drawn(page: Page, id: string): Promise<number> {
 }
 
 async function axe(page: Page, label: string): Promise<void> {
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
   const result = await axeBuilder(page).analyze();
-  const lines = result.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`));
+  const lines = result.violations.flatMap((v) =>
+    v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`),
+  );
   expect(lines, `axe violations (${label})`).toEqual([]);
 }
 
@@ -78,7 +89,9 @@ async function tabToSearch(page: Page): Promise<void> {
   throw new Error('search box not reached with Tab');
 }
 
-test('desktop, keyboard only: search, navigate, toggle a view on and off the map', async ({ page }) => {
+test('desktop, keyboard only: search, navigate, toggle a view on and off the map', async ({
+  page,
+}) => {
   await page.setViewportSize(DESKTOP);
   const errors = await open(page);
   await expect(tree(page)).toBeVisible();
@@ -123,14 +136,20 @@ test('desktop, keyboard only: search, navigate, toggle a view on and off the map
   expect(errors, 'console errors').toEqual([]);
 });
 
-test('placeholder layers keep their view colour across the theme switch; axe passes in both themes', async ({ page }) => {
+test('placeholder layers keep their view colour across the theme switch; axe passes in both themes', async ({
+  page,
+}) => {
   await page.setViewportSize(DESKTOP);
   const errors = await open(page);
   const item = viewToggle(page, /^Mangroves/);
   await item.click();
   await expect(item).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => onMap(page, MANGROVES)).toEqual({ layer: true, source: true });
-  const fill = () => page.evaluate((id) => window.__mapx_map?.getPaintProperty(`mx-view-fill:${id}`, 'fill-color'), MANGROVES);
+  const fill = () =>
+    page.evaluate(
+      (id) => window.__mapx_map?.getPaintProperty(`mx-view-fill:${id}`, 'fill-color'),
+      MANGROVES,
+    );
   const colour = await fill();
   expect(VIEW_PALETTE, 'a MapX view colour').toContain(colour);
   await axe(page, 'light, a view on');
@@ -150,7 +169,9 @@ function expected1000() {
   const category = (v: (typeof views)[number]) => (v.data.collections as string[])[0] ?? '';
   const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
   // Views without a collection form the last group ("Other views").
-  const others = views.filter((v) => category(v) === '').sort((a, b) => collator.compare(title(a), title(b)));
+  const others = views
+    .filter((v) => category(v) === '')
+    .sort((a, b) => collator.compare(title(a), title(b)));
   return {
     last: others.at(-1)?.id ?? '',
     lastGroupSize: others.length,
@@ -159,7 +180,9 @@ function expected1000() {
   };
 }
 
-test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filter, focus kept far away', async ({ page }) => {
+test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filter, focus kept far away', async ({
+  page,
+}) => {
   const want = expected1000();
   expect(want.lastGroupSize).toBeGreaterThan(1);
   expect(want.forest).toBeGreaterThan(0);
@@ -169,7 +192,10 @@ test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filte
   const items = tree(page).getByRole('listitem');
   expect(await items.count()).toBeLessThan(80);
   const scroller = page.locator('[data-slot="views-scroll"]');
-  expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight * 10), 'list scrolls inside the panel').toBe(true);
+  expect(
+    await scroller.evaluate((el) => el.scrollHeight > el.clientHeight * 10),
+    'list scrolls inside the panel',
+  ).toBe(true);
 
   // Smoothness: scroll the whole list one step per frame and time the frames.
   const frames = await scroller.evaluate(
@@ -181,7 +207,8 @@ test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filte
           const now = performance.now();
           times.push(now - last);
           last = now;
-          if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1 || times.length > 400) resolve(times.slice(1));
+          if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1 || times.length > 400)
+            resolve(times.slice(1));
           else {
             el.scrollTop += Math.ceil(el.scrollHeight / 300);
             requestAnimationFrame(step);
@@ -193,9 +220,15 @@ test('1000 views: bounded DOM, smooth scrolling, the exact last view, fast filte
   const sorted = [...frames].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
   const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
-  test.info().annotations.push({ type: 'frames', description: `${frames.length} frames, median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms` });
+  test.info().annotations.push({
+    type: 'frames',
+    description: `${frames.length} frames, median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
+  });
   // Generous: headless Chromium with a software GL map behind the list.
-  expect({ frames: frames.length > 50, median: median < 50, p95: p95 < 120 }, `frame times median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`).toEqual({ frames: true, median: true, p95: true });
+  expect(
+    { frames: frames.length > 50, median: median < 50, p95: p95 < 120 },
+    `frame times median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
+  ).toEqual({ frames: true, median: true, p95: true });
   expect(await items.count()).toBeLessThan(80);
 
   // At the end: the last view of the last group is drawn.
@@ -266,7 +299,9 @@ test('narrow: the views sheet works with the keyboard and passes axe', async ({ 
   await page.keyboard.press('Space');
   await expect(item).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => onMap(page, 'MX-FX-015')).toEqual({ layer: true, source: true });
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow, 'horizontal overflow').toBe(0);
   await axe(page, 'narrow, views sheet');
   await page.keyboard.press('Escape');

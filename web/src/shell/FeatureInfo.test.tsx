@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { MapContext, type MaplibreMap } from '@/map/context';
 import { createActiveViews, ViewsContext } from '@/views/store';
 import { createViewFilters } from '@/views/filter-store';
-import { createOpenTable , createTemporaryViews } from '@/views/store';
+import { createOpenTable, createTemporaryViews } from '@/views/store';
 import { createLocalViews } from '@/local-views/store';
 import { createListStore } from '@/views/list-store';
 import type { ViewItem } from '@/views/types';
@@ -14,8 +14,36 @@ import { FeatureInfo } from './FeatureInfo';
 import { attributes } from './inspect';
 
 const VIEWS: ViewItem[] = [
-  { id: 'A', versionId: '1', type: 'vt', title: { en: 'Mangroves', fr: 'Mangroves FR' }, collections: [], extent: null, isPublic: true, vector: null, raster: null, projectId: null, modifiedAt: null, editable: false, metadataCheck: null },
-  { id: 'B', versionId: '1', type: 'rt', title: { en: 'Rivers' }, collections: [], extent: null, isPublic: true, vector: null, raster: null, projectId: null, modifiedAt: null, editable: false, metadataCheck: null },
+  {
+    id: 'A',
+    versionId: '1',
+    type: 'vt',
+    title: { en: 'Mangroves', fr: 'Mangroves FR' },
+    collections: [],
+    extent: null,
+    isPublic: true,
+    vector: null,
+    raster: null,
+    projectId: null,
+    modifiedAt: null,
+    editable: false,
+    metadataCheck: null,
+  },
+  {
+    id: 'B',
+    versionId: '1',
+    type: 'rt',
+    title: { en: 'Rivers' },
+    collections: [],
+    extent: null,
+    isPublic: true,
+    vector: null,
+    raster: null,
+    projectId: null,
+    modifiedAt: null,
+    editable: false,
+    metadataCheck: null,
+  },
 ];
 
 function fakeMap() {
@@ -24,15 +52,23 @@ function fakeMap() {
   Object.defineProperty(canvas, 'clientWidth', { value: 200 });
   Object.defineProperty(canvas, 'clientHeight', { value: 100 });
   const map = {
-    on: (type: string, fn: (e: { point: { x: number; y: number } }) => void) => void handlers.set(type, fn),
+    on: (type: string, fn: (e: { point: { x: number; y: number } }) => void) =>
+      void handlers.set(type, fn),
     off: (type: string) => void handlers.delete(type),
     getCanvas: () => canvas,
     getLayer: (id: string) => (id.startsWith('mx-view-fill:') ? { id } : undefined),
     queryRenderedFeatures: vi.fn((point: [number, number], opts: { layers: string[] }) =>
-      opts.layers[0] === 'mx-view-fill:A' && point[0] === 10 ? [{ properties: { id: 'A', area: '12 km²' } }] : [],
+      opts.layers[0] === 'mx-view-fill:A' && point[0] === 10
+        ? [{ properties: { id: 'A', area: '12 km²' } }]
+        : [],
     ),
   };
-  return { map, canvas, click: (x: number, y: number) => handlers.get('click')?.({ point: { x, y } }), handlers };
+  return {
+    map,
+    canvas,
+    click: (x: number, y: number) => handlers.get('click')?.({ point: { x, y } }),
+    handlers,
+  };
 }
 
 function setup() {
@@ -40,7 +76,21 @@ function setup() {
   const active = createActiveViews();
   const wrap = (children: ReactNode) => (
     <MapContext value={f.map as unknown as MaplibreMap}>
-      <ViewsContext value={{ views: VIEWS, error: false, project: null, filters: createViewFilters(), table: createOpenTable(), metadata: createOpenTable(), list: createListStore(null), temporary: createTemporaryViews(), local: createLocalViews(null), active }}>{children}</ViewsContext>
+      <ViewsContext
+        value={{
+          views: VIEWS,
+          error: false,
+          project: null,
+          filters: createViewFilters(),
+          table: createOpenTable(),
+          metadata: createOpenTable(),
+          list: createListStore(null),
+          temporary: createTemporaryViews(),
+          local: createLocalViews(null),
+          active,
+        }}>
+        {children}
+      </ViewsContext>
     </MapContext>
   );
   const view = render(wrap(<FeatureInfo />));
@@ -64,7 +114,9 @@ describe('FeatureInfo', () => {
       f.active.toggle('B');
     });
     act(() => f.click(10, 5));
-    expect(f.map.queryRenderedFeatures).toHaveBeenCalledWith([10, 5], { layers: ['mx-view-fill:A'] });
+    expect(f.map.queryRenderedFeatures).toHaveBeenCalledWith([10, 5], {
+      layers: ['mx-view-fill:A'],
+    });
     const popup = screen.getByRole('region', { name: 'Feature information' });
     expect(popup).toHaveTextContent('Mangroves');
     expect(popup).toHaveTextContent('12 km²');
@@ -76,7 +128,9 @@ describe('FeatureInfo', () => {
     const f = setup();
     act(() => f.active.toggle('B'));
     fireEvent.keyDown(f.canvas, { key: 'Enter' });
-    expect(f.map.queryRenderedFeatures).toHaveBeenCalledWith([100, 50], { layers: ['mx-view-fill:B'] });
+    expect(f.map.queryRenderedFeatures).toHaveBeenCalledWith([100, 50], {
+      layers: ['mx-view-fill:B'],
+    });
     expect(screen.getByRole('region', { name: 'Feature information' })).toHaveTextContent('Rivers');
   });
 

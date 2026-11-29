@@ -63,7 +63,8 @@ describe('typed keys', () => {
       eager: true,
       import: 'default',
     });
-    const placeholders = (s: string) => [...s.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort();
+    const placeholders = (s: string) =>
+      [...s.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort();
     const names = Object.keys(files).map((f) => f.replace(/^.*\/(\w+)\.json$/, '$1'));
     expect(names.sort()).toEqual([...LANGUAGES].sort());
     for (const [file, bundle] of Object.entries(files)) {
@@ -84,7 +85,9 @@ describe('fallback chain', () => {
     expect(translate('btn_language', fr)).toBe('Langue');
     expect(translate('app_get_started', fr)).toBe(en.app_get_started);
     expect(translate('brand', {}, { x: 1 })).toBe('MapX');
-    expect(translate('brand', { brand: 'Hi {{name}} {{ n }}' }, { name: 'Ana', n: 2 })).toBe('Hi Ana 2');
+    expect(translate('brand', { brand: 'Hi {{name}} {{ n }}' }, { name: 'Ana', n: 2 })).toBe(
+      'Hi Ana 2',
+    );
   });
 
   it('resolves a language from preferences, ending in English', () => {

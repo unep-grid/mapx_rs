@@ -24,7 +24,13 @@ export function ThemeToggleButtons() {
   return (
     <>
       {toggles.map(({ flag, key, icon }) => (
-        <MapControlButton key={flag} label={t(key)} icon={controlIcons[icon]} pressed={theme[flag]} onClick={() => toggle(flag)} />
+        <MapControlButton
+          key={flag}
+          label={t(key)}
+          icon={controlIcons[icon]}
+          pressed={theme[flag]}
+          onClick={() => toggle(flag)}
+        />
       ))}
     </>
   );

@@ -13,7 +13,11 @@ export interface TablePage {
   desc: boolean;
 }
 
-export function tableQuery(view: ViewItem, state: ViewFilterState, page: TablePage): URLSearchParams {
+export function tableQuery(
+  view: ViewItem,
+  state: ViewFilterState,
+  page: TablePage,
+): URLSearchParams {
   const q = new URLSearchParams();
   q.set('offset', String(page.offset));
   q.set('limit', String(page.limit));

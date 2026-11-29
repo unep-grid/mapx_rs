@@ -84,9 +84,19 @@ const fake = vi.hoisted(() => {
       return {
         version: 8,
         sources: {
-          a: { type: 'vector', attribution: "<a href='https://openstreetmap.org/about'>© OpenStreetMap contributors</a>" },
-          b: { type: 'vector', attribution: "<a href='https://www.un.org/geospatial/'>© UN Geospatial</a>" },
-          satellite: { type: 'raster', attribution: "<a href='https://s2maps.eu'>© Sentinel-2/EOX</a>" },
+          a: {
+            type: 'vector',
+            attribution:
+              "<a href='https://openstreetmap.org/about'>© OpenStreetMap contributors</a>",
+          },
+          b: {
+            type: 'vector',
+            attribution: "<a href='https://www.un.org/geospatial/'>© UN Geospatial</a>",
+          },
+          satellite: {
+            type: 'raster',
+            attribution: "<a href='https://s2maps.eu'>© Sentinel-2/EOX</a>",
+          },
         },
         layers: [],
       };
@@ -95,18 +105,38 @@ const fake = vi.hoisted(() => {
   return { FakeMap, FakeStyle, setWorkerUrl: vi.fn(), registerPmtiles: vi.fn() };
 });
 
-vi.mock('maplibre-gl', () => ({ Map: fake.FakeMap, setWorkerUrl: fake.setWorkerUrl, addProtocol: () => {} }));
+vi.mock('maplibre-gl', () => ({
+  Map: fake.FakeMap,
+  setWorkerUrl: fake.setWorkerUrl,
+  addProtocol: () => {},
+}));
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?url', () => ({ default: '/worker.mjs' }));
 vi.mock('@/mapx-style/protocol', () => ({ registerPmtilesProtocol: fake.registerPmtiles }));
-vi.mock('@/mapx-style/MapxStyle', () => ({ MapxStyle: fake.FakeStyle, isExpectedDemMiss: () => false }));
+vi.mock('@/mapx-style/MapxStyle', () => ({
+  MapxStyle: fake.FakeStyle,
+  isExpectedDemMiss: () => false,
+}));
 
 const controller = () => createThemeController({ storage: null, media: null, root: null });
 
 function i18n(language: Language): I18n {
-  return { language, requestedLanguage: language, setLanguage: async () => {}, t: (k, p) => translate(k, {}, p) };
+  return {
+    language,
+    requestedLanguage: language,
+    setLanguage: async () => {},
+    t: (k, p) => translate(k, {}, p),
+  };
 }
 
-function Providers({ ctl, language, children }: { ctl: ReturnType<typeof controller>; language: Language; children: ReactNode }) {
+function Providers({
+  ctl,
+  language,
+  children,
+}: {
+  ctl: ReturnType<typeof controller>;
+  language: Language;
+  children: ReactNode;
+}) {
   return (
     <I18nContext value={i18n(language)}>
       <ThemeProvider controller={ctl}>{children}</ThemeProvider>
@@ -122,7 +152,13 @@ function renderMap(opts: { language?: Language; strict?: boolean } = {}) {
       <MapView onMap={onMap} />
     </Providers>
   );
-  const view = render(opts.strict ? <StrictMode>{tree(opts.language ?? 'en')}</StrictMode> : tree(opts.language ?? 'en'));
+  const view = render(
+    opts.strict ? (
+      <StrictMode>{tree(opts.language ?? 'en')}</StrictMode>
+    ) : (
+      tree(opts.language ?? 'en')
+    ),
+  );
   return { ...view, ctl, onMap, setLanguage: (l: Language) => view.rerender(tree(l)) };
 }
 
@@ -150,7 +186,13 @@ describe('MapView', () => {
     const { onMap } = renderMap({ language: 'fr' });
     await act(async () => {});
     expect(fake.FakeMap.instances).toHaveLength(1);
-    expect(lastMap().options).toMatchObject({ center: [-20.25, 10.5], zoom: 4, bearing: 30, pitch: 15, attributionControl: false });
+    expect(lastMap().options).toMatchObject({
+      center: [-20.25, 10.5],
+      zoom: 4,
+      bearing: 30,
+      pitch: 15,
+      attributionControl: false,
+    });
     expect(lastStyle().options).toMatchObject({ base: 'https://api.mapx.org/s3', language: 'fr' });
     expect((lastStyle().options.theme as { id: string }).id).toBe('color_light');
     expect(lastStyle().attachMap).toHaveBeenCalledWith(lastMap());
@@ -184,13 +226,20 @@ describe('MapView', () => {
     renderMap();
     window.history.replaceState(null, '', '/#map=5/1/2');
     window.dispatchEvent(new HashChangeEvent('hashchange'));
-    expect(lastMap().jumpTo).toHaveBeenCalledWith({ center: [2, 1], zoom: 5, bearing: 0, pitch: 0 });
+    expect(lastMap().jumpTo).toHaveBeenCalledWith({
+      center: [2, 1],
+      zoom: 5,
+      bearing: 0,
+      pitch: 0,
+    });
   });
 
   it('restyles the same map on a theme switch, never with a new style or map', () => {
     const { ctl } = renderMap();
     act(() => ctl.toggle('dark'));
-    expect(lastStyle().setTheme).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'color_dark' }));
+    expect(lastStyle().setTheme).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'color_dark' }),
+    );
     expect(fake.FakeMap.instances).toHaveLength(1);
     expect(lastMap().setStyle).not.toHaveBeenCalled();
   });
@@ -206,8 +255,13 @@ describe('MapView', () => {
     renderMap();
     await act(async () => {});
     const line = document.querySelector('[data-slot="map-attribution"]');
-    expect(line).toHaveTextContent('© UNEP/GRID MapX | © OpenStreetMap contributors | © UN Geospatial');
-    expect(screen.getByRole('link', { name: '© UN Geospatial' })).toHaveAttribute('href', 'https://www.un.org/geospatial/');
+    expect(line).toHaveTextContent(
+      '© UNEP/GRID MapX | © OpenStreetMap contributors | © UN Geospatial',
+    );
+    expect(screen.getByRole('link', { name: '© UN Geospatial' })).toHaveAttribute(
+      'href',
+      'https://www.un.org/geospatial/',
+    );
   });
 
   it('credits the satellite imagery only while it is shown', async () => {

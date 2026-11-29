@@ -16,7 +16,11 @@ function Harness() {
         Open
       </button>
       {open && (
-        <FloatingWindow title="Table" onClose={() => setOpen(false)} initial={{ x: 100, y: 100, width: 400, height: 300 }} footer={<span>footer</span>}>
+        <FloatingWindow
+          title="Table"
+          onClose={() => setOpen(false)}
+          initial={{ x: 100, y: 100, width: 400, height: 300 }}
+          footer={<span>footer</span>}>
           <p>Body</p>
         </FloatingWindow>
       )}
@@ -24,14 +28,34 @@ function Harness() {
   );
 }
 
-const box = (el: HTMLElement) => ({ x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width), h: parseFloat(el.style.height) });
+const box = (el: HTMLElement) => ({
+  x: parseFloat(el.style.left),
+  y: parseFloat(el.style.top),
+  w: parseFloat(el.style.width),
+  h: parseFloat(el.style.height),
+});
 
 describe('clampRect', () => {
   it('keeps a window inside the viewport, 15 px from its edges, at least its minimum size', () => {
-    expect(clampRect({ x: -50, y: 900, width: 2000, height: 100 }, 1000, 800, 320, 200)).toEqual({ x: 15, y: 585, width: 970, height: 200 });
-    expect(clampRect({ x: 100, y: 100, width: 400, height: 300 }, 1000, 800, 320, 200)).toEqual({ x: 100, y: 100, width: 400, height: 300 });
+    expect(clampRect({ x: -50, y: 900, width: 2000, height: 100 }, 1000, 800, 320, 200)).toEqual({
+      x: 15,
+      y: 585,
+      width: 970,
+      height: 200,
+    });
+    expect(clampRect({ x: 100, y: 100, width: 400, height: 300 }, 1000, 800, 320, 200)).toEqual({
+      x: 100,
+      y: 100,
+      width: 400,
+      height: 300,
+    });
     // A viewport smaller than the minimum: the window fits it anyway.
-    expect(clampRect({ x: 15, y: 15, width: 900, height: 600 }, 320, 180, 360, 240)).toEqual({ x: 15, y: 15, width: 290, height: 150 });
+    expect(clampRect({ x: 15, y: 15, width: 900, height: 600 }, 320, 180, 360, 240)).toEqual({
+      x: 15,
+      y: 15,
+      width: 290,
+      height: 150,
+    });
   });
 });
 

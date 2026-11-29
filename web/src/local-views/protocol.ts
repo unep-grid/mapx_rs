@@ -12,13 +12,17 @@ export { LOCAL_PROTOCOL } from './tiles';
 let shared: LocalTiles | null = null;
 let dataOf: ((id: string) => Promise<Blob | null>) | null = null;
 
-const service = (): LocalTiles => (shared ??= createLocalTiles((id) => (dataOf ? dataOf(id) : Promise.resolve(null))));
+const service = (): LocalTiles =>
+  (shared ??= createLocalTiles((id) => (dataOf ? dataOf(id) : Promise.resolve(null))));
 
 /** The protocol MapView registers (`addProtocol(LOCAL_PROTOCOL, localTilesProtocol)`). */
-export const localTilesProtocol: AddProtocolAction = (params, abort) => service().protocol(params, abort);
+export const localTilesProtocol: AddProtocolAction = (params, abort) =>
+  service().protocol(params, abort);
 
 /** Serves the local views of `data` on the map; returns the function freeing a view's tiles. */
-export function connectLocalTiles(data: (id: string) => Promise<Blob | null>): (id: string) => void {
+export function connectLocalTiles(
+  data: (id: string) => Promise<Blob | null>,
+): (id: string) => void {
   dataOf = data;
   return (id) => service().drop(id);
 }
