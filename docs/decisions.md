@@ -304,3 +304,30 @@ lets through searches and health only. The catalog tab still goes through
 names follow legacy, not our schema; adding fields is safe, renaming them
 breaks clients. Keys, settings and documents stay private behind Traefik,
 on top of Meilisearch's own key permissions.
+
+## D-19 — Projections: pilot parked on a branch
+
+**Context.** The UN asks for Equal Earth; polar views and vectors to the
+poles are long-standing requests; the director wants projversor's camera
+everywhere. A pilot (2026-11-28) ported the birkskyum Equal Earth MapLibre
+fork to 6.18 and built the projection module, the project setting, the
+projection menu (LTR / RTL) and an Equal Earth origin drag (point under the
+pointer ≤ 1 px, mouse and touch). It is kept whole on branch
+`pilot/projections` (317682d): patches, rebuild script, tests.
+
+**Decision.** Parked; `main` stays on upstream MapLibre (mercator, globe).
+Authoring, stories and tools come first.
+
+**Lessons for the next attempt.**
+- Equal Earth only reads well when the whole world is visible: switch to
+  globe or Mercator as soon as it no longer fits (about zoom 1.5–2), not at
+  6–7 as the fork does; zoomed in, it shears the map.
+- No terrain, hillshade or pitch in Equal Earth (broken geometry, lost
+  labels); relief only after the switch.
+- Fork limits: artefacts at an oblique origin, labels lost to collision boxes
+  on the wrong hemisphere, a world-copy slice after an origin drag; two
+  patches to carry on every MapLibre release.
+- Restart when upstream MapLibre offers shader projections. Until then a
+  static Equal Earth world map (export, static pages) meets the UN ask
+  without a fork. The vision holds: one Earth, any lens, polar and Zarr
+  fields (zartigl) included.

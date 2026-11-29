@@ -111,18 +111,26 @@ reference for behaviour, never for code.
 
 Scope in [PLAN.md](PLAN.md) §5; items written when each milestone starts.
 
-### M5 — Authoring (draft of 2026-11-28, to review before it starts)
+### M5 — Authoring (reviewed 2026-11-29)
 
-From docs/feature-inventory.md (M5 rows), in order; nothing started.
+Order set with the user (2026-11-29): upload, view edit, table editor, then
+the stories (moved up from M6) and the toolbox tools. Projections are parked
+(D-19, branch `pilot/projections`). Legacy is the reference for behaviour.
 
-- [ ] **Sources: upload and publish** — vector files (formats, EPSG list, validation, reprojection) by HTTP resumable upload, a new source in the project; image upload.
-- [ ] **Sources: management** — settings, services, edit access, revisions, delete.
+- [ ] **Upload pipeline and API** — one server path for every entry point: resumable HTTP upload, format and EPSG detection, validation, reprojection, a new source in the project and a view created with it (back in the views list at once); image upload. The route is the scripted batch import too: shaped so API tokens and ACLs for external apps can be added later (not built now).
+- [ ] **Drop files on the map** — any GIS file, in batch, dropped on the map becomes a local GeoJSON view (browser only), listed with the views.
+- [ ] **Upload view tool** — "Upload" on a local view runs the pipeline, one view at a time.
+- [ ] **Upload manager** — the legacy upload flow in the shared window component (React/TS), on the same pipeline.
+- [ ] **View editor** — one editor in the view card, sections for metadata, config, style (`vt`), story (`sm`)…; the legacy view document kept as it is (back compatibility, no migration); one typed schema per section (TS forms and checks, Rust server check), written from the legacy schemas; live map preview; saves with a revision (409 on conflict); every fixture view loads and saves back unchanged. Vector, raster (WMS/WMTS, tile and legend check), story map and custom code views.
+- [ ] **Vector style editor** — the `vt` section: rules, classes, missing values, symbols (board 08).
+- [ ] **Vector edit** — attribute table editing, multi-user (WebSocket, locks, revisions), on the read table of M4.
+- [ ] **Story player** — rewritten from scratch (modern, clean), the legacy story documents as they are; fixture stories as tests.
+- [ ] **Story editor** — structure (steps, slides) and visual (map state, media) in one editor, in place in the player: no separate structure editor.
+- [ ] **Toolbox tools** — the "soon" entries, one item each, in toolbox order.
+- [ ] **Sources: management** — settings, services, edit access, revisions, delete (when a dependency asks for it).
 - [ ] **Source metadata editor** — the legacy form (GEMET and keywords lookup), validation, the metadata check.
-- [ ] **Views: create and edit** — vector, raster (WMS/WMTS, tile and legend check), story map, custom code; the view editor in the view card.
-- [ ] **Vector style editor** — rules, classes, missing values, symbols (board 08).
 - [ ] **Views across projects** — share into another project; import a temporary view as external; manage external views.
 - [ ] **Table join** — join a tabular source to a vector one by key.
-- [ ] **Vector edit** — attribute table editing, multi-user (WebSocket).
 
 ## Follow-ups
 
