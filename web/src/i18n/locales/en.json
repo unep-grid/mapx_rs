@@ -194,6 +194,7 @@
   "app_picker_remove": "Remove {{label}}",
   "app_picker_results": "{{count}} results",
   "app_picker_searching": "Searching…",
+  "app_picker_showing": "Showing {{shown}} of {{total}}: type to narrow the results",
   "app_picker_type": "Type to search",
   "app_project_actions": "Project actions",
   "app_project_archived": "{{title}} archived",

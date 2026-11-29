@@ -24,7 +24,8 @@ export async function readCapabilities(
     });
     if (!res.ok || !res.body) return { ok: false, error: 'network' };
     const parser = createCapabilitiesParser();
-    const decoder = new TextDecoder();
+    const header = /charset=["']?([\w-]+)/i.exec(res.headers.get('content-type') ?? '')?.[1];
+    let decoder: TextDecoder | null = null;
     const reader = res.body.getReader();
     let bytes = 0;
     for (;;) {
@@ -35,9 +36,15 @@ export async function readCapabilities(
         await reader.cancel();
         return { ok: false, error: 'too_large' };
       }
+      // The encoding declared by the answer, else by the document, else UTF-8.
+      decoder ??= decoderFor(header ?? declared(value));
+      if (!decoder) {
+        await reader.cancel();
+        return { ok: false, error: 'not_wms' };
+      }
       parser.write(decoder.decode(value, { stream: true }));
     }
-    parser.write(decoder.decode());
+    if (decoder) parser.write(decoder.decode());
     try {
       return { ok: true, layers: parser.close() };
     } catch {
@@ -47,5 +54,20 @@ export async function readCapabilities(
     return { ok: false, error: abort.signal.aborted ? 'timeout' : 'network' };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** The `encoding` of an XML declaration at the start of the document, if any. */
+function declared(first: Uint8Array): string | undefined {
+  const head = new TextDecoder('latin1').decode(first.subarray(0, 200));
+  return /^\s*<\?xml[^>]*\bencoding\s*=\s*["']([\w-]+)["']/.exec(head)?.[1];
+}
+
+/** A decoder for a label the browser knows (UTF-8 by default); null for an unknown one. */
+function decoderFor(label: string | undefined): TextDecoder | null {
+  try {
+    return new TextDecoder(label ?? 'utf-8');
+  } catch {
+    return null;
   }
 }

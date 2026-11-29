@@ -87,7 +87,7 @@ export function ChipPicker({
 
   const fresh = remote.state === 'done' && remote.text === text.trim();
   const chosen = useMemo(() => new Set(value.map((v) => v.id)), [value]);
-  const matches = useMemo(() => {
+  const allMatches = useMemo(() => {
     const q = text.trim().toLocaleLowerCase(language);
     const fixed = options.filter(
       (o) =>
@@ -98,14 +98,13 @@ export function ChipPicker({
     // Only the answer to the text shown: an older one is never listed nor picked.
     const found = fresh ? remote.options : [];
     const seen = new Set<string>();
-    return [...fixed, ...found]
-      .filter((o) => {
-        if (chosen.has(o.id) || seen.has(o.id)) return false;
-        seen.add(o.id);
-        return true;
-      })
-      .slice(0, maxShown);
-  }, [options, remote, fresh, text, chosen, language, maxShown]);
+    return [...fixed, ...found].filter((o) => {
+      if (chosen.has(o.id) || seen.has(o.id)) return false;
+      seen.add(o.id);
+      return true;
+    });
+  }, [options, remote, fresh, text, chosen, language]);
+  const matches = useMemo(() => allMatches.slice(0, maxShown), [allMatches, maxShown]);
   const current = Math.min(active, Math.max(matches.length - 1, 0));
   const optionId = (i: number) => `${id}-option-${i}`;
   // The active option stays in sight as the arrows move it.
@@ -159,9 +158,11 @@ export function ChipPicker({
     ? ''
     : busy
       ? t('app_picker_searching')
-      : matches.length
-        ? t('app_picker_results', { count: matches.length })
-        : t('app_picker_none');
+      : allMatches.length > matches.length
+        ? t('app_picker_showing', { shown: matches.length, total: allMatches.length })
+        : matches.length
+          ? t('app_picker_results', { count: matches.length })
+          : t('app_picker_none');
   const described = [hint ? `${id}-hint` : '', error ? `${id}-error` : '']
     .filter(Boolean)
     .join(' ');

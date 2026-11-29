@@ -3,7 +3,7 @@
 // a service address, its layers read by the browser (wms.ts: fetched and
 // parsed in a worker), one layer picked, and its tile and legend URLs
 // generated into the raster fields. Folded until asked.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ChipPicker, type PickerOption } from '@/components/chip-picker';
 import { TextField } from '@/components/form-fields';
@@ -23,7 +23,7 @@ const ERRORS: Record<string, MessageKey> = {
 type Loaded =
   | { state: 'idle' }
   | { state: 'loading' }
-  | { state: 'done'; layers: WmsLayer[] }
+  | { state: 'done'; layers: WmsLayer[]; from: string }
   | { state: 'failed'; error: string };
 
 export function WmsHelper({
@@ -41,6 +41,16 @@ export function WmsHelper({
   const [layer, setLayer] = useState<PickerOption | null>(null);
   const [said, setSaid] = useState('');
   const current = useRef<AbortController | null>(null);
+  // Closed while loading: the worker stops.
+  useEffect(() => () => current.current?.abort(), []);
+  // Another address: what was read from the last one goes.
+  const changeService = (next: string) => {
+    current.current?.abort();
+    setService(next);
+    setLoaded({ state: 'idle' });
+    setLayer(null);
+    setSaid('');
+  };
 
   const getLayers = () => {
     current.current?.abort();
@@ -51,7 +61,11 @@ export function WmsHelper({
     setSaid('');
     void load(service.trim(), abort.signal).then((r) => {
       if (abort.signal.aborted) return;
-      setLoaded(r.ok ? { state: 'done', layers: r.layers } : { state: 'failed', error: r.error });
+      setLoaded(
+        r.ok
+          ? { state: 'done', layers: r.layers, from: service.trim() }
+          : { state: 'failed', error: r.error },
+      );
     });
   };
   const options =
@@ -78,7 +92,7 @@ export function WmsHelper({
           label={t('app_wms_service')}
           type="url"
           value={service}
-          onChange={setService}
+          onChange={changeService}
           hint={t('app_wms_service_hint')}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -110,7 +124,7 @@ export function WmsHelper({
             placeholder={t('app_wms_search_layers')}
           />
         )}
-        {layer && (
+        {layer && loaded.state === 'done' && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -118,8 +132,8 @@ export function WmsHelper({
               size="sm"
               onClick={() => {
                 onGenerate({
-                  tiles: tileUrl(service, layer.id, tileSize),
-                  legend: legendUrl(service, layer.id),
+                  tiles: tileUrl(loaded.from, layer.id, tileSize),
+                  legend: legendUrl(loaded.from, layer.id),
                 });
                 setSaid(t('app_wms_generated', { layer: layer.label }));
               }}>

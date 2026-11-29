@@ -55,11 +55,13 @@ describe('parseCapabilities', () => {
 
   it('needs a box somewhere above a layer, reads prefixed tags, and refuses what is not XML', () => {
     expect(
-      parseCapabilities('<Capability><Layer><Name>a</Name><Title>A</Title></Layer></Capability>'),
+      parseCapabilities(
+        '<WMT_MS_Capabilities><Capability><Layer><Name>a</Name><Title>A</Title></Layer></Capability></WMT_MS_Capabilities>',
+      ),
     ).toEqual([]);
     expect(
       parseCapabilities(
-        '<wms:Capability xmlns:wms="x"><wms:Layer><wms:Name>a</wms:Name><wms:Title>A</wms:Title><wms:BoundingBox/></wms:Layer></wms:Capability>',
+        '<wms:WMS_Capabilities xmlns:wms="x"><wms:Layer><wms:Name>a</wms:Name><wms:Title>A</wms:Title><wms:BoundingBox/></wms:Layer></wms:WMS_Capabilities>',
       ),
     ).toEqual([{ name: 'a', title: 'A' }]);
     expect(() => parseCapabilities('<html><body>Not found')).toThrow();
@@ -67,7 +69,41 @@ describe('parseCapabilities', () => {
 
   it('keeps at most MAX_LAYERS', () => {
     const one = '<Layer><Name>n</Name><Title>t</Title></Layer>';
-    const xml = `<Capability><Layer><BoundingBox/>${one.repeat(MAX_LAYERS + 10)}</Layer></Capability>`;
+    const xml = `<WMS_Capabilities><Layer><BoundingBox/>${one.repeat(MAX_LAYERS + 10)}</Layer></WMS_Capabilities>`;
     expect(parseCapabilities(xml)).toHaveLength(MAX_LAYERS);
+  });
+});
+
+describe('parseCapabilities, guarded', () => {
+  it('reads names only directly under a layer, and refuses exceptions', () => {
+    const xml = `<WMS_Capabilities><Capability><Layer><Title>Group</Title><BoundingBox/>
+        <Style><Name>default</Name><Title>Default</Title></Style>
+        <Layer><Name>a</Name><Title>A</Title></Layer>
+      </Layer></Capability></WMS_Capabilities>`;
+    expect(parseCapabilities(xml)).toEqual([{ name: 'a', title: 'A' }]);
+    expect(() =>
+      parseCapabilities(
+        '<ServiceExceptionReport><ServiceException>no</ServiceException></ServiceExceptionReport>',
+      ),
+    ).toThrow();
+  });
+
+  it('skips names too long to be a layer', () => {
+    const long = 'x'.repeat(600);
+    const xml = `<WMS_Capabilities><Layer><BoundingBox/><Layer><Name>${long}</Name><Title>T</Title></Layer><Layer><Name>ok</Name><Title>T</Title></Layer></Layer></WMS_Capabilities>`;
+    expect(parseCapabilities(xml)).toEqual([{ name: 'ok', title: 'T' }]);
+  });
+});
+
+describe('WMS URLs, guarded', () => {
+  it('replaces the WMS parameters whatever their case, and writes the box placeholder as is', () => {
+    const tile = tileUrl(
+      'https://x.org/wms?SRS=EPSG:4326&FORMAT=image/jpeg&STYLES=s&map=BBOX_MAPLIBRE#top',
+      'a',
+      512,
+    );
+    expect(tile).not.toMatch(/SRS=|FORMAT=|STYLES=/);
+    expect(tile).toContain('map=BBOX_MAPLIBRE');
+    expect(tile.endsWith('&bbox={bbox-epsg-3857}#top')).toBe(true);
   });
 });

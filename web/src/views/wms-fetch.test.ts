@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { readCapabilities } from './wms-fetch';
 
 const answer = (body: string, status = 200) => vi.fn(async () => new Response(body, { status }));
-const xml = '<Capability><Layer><Name>a</Name><Title>A</Title><BoundingBox/></Layer></Capability>';
+const xml =
+  '<WMT_MS_Capabilities><Capability><Layer><Name>a</Name><Title>A</Title><BoundingBox/></Layer></Capability></WMT_MS_Capabilities>';
 
 describe('readCapabilities', () => {
   it('reads the layers, without credentials nor referrer', async () => {
@@ -31,5 +32,34 @@ describe('readCapabilities', () => {
       ok: false,
       error: 'network',
     });
+  });
+});
+
+describe('readCapabilities, encodings', () => {
+  it('decodes the encoding the answer or the document declares', async () => {
+    // "Forêt" in ISO-8859-1 (ê = 0xEA).
+    const bytes = (head: string) =>
+      new Uint8Array([
+        ...new TextEncoder().encode(`${head}<WMS_Capabilities><Layer><Name>f</Name><Title>For`),
+        0xea,
+        ...new TextEncoder().encode('t</Title><BoundingBox/></Layer></WMS_Capabilities>'),
+      ]);
+    const run = async (body: Uint8Array, type: string) =>
+      readCapabilities(
+        'https://x.org/wms',
+        (async () =>
+          new Response(new Uint8Array(body).buffer, {
+            headers: { 'content-type': type },
+          })) as unknown as typeof fetch,
+      );
+    expect(await run(bytes(''), 'text/xml; charset=ISO-8859-1')).toEqual({
+      ok: true,
+      layers: [{ name: 'f', title: 'Forêt' }],
+    });
+    expect(await run(bytes('<?xml version="1.0" encoding="ISO-8859-1"?>'), 'text/xml')).toEqual({
+      ok: true,
+      layers: [{ name: 'f', title: 'Forêt' }],
+    });
+    expect(await run(bytes(''), 'text/xml; charset=nope')).toEqual({ ok: false, error: 'not_wms' });
   });
 });
