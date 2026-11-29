@@ -21,8 +21,8 @@ describe('IconButton', () => {
   });
 
   it('requires a label at typecheck time', () => {
-    // @ts-expect-error aria-label is required
     const missing = (
+      // @ts-expect-error aria-label is required
       <IconButton>
         <Settings />
       </IconButton>

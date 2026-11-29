@@ -18,7 +18,12 @@ describe('forced states', () => {
       const start = css.indexOf(`@custom-variant ${state} `);
       expect(start).toBeGreaterThanOrEqual(0);
       const end = css.indexOf('@custom-variant', start + 1);
-      const rule = css.slice(start, end < 0 ? undefined : end);
+      // Whitespace-insensitive: prettier may wrap long selectors.
+      const rule = css
+        .slice(start, end < 0 ? undefined : end)
+        .replace(/\s+/g, ' ')
+        .replace(/\( /g, '(')
+        .replace(/ \)/g, ')');
       const forced = `[data-force-state~='${state}']`;
       expect(rule).toContain(`&:where([data-gallery] ${forced}, [data-gallery] ${forced} *)`);
       // Every synthetic branch is scoped to the gallery.
