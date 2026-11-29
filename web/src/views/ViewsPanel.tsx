@@ -53,12 +53,13 @@ export function ViewsPanel() {
     issue: t('view_badge_public_not_valid'),
     shared: t('view_badge_shared'),
     temporary: t('view_badge_temp_shared'),
+    local: t('view_badge_local'),
     editable: t('view_badge_editable'),
     restricted: t('view_badge_locked'),
     metadata: t('btn_opt_meta'),
     stats: t('btn_opt_stats'),
   };
-  const { views, active, error, project, filters, table, metadata, list: listStore, temporary } = useViews();
+  const { views, active, error, project, filters, table, metadata, list: listStore, temporary, local } = useViews();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
   const activeIds = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const on = useMemo(() => new Set(activeIds), [activeIds]);
@@ -95,10 +96,10 @@ export function ViewsPanel() {
   const tree = useMemo(
     // Groupless mode: the views flat, in their order (legacy).
     () => {
-      // Temporary views (from the catalog) first, never in the list state.
+      // Local views (dropped files), then temporary views (from the catalog) first, never in the list state.
       // A view whose id the state already holds (an item kept hidden) shows there, once.
       const inState = new Set(listState.state.map((e) => e.id));
-      const temp: StateEntry[] = (views ?? []).filter((v) => v.temporary && !inState.has(v.id)).map((v) => ({ id: v.id, type: 'item', group: ROOT }));
+      const temp: StateEntry[] = (views ?? []).filter((v) => (v.temporary || v.local) && !inState.has(v.id)).map((v) => ({ id: v.id, type: 'item', group: ROOT }));
       const state = listState.groupless ? listState.state.filter((e) => e.type === 'item').map((e) => ({ ...e, group: ROOT })) : listState.state;
       return toTree([...temp, ...state]);
     },
@@ -500,12 +501,22 @@ export function ViewsPanel() {
                 }
               : undefined
           }
+          onRemoveLocal={
+            view.local
+              ? () => {
+                  if (on.has(view.id)) toggleView(view.id);
+                  filters.reset(view.id);
+                  void local.remove(view.id);
+                  setNotice(t('app_local_removed', { title: row.entry.title }));
+                }
+              : undefined
+          }
           tools={tools}
           toggleProps={navProps(row, item)}
         />
       </div>,
       row.key,
-      view.temporary === true,
+      view.temporary === true || view.local !== undefined,
     );
   };
 
@@ -630,8 +641,8 @@ function stopForeign(e: React.SyntheticEvent) {
   if (!(target instanceof Element) || !e.currentTarget.contains(target) || target.closest('input, textarea, select, a[href], [contenteditable="true"]')) e.stopPropagation();
 }
 
-/** A view added from the catalog for the session: not in the list state, not moved. */
-const isTemporary = (row: Row): boolean => row.kind === 'view' && row.entry.view.temporary === true;
+/** A view added from the catalog for the session, or a local view: not in the list state, not moved. */
+const isTemporary = (row: Row): boolean => row.kind === 'view' && (row.entry.view.temporary === true || row.entry.view.local !== undefined);
 
 function withOut(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   if (!set.has(id)) return set;

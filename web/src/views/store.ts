@@ -3,6 +3,8 @@
 // useSyncExternalStore), so the map follows the panel and not the reverse.
 import { createContext, useContext } from 'react';
 
+import type { LocalViews } from '@/local-views/store';
+
 import type { ViewFilters } from './filter-store';
 import type { ListStore } from './list-store';
 import type { ViewItem } from './types';
@@ -134,6 +136,8 @@ export interface ViewsState {
   list: ListStore;
   /** Views added from the catalog for the session. */
   temporary: TemporaryViews;
+  /** Files dropped on the map, kept in this browser per project (local-views/). */
+  local: LocalViews;
   /** The open metadata window: `metaKey(project, view)` (a catalog view may be of another project). */
   metadata: OpenTable;
   /** The project the list belongs to; null for a fixed list. */

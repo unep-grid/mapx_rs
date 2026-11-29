@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { HAND_WRITTEN } from './fixture';
-import { placeholderFeature, tileUrl, VIEW_PALETTE, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
+import { localLayers, placeholderFeature, tileUrl, VIEW_PALETTE, viewColor, viewLayerIds, ViewLayers, type ViewLayerMap, viewSourceId } from './map-layers';
 import { decodeViews } from './decode';
 import { NO_FILTER } from './filters';
 import type { ViewItem } from './types';
+import { localViewItem } from '../local-views/store';
 
 type Handler = () => void;
 
@@ -354,5 +355,40 @@ describe('ViewLayers raster views', () => {
     expect(map.layers.map((l) => l.id)).toEqual(['background', 'mx-view:R:raster', 'mxlayers']);
     layers.sync([]);
     expect(map.sources.size).toBe(0);
+  });
+});
+
+describe('ViewLayers local views', () => {
+  it('draws the data of a dropped file in its view colour, with or without a project, and its opacity', () => {
+    const map = new FakeMap();
+    const polygon = localViewItem({
+      id: 'MX-GJ-POLY',
+      project: 'P',
+      title: 'Lakes',
+      data: {
+        geojson: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }] },
+        geometry: 'polygon',
+        extent: [0, 0, 1, 1],
+        attributes: [],
+        count: 1,
+        filename: 'lakes.geojson',
+        addedAt: 1,
+      },
+    });
+    const layers = new ViewLayers(map, VIEW_PALETTE);
+    layers.sync([polygon]);
+    expect(map.sources.get(viewSourceId('MX-GJ-POLY'))).toMatchObject({ type: 'geojson', data: { type: 'FeatureCollection' } });
+    expect(map.layers.map((l) => l.id)).toEqual(['background', 'mx-view:MX-GJ-POLY:fill', 'mx-view:MX-GJ-POLY:outline', 'mxlayers']);
+    const color = viewColor('MX-GJ-POLY', VIEW_PALETTE);
+    expect(map.layers[1]?.spec).toMatchObject({ paint: { 'fill-color': color } });
+    // In a project too (no tiles for it), and the opacity of its settings applies.
+    layers.setTiles(tileUrl('P', 'http://app.test'));
+    expect(map.layers.map((l) => l.id)).toContain('mx-view:MX-GJ-POLY:fill');
+    layers.setFilters(new Map([['MX-GJ-POLY', { ...NO_FILTER, opacity: 0.5 }]]));
+    expect(map.paint).toContainEqual(['mx-view:MX-GJ-POLY:fill', 'fill-opacity', 0.25]);
+    layers.sync([]);
+    expect(map.sources.size).toBe(0);
+    expect(localLayers('x', 'point', 's', 'c').map((l) => l.type)).toEqual(['circle']);
+    expect(localLayers('x', 'line', 's', 'c').map((l) => l.type)).toEqual(['line']);
   });
 });

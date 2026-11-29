@@ -23,6 +23,7 @@ import { ProjectMapSync } from '@/projects/ProjectMapSync';
 import { useProjects, useProjectStore } from '@/projects/store';
 import { resolveText } from '@/views/model';
 import { ViewsProvider } from '@/views/ViewsProvider';
+import { MapFileDrop } from '@/local-views/MapFileDrop';
 
 import { FeatureInfo } from './FeatureInfo';
 
@@ -103,6 +104,7 @@ export function Shell() {
               <Suspense fallback={null}>
                 <MapView onMap={onMap} />
               </Suspense>
+              <MapFileDrop />
             </main>
 
             {/* 1 · side panel and its handle */}

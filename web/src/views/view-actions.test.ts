@@ -61,3 +61,18 @@ describe('actionsOf, as legacy view_controls.js', () => {
     expect(code).toMatchObject({ disabled: true, hint: 'Not available yet' });
   });
 });
+
+describe('actionsOf, local views', () => {
+  it('a dropped file: zoom, reset and removal from this browser, whoever looks', async () => {
+    const { localViewItem } = await import('@/local-views/store');
+    const v = localViewItem({
+      id: 'MX-GJ-A',
+      project: 'P',
+      title: 'a',
+      data: { geojson: { type: 'FeatureCollection', features: [] }, geometry: 'point', extent: [0, 0, 1, 1], attributes: [], count: 0, filename: 'a.geojson', addedAt: 1 },
+    });
+    const out = actionsOf({ view: v, project: 'P', settingsOpen: false, onSettings: () => {}, onReset: () => {}, onTable: () => {}, onRemoveLocal: () => {}, tools }, 'S', t, true);
+    expect(out.map((a) => a.id)).toEqual(['zoom', 'reset', 'remove-local']);
+    expect(out.every((a) => !a.disabled)).toBe(true);
+  });
+});

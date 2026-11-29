@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Map layers of active views (docs/views.md): in a project, a vector view
 // draws its tiles with its legacy style (map/vector-style.ts) and a raster
-// view its raster tiles (map/raster.ts); the other types draw nothing yet.
+// view its raster tiles (map/raster.ts); a local view (a dropped file) its
+// own GeoJSON; the other types draw nothing yet.
 // Without a project (the dev fixture) every view draws a placeholder, one GeoJSON source
 // and a fill plus outline layer from the view extent in a MapX view colour
 // (a view without a valid extent draws nothing), recoloured in place on a
@@ -13,6 +14,8 @@ import { VIEW_COLORS } from '../theme/view-colors';
 import { filterExpressions, NO_FILTER, type ViewFilterState } from './filters';
 import type { ViewItem } from './types';
 import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
+
+import type { GeometryFamily } from '../local-views/types';
 
 import { rasterLayer, rasterSource } from '../map/raster';
 import { OPACITY_PROPERTY as OPACITY } from '../map/opacity';
@@ -78,6 +81,22 @@ export function placeholderFeature(view: ViewItem): PlaceholderFeature | null {
     properties: { id: view.id },
     geometry: { type: 'Polygon', coordinates: [[[lng1, lat1], [lng2, lat1], [lng2, lat2], [lng1, lat2], [lng1, lat1]]] },
   };
+}
+
+/** Layers of a local view: its geometry family in one colour (legacy dropped files drew one colour too). */
+export function localLayers(id: string, geometry: GeometryFamily, source: string, color: string): LayerSpecification[] {
+  const p = `mx-view:${id}:`;
+  switch (geometry) {
+    case 'point':
+      return [{ id: `${p}point`, type: 'circle', source, paint: { 'circle-color': color, 'circle-radius': 5, 'circle-stroke-width': 1, 'circle-stroke-color': color, 'circle-opacity': 0.8 } }];
+    case 'line':
+      return [{ id: `${p}line`, type: 'line', source, paint: { 'line-color': color, 'line-width': 2, 'line-opacity': 1 }, layout: { 'line-join': 'round', 'line-cap': 'round' } }];
+    case 'polygon':
+      return [
+        { id: `${p}fill`, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': 0.5 } },
+        { id: `${p}outline`, type: 'line', source, paint: { 'line-color': color, 'line-width': 1, 'line-opacity': 1 } },
+      ];
+  }
 }
 
 /** Chart colour of a view: stable per id, the same slot in every theme. */
@@ -212,6 +231,12 @@ export class ViewLayers {
   }
 
   private add(view: ViewItem): void {
+    // A local view (a dropped file) draws its own data, with or without a project.
+    if (view.local) {
+      this.addLocal(view);
+      if (this.filters.has(view.id)) this.applyFilters(view);
+      return;
+    }
     if (this.tiles) {
       // A project: vector and raster views draw their data; the other types
       // (story maps, custom code) and views without data draw nothing.
@@ -321,6 +346,14 @@ export class ViewLayers {
       }
     }
     return added;
+  }
+
+  private addLocal(view: ViewItem): void {
+    if (!view.local) return;
+    const source = viewSourceId(view.id);
+    const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
+    if (!this.map.getSource(source)) this.map.addSource(source, { type: 'geojson', data: view.local.geojson as GeoJSON.FeatureCollection });
+    this.shown.set(view.id, this.addLayers(localLayers(view.id, view.local.geometry, source, viewColor(view.id, this.chart)), before));
   }
 
   private addRaster(view: ViewItem): void {

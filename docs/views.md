@@ -23,6 +23,7 @@ style ("Vector layers"), the other types a placeholder until their item. Code: `
 | `map-layers.ts`    | Placeholder source and layers per active view                        |
 | `ViewsProvider.tsx`| Loads the list of the current project, holds the store, keeps the map in step |
 | `ViewsPanel.tsx`   | Search box, count, virtualised list of view cards                    |
+| `../local-views/`  | Files dropped on the map: read, kept in this browser, listed ("Local views") |
 
 ## API
 
@@ -334,6 +335,35 @@ be one id or a list. Contact e-mails are kept when one plain mailbox
 (nothing a `mailto:` would read as more recipients or headers).
 Projects are named only when the caller may see them. Legacy also listed
 the editors of a view and their e-mails: not served (personal data).
+
+## Local views
+
+Files dropped on the map, as legacy (`mx_helper_map_dragdrop.js`, view type
+`gj`): GeoJSON (`.geojson`, `.json`), KML, GPX and zipped shapefiles
+(reprojected from their `.prj`), at most 200 MB (legacy `upload_size_max`).
+Code: `web/src/local-views/`.
+
+- **Where:** a drop on the map (a card says what it reads while files are
+  over it), or Toolbox → Views → "Add files to the map" (a file picker: the
+  keyboard and single-pointer way). A project must be open.
+- **Read in the browser:** GeoJSON and shapefiles in a worker
+  (`parse.worker.ts`), KML and GPX on the page (DOM parser,
+  `@tmcw/togeojson`); shapefiles with `shpjs`. Refused, with a message:
+  other formats (larger or other formats go through the source uploader,
+  docs/uploads.md), files above the limit, unreadable files, files without
+  point, line or polygon (geometry collections are not drawn), mixed
+  families (one per file, as legacy), coordinates out of longitude and
+  latitude (a shapefile without its `.prj`).
+- **A view per file:** `MX-GJ-` and ten characters, titled by the file name,
+  listed first (never in the list state, not moved), switched on, the map
+  fitted to it. Drawn from a GeoJSON source in its view colour (a circle,
+  line, or fill and outline layer); badge "local"; actions zoom, reset
+  (opacity) and "Remove from this browser". Uploading one to the project is
+  the next item (docs/uploads.md).
+- **Kept in this browser** (IndexedDB `mapx-local-views`, by project), not
+  on the server; another browser or project does not see them. A browser
+  that cannot keep them (private mode, quota) shows them for the session
+  and says so.
 
 ## Badges
 

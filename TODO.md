@@ -127,6 +127,7 @@ the stories (moved up from M6) and the toolbox tools. Projections are parked
 - [ ] **Story player** — rewritten from scratch (modern, clean), the legacy story documents as they are; fixture stories as tests.
 - [ ] **Story editor** — structure (steps, slides) and visual (map state, media) in one editor, in place in the player: no separate structure editor.
 - [ ] **Toolbox tools** — the "soon" entries, one item each, in toolbox order.
+- [ ] **Hosted rasters and PMTiles (after vectors and tables, user 2026-11-29)** — files stored on the S3 store with clean project/source URLs and range requests; a GeoTIFF → COG converter; raster and PMTiles as their own source types (`sources.type`, planned in the legacy `mx_sources` migration) and their own view types, apart from `vt` (which expects a PostGIS table for the style editor statistics); real raster tools to match the vector style tools: basic statistics, palettes. Today's `rt` views stay wrappers of external MapLibre raster sources.
 - [ ] **Sources: management** — settings, services, edit access, revisions, delete (when a dependency asks for it).
 - [ ] **Source metadata editor** — the legacy form (GEMET and keywords lookup), validation, the metadata check.
 - [ ] **Views across projects** — share into another project; import a temporary view as external; manage external views.

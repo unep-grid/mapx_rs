@@ -32,6 +32,7 @@ const BADGE_COLOR: Record<ViewBadge, string> = {
   public: 'text-success',
   shared: 'text-view-rt',
   temporary: 'text-warning',
+  local: 'text-view-gj',
   metadata: 'text-link',
   issue: 'text-destructive',
   editable: 'text-success',

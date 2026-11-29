@@ -8,12 +8,17 @@
 // turns a row into a `ViewItem`, the only shape the panel and the map read.
 // types.test.ts ties these names to the documented tables.
 
+import type { LocalData } from '../local-views/types';
 import type { RasterSpec } from '../map/raster';
 import type { VectorSpec } from '../map/vector-style';
 
 export const VIEW_TYPES = ['vt', 'rt', 'sm', 'cc'] as const;
 /** Vector tiles, raster, story map, custom code (`views.type` check). */
 export type ViewType = (typeof VIEW_TYPES)[number];
+
+/** What the list shows: the stored types, and local GeoJSON views (legacy `gj`, in this browser only). */
+export const ITEM_TYPES = [...VIEW_TYPES, 'gj'] as const;
+export type ItemType = (typeof ITEM_TYPES)[number];
 
 /** Domain `access_groups`. */
 export type AccessGroup = 'public' | 'members' | 'publishers' | 'admins' | 'self';
@@ -75,7 +80,7 @@ export interface MetadataCheck {
 export interface ViewItem {
   id: string;
   versionId: string;
-  type: ViewType;
+  type: ItemType;
   /** Empty when the stored title has no usable text (the panel shows the id). */
   title: I18nText;
   /** Description (`data.abstract`) by language; absent or unusable: none. */
@@ -100,4 +105,13 @@ export interface ViewItem {
   raster: RasterSpec | null;
   /** Added from the catalog for the session (legacy temporary view): not in the project, not in its list state. */
   temporary?: boolean;
+  /** A file dropped on the map (type `gj`): kept in this browser for the project, not in its list state. */
+  local?: LocalView;
+}
+
+/** The data of a local view (local-views/). */
+export interface LocalView extends LocalData {
+  filename: string;
+  /** When it was added, ms since the epoch. */
+  addedAt: number;
 }

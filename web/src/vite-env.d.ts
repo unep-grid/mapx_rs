@@ -9,3 +9,9 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The part of shpjs (MIT, no types) the local views use.
+declare module 'shpjs' {
+  /** GeoJSON of the layers of a zipped shapefile: one collection, or one per layer. */
+  export function parseZip(buffer: ArrayBuffer | Uint8Array): Promise<unknown>;
+}

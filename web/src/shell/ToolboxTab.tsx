@@ -22,6 +22,7 @@ import { UsersWindow } from '@/auth/UsersWindow';
 import { SearchApiDialog } from '@/search/SearchApiDialog';
 import { useTheme } from '@/theme/useTheme';
 import { SaveListStateDialog } from '@/views/SaveListStateDialog';
+import { AddLocalFilesButton } from '@/local-views/AddLocalFilesButton';
 
 export interface ToolboxTabProps {
   /** Puts the panels back to their default sizes. */
@@ -103,6 +104,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         <ListButton icon={I.add} reason={reason('publisher')}>
           {t('btn_add_view')}
         </ListButton>
+        <AddLocalFilesButton reason={inProject ? undefined : t('app_tool_need_project')} />
       </ListGroup>
       <ListGroup title={t('title_tools_sources')}>
         <ListButton icon={I.overlap} reason={reason('publisher')}>

@@ -22,6 +22,11 @@ const view = (over: Partial<ViewItem> = {}): ViewItem => ({
 });
 
 describe('viewBadges', () => {
+  it('a local view (a dropped file): local only', () => {
+    const local = { geojson: { type: 'FeatureCollection' as const, features: [] }, geometry: 'point' as const, extent: [0, 0, 1, 1] as [number, number, number, number], attributes: [], count: 0, filename: 'a.geojson', addedAt: 1 };
+    expect(viewBadges(view({ type: 'gj', editable: true, local }), 'P')).toEqual(['local']);
+  });
+
   it('a private own view: restricted, metadata, stats', () => {
     expect(viewBadges(view(), 'P')).toEqual(['restricted', 'metadata', 'stats']);
   });

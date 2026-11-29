@@ -3,13 +3,13 @@
 // of one facet are alternatives (OR); facets combine (AND). Counts are
 // faceted: a value counts the views that would show if it alone were picked
 // in its facet, given the other facets.
-import { VIEW_TYPES, type ViewItem, type ViewType } from './types';
+import { ITEM_TYPES, type ItemType, type ViewItem } from './types';
 
 export const ACCESS = ['public', 'restricted'] as const;
 export type Access = (typeof ACCESS)[number];
 
 export interface Facets {
-  type: ReadonlySet<ViewType>;
+  type: ReadonlySet<ItemType>;
   access: ReadonlySet<Access>;
 }
 export type FacetName = keyof Facets;
@@ -46,13 +46,13 @@ export function toggleFacet<K extends FacetName>(facets: Facets, name: K, value:
 }
 
 export interface FacetCounts {
-  type: Record<ViewType, number>;
+  type: Record<ItemType, number>;
   access: Record<Access, number>;
 }
 
 export function facetCounts(views: readonly ViewItem[], facets: Facets): FacetCounts {
   const counts: FacetCounts = {
-    type: Object.fromEntries(VIEW_TYPES.map((t) => [t, 0])) as Record<ViewType, number>,
+    type: Object.fromEntries(ITEM_TYPES.map((t) => [t, 0])) as Record<ItemType, number>,
     access: { public: 0, restricted: 0 },
   };
   for (const view of views) {

@@ -36,6 +36,7 @@ import {
   FolderPlus,
   Forward,
   Globe,
+  HardDrive,
   HeartPulse,
   Hourglass,
   House,
@@ -82,6 +83,7 @@ import {
   Trash2,
   TreePine,
   TriangleAlert,
+  type LucideIcon,
   Undo2,
   Unlink,
   Upload,
@@ -89,7 +91,6 @@ import {
   UserPlus,
   Users,
   Waves,
-  type LucideIcon,
 } from 'lucide-react';
 
 export type { LucideIcon };
@@ -123,6 +124,7 @@ export const badgeIcons = {
   public: CircleCheck,
   shared: Share2,
   temporary: Link2,
+  local: HardDrive,
   metadata: Info,
   issue: TriangleAlert,
   editable: LockOpen,

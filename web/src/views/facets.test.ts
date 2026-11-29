@@ -51,8 +51,8 @@ describe('facets', () => {
     const f = toggleFacet(toggleFacet(NO_FACETS, 'type', 'vt'), 'access', 'public');
     const counts = facetCounts(VIEWS, f);
     // Types are counted among public views; access among vector views.
-    expect(counts.type).toEqual({ vt: 1, rt: 1, sm: 1, cc: 0 });
+    expect(counts.type).toEqual({ vt: 1, rt: 1, sm: 1, cc: 0, gj: 0 });
     expect(counts.access).toEqual({ public: 1, restricted: 1 });
-    expect(facetCounts(VIEWS, NO_FACETS)).toEqual({ type: { vt: 2, rt: 1, sm: 1, cc: 1 }, access: { public: 3, restricted: 2 } });
+    expect(facetCounts(VIEWS, NO_FACETS)).toEqual({ type: { vt: 2, rt: 1, sm: 1, cc: 1, gj: 0 }, access: { public: 3, restricted: 2 } });
   });
 });

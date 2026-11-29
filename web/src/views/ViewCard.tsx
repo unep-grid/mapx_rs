@@ -49,6 +49,8 @@ export interface ViewCardProps {
   onMetadata: () => void;
   /** A temporary view: takes it out of the list (legacy unlink). */
   onRemoveTemporary?: () => void;
+  /** A local view: removes it from this browser. */
+  onRemoveLocal?: () => void;
   tools: ToolsState;
   /** The toggle as the list's roving tab stop (tabIndex, focus, keys). */
   toggleProps: React.ComponentProps<'button'> & { 'data-nav': string };

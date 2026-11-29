@@ -18,7 +18,7 @@ import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
 
 import { ACCESS, type Access, activeFacetCount, type FacetCounts, type Facets, NO_FACETS, toggleFacet } from './facets';
-import { VIEW_TYPES, type ViewType } from './types';
+import { ITEM_TYPES, type ItemType } from './types';
 
 export interface ViewsFilterBarProps {
   query: string;
@@ -127,7 +127,7 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
         >
           <div ref={facetsRef} className="flex flex-col gap-3">
           <FacetGroup legend={t('search_view_type')}>
-            {VIEW_TYPES.map((type: ViewType) => (
+            {ITEM_TYPES.map((type: ItemType) => (
               <FacetOption
                 key={type}
                 label={t(type)}
