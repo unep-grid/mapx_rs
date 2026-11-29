@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select tablename as \"name!\" from pg_tables where schemaname = 'upload_staging'\n             and mapx_is_upload_source_id(tablename)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Name"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "ca6ffba5fc248b3c69de8218fca6ba3b64da48ca5e090ee578364f378ce54e8b"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_upload_publish($1, $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_upload_publish",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "69aa51f4cc1c40b9c422c03986c294edd576cf4467a13a266c5b367f1a68217a"
+}

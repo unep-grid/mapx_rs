@@ -1,0 +1,102 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, filename, size, received as \"offset\", state, progress, messages,\n                  source_id, view_id, error, to_json(created_at) #>> '{}' as \"created_at!\",\n                  options, project_id, user_id\n           from uploads where id = $1 and project_id = $2 and user_id = $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "filename",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "size",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "offset",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "progress",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 6,
+        "name": "messages",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "source_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "view_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "error",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "options",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 12,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "user_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "965c6d312da8797580a5aac29b3ce8fb3d3ae0f37a8e118ab54ae4a1fc4fa61f"
+}

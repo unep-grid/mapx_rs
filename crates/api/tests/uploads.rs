@@ -1,0 +1,484 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Uploads (docs/uploads.md): a resumable upload by a publisher, imported by
+//! GDAL into the test database as a source and its view, in one transaction;
+//! refusals, resume, failures that leave nothing behind.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use common::{app_with_uploads, call, database_url, get, member, project, send, session, user};
+use http_body_util::BodyExt;
+use mapx_api::upload::Uploads;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+
+const POINTS: &str = r#"{"type":"FeatureCollection","features":[
+ {"type":"Feature","properties":{"kind":"city","name":"Geneva","pop":200},"geometry":{"type":"Point","coordinates":[6.1,46.2]}},
+ {"type":"Feature","properties":{"kind":"city","name":"Bern","pop":140},"geometry":{"type":"Point","coordinates":[7.4,46.9]}},
+ {"type":"Feature","properties":{"kind":"glacier","name":"Aletsch","pop":null},"geometry":{"type":"Point","coordinates":[8.0,46.5]}},
+ {"type":"Feature","properties":{"kind":"city","name":"Zurich","pop":420},"geometry":{"type":"Point","coordinates":[8.5,47.4]}}]}"#;
+
+struct World {
+    app: Router,
+    db: PgPool,
+    dir: PathBuf,
+    publisher: String,
+    other: String,
+    member: String,
+}
+
+fn temp_dir() -> PathBuf {
+    let mut b = [0u8; 8];
+    getrandom::fill(&mut b).expect("random");
+    let name = u64::from_le_bytes(b);
+    let dir = std::env::temp_dir().join(format!("mapx-uploads-{name:016x}"));
+    std::fs::create_dir_all(&dir).expect("dir");
+    dir
+}
+
+async fn world(db: PgPool, max: u64) -> World {
+    project(&db, "P", true).await;
+    let p = user(&db, "pub@x.org").await;
+    let o = user(&db, "other@x.org").await;
+    let m = user(&db, "member@x.org").await;
+    member(&db, "P", p, "publisher").await;
+    member(&db, "P", o, "publisher").await;
+    member(&db, "P", m, "member").await;
+    let dir = temp_dir();
+    let uploads = Uploads::new(&dir, &database_url(&db))
+        .expect("uploads")
+        .with_max_bytes(max);
+    World {
+        app: app_with_uploads(db.clone(), uploads),
+        publisher: session(&db, p).await,
+        other: session(&db, o).await,
+        member: session(&db, m).await,
+        db,
+        dir,
+    }
+}
+
+async fn patch(
+    app: &Router,
+    path: &str,
+    cookie: &str,
+    offset: i64,
+    bytes: &[u8],
+) -> (StatusCode, Value) {
+    let req = Request::patch(path)
+        .header(header::COOKIE, cookie)
+        .header("upload-offset", offset.to_string())
+        .header(header::CONTENT_TYPE, "application/offset+octet-stream")
+        .body(Body::from(bytes.to_vec()))
+        .expect("request");
+    let res = app.clone().oneshot(req).await.expect("response");
+    let status = res.status();
+    let body = res.into_body().collect().await.expect("body").to_bytes();
+    (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+}
+
+/// Starts an upload of `bytes` as `filename` and sends it whole; its path.
+async fn upload(w: &World, filename: &str, bytes: &[u8], extra: Value) -> String {
+    let mut body = json!({ "filename": filename, "size": bytes.len() });
+    for (k, v) in extra.as_object().expect("object") {
+        body[k] = v.clone();
+    }
+    let (status, up) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.publisher),
+        &body,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{up}");
+    let path = format!("/projects/P/uploads/{}", up["id"].as_str().expect("id"));
+    let (status, up) = patch(&w.app, &path, &w.publisher, 0, bytes).await;
+    assert_eq!(status, StatusCode::OK, "{up}");
+    path
+}
+
+/// Waits for the import to end; the upload.
+async fn ended(w: &World, path: &str) -> Value {
+    for _ in 0..600 {
+        let (status, up) = get(&w.app, path, Some(&w.publisher)).await;
+        assert_eq!(status, StatusCode::OK, "{up}");
+        if matches!(up["state"].as_str(), Some("done" | "failed")) {
+            return up;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the import did not end");
+}
+
+async fn staged(db: &PgPool) -> i64 {
+    sqlx::query_scalar!(
+        r#"select count(*) as "n!" from pg_tables where schemaname = 'upload_staging'"#
+    )
+    .fetch_one(db)
+    .await
+    .expect("count")
+}
+
+/// A file made by GDAL (test fixtures only).
+fn gdal_file(dir: &Path, name: &str, args: &[&str]) -> Vec<u8> {
+    let out = dir.join(name);
+    let status = std::process::Command::new("ogr2ogr")
+        .args(
+            args.iter()
+                .map(|a| a.replace("{out}", &out.to_string_lossy())),
+        )
+        .status()
+        .expect("ogr2ogr");
+    assert!(status.success());
+    std::fs::read(&out).expect("fixture")
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_publisher_uploads_in_chunks_and_gets_a_source_and_its_view(db: PgPool) {
+    let w = world(db, 1 << 20).await;
+    let bytes = POINTS.as_bytes();
+    let (status, up) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.publisher),
+        &json!({ "filename": "Swiss places.geojson", "size": bytes.len(), "language": "fr", "enableDownload": true }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(
+        (up["state"].as_str(), up["offset"].as_i64()),
+        (Some("receiving"), Some(0))
+    );
+    let path = format!("/projects/P/uploads/{}", up["id"].as_str().expect("id"));
+
+    // Two chunks; a resend at the wrong offset is refused with the offset to resume from.
+    let (status, up) = patch(&w.app, &path, &w.publisher, 0, &bytes[..100]).await;
+    assert_eq!((status, up["offset"].as_i64()), (StatusCode::OK, Some(100)));
+    let (status, refused) = patch(&w.app, &path, &w.publisher, 0, &bytes[..100]).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(refused["error"], "offset_mismatch");
+    assert_eq!(refused["upload"]["offset"], 100);
+    let (status, _) = patch(&w.app, &path, &w.publisher, 100, &bytes[100..]).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let up = ended(&w, &path).await;
+    assert_eq!(up["state"], "done", "{up}");
+    assert_eq!(up["progress"], 100.0);
+    let source = up["sourceId"].as_str().expect("source").to_owned();
+    let view = up["viewId"].as_str().expect("view").to_owned();
+
+    // The layer, read as the app reads it: the view's attribute table, four rows.
+    let (status, table) = get(
+        &w.app,
+        &format!("/projects/P/views/{view}/table"),
+        Some(&w.publisher),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{table}");
+    assert_eq!(table["total"], 4, "{table}");
+    let geom = sqlx::query!(
+        r#"select type as "kind!", srid as "srid!" from geometry_columns
+           where f_table_schema = 'layers' and f_table_name = $1 and f_geometry_column = 'geom'"#,
+        source
+    )
+    .fetch_one(&w.db)
+    .await
+    .expect("geometry column");
+    assert_eq!((geom.kind.as_str(), geom.srid), ("MULTIPOINT", 4326));
+    assert_eq!(staged(&w.db).await, 0);
+
+    // The source: publishers read and edit, download on, bbox and title.
+    let s = sqlx::query!(
+        r#"select type as "kind!", project_id, readers::text[] as "readers!", editor_groups::text[] as "editors!", services as "services!", data as "data!"
+           from sources_current where source_id = $1"#,
+        source
+    )
+    .fetch_one(&w.db)
+    .await
+    .expect("source");
+    assert_eq!(
+        (s.kind.as_str(), s.project_id.as_deref()),
+        ("vector", Some("P"))
+    );
+    assert_eq!(
+        (s.readers, s.editors),
+        (vec!["publishers".to_owned()], vec!["publishers".to_owned()])
+    );
+    assert_eq!(s.services, vec!["mx_download".to_owned()]);
+    assert_eq!(s.data["meta"]["text"]["title"]["fr"], "Swiss places");
+    assert_eq!(s.data["meta"]["spatial"]["bbox"]["lng_min"], 6.1);
+
+    // The view: in the uploader's list at once, editable, styled on `kind`, points, extent.
+    let (status, list) = get(&w.app, "/projects/P/views", Some(&w.publisher)).await;
+    assert_eq!(status, StatusCode::OK);
+    let v = list["views"]
+        .as_array()
+        .expect("views")
+        .iter()
+        .find(|v| v["id"] == view.as_str())
+        .expect("the new view")
+        .clone();
+    assert_eq!(v["type"], "vt");
+    assert_eq!(v["editable"], true);
+    assert_eq!(v["readers"], json!(["self"]));
+    assert_eq!(v["data"]["title"]["fr"], "Swiss places");
+    assert_eq!(v["data"]["abstract"]["fr"], "Swiss places.geojson");
+    assert_eq!(
+        v["data"]["attribute"],
+        json!({ "name": "kind", "type": "string" })
+    );
+    assert_eq!(v["data"]["source"]["layerInfo"]["name"], source.as_str());
+    assert_eq!(v["data"]["geometry"]["type"], "point");
+    assert_eq!(v["data"]["geometry"]["extent"]["lat2"], 47.4);
+    // Not in another user's list (readers: self).
+    let (_, other) = get(&w.app, "/projects/P/views", Some(&w.other)).await;
+    assert!(
+        !other["views"]
+            .as_array()
+            .expect("views")
+            .iter()
+            .any(|v| v["id"] == view.as_str())
+    );
+
+    // Its file is gone.
+    assert_eq!(std::fs::read_dir(&w.dir).expect("dir").count(), 0);
+    // The list of the caller's uploads.
+    let (_, mine) = get(&w.app, "/projects/P/uploads", Some(&w.publisher)).await;
+    assert_eq!(mine["uploads"].as_array().map(Vec::len), Some(1));
+    let (_, theirs) = get(&w.app, "/projects/P/uploads", Some(&w.other)).await;
+    assert_eq!(theirs["uploads"].as_array().map(Vec::len), Some(0));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_publishers_and_only_their_own_uploads(db: PgPool) {
+    let w = world(db, 1 << 20).await;
+    let body = json!({ "filename": "a.geojson", "size": 10 });
+    let (status, _) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.member),
+        &body,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = send(&w.app, "POST", "/projects/P/uploads", None, &body).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = send(
+        &w.app,
+        "POST",
+        "/projects/NOPE/uploads",
+        Some(&w.publisher),
+        &body,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let (_, up) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.publisher),
+        &body,
+    )
+    .await;
+    let path = format!("/projects/P/uploads/{}", up["id"].as_str().expect("id"));
+    let (status, _) = get(&w.app, &path, Some(&w.other)).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = patch(&w.app, &path, &w.other, 0, b"x").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = call(&w.app, "DELETE", &path, Some(&w.other)).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn refuses_formats_sizes_and_chunks_out_of_bounds(db: PgPool) {
+    let w = world(db, 1000).await;
+    let (status, r) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.publisher),
+        &json!({ "filename": "a.shp", "size": 10, "sourceSrs": -1 }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        r["fields"],
+        json!({ "filename": "unsupported_format", "sourceSrs": "invalid" })
+    );
+    let (status, r) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.publisher),
+        &json!({ "filename": "a.gpkg", "size": 1001 }),
+    )
+    .await;
+    assert_eq!(
+        (status, r["error"].as_str()),
+        (StatusCode::PAYLOAD_TOO_LARGE, Some("too_large"))
+    );
+
+    let (_, up) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.publisher),
+        &json!({ "filename": "a.geojson", "size": 10 }),
+    )
+    .await;
+    let path = format!("/projects/P/uploads/{}", up["id"].as_str().expect("id"));
+    // More than announced: refused, nothing kept.
+    let (status, _) = patch(&w.app, &path, &w.publisher, 0, b"0123456789AB").await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    let (_, up) = get(&w.app, &path, Some(&w.publisher)).await;
+    assert_eq!(up["offset"], 0);
+    // No offset header.
+    let req = Request::patch(&path)
+        .header(header::COOKIE, &w.publisher)
+        .body(Body::from("x"))
+        .expect("req");
+    let res = w.app.clone().oneshot(req).await.expect("res");
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    // Canceled: removed, and no more bytes.
+    let (status, _) = call(&w.app, "DELETE", &path, Some(&w.publisher)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(std::fs::read_dir(&w.dir).expect("dir").count(), 0);
+    let (status, r) = patch(&w.app, &path, &w.publisher, 0, b"x").await;
+    assert_eq!(
+        (status, r["error"].as_str()),
+        (StatusCode::CONFLICT, Some("not_receiving"))
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_csv_becomes_a_tabular_source_without_view(db: PgPool) {
+    let w = world(db, 1 << 20).await;
+    let path = upload(&w, "stats.csv", b"code,value\nCH,1.5\nFR,2.5\n", json!({})).await;
+    let up = ended(&w, &path).await;
+    assert_eq!(up["state"], "done", "{up}");
+    assert!(up["viewId"].is_null());
+    let kind = sqlx::query_scalar!(
+        "select type from sources where id = $1",
+        up["sourceId"].as_str()
+    )
+    .fetch_one(&w.db)
+    .await
+    .expect("source");
+    assert_eq!(kind, "tabular");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_file_without_coordinate_system_needs_its_epsg_code(db: PgPool) {
+    let w = world(db, 1 << 20).await;
+    std::fs::write(
+        w.dir.join("pts.csv"),
+        "x,y,name\n2600000,1200000,a\n2610000,1210000,b\n",
+    )
+    .expect("csv");
+    let csv = w.dir.join("pts.csv").to_string_lossy().into_owned();
+    let gpkg = gdal_file(
+        &w.dir,
+        "nocrs.gpkg",
+        &[
+            "-f",
+            "GPKG",
+            "{out}",
+            &csv,
+            "-oo",
+            "X_POSSIBLE_NAMES=x",
+            "-oo",
+            "Y_POSSIBLE_NAMES=y",
+        ],
+    );
+    std::fs::remove_file(w.dir.join("pts.csv")).expect("rm");
+    std::fs::remove_file(w.dir.join("nocrs.gpkg")).expect("rm");
+
+    let path = upload(&w, "pts.gpkg", &gpkg, json!({})).await;
+    let up = ended(&w, &path).await;
+    assert_eq!(
+        (up["state"].as_str(), up["error"]["code"].as_str()),
+        (Some("failed"), Some("no_crs")),
+        "{up}"
+    );
+    assert!(up["sourceId"].is_null());
+
+    // Swiss LV95 given: reprojected to WGS 84.
+    let path = upload(&w, "pts.gpkg", &gpkg, json!({ "sourceSrs": 2056 })).await;
+    let up = ended(&w, &path).await;
+    assert_eq!(up["state"], "done", "{up}");
+    let bbox = sqlx::query_scalar!(
+        "select data -> 'meta' -> 'spatial' -> 'bbox' from sources_current where source_id = $1",
+        up["sourceId"].as_str()
+    )
+    .fetch_one(&w.db)
+    .await
+    .expect("bbox")
+    .expect("bbox set");
+    let lng = bbox["lng_min"].as_f64().expect("lng");
+    assert!((7.0..8.0).contains(&lng), "{bbox}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_the_first_layer_is_read_and_the_others_are_told(db: PgPool) {
+    let w = world(db, 1 << 20).await;
+    std::fs::write(w.dir.join("p.geojson"), POINTS).expect("geojson");
+    let src = w.dir.join("p.geojson").to_string_lossy().into_owned();
+    gdal_file(
+        &w.dir,
+        "two.gpkg",
+        &["-f", "GPKG", "{out}", &src, "-nln", "first"],
+    );
+    let two = gdal_file(
+        &w.dir,
+        "two.gpkg",
+        &["-update", "{out}", &src, "-nln", "second"],
+    );
+    std::fs::remove_file(w.dir.join("p.geojson")).expect("rm");
+    std::fs::remove_file(w.dir.join("two.gpkg")).expect("rm");
+
+    let path = upload(&w, "two.gpkg", &two, json!({ "title": "Two layers" })).await;
+    let up = ended(&w, &path).await;
+    assert_eq!(up["state"], "done", "{up}");
+    assert_eq!(
+        up["messages"],
+        json!([{ "level": "warning", "code": "layers_ignored", "names": ["second"] }])
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_broken_file_fails_and_leaves_nothing(db: PgPool) {
+    let w = world(db, 1 << 20).await;
+    let path = upload(&w, "broken.geojson", b"{ not json", json!({})).await;
+    let up = ended(&w, &path).await;
+    assert_eq!(
+        (up["state"].as_str(), up["error"]["code"].as_str()),
+        (Some("failed"), Some("no_layer")),
+        "{up}"
+    );
+    let empty = upload(
+        &w,
+        "empty.geojson",
+        br#"{"type":"FeatureCollection","features":[]}"#,
+        json!({}),
+    )
+    .await;
+    let up = ended(&w, &empty).await;
+    assert_eq!(up["error"]["code"], "no_layer", "{up}");
+    assert_eq!(staged(&w.db).await, 0);
+    let sources: i64 = sqlx::query_scalar!(r#"select count(*) as "n!" from sources"#)
+        .fetch_one(&w.db)
+        .await
+        .expect("count");
+    assert_eq!(sources, 0);
+    assert_eq!(std::fs::read_dir(&w.dir).expect("dir").count(), 0);
+}

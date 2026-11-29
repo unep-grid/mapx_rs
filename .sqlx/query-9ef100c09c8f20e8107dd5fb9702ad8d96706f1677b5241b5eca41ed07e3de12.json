@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set state = 'importing', updated_at = now() where id = $1 and state = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9ef100c09c8f20e8107dd5fb9702ad8d96706f1677b5241b5eca41ed07e3de12"
+}

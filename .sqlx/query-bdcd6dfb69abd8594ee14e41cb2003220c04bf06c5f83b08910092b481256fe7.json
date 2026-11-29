@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set state = 'failed', error = '{\"code\":\"interrupted\"}'::jsonb, updated_at = now()\n           where state in ('queued', 'importing')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "bdcd6dfb69abd8594ee14e41cb2003220c04bf06c5f83b08910092b481256fe7"
+}

@@ -52,6 +52,7 @@ fn config(s3_base: Result<String, VarError>) -> std::io::Result<mapx_api::Config
         default_project: var("MAPX_PROJECT_DEFAULT"),
         app_url: var("MAPX_APP_URL"),
         search: None,
+        upload: None,
     })
 }
 
@@ -69,6 +70,37 @@ fn search_from_env() -> std::io::Result<Option<mapx_api::search::Search>> {
         Some(public) => search.with_public_url(&public),
         None => search,
     }))
+}
+
+/// Uploads need `MAPX_UPLOAD_DIR` (a writable directory) and `MAPX_DATABASE_URL`
+/// (GDAL writes there); without them uploads answer 503 (docs/uploads.md).
+/// `MAPX_UPLOAD_MAX_BYTES` (200 MiB) and `MAPX_UPLOAD_TIMEOUT_MIN` (30) are the limits.
+fn upload_from_env() -> std::io::Result<Option<mapx_api::upload::Uploads>> {
+    let (Some(dir), Some(db_url)) = (var("MAPX_UPLOAD_DIR"), var("MAPX_DATABASE_URL")) else {
+        tracing::warn!("MAPX_UPLOAD_DIR or MAPX_DATABASE_URL unset: uploads answer 503");
+        return Ok(None);
+    };
+    std::fs::create_dir_all(&dir)?;
+    let number = |name: &str| -> std::io::Result<Option<u64>> {
+        var(name)
+            .map(|v| {
+                v.parse::<u64>().ok().filter(|n| *n > 0).ok_or_else(|| {
+                    Error::new(
+                        ErrorKind::InvalidInput,
+                        format!("{name}: a positive integer"),
+                    )
+                })
+            })
+            .transpose()
+    };
+    let mut uploads = mapx_api::upload::Uploads::new(dir, &db_url).map_err(invalid)?;
+    if let Some(max) = number("MAPX_UPLOAD_MAX_BYTES")? {
+        uploads = uploads.with_max_bytes(max);
+    }
+    if let Some(min) = number("MAPX_UPLOAD_TIMEOUT_MIN")? {
+        uploads = uploads.with_timeout(std::time::Duration::from_secs(min * 60));
+    }
+    Ok(Some(uploads))
 }
 
 /// A non-empty, trimmed environment variable.
@@ -155,6 +187,10 @@ async fn main() -> std::io::Result<()> {
     let mut config = config(std::env::var("MAPX_S3_PROXY_BASE_URL"))?;
     config.auth = auth_from_env().await?;
     config.search = search_from_env()?;
+    config.upload = upload_from_env()?;
+    if let (Some(auth), Some(upload)) = (&config.auth, &config.upload) {
+        upload.spawn_sweeper(auth.db().clone());
+    }
     // The index of public views: rebuilt at start, then every `MAPX_SEARCH_EVERY_MIN` (15) minutes.
     if let (Some(auth), Some(search)) = (&config.auth, &config.search) {
         let minutes = var("MAPX_SEARCH_EVERY_MIN")

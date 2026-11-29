@@ -18,6 +18,7 @@ pub mod projects;
 pub mod s3;
 pub mod search;
 mod tiles;
+pub mod upload;
 mod view_meta;
 mod view_table;
 mod views;
@@ -36,6 +37,8 @@ pub struct Config {
     pub app_url: Option<String>,
     /// Meilisearch (`MAPX_SEARCH_URL`, `MAPX_SEARCH_KEY`); `None` answers 503 on `/search`.
     pub search: Option<search::Search>,
+    /// Uploads (`MAPX_UPLOAD_DIR`); `None` answers 503 on `/projects/{p}/uploads`.
+    pub upload: Option<upload::Uploads>,
 }
 
 /// Build the API router.
@@ -52,6 +55,7 @@ pub fn router(config: Config) -> Router {
             config.search,
             config.auth.as_ref().map(|a| a.db().clone()),
         ))
+        .merge(upload::routes(config.auth.clone(), config.upload))
         .merge(auth::routes(config.auth))
 }
 

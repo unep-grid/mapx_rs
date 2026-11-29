@@ -1,0 +1,510 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Uploads (docs/uploads.md): a resumable upload of one file into a project,
+//! then its import as a source and a view. Publishers only, and only their
+//! own uploads; the same routes serve the app and scripted imports.
+
+mod gdal;
+mod ids;
+mod job;
+mod store;
+
+use std::collections::{BTreeMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{Path as UrlPath, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use futures_util::StreamExt;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::io::{AsyncSeekExt, AsyncWriteExt};
+use tokio::sync::Semaphore;
+
+use crate::auth::Auth;
+use crate::auth::store::User;
+use crate::authz::{self, Role};
+use crate::project_settings::LANGUAGES;
+use crate::projects::{internal, personal, unavailable};
+
+/// Largest chunk of one `PATCH`.
+pub const CHUNK_MAX: u64 = 16 * 1024 * 1024;
+/// Largest file by default (legacy `upload_size_max`).
+pub const DEFAULT_MAX_BYTES: u64 = 200 * 1024 * 1024;
+/// GDAL time limit by default.
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// Imports at once.
+const IMPORTS_AT_ONCE: usize = 2;
+
+/// The upload service: where files go, the database for GDAL, the limits.
+#[derive(Debug, Clone)]
+pub struct Uploads {
+    dir: Arc<PathBuf>,
+    target: gdal::Target,
+    max_bytes: u64,
+    timeout: Duration,
+    imports: Arc<Semaphore>,
+    /// Uploads receiving a chunk now (one `PATCH` at a time per upload).
+    busy: Arc<Mutex<HashSet<String>>>,
+}
+
+impl Uploads {
+    /// Files under `dir`; GDAL writes to `database_url` (the API's database).
+    ///
+    /// # Errors
+    /// Not a PostgreSQL URL.
+    pub fn new(dir: impl Into<PathBuf>, database_url: &str) -> Result<Self, String> {
+        Ok(Self {
+            dir: Arc::new(dir.into()),
+            target: gdal::Target::from_url(database_url)?,
+            max_bytes: DEFAULT_MAX_BYTES,
+            timeout: DEFAULT_TIMEOUT,
+            imports: Arc::new(Semaphore::new(IMPORTS_AT_ONCE)),
+            busy: Arc::new(Mutex::new(HashSet::new())),
+        })
+    }
+
+    /// Largest file accepted.
+    #[must_use]
+    pub fn with_max_bytes(mut self, max: u64) -> Self {
+        self.max_bytes = max;
+        self
+    }
+
+    /// GDAL time limit.
+    #[must_use]
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Sweeps once now (imports cut by a restart, staged tables), then every hour.
+    /// One API instance runs imports: a second one would see the first one's imports as interrupted.
+    pub fn spawn_sweeper(&self, db: sqlx::PgPool) {
+        let uploads = self.clone();
+        tokio::spawn(async move {
+            let mut at_start = true;
+            loop {
+                if let Err(e) = job::sweep(&db, &uploads, at_start).await {
+                    tracing::error!(error = %e, "upload: sweep");
+                }
+                at_start = false;
+                tokio::time::sleep(Duration::from_secs(3600)).await;
+            }
+        });
+    }
+
+    fn file_path(&self, id: &str, filename: &str) -> PathBuf {
+        let ext = gdal::extension(filename).unwrap_or_default();
+        self.dir.join(format!("{id}.{ext}"))
+    }
+
+    async fn remove_file(&self, id: &str, filename: &str) {
+        let path = self.file_path(id, filename);
+        if let Err(e) = tokio::fs::remove_file(&path).await
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::error!(error = %e, "upload: remove file");
+        }
+    }
+
+    /// Removes the files of these uploads.
+    async fn remove_files_of(&self, ids: &HashSet<String>) {
+        let Ok(mut entries) = tokio::fs::read_dir(self.dir.as_path()).await else {
+            return;
+        };
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            let id = name.split_once('.').map_or(name, |(id, _)| id);
+            if ids.contains(id) {
+                let _ = tokio::fs::remove_file(entry.path()).await;
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct UploadState {
+    auth: Option<Auth>,
+    uploads: Option<Uploads>,
+}
+
+/// Routes under `/projects/{p}/uploads`; 503 without auth or uploads.
+pub fn routes(auth: Option<Auth>, uploads: Option<Uploads>) -> Router {
+    Router::new()
+        .route("/projects/{p}/uploads", get(list).post(create))
+        .route(
+            "/projects/{p}/uploads/{u}",
+            get(one).patch(append).delete(cancel),
+        )
+        .with_state(UploadState { auth, uploads })
+}
+
+fn error(status: StatusCode, code: &str) -> Response {
+    personal((status, Json(json!({ "error": code }))).into_response())
+}
+
+fn with_upload(status: StatusCode, code: &str, upload: &store::Upload) -> Response {
+    personal((status, Json(json!({ "error": code, "upload": upload }))).into_response())
+}
+
+/// The services and the signed-in publisher (or admin) of `project`.
+async fn guard(
+    state: &UploadState,
+    headers: &HeaderMap,
+    project: &str,
+) -> Result<(Auth, Uploads, User), Response> {
+    let (Some(auth), Some(uploads)) = (state.auth.clone(), state.uploads.clone()) else {
+        return Err(unavailable());
+    };
+    let user = auth.user(headers).await.map_err(|e| internal(&e))?;
+    let role = authz::project_role(auth.db(), user.as_ref(), project)
+        .await
+        .map_err(|e| internal(&e))?;
+    authz::require(user.as_ref(), role, Role::Publisher)
+        .map_err(|r| personal(r.into_response()))?;
+    let user = user.ok_or_else(|| personal(authz::Refusal::SignInRequired.into_response()))?;
+    Ok((auth, uploads, user))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CreateInput {
+    filename: String,
+    size: i64,
+    title: Option<String>,
+    language: Option<String>,
+    source_srs: Option<i64>,
+    enable_download: Option<bool>,
+    enable_wms: Option<bool>,
+}
+
+/// Field errors, or the options to store.
+fn check(input: &CreateInput) -> Result<Value, BTreeMap<&'static str, &'static str>> {
+    let mut fields = BTreeMap::new();
+    let name = input.filename.trim();
+    if name.is_empty() || name.len() > 255 || name.contains(['/', '\\', '\0']) {
+        fields.insert("filename", "invalid");
+    } else if gdal::extension(name).is_none() {
+        fields.insert("filename", "unsupported_format");
+    }
+    if input.size <= 0 {
+        fields.insert("size", "invalid");
+    }
+    let title = input.title.as_deref().map(str::trim);
+    if title.is_some_and(|t| t.is_empty() || t.chars().count() > 255) {
+        fields.insert("title", "invalid");
+    }
+    let language = input.language.as_deref().unwrap_or("en");
+    if !LANGUAGES.contains(&language) {
+        fields.insert("language", "invalid");
+    }
+    if input
+        .source_srs
+        .is_some_and(|s| !(1..=999_999).contains(&s))
+    {
+        fields.insert("sourceSrs", "invalid");
+    }
+    if !fields.is_empty() {
+        return Err(fields);
+    }
+    let mut options = json!({
+        "language": language,
+        "enableDownload": input.enable_download.unwrap_or(false),
+        "enableWms": input.enable_wms.unwrap_or(false),
+    });
+    if let Some(t) = title {
+        options["title"] = json!(t);
+    }
+    if let Some(s) = input.source_srs {
+        options["sourceSrs"] = json!(s);
+    }
+    Ok(options)
+}
+
+/// `POST /projects/{p}/uploads`: 201 and the upload, receiving.
+async fn create(
+    State(state): State<UploadState>,
+    UrlPath(project): UrlPath<String>,
+    headers: HeaderMap,
+    body: Result<Json<CreateInput>, JsonRejection>,
+) -> Response {
+    let (auth, uploads, user) = match guard(&state, &headers, &project).await {
+        Ok(g) => g,
+        Err(res) => return res,
+    };
+    let Ok(Json(input)) = body else {
+        return error(StatusCode::BAD_REQUEST, "bad_request");
+    };
+    let options = match check(&input) {
+        Ok(o) => o,
+        Err(fields) => {
+            return personal(
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(json!({ "error": "invalid", "fields": fields })),
+                )
+                    .into_response(),
+            );
+        }
+    };
+    if u64::try_from(input.size).unwrap_or(u64::MAX) > uploads.max_bytes {
+        return personal(
+            (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                Json(json!({ "error": "too_large", "max": uploads.max_bytes })),
+            )
+                .into_response(),
+        );
+    }
+    let Ok(id) = ids::upload_id() else {
+        return internal(&"no randomness");
+    };
+    let filename = input.filename.trim();
+    if let Err(e) = tokio::fs::File::create(uploads.file_path(&id, filename)).await {
+        return internal(&e);
+    }
+    match store::create(
+        auth.db(),
+        &id,
+        &project,
+        user.id,
+        filename,
+        input.size,
+        &options,
+    )
+    .await
+    {
+        Ok(u) => personal((StatusCode::CREATED, Json(u)).into_response()),
+        Err(e) => {
+            uploads.remove_file(&id, filename).await;
+            internal(&e)
+        }
+    }
+}
+
+/// `GET /projects/{p}/uploads/{u}`.
+async fn one(
+    State(state): State<UploadState>,
+    UrlPath((project, id)): UrlPath<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let (auth, _, user) = match guard(&state, &headers, &project).await {
+        Ok(g) => g,
+        Err(res) => return res,
+    };
+    match store::one(auth.db(), &id, &project, user.id).await {
+        Ok(Some(u)) => personal(Json(u).into_response()),
+        Ok(None) => error(StatusCode::NOT_FOUND, "not_found"),
+        Err(e) => internal(&e),
+    }
+}
+
+/// `GET /projects/{p}/uploads`.
+async fn list(
+    State(state): State<UploadState>,
+    UrlPath(project): UrlPath<String>,
+    headers: HeaderMap,
+) -> Response {
+    let (auth, _, user) = match guard(&state, &headers, &project).await {
+        Ok(g) => g,
+        Err(res) => return res,
+    };
+    match store::list(auth.db(), &project, user.id).await {
+        Ok(u) => personal(Json(json!({ "uploads": u })).into_response()),
+        Err(e) => internal(&e),
+    }
+}
+
+/// `DELETE /projects/{p}/uploads/{u}`: 204; 409 while importing.
+async fn cancel(
+    State(state): State<UploadState>,
+    UrlPath((project, id)): UrlPath<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let (auth, uploads, user) = match guard(&state, &headers, &project).await {
+        Ok(g) => g,
+        Err(res) => return res,
+    };
+    let filename = match store::one(auth.db(), &id, &project, user.id).await {
+        Ok(Some(u)) => u.filename,
+        Ok(None) => return error(StatusCode::NOT_FOUND, "not_found"),
+        Err(e) => return internal(&e),
+    };
+    match store::cancel(auth.db(), &id, &project, user.id).await {
+        Ok(Some(before)) if before == "importing" => error(StatusCode::CONFLICT, "busy"),
+        Ok(Some(_)) => {
+            uploads.remove_file(&id, &filename).await;
+            personal(StatusCode::NO_CONTENT.into_response())
+        }
+        Ok(None) => error(StatusCode::NOT_FOUND, "not_found"),
+        Err(e) => internal(&e),
+    }
+}
+
+/// Marks an upload busy while one `PATCH` writes it.
+struct Busy {
+    set: Arc<Mutex<HashSet<String>>>,
+    id: String,
+}
+
+impl Busy {
+    fn take(set: &Arc<Mutex<HashSet<String>>>, id: &str) -> Option<Self> {
+        let mut s = set
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        s.insert(id.to_owned()).then(|| Self {
+            set: set.clone(),
+            id: id.to_owned(),
+        })
+    }
+}
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        self.set
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.id);
+    }
+}
+
+enum Written {
+    /// Bytes written from the offset.
+    Done(u64),
+    /// More than the upload or a chunk allows.
+    TooLarge,
+    /// The client stopped sending.
+    Broken,
+}
+
+/// Writes `body` at `offset` of `path`; on any refusal the file is cut back to `offset`.
+async fn write_at(path: &Path, offset: u64, room: u64, body: Body) -> std::io::Result<Written> {
+    let mut file = tokio::fs::OpenOptions::new().write(true).open(path).await?;
+    // Anything past the offset is from a broken chunk: cut it.
+    file.set_len(offset).await?;
+    file.seek(std::io::SeekFrom::Start(offset)).await?;
+    let limit = room.min(CHUNK_MAX);
+    let mut written: u64 = 0;
+    let mut stream = body.into_data_stream();
+    let mut outcome = None;
+    while let Some(chunk) = stream.next().await {
+        let Ok(bytes) = chunk else {
+            outcome = Some(Written::Broken);
+            break;
+        };
+        written += bytes.len() as u64;
+        if written > limit {
+            outcome = Some(Written::TooLarge);
+            break;
+        }
+        file.write_all(&bytes).await?;
+    }
+    if let Some(refused) = outcome {
+        file.set_len(offset).await?;
+        return Ok(refused);
+    }
+    file.flush().await?;
+    file.sync_data().await?;
+    Ok(Written::Done(written))
+}
+
+/// `PATCH /projects/{p}/uploads/{u}` with `Upload-Offset`: the upload after the chunk.
+async fn append(
+    State(state): State<UploadState>,
+    UrlPath((project, id)): UrlPath<(String, String)>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    let (auth, uploads, user) = match guard(&state, &headers, &project).await {
+        Ok(g) => g,
+        Err(res) => return res,
+    };
+    let Some(offset) = headers
+        .get("upload-offset")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<i64>().ok())
+        .filter(|o| *o >= 0)
+    else {
+        return error(StatusCode::BAD_REQUEST, "offset_required");
+    };
+    let Some(_busy) = Busy::take(&uploads.busy, &id) else {
+        return error(StatusCode::CONFLICT, "busy");
+    };
+    let upload = match store::one(auth.db(), &id, &project, user.id).await {
+        Ok(Some(u)) => u,
+        Ok(None) => return error(StatusCode::NOT_FOUND, "not_found"),
+        Err(e) => return internal(&e),
+    };
+    if upload.state != "receiving" {
+        return with_upload(StatusCode::CONFLICT, "not_receiving", &upload);
+    }
+    if offset != upload.offset {
+        return with_upload(StatusCode::CONFLICT, "offset_mismatch", &upload);
+    }
+    let path = uploads.file_path(&id, &upload.filename);
+    // Both are non-negative (checked, and by the table).
+    let (start, size) = (offset.unsigned_abs(), upload.size.unsigned_abs());
+    let written = match write_at(&path, start, size - start, body).await {
+        Ok(Written::Done(n)) => n,
+        Ok(Written::TooLarge) => return error(StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
+        Ok(Written::Broken) => return error(StatusCode::BAD_REQUEST, "broken"),
+        Err(e) => return internal(&e),
+    };
+    let to = offset + i64::try_from(written).unwrap_or(i64::MAX);
+    match store::advance(auth.db(), &id, offset, to).await {
+        Ok(true) => {}
+        Ok(false) => return error(StatusCode::CONFLICT, "offset_mismatch"),
+        Err(e) => return internal(&e),
+    }
+    if to == upload.size {
+        tokio::spawn(job::run(auth.db().clone(), uploads.clone(), id.clone()));
+    }
+    match store::one(auth.db(), &id, &project, user.id).await {
+        Ok(Some(u)) => personal(Json(u).into_response()),
+        Ok(None) => error(StatusCode::NOT_FOUND, "not_found"),
+        Err(e) => internal(&e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input(v: Value) -> CreateInput {
+        serde_json::from_value(v).expect("input")
+    }
+
+    #[test]
+    fn checks_the_upload_fields() {
+        let ok = check(&input(
+            json!({ "filename": " a.gpkg ", "size": 10, "title": " Rivers ", "sourceSrs": 2056 }),
+        ))
+        .expect("valid");
+        assert_eq!(ok["title"], "Rivers");
+        assert_eq!(ok["language"], "en");
+        assert_eq!(ok["sourceSrs"], 2056);
+        assert_eq!(ok["enableDownload"], false);
+        let bad = check(&input(json!({ "filename": "../a.gpkg", "size": 0, "title": " ", "language": "xx", "sourceSrs": 0 })))
+            .expect_err("invalid");
+        assert_eq!(bad.get("filename"), Some(&"invalid"));
+        assert_eq!(bad.get("size"), Some(&"invalid"));
+        assert_eq!(bad.get("title"), Some(&"invalid"));
+        assert_eq!(bad.get("language"), Some(&"invalid"));
+        assert_eq!(bad.get("sourceSrs"), Some(&"invalid"));
+        let fmt = check(&input(json!({ "filename": "a.shp", "size": 1 }))).expect_err("format");
+        assert_eq!(fmt.get("filename"), Some(&"unsupported_format"));
+        assert!(
+            serde_json::from_value::<CreateInput>(
+                json!({ "filename": "a.gpkg", "size": 1, "extra": 1 })
+            )
+            .is_err()
+        );
+    }
+}

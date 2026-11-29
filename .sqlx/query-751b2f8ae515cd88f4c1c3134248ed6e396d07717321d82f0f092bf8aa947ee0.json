@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select type as \"kind!\", project_id, readers::text[] as \"readers!\", editor_groups::text[] as \"editors!\", services as \"services!\", data as \"data!\"\n           from sources_current where source_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "readers!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "editors!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "services!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 5,
+        "name": "data!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      null,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "751b2f8ae515cd88f4c1c3134248ed6e396d07717321d82f0f092bf8aa947ee0"
+}

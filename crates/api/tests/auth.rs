@@ -35,6 +35,7 @@ fn app_with(db: PgPool, limits: Limits) -> App {
             default_project: None,
             app_url: None,
             search: None,
+            upload: None,
         }),
         outbox,
     }

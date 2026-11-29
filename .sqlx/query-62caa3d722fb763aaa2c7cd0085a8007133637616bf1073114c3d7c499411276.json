@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set progress = $2, updated_at = now() where id = $1 and state = 'importing'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Float4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "62caa3d722fb763aaa2c7cd0085a8007133637616bf1073114c3d7c499411276"
+}

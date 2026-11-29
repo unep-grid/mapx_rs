@@ -55,8 +55,38 @@ pub fn app_and_outbox(
         default_project: default_project.map(str::to_owned),
         app_url: Some("http://app.test".to_owned()),
         search: None,
+        upload: None,
     });
     (app, outbox)
+}
+
+/// The URL of the test database of `db` (GDAL connects on its own), from `DATABASE_URL`.
+pub fn database_url(db: &PgPool) -> String {
+    let base = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let mut url = url::Url::parse(&base).expect("DATABASE_URL");
+    let name = db
+        .connect_options()
+        .get_database()
+        .expect("test database")
+        .to_owned();
+    url.set_path(&format!("/{name}"));
+    url.to_string()
+}
+
+/// The router with uploads into `dir` (files) and the test database (GDAL).
+pub fn app_with_uploads(db: PgPool, uploads: mapx_api::upload::Uploads) -> Router {
+    let (mailer, _) = Mailer::outbox();
+    let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false)
+        .expect("auth")
+        .with_roots([ROOT_ID]);
+    router(Config {
+        s3: None,
+        auth: Some(auth),
+        default_project: None,
+        app_url: None,
+        search: None,
+        upload: Some(uploads),
+    })
 }
 
 /// The mails sent so far, emptied.

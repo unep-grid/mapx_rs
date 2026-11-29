@@ -1132,6 +1132,7 @@ dependencies = [
  "http-body-util",
  "lettre",
  "mapx-core",
+ "percent-encoding",
  "reqwest",
  "serde",
  "serde_json",
@@ -1142,6 +1143,7 @@ dependencies = [
  "tower",
  "tracing",
  "tracing-subscriber",
+ "url",
 ]
 
 [[package]]

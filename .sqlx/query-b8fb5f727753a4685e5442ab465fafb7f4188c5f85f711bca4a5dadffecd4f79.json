@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select type from sources where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "type",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b8fb5f727753a4685e5442ab465fafb7f4188c5f85f711bca4a5dadffecd4f79"
+}
