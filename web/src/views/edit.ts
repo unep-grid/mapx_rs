@@ -49,6 +49,30 @@ export interface EditForm {
   /** The keys of the stored document the sections read. */
   data: Record<string, unknown>;
   draft: GeneralDraft;
+  /** The source of a vector view (null for the other types). */
+  source: SourceDraft | null;
+}
+
+/** A source as its picker shows it. */
+export interface EditSource {
+  id: string;
+  title: Record<string, string>;
+}
+
+/** The geometry and attributes of a source layer. */
+export interface SourceInfo {
+  /** Null: no geometry MapX draws. */
+  geometry: { kind: 'point' | 'line' | 'polygon'; count: number } | null;
+  attributes: { name: string; type: 'number' | 'string' }[];
+}
+
+/** What the Source section of a vector view edits. */
+export interface SourceDraft {
+  layer: EditSource | null;
+  attribute: string;
+  /** Secondary attributes (popup, table, dashboard). */
+  attributes: string[];
+  mask: EditSource | null;
 }
 
 const TYPES: readonly ItemType[] = ['vt', 'rt', 'sm', 'cc'];
@@ -102,6 +126,70 @@ export function decodeForm(body: unknown): EditForm | null {
       editorGroups: only(EDITOR_GROUPS, v.editorGroups),
       editors: decodeUsers(body.editors),
     },
+    source: type === 'vt' ? withTitles(decodeSource(data), decodeSources(body.sources)) : null,
+  };
+}
+
+/** The layer and mask with the titles the answer gives. */
+function withTitles(d: SourceDraft, known: EditSource[]): SourceDraft {
+  const titled = (s: EditSource | null) => (s ? (known.find((k) => k.id === s.id) ?? s) : null);
+  return { ...d, layer: titled(d.layer), mask: titled(d.mask) };
+}
+
+const sourceRef = (id: unknown): EditSource | null =>
+  typeof id === 'string' && id ? { id, title: {} } : null;
+
+/** The Source section of a stored vector document (titles come from the picker). */
+export function decodeSource(data: Record<string, unknown>): SourceDraft {
+  const source = isObject(data.source) ? data.source : {};
+  const info = isObject(source.layerInfo) ? source.layerInfo : {};
+  const attribute = isObject(data.attribute) ? data.attribute : {};
+  const name = typeof attribute.name === 'string' ? attribute.name : '';
+  return {
+    layer: sourceRef(info.name),
+    attribute: name,
+    attributes: strings(attribute.names).filter((n, i, all) => n !== name && all.indexOf(n) === i),
+    mask: sourceRef(info.maskName),
+  };
+}
+
+export const decodeSources = (v: unknown): EditSource[] =>
+  (Array.isArray(v) ? v : []).flatMap((s) =>
+    isObject(s) && typeof s.id === 'string' ? [{ id: s.id, title: texts(s.title) }] : [],
+  );
+
+const KINDS = ['point', 'line', 'polygon'] as const;
+
+export function decodeSourceInfo(v: unknown): SourceInfo | null {
+  if (!isObject(v)) return null;
+  const g = isObject(v.geometry) ? v.geometry : null;
+  const kind = g ? KINDS.find((k) => k === g.kind) : undefined;
+  return {
+    geometry: kind && g && typeof g.count === 'number' ? { kind, count: g.count } : null,
+    attributes: (Array.isArray(v.attributes) ? v.attributes : []).flatMap((a) =>
+      isObject(a) && typeof a.name === 'string'
+        ? [{ name: a.name, type: a.type === 'number' ? ('number' as const) : ('string' as const) }]
+        : [],
+    ),
+  };
+}
+
+/** Errors of the Source section, by field. */
+export function sourceErrors(d: SourceDraft): Record<string, MessageKey> {
+  const out: Record<string, MessageKey> = {};
+  if (d.layer && !d.attribute) out['source.attribute'] = 'app_view_edit_attribute_required';
+  if (d.layer && d.mask?.id === d.layer.id) out['source.mask'] = 'app_view_edit_mask_same';
+  return out;
+}
+
+/** The API body of the Source section; null when no layer is chosen (nothing sent). */
+export function sourceBody(d: SourceDraft): Record<string, unknown> | null {
+  if (!d.layer) return null;
+  return {
+    layer: d.layer.id,
+    attribute: d.attribute,
+    attributes: d.attributes.filter((a) => a !== d.attribute),
+    mask: d.mask?.id ?? null,
   };
 }
 
@@ -158,6 +246,20 @@ export interface ViewEditApi {
     text: string,
     signal: AbortSignal,
   ): Promise<EditUser[]>;
+  /** Sources the caller may pick for the view, matching `text` (a few). */
+  searchSources(
+    project: string,
+    view: string,
+    text: string,
+    signal: AbortSignal,
+  ): Promise<EditSource[]>;
+  /** A source's geometry and attributes; null when it cannot be read. */
+  sourceInfo(
+    project: string,
+    view: string,
+    source: string,
+    signal: AbortSignal,
+  ): Promise<SourceInfo | null>;
 }
 
 const path = (project: string, view: string) =>
@@ -185,6 +287,14 @@ export function createViewEditApi(fetchFn: typeof fetch = (...a) => fetch(...a))
     async searchMembers(project, view, text, signal) {
       const body = await read(`${path(project, view)}/edit/members${q(text)}`, signal);
       return decodeUsers(field(body, 'members'));
+    },
+    async searchSources(project, view, text, signal) {
+      const body = await read(`${path(project, view)}/edit/sources${q(text)}`, signal);
+      return decodeSources(field(body, 'sources'));
+    },
+    async sourceInfo(project, view, source, signal) {
+      const url = `${path(project, view)}/edit/sources/${encodeURIComponent(source)}`;
+      return decodeSourceInfo(await read(url, signal));
     },
     async save(project, view, body) {
       try {

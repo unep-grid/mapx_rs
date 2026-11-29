@@ -33,6 +33,8 @@ export interface ChipPickerProps {
   hint?: string;
   error?: string;
   placeholder?: string;
+  /** One choice at most: picking replaces it (a source layer). */
+  single?: boolean;
 }
 
 const DEBOUNCE_MS = 200;
@@ -49,6 +51,7 @@ export function ChipPicker({
   hint,
   error,
   placeholder,
+  single = false,
 }: ChipPickerProps) {
   const { t, language } = useI18n();
   const id = useId();
@@ -106,7 +109,7 @@ export function ChipPicker({
   }, [open, current]);
 
   const pick = (o: PickerOption) => {
-    onChange([...value, o]);
+    onChange(single ? [o] : [...value, o]);
     setText('');
     setActive(0);
     inputRef.current?.focus();

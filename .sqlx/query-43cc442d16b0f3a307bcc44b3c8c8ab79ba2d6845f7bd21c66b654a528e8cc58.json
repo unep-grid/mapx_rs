@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select coalesce(jsonb_agg(jsonb_build_object('id', s.source_id, 'title',\n                     coalesce(s.data #> '{meta,text,title}', '{}'::jsonb))), '[]') as \"s!\"\n           from sources_current s where s.source_id = any($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "s!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "43cc442d16b0f3a307bcc44b3c8c8ab79ba2d6845f7bd21c66b654a528e8cc58"
+}

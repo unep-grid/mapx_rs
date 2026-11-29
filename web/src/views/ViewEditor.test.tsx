@@ -27,6 +27,21 @@ function fakeApi(save: (body: Record<string, unknown>) => Promise<SaveResult>): 
     save: vi.fn(async (_p, _v, body) => save(body)),
     searchProjects: vi.fn(async () => [{ id: 'R', title: { en: 'Rivers' } }]),
     searchMembers: vi.fn(async () => [{ id: '7', email: 'ann@mapx.test' }]),
+    searchSources: vi.fn(async () => [{ id: 'mx_rivers', title: { en: 'Rivers' } }]),
+    sourceInfo: vi.fn(async (_p: string, _v: string, id: string) =>
+      id === 'mx_rivers'
+        ? {
+            geometry: { kind: 'line' as const, count: 2 },
+            attributes: [{ name: 'name', type: 'string' as const }],
+          }
+        : {
+            geometry: { kind: 'polygon' as const, count: 1234 },
+            attributes: [
+              { name: 'depth', type: 'number' as const },
+              { name: 'name', type: 'string' as const },
+            ],
+          },
+    ),
   };
 }
 
@@ -160,5 +175,78 @@ describe('ViewEditorWindows', () => {
     expect(alpha).toHaveFocus();
     act(() => editors.close(metaKey('P', 'B')));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+});
+
+describe('ViewEditor source', () => {
+  it('shows the layer, its geometry and attributes; another layer resets them; saves the choice', async () => {
+    const save = vi.fn(async () => ({ ok: true as const, versionId: '13' }));
+    const api = fakeApi(save);
+    api.load = vi.fn(async () =>
+      decodeForm({
+        ...FORM,
+        view: {
+          ...FORM.view,
+          data: {
+            ...FORM.view.data,
+            source: { layerInfo: { name: 'mx_lakes', maskName: null } },
+            attribute: { name: 'depth', names: ['depth', 'name'] },
+          },
+        },
+      }),
+    );
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      editors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
+      </ViewsContext>,
+    );
+    expect(await screen.findByText('Polygon (n = 1,234)')).toBeInTheDocument();
+    const attribute = screen.getByLabelText('Source attribute');
+    expect(attribute).toHaveValue('depth');
+    expect(chips('Secondary attributes')).toEqual(['name']);
+    // Another layer, found by searching: its attributes are to choose.
+    const layer = screen.getByRole('combobox', { name: 'Source layer' });
+    fireEvent.change(layer, { target: { value: 'riv' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Rivers/ }));
+    expect(chips('Source layer')).toEqual(['Rivers']);
+    expect(await screen.findByText('Line (n = 2)')).toBeInTheDocument();
+    expect(attribute).toHaveValue('');
+    // Saving without an attribute is refused here.
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Choose the source attribute.')).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(attribute, { target: { value: 'name' } });
+    // A mask, then save.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Add a mask' }));
+    expect(screen.getByRole('combobox', { name: 'Source layer mask' })).toBeInTheDocument();
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: { layer: 'mx_rivers', attribute: 'name', attributes: [], mask: null },
+      }),
+    );
+  });
+
+  it('has no source section for other view types', async () => {
+    const api = fakeApi(async () => ({ ok: true, versionId: '13' }));
+    api.load = vi.fn(async () => decodeForm({ ...FORM, view: { ...FORM.view, type: 'rt' } }));
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      editors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
+      </ViewsContext>,
+    );
+    await screen.findByLabelText('View title (English)');
+    expect(screen.queryByRole('combobox', { name: 'Source layer' })).toBeNull();
   });
 });

@@ -5,7 +5,11 @@ import {
   createViewEditApi,
   decodeForm,
   generalBody,
+  decodeSource,
+  decodeSourceInfo,
   generalErrors,
+  sourceBody,
+  sourceErrors,
   type GeneralDraft,
 } from './edit';
 
@@ -161,6 +165,91 @@ describe('createViewEditApi', () => {
     expect(fetchFn).toHaveBeenCalledWith(
       '/api/projects/P/views/V',
       expect.objectContaining({ method: 'PUT', body: JSON.stringify({ versionId: '12' }) }),
+    );
+  });
+});
+
+describe('the source section', () => {
+  it('reads the stored source of a vector view, only for vector views', () => {
+    const data = {
+      source: { layerInfo: { name: 'mx_lakes', maskName: 'mx_zone' } },
+      attribute: { name: 'depth', names: ['depth', 'name', 'name', 3] },
+    };
+    expect(decodeSource(data)).toEqual({
+      layer: { id: 'mx_lakes', title: {} },
+      attribute: 'depth',
+      attributes: ['name'],
+      mask: { id: 'mx_zone', title: {} },
+    });
+    expect(decodeSource({})).toEqual({ layer: null, attribute: '', attributes: [], mask: null });
+    expect(decodeForm({ ...answer, view: { ...answer.view, type: 'rt' } })?.source).toBeNull();
+    expect(decodeForm(answer)?.source).not.toBeNull();
+    // Titles of the layer and mask in use come with the answer.
+    const titled = decodeForm({
+      ...answer,
+      view: { ...answer.view, data: { ...answer.view.data, ...data } },
+      sources: [{ id: 'mx_lakes', title: { en: 'Lakes' } }],
+    });
+    expect(titled?.source?.layer).toEqual({ id: 'mx_lakes', title: { en: 'Lakes' } });
+    expect(titled?.source?.mask).toEqual({ id: 'mx_zone', title: {} });
+  });
+
+  it('decodes a layer, refusing unknown kinds', () => {
+    expect(
+      decodeSourceInfo({
+        geometry: { kind: 'line', count: 2 },
+        attributes: [{ name: 'n', type: 'number' }, { name: 'x' }, 4],
+      }),
+    ).toEqual({
+      geometry: { kind: 'line', count: 2 },
+      attributes: [
+        { name: 'n', type: 'number' },
+        { name: 'x', type: 'string' },
+      ],
+    });
+    expect(decodeSourceInfo({ geometry: { kind: 'collection', count: 1 } })?.geometry).toBeNull();
+    expect(decodeSourceInfo(null)).toBeNull();
+  });
+
+  it('checks and sends a choice; nothing without a layer', () => {
+    const d = {
+      layer: { id: 'mx_a', title: {} },
+      attribute: '',
+      attributes: ['x'],
+      mask: { id: 'mx_a', title: {} },
+    };
+    expect(sourceErrors(d)).toEqual({
+      'source.attribute': 'app_view_edit_attribute_required',
+      'source.mask': 'app_view_edit_mask_same',
+    });
+    expect(sourceBody({ ...d, attribute: 'x', mask: null })).toEqual({
+      layer: 'mx_a',
+      attribute: 'x',
+      attributes: [],
+      mask: null,
+    });
+    expect(sourceBody({ ...d, layer: null })).toBeNull();
+    expect(sourceErrors({ ...d, layer: null })).toEqual({});
+  });
+
+  it('searches sources and reads one', async () => {
+    const fetchFn = vi.fn(async (url: string) =>
+      url.includes('/edit/sources/')
+        ? new Response(JSON.stringify({ geometry: null, attributes: [] }))
+        : new Response(JSON.stringify({ sources: [{ id: 'mx_a', title: { en: 'A' } }] })),
+    );
+    const api = createViewEditApi(fetchFn as unknown as typeof fetch);
+    const signal = new AbortController().signal;
+    expect(await api.searchSources('P', 'V', 'a', signal)).toEqual([
+      { id: 'mx_a', title: { en: 'A' } },
+    ]);
+    expect(await api.sourceInfo('P', 'V', 'mx_a', signal)).toEqual({
+      geometry: null,
+      attributes: [],
+    });
+    expect(fetchFn).toHaveBeenLastCalledWith(
+      '/api/projects/P/views/V/edit/sources/mx_a',
+      expect.anything(),
     );
   });
 });

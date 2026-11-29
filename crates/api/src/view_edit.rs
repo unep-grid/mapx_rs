@@ -227,12 +227,13 @@ fn form_view(row: &ViewRow) -> Value {
 }
 
 /// `GET /projects/{project}/views/{view}/edit`: what the editor needs:
-/// `{view, editors, projects}`. `view`: the stored view with the keys of
+/// `{view, editors, projects, sources}`. `view`: the stored view with the keys of
 /// `data` the sections read. `editors`: `{id, email}` granted edit on the
 /// current version, `email` null unless the caller publishes in the view's
 /// project (legacy listed members to its editors; members who edit see ids).
 /// `projects`: `{id, title}` of the projects the view lists, `title` empty
-/// for those the caller does not see. Other choices come from the searches
+/// for those the caller does not see. `sources`: `{id, title}` of the layer
+/// and mask a vector view uses. Other choices come from the searches
 /// below: the lists can be long (hundreds of projects, thousands of users).
 pub(crate) async fn form(
     State(st): State<ProjectsState>,
@@ -247,11 +248,12 @@ pub(crate) async fn form(
         Err(refusal) => return refusal,
     };
     match form_lists(auth.db(), &e).await {
-        Ok((editors, projects)) => personal(
+        Ok((editors, projects, sources)) => personal(
             Json(json!({
                 "view": form_view(&e.view),
                 "editors": editors,
                 "projects": projects,
+                "sources": sources,
             }))
             .into_response(),
         ),
@@ -265,7 +267,7 @@ async fn sees_members(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<bool> {
     Ok(authz::project_role(db, Some(&e.user), own).await? >= Some(Role::Publisher))
 }
 
-async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Value, Value)> {
+async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Value, Value, Value)> {
     let version: i64 = e.view.version_id.parse().unwrap_or(0);
     let named = sees_members(db, e).await?;
     let editors = sqlx::query_scalar!(
@@ -305,7 +307,21 @@ async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Value, Valu
     )
     .fetch_one(db)
     .await?;
-    Ok((editors, projects))
+    // The layer and mask in use, with their titles (the source picker shows them).
+    let info = &e.view.data["source"]["layerInfo"];
+    let used: Vec<String> = [&info["name"], &info["maskName"]]
+        .into_iter()
+        .filter_map(|v| v.as_str().map(str::to_owned))
+        .collect();
+    let sources = sqlx::query_scalar!(
+        r#"select coalesce(jsonb_agg(jsonb_build_object('id', s.source_id, 'title',
+                     coalesce(s.data #> '{meta,text,title}', '{}'::jsonb))), '[]') as "s!"
+           from sources_current s where s.source_id = any($1)"#,
+        &used,
+    )
+    .fetch_one(db)
+    .await?;
+    Ok((editors, projects, sources))
 }
 
 /// Results of a picker search.

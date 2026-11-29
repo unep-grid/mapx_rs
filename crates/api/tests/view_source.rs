@@ -192,6 +192,14 @@ async fn a_new_layer_sets_what_it_owns_and_keeps_the_rest(db: PgPool) {
         form["view"]["data"]["attribute"]["names"],
         json!(["name", "len"])
     );
+    // With the titles of the layer and mask in use.
+    let mut sources = form["sources"].as_array().expect("sources").clone();
+    sources.sort_by_key(|s| s["id"].as_str().map(str::to_owned));
+    assert_eq!(
+        Value::Array(sources),
+        json!([{ "id": "mx_lakes", "title": { "en": "Lakes" } },
+               { "id": "mx_rivers", "title": { "en": "Rivers" } }])
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]

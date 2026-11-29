@@ -61,6 +61,18 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await page.reload();
   await expect(card(page).getByText(next)).toBeVisible();
 
+  // The source: another layer, searched; its geometry and attributes are read from it.
+  const src = await openEditor(page);
+  await expect(src.getByText('Polygon (n = 1)')).toBeVisible();
+  await src.getByRole('combobox', { name: 'Source layer' }).fill('river');
+  await src.getByRole('option', { name: /Dev rivers/ }).click();
+  await expect(src.getByText('Line (n = 2)')).toBeVisible();
+  await src.getByLabel('Source attribute').selectOption('name');
+  await src.getByRole('button', { name: 'Save' }).click();
+  await expect(src.getByText(/^Saved at /)).toBeVisible();
+  // Read again after the save: the layer by its title.
+  await expect(src.getByRole('list', { name: 'Source layer: chosen' })).toContainText('Dev rivers');
+
   // Someone saves meanwhile (another tab: the API, with the version read).
   const again = await openEditor(page);
   await expect(again.getByLabel('View title (English)')).toHaveValue(next);

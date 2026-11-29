@@ -230,4 +230,31 @@ delete from view_versions where view_id = 'MX-DEV-V-EDIT';
 insert into view_versions (view_id, type, project_id, editor_id, modified_at, readers, editor_groups, data)
 values ('MX-DEV-V-EDIT', 'vt', 'MX-DEV-EDIT', 910006, now(), '{self,members}', '{self}',
     '{"title": {"en": "Dev edit view"}, "abstract": {"en": "Edited by the e2e specs."},
-      "collections": ["Dev"], "projects": [], "style": {"custom": {"keep": true}}}');
+      "collections": ["Dev"], "projects": [], "style": {"custom": {"keep": true}},
+      "source": {"type": "vector", "layerInfo": {"name": "mx_dev_edit_lakes", "maskName": null}},
+      "attribute": {"name": "depth", "type": "number", "names": ["depth"]},
+      "geometry": {"type": "polygon"}}');
+
+-- Two layers e2e-editor@ may pick for MX-DEV-V-EDIT (the e2e view editor
+-- spec changes its source): lakes (polygons) and rivers (lines).
+create table if not exists layers.mx_dev_edit_lakes (
+    gid serial primary key, depth numeric, name text, geom geometry(Polygon, 4326)
+);
+truncate layers.mx_dev_edit_lakes restart identity;
+insert into layers.mx_dev_edit_lakes (depth, name, geom) values
+    (310, 'Leman', ST_GeomFromText('POLYGON((6.1 46.2,6.9 46.4,6.8 46.5,6.1 46.2))', 4326));
+create table if not exists layers.mx_dev_edit_rivers (
+    gid serial primary key, name text, len integer, geom geometry(LineString, 4326)
+);
+truncate layers.mx_dev_edit_rivers restart identity;
+insert into layers.mx_dev_edit_rivers (name, len, geom) values
+    ('Rhone', 807, ST_GeomFromText('LINESTRING(6.1 46.2,4.8 45.7)', 4326)),
+    ('Arve', 107, ST_GeomFromText('LINESTRING(6.9 45.9,6.1 46.2)', 4326));
+insert into sources (id, type) values ('mx_dev_edit_lakes', 'vector'), ('mx_dev_edit_rivers', 'vector')
+on conflict (id) do nothing;
+delete from source_versions where source_id in ('mx_dev_edit_lakes', 'mx_dev_edit_rivers');
+insert into source_versions (source_id, type, project_id, readers, data) values
+    ('mx_dev_edit_lakes', 'vector', 'MX-DEV-EDIT', '{publishers}',
+        '{"meta": {"text": {"title": {"en": "Dev lakes"}}}}'),
+    ('mx_dev_edit_rivers', 'vector', 'MX-DEV-EDIT', '{publishers}',
+        '{"meta": {"text": {"title": {"en": "Dev rivers"}}}}');

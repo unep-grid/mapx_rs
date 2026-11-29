@@ -35,10 +35,14 @@ import {
   type GeneralDraft,
   generalBody,
   generalErrors,
+  type SourceDraft,
+  sourceBody,
+  sourceErrors,
   READER_GROUPS,
   type ViewEditApi,
 } from './edit';
 import { resolveText } from './model';
+import { SourceSection } from './ViewEditSource';
 import { parseMetaKey, useViews } from './store';
 
 const defaultApi = createViewEditApi();
@@ -49,6 +53,9 @@ const SAVE_ERRORS: Record<string, MessageKey> = {
   forbidden: 'app_view_edit_forbidden',
   bad_projects: 'app_view_edit_bad_projects',
   bad_editors: 'app_view_edit_bad_editors',
+  bad_source: 'app_view_edit_bad_source',
+  bad_attribute: 'app_view_edit_bad_attribute',
+  no_geometry: 'app_view_edit_no_geometry',
   title_required: 'app_view_edit_title_required',
   too_long: 'app_view_edit_too_long',
 };
@@ -231,6 +238,7 @@ function GeneralForm({
 }) {
   const { t, language } = useI18n();
   const [draft, setDraft] = useState<GeneralDraft>(form.draft);
+  const [source, setSource] = useState<SourceDraft | null>(form.source);
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<MessageKey | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -240,7 +248,8 @@ function GeneralForm({
     setRefusal(null);
   };
   // Errors show once a save was tried, and follow the draft from then on.
-  const errors = tried ? generalErrors(draft) : {};
+  const allErrors = () => ({ ...generalErrors(draft), ...(source ? sourceErrors(source) : {}) });
+  const errors = tried ? allErrors() : {};
   const error = (field: string) => (errors[field] ? t(errors[field]) : undefined);
 
   const projectOption = useCallback(
@@ -281,7 +290,7 @@ function GeneralForm({
     e.preventDefault();
     if (saving) return;
     setTried(true);
-    if (Object.keys(generalErrors(draft)).length > 0) {
+    if (Object.keys(allErrors()).length > 0) {
       // The first field in error takes the focus.
       requestAnimationFrame(() =>
         formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
@@ -289,7 +298,10 @@ function GeneralForm({
       return;
     }
     onSaving(true);
-    const res = await api.save(project, form.id, generalBody(form.versionId, draft));
+    const body = generalBody(form.versionId, draft);
+    const chosen = source ? sourceBody(source) : null;
+    if (chosen) body.source = chosen;
+    const res = await api.save(project, form.id, body);
     onSaving(false);
     if (res.ok) {
       notify({ title: t('app_view_edit_saved', { title }), level: 'success', reveal: false });
@@ -393,6 +405,19 @@ function GeneralForm({
           search={searchMembers}
           placeholder={t('app_view_edit_search_members')}
         />
+        {source && (
+          <SourceSection
+            api={api}
+            project={project}
+            view={form.id}
+            draft={source}
+            onChange={(next) => {
+              setSource(next);
+              setRefusal(null);
+            }}
+            error={error}
+          />
+        )}
       </fieldset>
     </form>
   );
