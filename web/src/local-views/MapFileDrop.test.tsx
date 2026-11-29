@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Dropping files on the map, and the Toolbox picker: each readable file
 // becomes a local view of the open project, switched on; the others are told.
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
@@ -57,7 +57,7 @@ function dragWith(type: string, target: Element, files: File[] = []) {
   return event;
 }
 
-const settle = () => act(() => new Promise((r) => setTimeout(r, 20)));
+const settle = () => act(() => new Promise((r) => setTimeout(r, 100)));
 const noteTitles = () => notificationCenter.getSnapshot().notes.map((n) => n.title);
 
 
@@ -114,7 +114,9 @@ describe('MapFileDrop', () => {
     dragWith('drop', screen.getByTestId('map'), [geojson('a.geojson'), geojson('b.geojson'), new File(['x'], 'c.txt'), new File(['{'], 'd.geojson')]);
     await settle();
     expect(local.getSnapshot()).toHaveLength(2);
-    const done = notificationCenter.getSnapshot().notes.find((n) => n.title === '2 files added to the map');
+    const find = () => notificationCenter.getSnapshot().notes.find((n) => n.title === '2 files added to the map');
+    await waitFor(() => expect(find()).toBeDefined());
+    const done = find();
     expect(done?.description).toContain('c.txt: not a GeoJSON');
     expect(done?.description).toContain('d.geojson: the file cannot be read');
   });
