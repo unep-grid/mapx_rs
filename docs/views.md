@@ -264,7 +264,15 @@ of projects and thousands of users), 20 at most, case-insensitive:
 - `GET .../edit/projects?q=`: active projects where the caller publishes
   (root: any), the view's own left out, by id or a title in any language;
 - `GET .../edit/members?q=`: members of the view's project by address,
-  for its publishers and admins (403 otherwise).
+  for its publishers and admins (403 otherwise);
+- `GET ./edit/sources?q=`: sources a vector view may use (legacy source
+  picker, "readable"): vector sources of the view's project whose layer
+  exists, that the caller edited or reads by a group of their role or by id,
+  by id or title; `GET ./edit/sources/{source}`: `{id, geometry: {kind,
+  count}, attributes: [{name, type}]}` of one of them, or of the layer or
+  mask in use (`mapx_source_geometry`: the most frequent of point, line,
+  polygon; attributes without `gid`, geometry and `_mx…` columns). Join
+  sources come when tiles draw them.
 
 | Field | Picker | Checks (form and API) |
 |---|---|---|
@@ -272,9 +280,13 @@ of projects and thousands of users), 20 at most, case-insensitive:
 | Other projects where the view is visible | projects, searched | a new project needs the caller to publish there |
 | Read access groups | myself, public, members, publishers, admins | |
 | Edit access groups | groups (myself, publishers, admins) and members, searched, in one field (legacy) | a new member is a member of the view's project |
+| Source layer (vector) | sources, searched, one; its geometry shown as read ("Polygon (n = 1,234)") | a new layer is one the caller may pick, with a geometry MapX draws |
+| Source attribute, secondary attributes | the layer's attributes | columns of the layer; the type is read from it |
+| Add a mask, source layer mask | sources, searched, one | another readable layer with a geometry |
 
 `PUT /projects/{p}/views/{v}` takes `{versionId, title, abstract,
-projects, readers, editorGroups, editors}` and answers `{versionId}`, the
+projects, readers, editorGroups, editors, source?}` (`source`: `{layer,
+attribute, attributes, mask}`, vector views only, absent: unchanged) and answers `{versionId}`, the
 version it wrote. It writes a new `view_versions` row in one transaction,
 the `views` row locked: another version saved since `versionId` gives 409
 `stale` (legacy only warned); the form says so and reads the view again on
@@ -282,10 +294,16 @@ request. The new version keeps every other key of `data` as stored, title
 and abstract entries that are not texts, the type and project, and the
 readers granted by id; editors already granted stay (a new one must be a
 member of the project); the caller becomes its editor and is among its
-editors by id (as legacy). Roles are read before the write, as on every
+editors by id (as legacy). A source sets `source.layerInfo` (`name`,
+`maskName`), `attribute` (`name`, its type read from the layer, `names`:
+the attribute then the secondary ones) and `geometry.type`, keeping the
+other keys; another layer drops the stored extent and credits
+(`source.attribution`), another layer or attribute resets the style and
+the value summary (`attribute.table`), as legacy; lines get
+`style.spriteEnable: false`. Roles are read before the write, as on every
 route. Errors: 400 `bad_version`, `title_required`, `too_long`,
 `bad_language`, `bad_text`, `bad_groups`, `bad_projects`, `bad_editors`,
-`too_many`.
+`bad_source`, `bad_attribute`, `no_geometry`, `too_many`.
 
 ## Filters
 
