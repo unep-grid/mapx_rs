@@ -339,31 +339,42 @@ the editors of a view and their e-mails: not served (personal data).
 ## Local views
 
 Files dropped on the map, as legacy (`mx_helper_map_dragdrop.js`, view type
-`gj`): GeoJSON (`.geojson`, `.json`), KML, GPX and zipped shapefiles
-(reprojected from their `.prj`), at most 200 MB (legacy `upload_size_max`).
+`gj`): GeoJSON (`.geojson`, `.json`), KML, GPX and zipped shapefiles.
+Larger or other formats go through the source uploader (docs/uploads.md).
 Code: `web/src/local-views/`.
 
 - **Where:** a drop on the map (a card says what it reads while files are
-  over it), or Toolbox → Views → "Add files to the map" (a file picker: the
-  keyboard and single-pointer way). A project must be open.
+  over it; a file let go elsewhere never opens in the tab), or Toolbox →
+  Views → "Add files to the map" (a file picker: the keyboard and
+  single-pointer way). A project must be open.
 - **Read in the browser:** GeoJSON and shapefiles in a worker
-  (`parse.worker.ts`), KML and GPX on the page (DOM parser,
-  `@tmcw/togeojson`); shapefiles with `shpjs`. Refused, with a message:
-  other formats (larger or other formats go through the source uploader,
-  docs/uploads.md), files above the limit, unreadable files, files without
-  point, line or polygon (geometry collections are not drawn), mixed
-  families (one per file, as legacy), coordinates out of longitude and
-  latitude (a shapefile without its `.prj`).
+  (`parse.worker.ts`, two minutes at most per file), KML and GPX on the page
+  (DOM parser, `@tmcw/togeojson`). Limits: 200 MB (legacy
+  `upload_size_max`), 20 MB for KML and GPX (read on the page). A zip is read
+  by `zip.ts`: its central directory (1000 members at most), then only the
+  first `.shp` with its `.dbf`, `.prj` (required, read by proj4; the
+  shapefile is reprojected from it, `shpjs`) and `.cpg`, inflated as a
+  stream within 400 MB: a zip bomb or a damaged archive stops there.
+- **Checked:** points, lines (two positions or more) and polygons (closed
+  rings of four positions or more), finite coordinates within longitude and
+  latitude; one family per file (as legacy); features without geometry or
+  with collections left out. Properties are made safe to draw and keep:
+  objects and arrays become their JSON text, keys named like built-in
+  object members (`hasOwnProperty`, `__proto__`…) get a leading underscore.
+  Refusals say why, per file; a batch gives one message for the added files
+  and one for the refused ones.
 - **A view per file:** `MX-GJ-` and ten characters, titled by the file name,
-  listed first (never in the list state, not moved), switched on, the map
-  fitted to it. Drawn from a GeoJSON source in its view colour (a circle,
-  line, or fill and outline layer); badge "local"; actions zoom, reset
-  (opacity) and "Remove from this browser". Uploading one to the project is
-  the next item (docs/uploads.md).
+  listed first (never in the list state, not moved, still listed when the
+  project's list fails), switched on, the map fitted to it. Drawn from a
+  GeoJSON source in its view colour (a circle, line, or fill and outline
+  layer), read by the feature popup; badge "local"; actions zoom, reset
+  (opacity) and "Remove from this browser" (said once the browser has let it
+  go; focus moves to the next row). Uploading one to the project is the
+  next item (docs/uploads.md).
 - **Kept in this browser** (IndexedDB `mapx-local-views`, by project), not
-  on the server; another browser or project does not see them. A browser
-  that cannot keep them (private mode, quota) shows them for the session
-  and says so.
+  on the server; only with the list of the current caller and project. A
+  browser that cannot keep them (no IndexedDB, private mode, quota) shows
+  them for the session, also after a project switch, and says so.
 
 ## Badges
 

@@ -347,7 +347,11 @@ export function ViewsPanel() {
     if (!wasOn && view?.raster?.mirror) toast({ title: t('app_view_mirror_later') });
     if (wasOn) setSettingsOpen((s) => withOut(s, id));
     active.toggle(id);
-    if (!leaving) return;
+    if (leaving) focusAfterLeaving(id);
+  };
+
+  /** A row leaves the list: focus to the next row (or the previous one at the end), or to the filter button when the list empties. */
+  const focusAfterLeaving = (id: string) => {
     const index = rows.findIndex((r) => r.kind === 'view' && r.entry.view.id === id);
     const rest = rows.filter((r) => !(r.kind === 'view' && r.entry.view.id === id));
     if (!rest.some((r) => r.kind === 'view')) {
@@ -496,6 +500,7 @@ export function ViewsPanel() {
               ? () => {
                   if (on.has(view.id)) toggleView(view.id);
                   filters.reset(view.id);
+                  focusAfterLeaving(view.id);
                   temporary.remove(view.id);
                   setNotice(t('app_view_temporary_removed', { title: row.entry.title }));
                 }
@@ -504,10 +509,16 @@ export function ViewsPanel() {
           onRemoveLocal={
             view.local
               ? () => {
-                  if (on.has(view.id)) toggleView(view.id);
+                  if (on.has(view.id)) active.set(view.id, false);
+                  setSettingsOpen((s) => withOut(s, view.id));
                   filters.reset(view.id);
-                  void local.remove(view.id);
-                  setNotice(t('app_local_removed', { title: row.entry.title }));
+                  focusAfterLeaving(view.id);
+                  // Said once this browser has let it go (else it is listed again).
+                  void local.remove(view.id).then((removed) => {
+                    const title = row.entry.title;
+                    if (removed) setNotice(t('app_local_removed', { title }));
+                    else toast({ title: t('app_local_remove_failed', { title }), variant: 'destructive' });
+                  });
                 }
               : undefined
           }
@@ -523,7 +534,7 @@ export function ViewsPanel() {
   let list: React.ReactNode;
   if (views === null) {
     list = <EmptyList>{t('search_results_loading')}</EmptyList>;
-  } else if (error) {
+  } else if (error && rows.length === 0) {
     list = <EmptyList>{t('app_views_error')}</EmptyList>;
   } else if (rows.length === 0) {
     list = <EmptyList>{t('search_results_empty')}</EmptyList>;
@@ -574,6 +585,17 @@ export function ViewsPanel() {
         </p>
       </div>,
     );
+    // The project's list failed, the local views of this browser still show.
+    if (error) {
+      list = (
+        <>
+          <p data-slot="views-error" className="border-t border-border bg-surface-faded px-3 py-2 text-center text-body text-muted-foreground">
+            {t('app_views_error')}
+          </p>
+          {list}
+        </>
+      );
+    }
   }
 
   const editedGroup = editing ? listState.state.find((e) => e.id === editing && e.type === 'group') : undefined;

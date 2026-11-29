@@ -15,7 +15,10 @@ export type LocalError =
   | 'invalid_file'
   | 'no_features'
   | 'mixed_geometry'
-  | 'out_of_range';
+  | 'out_of_range'
+  | 'shapefile_incomplete'
+  | 'no_crs'
+  | 'timeout';
 
 export interface LocalData {
   geojson: FeatureCollection;

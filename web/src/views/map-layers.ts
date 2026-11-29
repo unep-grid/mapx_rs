@@ -83,6 +83,9 @@ export function placeholderFeature(view: ViewItem): PlaceholderFeature | null {
   };
 }
 
+/** Layer ids a local view may draw (the feature popup reads them). */
+export const localLayerIds = (id: string): string[] => ['point', 'line', 'fill', 'outline'].map((k) => `mx-view:${id}:${k}`);
+
 /** Layers of a local view: its geometry family in one colour (legacy dropped files drew one colour too). */
 export function localLayers(id: string, geometry: GeometryFamily, source: string, color: string): LayerSpecification[] {
   const p = `mx-view:${id}:`;

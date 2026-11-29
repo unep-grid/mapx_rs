@@ -2,7 +2,7 @@
 // What the feature popup shows at a map point: one block per active view.
 import type { PopupBlock } from '@/components/feature-popup';
 import type { MaplibreMap } from '@/map/context';
-import { viewLayerIds } from '@/views/map-layers';
+import { localLayerIds, viewLayerIds } from '@/views/map-layers';
 
 export type Point = readonly [x: number, y: number];
 
@@ -15,8 +15,13 @@ export function attributes(properties: Record<string, unknown> | null | undefine
 
 export function inspect(map: Pick<MaplibreMap, 'getLayer' | 'queryRenderedFeatures'>, point: Point, ids: readonly string[], titles: ReadonlyMap<string, string>): PopupBlock[] {
   return ids.map((id) => {
-    const [fill] = viewLayerIds(id);
-    const hits = map.getLayer(fill) ? map.queryRenderedFeatures([point[0], point[1]], { layers: [fill] }) : [];
+    // A placeholder fill, or the layers of a local view: the first layer hit (a polygon's fill, not again its outline).
+    const layers = [viewLayerIds(id)[0], ...localLayerIds(id)].filter((l) => map.getLayer(l));
+    let hits: ReturnType<typeof map.queryRenderedFeatures> = [];
+    for (const layer of layers) {
+      hits = map.queryRenderedFeatures([point[0], point[1]], { layers: [layer] });
+      if (hits.length > 0) break;
+    }
     return { id, title: titles.get(id) ?? id, attributes: hits.flatMap((f) => attributes(f.properties)) };
   });
 }

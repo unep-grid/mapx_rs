@@ -13,6 +13,7 @@ import { project, projectStore } from '@/test/projects';
 const V1_LAYER = 'mx-view:V1:all:circle';
 import { useViews } from './store';
 import { ViewsProvider } from './ViewsProvider';
+import { type LocalViewsDb, memoryLocalViews } from '@/local-views/db';
 
 const row = (id: string) => ({
   id,
@@ -57,12 +58,24 @@ function call(calls: Call[], i: number): Call {
 
 const text = (id: string) => screen.getByTestId(id).textContent;
 
-async function setup() {
+/** A local view of project P kept in this browser. */
+async function localDbWithP() {
+  const db = memoryLocalViews();
+  await db.put({
+    id: 'MX-GJ-LOCAL',
+    project: 'P',
+    title: 'dropped',
+    data: { geojson: { type: 'FeatureCollection', features: [] }, geometry: 'point', extent: [0, 0, 1, 1], attributes: [], count: 0, filename: 'dropped.geojson', addedAt: 1 },
+  });
+  return db;
+}
+
+async function setup(localDb: LocalViewsDb | null = null) {
   const store = await projectStore([project('P'), project('Q')], 'http://app.test/?project=P');
   const api = deferredApi();
   render(
     <ProjectsContext value={store}>
-      <ViewsProvider loadProject={api.loadProject}>
+      <ViewsProvider loadProject={api.loadProject} localDb={localDb}>
         <Probe />
       </ViewsProvider>
     </ProjectsContext>,
@@ -111,6 +124,20 @@ describe('ViewsProvider with the API', () => {
     await act(async () => call(calls, 1).resolve([row('Q1')]));
     await act(async () => call(calls, 0).resolve([row('P1')]));
     expect(text('views')).toBe('Q1');
+  });
+
+  it('lists the local views of the project first, and still after a failed load', async () => {
+    const { store, calls } = await setup(await localDbWithP());
+    await act(async () => call(calls, 0).resolve([row('V1')]));
+    expect(text('views')).toBe('MX-GJ-LOCAL,V1');
+    // Another project: not its local views.
+    await act(() => store.switchTo('Q'));
+    await act(async () => call(calls, 1).resolve([row('Q1')]));
+    expect(text('views')).toBe('Q1');
+    await act(() => store.switchTo('P'));
+    await act(async () => call(calls, 2).reject(new Error('HTTP 500')));
+    expect(text('views')).toBe('MX-GJ-LOCAL');
+    expect(text('error')).toBe('true');
   });
 
   it('reports a failed load with an empty list', async () => {
@@ -176,7 +203,7 @@ function fakeMap() {
 const USER = { status: 'signed_in', user: { id: 7, email: 'u@mapx.test', isRoot: false } } as unknown as SessionState;
 
 describe('ViewsProvider and the caller', () => {
-  async function setupSigned() {
+  async function setupSigned(localDb: LocalViewsDb | null = null) {
     const store = await projectStore([project('P')], 'http://app.test/?project=P');
     const api = deferredApi();
     const s = fakeSession(USER);
@@ -185,7 +212,7 @@ describe('ViewsProvider and the caller', () => {
       <SessionContext value={s.session}>
         <ProjectsContext value={store}>
           <MapContext value={map as unknown as MaplibreMap}>
-            <ViewsProvider loadProject={api.loadProject}>
+            <ViewsProvider loadProject={api.loadProject} localDb={localDb}>
               <Probe />
             </ViewsProvider>
           </MapContext>
@@ -222,6 +249,15 @@ describe('ViewsProvider and the caller', () => {
     expect(store.getSnapshot().status).toBe('error');
     expect(text('views')).toBe('');
     expect(text('error')).toBe('true');
+  });
+
+  it('never shows local views with the failed list of another caller', async () => {
+    const { store, s } = await setupSigned(await localDbWithP());
+    expect(text('views')).toBe('MX-GJ-LOCAL,V1,SECRET');
+    vi.mocked(store.api.get).mockRejectedValue(new Error('HTTP 500'));
+    act(() => s.set({ status: 'signed_out' }));
+    await act(() => store.refresh());
+    expect(text('views')).toBe('');
   });
 
   it('loads even when the session never answered', async () => {

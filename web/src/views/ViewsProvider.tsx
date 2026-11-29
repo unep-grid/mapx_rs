@@ -6,7 +6,7 @@ import { SessionContext } from '@/auth/session';
 import { useMap } from '@/map/context';
 import { useOptionalProjects } from '@/projects/store';
 
-import { indexedDbLocalViews, type LocalViewsDb, memoryLocalViews } from '@/local-views/db';
+import { indexedDbLocalViews, type LocalViewsDb } from '@/local-views/db';
 import { createLocalViews } from '@/local-views/store';
 
 import { decodeViews } from './decode';
@@ -23,7 +23,7 @@ export interface ViewsProviderProps {
   load?: () => Promise<unknown>;
   /** The views of a project, untrusted JSON (default: the API). */
   loadProject?: (id: string, signal: AbortSignal) => Promise<unknown>;
-  /** Where local views (dropped files) are kept (default: IndexedDB, else memory). */
+  /** Where local views (dropped files) are kept (default: IndexedDB; none: for the session). */
   localDb?: LocalViewsDb | null;
 }
 
@@ -57,7 +57,8 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const [list] = useState(() => createListStore());
   const [temporary] = useState(() => createTemporaryViews());
   const temporaryViews = useSyncExternalStore(temporary.subscribe, temporary.getSnapshot);
-  const [local] = useState(() => createLocalViews(localDb === undefined ? (indexedDbLocalViews() ?? memoryLocalViews()) : localDb));
+  // Without IndexedDB, local views are shown for the session only (and said so).
+  const [local] = useState(() => createLocalViews(localDb === undefined ? indexedDbLocalViews() : localDb));
   const localViews = useSyncExternalStore(local.subscribe, local.getSnapshot);
   const [loaded, setLoaded] = useState<Loaded>({ key: null, views: null, error: false });
   const projects = useOptionalProjects();
@@ -138,12 +139,16 @@ export function ViewsProvider({ children, load: given, loadProject = fetchProjec
   const shown: Pick<Loaded, 'views' | 'error'> =
     project === '' ? NONE : project === undefined ? (kept ? loaded : FAILED) : loaded.key === wanted ? loaded : LOADING;
   const shownProjectId = load ? null : project === undefined ? listProject : project || null;
+  // Local views join only the list of this caller and project (not a list being
+  // replaced, nor another caller's failed one: an earlier caller's must not show).
+  const ownList = !load && shown === loaded && loaded.key === wanted;
   // The list with the local views first, then the temporary ones (those already in the project left out).
   const views = useMemo(() => {
-    if (!shown.views || (temporaryViews.length === 0 && localViews.length === 0)) return shown.views;
+    const locals = ownList ? localViews : [];
+    if (!shown.views || (temporaryViews.length === 0 && locals.length === 0)) return shown.views;
     const listed = new Set(shown.views.map((v) => v.id));
-    return [...localViews, ...temporaryViews.filter((v) => !listed.has(v.id)), ...shown.views];
-  }, [shown.views, temporaryViews, localViews]);
+    return [...locals, ...temporaryViews.filter((v) => !listed.has(v.id)), ...shown.views];
+  }, [shown.views, temporaryViews, localViews, ownList]);
   const value = useMemo<ViewsState>(
     () => ({ views, error: shown.error, active, filters, table, metadata, list, temporary, local, project: shownProjectId }),
     [views, shown.error, active, filters, table, metadata, list, temporary, local, shownProjectId],

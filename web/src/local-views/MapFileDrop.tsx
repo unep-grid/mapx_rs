@@ -51,11 +51,19 @@ export function MapFileDrop() {
       setOver(false);
       void add.current(Array.from(e.dataTransfer?.files ?? []));
     };
+    // A file let go anywhere else (the panel, the controls) must not open in the tab.
+    const guard = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    };
+    window.addEventListener('dragover', guard);
+    window.addEventListener('drop', guard);
     region.addEventListener('dragenter', enter);
     region.addEventListener('dragover', overHandler);
     region.addEventListener('dragleave', leave);
     region.addEventListener('drop', drop);
     return () => {
+      window.removeEventListener('dragover', guard);
+      window.removeEventListener('drop', guard);
       region.removeEventListener('dragenter', enter);
       region.removeEventListener('dragover', overHandler);
       region.removeEventListener('dragleave', leave);

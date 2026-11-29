@@ -24,7 +24,7 @@ export function Toaster() {
         >
           <div className="grid gap-1">
             <ToastTitle>{title}</ToastTitle>
-            {description && <ToastDescription>{description}</ToastDescription>}
+            {description && <ToastDescription className="whitespace-pre-line">{description}</ToastDescription>}
           </div>
           {action && (
             <ToastAction altText={action.altText} onClick={action.onClick}>

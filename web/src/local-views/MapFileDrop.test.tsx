@@ -98,6 +98,26 @@ describe('MapFileDrop', () => {
     expect(container.querySelector('[data-slot="map-file-drop"]')).toHaveAttribute('hidden');
   });
 
+  it('never lets a file dropped off the map open in the tab', () => {
+    const { wrap } = setup();
+    render(wrap(<><main data-testid="map"><MapFileDrop /></main><aside data-testid="panel" /></>));
+    const outside = dragWith('drop', screen.getByTestId('panel'), [geojson('a.geojson')]);
+    expect(outside.defaultPrevented).toBe(true);
+  });
+
+  it('sums up a batch: one message for the added files, one for the refused ones', async () => {
+    const { local, wrap } = setup();
+    render(wrap(<main data-testid="map"><MapFileDrop /></main>));
+    dragWith('drop', screen.getByTestId('map'), [geojson('a.geojson'), geojson('b.geojson'), new File(['x'], 'c.txt'), new File(['{'], 'd.geojson')]);
+    await settle();
+    expect(local.getSnapshot()).toHaveLength(2);
+    const toasts = getToasts();
+    expect(toasts.map((t) => t.title)).toEqual(expect.arrayContaining(['2 files added to the map', '2 files not added']));
+    const errors = toasts.find((t) => t.title === '2 files not added');
+    expect(errors?.description).toContain('c.txt: not a GeoJSON');
+    expect(errors?.description).toContain('d.geojson: the file cannot be read');
+  });
+
   it('says a project is needed', async () => {
     const { local, wrap } = setup(null);
     render(wrap(<main data-testid="map"><MapFileDrop /></main>));

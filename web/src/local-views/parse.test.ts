@@ -4,7 +4,9 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { formatOf, LOCAL_MAX_BYTES, parseLocalFile, summarize } from './parse';
+import { cleanProperties, formatOf, LOCAL_MAX_BYTES, LOCAL_XML_MAX_BYTES, parseLocalFile, summarize } from './parse';
+import { makeZip } from './test-zip';
+import { zipEntries, zipRead } from './zip';
 
 const fc = (features: unknown[]) => JSON.stringify({ type: 'FeatureCollection', features });
 const point = (lng: number, lat: number, properties: Record<string, unknown> = {}) => ({
@@ -74,6 +76,23 @@ describe('summarize', () => {
     expect(summarize({ type: 'FeatureCollection', features: [gc] })).toEqual({ ok: false, error: 'no_features' });
   });
 
+  it('refuses lines of one position and open or short polygon rings', () => {
+    const f = (geometry: unknown) => ({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry }] });
+    expect(summarize(f({ type: 'LineString', coordinates: [[0, 0]] }))).toEqual({ ok: false, error: 'invalid_file' });
+    expect(summarize(f({ type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 1]]] }))).toEqual({ ok: false, error: 'invalid_file' });
+    expect(summarize(f({ type: 'Polygon', coordinates: [[[0, 0], [1, 1], [0, 0]]] }))).toEqual({ ok: false, error: 'invalid_file' });
+    expect(summarize(f({ type: 'MultiPoint', coordinates: [] }))).toEqual({ ok: false, error: 'invalid_file' });
+  });
+
+  it('keeps properties the renderer and the store can hold', () => {
+    const raw = JSON.parse('{"__proto__": "p", "hasOwnProperty": "h", "_hasOwnProperty": "u", "nested": {"a": [1, 2]}, "n": 1, "z": null}');
+    const p = cleanProperties(raw);
+    expect(Object.getPrototypeOf(p)).toBe(Object.prototype);
+    expect(Object.keys(p)).toEqual(['___proto__', '_hasOwnProperty', '__hasOwnProperty', 'nested', 'n', 'z']);
+    expect(p).toMatchObject({ ___proto__: 'p', _hasOwnProperty: 'h', __hasOwnProperty: 'u', nested: '{"a":[1,2]}', n: 1, z: null });
+    expect(typeof p.hasOwnProperty).toBe('function');
+  });
+
   it('drops features without geometry and keeps the others', () => {
     const s = summarize({ type: 'FeatureCollection', features: [point(1, 1), { type: 'Feature', properties: {}, geometry: null }] });
     expect(s).toMatchObject({ ok: true, data: { count: 1 } });
@@ -108,6 +127,22 @@ describe('parseLocalFile', () => {
     expect(s).toBeCloseTo(46.2, 1);
   });
 
+  it('reads only the shapefile parts of an archive, and needs its .prj', async () => {
+    const fixture = new Uint8Array(readFileSync(path.resolve(import.meta.dirname, 'fixtures/places-lv95.zip')));
+    const parts = await Promise.all(
+      zipEntries(fixture).map(async (e) => ({ name: e.name, data: await zipRead(fixture, e, 1 << 20) })),
+    );
+    const without = (ext: string) => parts.filter((p) => !p.name.endsWith(ext));
+    // A JSON sidecar is not a layer.
+    const sidecar = makeZip([{ name: 'meta.json', data: new TextEncoder().encode('{"type":"Point","coordinates":[0,0]}') }, ...parts]);
+    expect(await parseLocalFile(file('s.zip', sidecar))).toMatchObject({ ok: true, data: { count: 2 } });
+    expect(await parseLocalFile(file('s.zip', makeZip(without('.prj'))))).toEqual({ ok: false, error: 'no_crs' });
+    expect(await parseLocalFile(file('s.zip', makeZip(without('.dbf'))))).toEqual({ ok: false, error: 'shapefile_incomplete' });
+    expect(await parseLocalFile(file('s.zip', makeZip(without('.shp'))))).toEqual({ ok: false, error: 'shapefile_incomplete' });
+    const badPrj = makeZip([...without('.prj'), { name: 'places.prj', data: new TextEncoder().encode('nonsense') }]);
+    expect(await parseLocalFile(file('s.zip', badPrj))).toEqual({ ok: false, error: 'no_crs' });
+  });
+
   it('tells broken and unsupported files', async () => {
     expect(await parseLocalFile(file('broken.geojson', '{ nope'))).toEqual({ ok: false, error: 'invalid_file' });
     expect(await parseLocalFile(file('a.gpkg', 'x'))).toEqual({ ok: false, error: 'unsupported_format' });
@@ -118,8 +153,9 @@ describe('parseLocalFile', () => {
     });
   });
 
-  it('refuses files above the legacy limit before reading them', async () => {
-    const big = { name: 'big.geojson', size: LOCAL_MAX_BYTES + 1, text: () => Promise.reject(new Error('read')) } as unknown as File;
-    expect(await parseLocalFile(big)).toEqual({ ok: false, error: 'too_large' });
+  it('refuses files above the limits before reading them (smaller for XML, read on the page)', async () => {
+    const big = (name: string, size: number) => ({ name, size, text: () => Promise.reject(new Error('read')) }) as unknown as File;
+    expect(await parseLocalFile(big('big.geojson', LOCAL_MAX_BYTES + 1))).toEqual({ ok: false, error: 'too_large' });
+    expect(await parseLocalFile(big('big.kml', LOCAL_XML_MAX_BYTES + 1))).toEqual({ ok: false, error: 'too_large' });
   });
 });

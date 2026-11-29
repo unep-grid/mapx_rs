@@ -56,6 +56,29 @@ describe('local views', () => {
     expect(s.getSnapshot()).toEqual([]);
   });
 
+  it('stay listed when this browser cannot remove them, and say so', async () => {
+    const db = memoryLocalViews();
+    const s = createLocalViews({ ...db, remove: () => Promise.reject(new Error('abort')) });
+    s.setProject('P');
+    const r = await s.add('P', 'x.geojson', data);
+    expect(await s.remove(r?.view.id ?? '')).toBe(false);
+    expect(s.getSnapshot().map((v) => v.id)).toEqual([r?.view.id]);
+  });
+
+  it('keep the session copies of a project across project switches', async () => {
+    const s = createLocalViews(null);
+    s.setProject('P');
+    const r = await s.add('P', 'x.geojson', data);
+    s.setProject('Q');
+    expect(s.getSnapshot()).toEqual([]);
+    s.setProject('P');
+    expect(s.getSnapshot().map((v) => v.id)).toEqual([r?.view.id]);
+    expect(await s.remove(r?.view.id ?? '')).toBe(true);
+    s.setProject('Q');
+    s.setProject('P');
+    expect(s.getSnapshot()).toEqual([]);
+  });
+
   it('are shown for the session when the browser cannot keep them', async () => {
     const failing: LocalViewsDb = { list: () => Promise.resolve([]), put: () => Promise.reject(new Error('quota')), remove: () => Promise.resolve() };
     const s = createLocalViews(failing);

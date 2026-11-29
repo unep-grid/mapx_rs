@@ -14,7 +14,8 @@ export interface LocalViews {
   setProject(project: string | null): void;
   /** Adds a parsed file to `project` (the shown one); the view, and whether it is kept across reloads. */
   add(project: string, filename: string, data: LocalData): Promise<{ view: ViewItem; kept: boolean } | null>;
-  remove(id: string): Promise<void>;
+  /** Removes a local view; false when this browser could not (it is listed again). */
+  remove(id: string): Promise<boolean>;
 }
 
 /** Legacy `MX-GJ-` and ten characters. */
@@ -56,11 +57,14 @@ export function localViewItem(r: LocalRecord): ViewItem {
 export function createLocalViews(db: LocalViewsDb | null, now: () => number = Date.now): LocalViews {
   let views: readonly ViewItem[] = [];
   let shown: string | null = null;
+  /** Views this browser could not keep, by project: shown again for the session. */
+  const session = new Map<string, ViewItem[]>();
   const listeners = new Set<() => void>();
   const set = (next: readonly ViewItem[]) => {
     views = next;
     for (const l of listeners) l();
   };
+  const newestFirst = (list: ViewItem[]) => list.sort((a, b) => (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0));
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -70,15 +74,14 @@ export function createLocalViews(db: LocalViewsDb | null, now: () => number = Da
     setProject(project) {
       if (project === shown) return;
       shown = project;
-      set([]);
+      set(project ? [...(session.get(project) ?? [])] : []);
       if (!project || !db) return;
       db.list(project).then(
         (records) => {
           if (shown !== project) return;
-          const loaded = records.map(localViewItem).sort((a, b) => (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0));
-          // Views added while the list was read stay.
-          const ids = new Set(loaded.map((v) => v.id));
-          set([...views.filter((v) => !ids.has(v.id)), ...loaded]);
+          // Views added while the list was read, and session ones, stay.
+          const ids = new Set(views.map((v) => v.id));
+          set(newestFirst([...views, ...records.map(localViewItem).filter((v) => !ids.has(v.id))]));
         },
         () => {},
       );
@@ -92,17 +95,34 @@ export function createLocalViews(db: LocalViewsDb | null, now: () => number = Da
           await db.put(record);
           kept = true;
         } catch {
-          // Quota or a private mode: shown until the page closes.
+          // Quota or a private mode: shown for the session.
         }
       }
-      if (project !== shown) return null;
       const view = localViewItem(record);
+      if (!kept) session.set(project, [view, ...(session.get(project) ?? [])]);
+      if (project !== shown) return null;
       set([view, ...views]);
       return { view, kept };
     },
     async remove(id) {
+      const view = views.find((v) => v.id === id);
+      for (const [project, list] of session) {
+        if (list.some((v) => v.id === id)) {
+          session.set(project, list.filter((v) => v.id !== id));
+          set(views.filter((v) => v.id !== id));
+          return true;
+        }
+      }
+      if (!view) return true;
       set(views.filter((v) => v.id !== id));
-      await db?.remove(id).catch(() => {});
+      try {
+        await db?.remove(id);
+        return true;
+      } catch {
+        // Still in this browser: listed again.
+        if (shown === view.projectId && !views.some((v) => v.id === id)) set(newestFirst([...views, view]));
+        return false;
+      }
     },
   };
 }
