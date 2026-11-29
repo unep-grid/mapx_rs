@@ -15,7 +15,7 @@ import { watchServerJobs } from './server-jobs';
 const noSubscribe = () => () => {};
 
 /** `u<id>` signed in, else `anon` (also while the session is unknown: anon notes are anyone's). */
-function useOwner(): string {
+export function useOwner(): string {
   const session = useContext(SessionContext);
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => session?.getSnapshot() ?? null);
   return state?.status === 'signed_in' ? `u${state.user.id}` : 'anon';

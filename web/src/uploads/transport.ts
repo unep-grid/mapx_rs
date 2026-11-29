@@ -105,29 +105,38 @@ export async function sendFile(
   file: Blob,
   filename: string,
   options: UploadOptions,
-  hooks: { onCreated?: (id: string) => void; onProgress?: (sent: number, total: number) => void; signal: AbortSignal },
+  hooks: {
+    onCreated?: (id: string) => void;
+    onProgress?: (sent: number, total: number) => void;
+    signal: AbortSignal;
+    /** An upload made before (a try again): its bytes go on from where the server is. */
+    resume?: string;
+  },
   { fetchFn = (...a) => fetch(...a), sendChunk = xhrChunk, sleep = wait }: SendDeps = {},
 ): Promise<UploadAnswer> {
   const base = `/api/projects/${encodeURIComponent(project)}/uploads`;
-  let res: Response;
-  try {
-    res = await fetchFn(base, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename, size: file.size, ...options }),
-      signal: hooks.signal,
-    });
-  } catch {
-    throw new SendFailure(hooks.signal.aborted ? { kind: 'aborted' } : { kind: 'network' });
-  }
-  const created: unknown = await res.json().catch(() => null);
-  if (res.status !== 201) {
-    const fields = (created as { fields?: Record<string, string> } | null)?.fields;
-    throw new SendFailure({ kind: 'refused', status: res.status, code: codeOf(created), ...(fields ? { fields } : {}) });
-  }
-  const upload = created as UploadAnswer;
-  hooks.onCreated?.(upload.id);
+  const create = async (): Promise<UploadAnswer> => {
+    let res: Response;
+    try {
+      res = await fetchFn(base, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename, size: file.size, ...options }),
+        signal: hooks.signal,
+      });
+    } catch {
+      throw new SendFailure(hooks.signal.aborted ? { kind: 'aborted' } : { kind: 'network' });
+    }
+    const created: unknown = await res.json().catch(() => null);
+    if (res.status !== 201) {
+      const fields = (created as { fields?: Record<string, string> } | null)?.fields;
+      throw new SendFailure({ kind: 'refused', status: res.status, code: codeOf(created), ...(fields ? { fields } : {}) });
+    }
+    return created as UploadAnswer;
+  };
+  const upload: UploadAnswer = hooks.resume ? { id: hooks.resume, offset: 0, size: file.size, state: 'receiving' } : await create();
+  if (!hooks.resume) hooks.onCreated?.(upload.id);
   const url = `${base}/${encodeURIComponent(upload.id)}`;
   /** Where the server is: asked after a failure. */
   const serverOffset = async (): Promise<number | null> => {
@@ -140,8 +149,15 @@ export async function sendFile(
       return null;
     }
   };
-  const cancel = () => void fetchFn(url, { method: 'DELETE', credentials: 'same-origin' }).catch(() => {});
-  let offset = 0;
+  /** Cancels on the server; a chunk still holding the upload answers 409 a moment: tried again. */
+  const cancel = async () => {
+    for (let i = 0; i < 4; i++) {
+      const r = await fetchFn(url, { method: 'DELETE', credentials: 'same-origin' }).catch(() => null);
+      if (r && r.status !== 409) return;
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
+  };
+  let offset = hooks.resume ? ((await serverOffset()) ?? 0) : 0;
   let failures = 0;
   try {
     while (offset < file.size) {
@@ -168,8 +184,8 @@ export async function sendFile(
           continue;
         }
       }
-      // A refusal no try can fix.
-      if (answer && [400, 401, 403, 404, 413].includes(answer.status)) {
+      // A refusal no try can fix (a chunk cut short, `broken`, is tried again).
+      if (answer && [400, 401, 403, 404, 413].includes(answer.status) && codeOf(answer.body) !== 'broken') {
         throw new SendFailure({ kind: 'refused', status: answer.status, code: codeOf(answer.body) });
       }
       if (failures >= RETRY_MS.length) throw new SendFailure({ kind: 'network' });
@@ -178,7 +194,7 @@ export async function sendFile(
       offset = (await serverOffset()) ?? offset;
     }
   } catch (e) {
-    if (e instanceof SendFailure && e.reason.kind === 'aborted') cancel();
+    if (e instanceof SendFailure && e.reason.kind === 'aborted') await cancel();
     throw e;
   }
   return { ...upload, offset };

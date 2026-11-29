@@ -194,17 +194,19 @@ values ('MX-DEV-V-RASTER', 'rt', 'MX-DEV-OPEN', '{public}', '{
 }');
 
 
--- Sources and views uploaded by the dev accounts (e2e specs, manual tests):
--- gone at each seed, with their layers and upload rows (dev data only).
-select mapx_drop_layer(s.id)
-from sources s
-where s.id in (select source_id from uploads u join users d on d.id = u.user_id
-               where d.email::text like '%@mapx.test' and source_id is not null);
-delete from views where id in (select view_id from uploads u join users d on d.id = u.user_id
-                               where d.email::text like '%@mapx.test' and view_id is not null);
-delete from sources where id in (select source_id from uploads u join users d on d.id = u.user_id
-                                 where d.email::text like '%@mapx.test' and source_id is not null);
-delete from uploads where user_id in (select id from users where email::text like '%@mapx.test');
+-- Sources and views uploaded into the dev projects by the dev accounts (e2e
+-- specs, manual tests): gone at each seed, with their layers and upload rows.
+-- Nothing of an imported project, nor of another account, is touched.
+create temporary table dev_uploads on commit drop as
+select u.id, u.source_id, u.view_id
+from uploads u join users d on d.id = u.user_id
+where u.project_id in ('MX-DEV-PRIVATE', 'MX-DEV-PUBLIC', 'MX-DEV-OPEN')
+  and (d.email in ('admin@mapx.test', 'publisher@mapx.test', 'member@mapx.test', 'visitor@mapx.test')
+       or d.email::text like 'e2e-%@mapx.test');
+select mapx_drop_layer(source_id) from dev_uploads where source_id is not null;
+delete from views where id in (select view_id from dev_uploads where view_id is not null);
+delete from sources where id in (select source_id from dev_uploads where source_id is not null);
+delete from uploads where id in (select id from dev_uploads);
 
 select u.email, coalesce(string_agg(m.project_id || ':' || m.role, ', ' order by m.project_id), '-') as roles
 from users u

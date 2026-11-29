@@ -16,7 +16,7 @@ export default defineConfig({
   server: {
     proxy: {
       // A key starting with ^ is a regular expression (Vite).
-      '^/api/(auth|projects|search|users)([/?]|$)': {
+      '^/api/(auth|projects|search|users|epsg)([/?]|$)': {
         target: process.env.MAPX_API_PROXY ?? 'http://api.mapx.rs',
         changeOrigin: true,
         rewrite: (p: string) => p.replace(/^\/api/, ''),

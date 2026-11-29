@@ -18,7 +18,14 @@ describe('upload datasets', () => {
     ]);
     const rivers = items[2];
     if (!rivers) throw new Error('rivers');
-    expect(addParts(rivers, [f('rivers.prj')]).issues).toEqual([]);
+    expect(addParts(rivers, [f('rivers.prj')]).item.issues).toEqual([]);
+    // Another file dropped on a shapefile's card is not taken in: its own dataset.
+    const other = addParts(rivers, [f('lakes.geojson'), f('roads.prj')]);
+    expect(other.item).toBe(rivers);
+    expect(other.rest.map((x) => x.name)).toEqual(['lakes.geojson', 'roads.prj']);
+    const zipped = groupFiles([f('x.zip')])[0];
+    if (!zipped) throw new Error('zip');
+    expect(addParts(zipped, [f('x.prj')]).rest).toHaveLength(1);
     expect(titleOf('rivers.zip')).toBe('rivers');
     expect(groupFiles([f('t.csv')])[0]?.spatial).toBe(false);
   });

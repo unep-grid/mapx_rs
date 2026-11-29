@@ -52,7 +52,7 @@ function issueText(issue: Issue, t: ReturnType<typeof useI18n>['t']): string {
   }
 }
 
-function ItemCard({ item, manager, onSend }: { item: UploadItem; manager: Manager; onSend: () => void }) {
+function ItemCard({ item, manager, onSend, allowed }: { item: UploadItem; manager: Manager; onSend: () => void; allowed: boolean }) {
   const { t } = useI18n();
   const id = useId();
   const busy = item.state === 'sending';
@@ -89,7 +89,7 @@ function ItemCard({ item, manager, onSend }: { item: UploadItem; manager: Manage
             <uploadIcons.cancel aria-hidden="true" />
           </IconButton>
         ) : (
-          <IconButton aria-label={t('app_up_send', { title })} disabled={!canSend(item)} onClick={onSend}>
+          <IconButton aria-label={t('app_up_send', { title })} disabled={!allowed || !canSend(item)} onClick={onSend}>
             <uploadIcons.send aria-hidden="true" />
           </IconButton>
         )}
@@ -147,7 +147,7 @@ function ItemCard({ item, manager, onSend }: { item: UploadItem; manager: Manage
                   ))}
                 </select>
               ) : (
-                <Input id={`${id}-attr`} value={o.attribute ?? ''} placeholder={t('app_up_attribute_auto')} onChange={(e) => set({ attribute: e.target.value.trim() || null })} aria-describedby={`${id}-attr-hint`} />
+                <Input id={`${id}-attr`} value={o.attribute ?? ''} placeholder={t('app_up_attribute_auto')} onChange={(e) => set({ attribute: e.target.value || null })} aria-describedby={`${id}-attr-hint`} />
               )}
               <p id={`${id}-attr-hint`} className="text-small text-muted-foreground">
                 {t('app_up_attribute_hint')}
@@ -195,7 +195,7 @@ export function UploadManager({ manager, project, canPublish }: UploadManagerPro
   const vh = window.innerHeight;
   const allowed = project !== null && canPublish;
   const send = (key: string) => {
-    if (project) void manager.send(key, project, language);
+    if (allowed) void manager.send(key, language);
   };
   const sendable = snap.items.filter(canSend);
   return (
@@ -221,7 +221,7 @@ export function UploadManager({ manager, project, canPublish }: UploadManagerPro
             <Button variant="outline" disabled={snap.items.length === 0} onClick={() => manager.reset()}>
               {t('up_button_reset')}
             </Button>
-            <Button disabled={!allowed || sendable.length === 0} onClick={() => project && void manager.sendAll(project, language)}>
+            <Button disabled={!allowed || sendable.length === 0 || snap.batch} onClick={() => void manager.sendAll(language)}>
               {t('up_button_upload')}
             </Button>
           </div>
@@ -229,7 +229,7 @@ export function UploadManager({ manager, project, canPublish }: UploadManagerPro
       }
     >
       <div
-        className={cn('flex min-h-full flex-col gap-2 p-2', over && 'outline-2 -outline-offset-4 outline-dashed outline-primary')}
+        className={cn('flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-2', over && 'outline-2 -outline-offset-4 outline-dashed outline-primary')}
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes('Files')) return;
           e.preventDefault();
@@ -250,7 +250,7 @@ export function UploadManager({ manager, project, canPublish }: UploadManagerPro
         ) : (
           <ul className="flex flex-col gap-2" aria-label={t('btn_add_source')}>
             {snap.items.map((item) => (
-              <ItemCard key={item.key} item={item} manager={manager} onSend={() => allowed && send(item.key)} />
+              <ItemCard key={item.key} item={item} manager={manager} allowed={allowed} onSend={() => send(item.key)} />
             ))}
           </ul>
         )}

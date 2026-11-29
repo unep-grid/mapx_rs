@@ -80,12 +80,16 @@ const CRC_TABLE = (() => {
   return t;
 })();
 
-/** CRC-32 (zip). */
-export function crc32(data: Uint8Array): number {
-  let c = 0xffffffff;
+/** CRC-32 (zip) carried over chunks: start with `0xffffffff`, end with `crc32End`. */
+export function crc32Update(crc: number, data: Uint8Array): number {
+  let c = crc;
   for (const byte of data) c = (CRC_TABLE[(c ^ byte) & 0xff] as number) ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
+  return c;
 }
+export const crc32End = (crc: number): number => (crc ^ 0xffffffff) >>> 0;
+
+/** CRC-32 (zip). */
+export const crc32 = (data: Uint8Array): number => crc32End(crc32Update(0xffffffff, data));
 
 /** Checks the inflated bytes of `entry`: the declared length and CRC-32. */
 function checked(entry: ZipEntry, out: Uint8Array): Uint8Array {

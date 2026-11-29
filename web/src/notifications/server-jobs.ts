@@ -21,7 +21,7 @@ export interface UploadRow {
   /** Last change of the row (unread when later than the panel was seen). */
   updatedAt?: string;
   error?: { code?: string; detail?: string } | null;
-  messages?: { level?: string; code?: string; count?: number; names?: string[] }[];
+  messages?: { level?: string; code?: string; count?: number; names?: string[]; name?: string }[];
 }
 
 type T = ReturnType<typeof useI18n>['t'];
@@ -71,7 +71,9 @@ export function uploadNote(u: UploadRow, project: string, owner: string, t: T): 
           ? t('app_upload_warning_invalid_geometries', { count: m.count ?? 0 })
           : m.code === 'layers_ignored'
             ? t('app_upload_warning_layers_ignored', { names: (m.names ?? []).join(', ') })
-            : '',
+            : m.code === 'attribute_missing'
+              ? t('app_upload_warning_attribute_missing', { name: m.name ?? '' })
+              : '',
       );
       const text = [t('app_upload_done'), ...warnings.filter(Boolean)].join('\n');
       return { ...base, level: warnings.some(Boolean) ? 'warning' : 'success', state: 'done', description: text };
@@ -88,6 +90,12 @@ export function uploadNote(u: UploadRow, project: string, owner: string, t: T): 
 
 const listeners = new Set<() => void>();
 const doneListeners = new Set<(project: string) => void>();
+/** Uploads this page started: their end reloads the views list, however fast it came. */
+const expected = new Set<string>();
+/** An upload started here: its end reloads the views list. */
+export function expectUpload(id: string): void {
+  expected.add(id);
+}
 /** An upload of `project` ended well (its source and view exist): the views list reloads. */
 export function onUploadDone(listener: (project: string) => void): () => void {
   doneListeners.add(listener);
@@ -153,7 +161,9 @@ export function watchServerJobs(
     if (stopped) return;
     failures = 0;
     // Ended since the last read: what it made is in the project now.
-    if (rows.some((u) => u.state === 'done' && running.has(u.id))) for (const l of doneListeners) l(project);
+    const ended = rows.filter((u) => u.state === 'done' && (running.has(u.id) || expected.has(u.id)));
+    for (const u of rows) if (!ACTIVE.has(u.state)) expected.delete(u.id);
+    if (ended.length > 0) for (const l of doneListeners) l(project);
     running = new Set(rows.filter((u) => ACTIVE.has(u.state)).map((u) => u.id));
     first = false;
     center.setServerNotes(project, rows.map((u) => uploadNote(u, project, owner, t)));

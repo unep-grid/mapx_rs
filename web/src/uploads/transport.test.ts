@@ -82,4 +82,24 @@ describe('sendFile', () => {
     await expect(sending).rejects.toMatchObject({ reason: { kind: 'aborted' } });
     expect(s.fetchFn.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === 'DELETE')).toBe(true);
   });
+
+  it('tries a chunk cut short (400 broken) again, and resumes an upload made before from the server offset', async () => {
+    const size = 2 * CHUNK_BYTES;
+    const s = server(size);
+    let cut = 1;
+    const brittle: ChunkSender = async (url, offset, chunk, onProgress, signal) => {
+      if (offset === 0 && cut-- > 0) return { status: 400, body: { error: 'broken' } };
+      return s.ok(url, offset, chunk, onProgress, signal);
+    };
+    await sendFile('P', file(size), 'a.gpkg', {}, { signal: new AbortController().signal }, { fetchFn: s.fetchFn as never, sendChunk: brittle, sleep: noSleep });
+    expect(s.received()).toBe(size);
+    // A new page: the same upload, from where the server is.
+    const again = server(size);
+    await again.ok('', 0, file(CHUNK_BYTES), () => {}, new AbortController().signal);
+    const created = vi.fn();
+    await sendFile('P', file(size), 'a.gpkg', {}, { signal: new AbortController().signal, resume: 'u1', onCreated: created }, { fetchFn: again.fetchFn as never, sendChunk: again.ok, sleep: noSleep });
+    expect(again.offsets).toEqual([0, CHUNK_BYTES]);
+    expect(created).not.toHaveBeenCalled();
+    expect(again.fetchFn.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === 'POST')).toBe(false);
+  });
 });

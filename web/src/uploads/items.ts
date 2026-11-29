@@ -4,7 +4,7 @@
 // `.prj`, `.cpg`) dropped together are one dataset, zipped here (stored, no
 // compression) since the API takes one file. Each dataset says what is wrong
 // with it before anything is sent.
-import { crc32 } from '@/local-views/zip';
+import { crc32End, crc32Update } from '@/local-views/zip';
 
 /** Formats the server reads (docs/uploads.md), by extension. */
 export const UPLOAD_EXTENSIONS = ['gpkg', 'geojson', 'json', 'topojson', 'gml', 'gpx', 'kml', 'sqlite', 'db', 'dxf', 'csv', 'zip'] as const;
@@ -63,15 +63,34 @@ export function groupFiles(files: readonly File[]): ItemSource[] {
   return out;
 }
 
-/** Adds files to a dataset (a missing shapefile part dropped on its card). */
-export function addParts(item: ItemSource, files: readonly File[]): ItemSource {
+/** The shapefile parts of `files` that belong to `item` (same name); the rest go to their own datasets. */
+export function addParts(item: ItemSource, files: readonly File[]): { item: ItemSource; rest: File[] } {
+  const base = baseOf(item.files[0]?.name ?? item.filename).toLowerCase();
+  const parts_ = SHAPEFILE_PARTS as readonly string[];
+  // A shapefile's card (all its files parts): only its own parts join it.
+  const shapefile = item.files.length > 0 && item.files.every((f) => parts_.includes(extOf(f.name)));
+  const isPart = (f: File) => shapefile && parts_.includes(extOf(f.name)) && baseOf(f.name).toLowerCase() === base;
+  const parts = files.filter(isPart);
+  const rest = files.filter((f) => !isPart(f));
+  if (parts.length === 0) return { item, rest };
   const names = new Set(item.files.map((f) => f.name.toLowerCase()));
-  const merged = [...item.files, ...files.filter((f) => !names.has(f.name.toLowerCase()))];
-  return groupFiles(merged)[0] ?? item;
+  const merged = [...item.files, ...parts.filter((f) => !names.has(f.name.toLowerCase()))];
+  return { item: groupFiles(merged)[0] ?? item, rest };
 }
 
-/** A zip of `files` (stored), for a shapefile's parts. */
-export async function zipStored(files: readonly File[]): Promise<Blob> {
+/** CRC-32 of a file, read in slices (never held whole). */
+async function crcOf(file: Blob, signal?: AbortSignal): Promise<number> {
+  const SLICE = 4 * 1024 * 1024;
+  let crc = 0xffffffff;
+  for (let at = 0; at < file.size; at += SLICE) {
+    if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    crc = crc32Update(crc, new Uint8Array(await file.slice(at, at + SLICE).arrayBuffer()));
+  }
+  return crc32End(crc);
+}
+
+/** A zip of `files` (stored): the files themselves as its parts, their CRC streamed. */
+export async function zipStored(files: readonly File[], signal?: AbortSignal): Promise<Blob> {
   const enc = new TextEncoder();
   const parts: BlobPart[] = [];
   const central: Uint8Array[] = [];
@@ -82,17 +101,16 @@ export async function zipStored(files: readonly File[]): Promise<Blob> {
     return b;
   };
   for (const f of files) {
-    const data = new Uint8Array(await f.arrayBuffer());
     const name = enc.encode(f.name);
-    const crc = crc32(data);
-    const header = [le(4, 0x04034b50), le(2, 20), le(2, 0x0800), le(2, 0), le(4, 0), le(4, crc), le(4, data.byteLength), le(4, data.byteLength), le(2, name.length), le(2, 0), name];
-    const cd = [le(4, 0x02014b50), le(2, 20), le(2, 20), le(2, 0x0800), le(2, 0), le(4, 0), le(4, crc), le(4, data.byteLength), le(4, data.byteLength), le(2, name.length), le(2, 0), le(2, 0), le(2, 0), le(2, 0), le(4, 0), le(4, offset), name];
+    const crc = await crcOf(f, signal);
+    const header = [le(4, 0x04034b50), le(2, 20), le(2, 0x0800), le(2, 0), le(4, 0), le(4, crc), le(4, f.size), le(4, f.size), le(2, name.length), le(2, 0), name];
+    const cd = [le(4, 0x02014b50), le(2, 20), le(2, 20), le(2, 0x0800), le(2, 0), le(4, 0), le(4, crc), le(4, f.size), le(4, f.size), le(2, name.length), le(2, 0), le(2, 0), le(2, 0), le(2, 0), le(4, 0), le(4, offset), name];
     for (const h of header) {
       parts.push(h as BlobPart);
       offset += h.byteLength;
     }
-    parts.push(data as BlobPart);
-    offset += data.byteLength;
+    parts.push(f);
+    offset += f.size;
     central.push(...cd);
   }
   const cdSize = central.reduce((n, c) => n + c.byteLength, 0);
@@ -101,7 +119,7 @@ export async function zipStored(files: readonly File[]): Promise<Blob> {
 }
 
 /** What is sent for a dataset: its one file, or its parts zipped. */
-export async function payloadOf(item: ItemSource): Promise<Blob> {
+export async function payloadOf(item: ItemSource, signal?: AbortSignal): Promise<Blob> {
   const [only] = item.files;
-  return item.files.length === 1 && only ? only : zipStored(item.files);
+  return item.files.length === 1 && only ? only : zipStored(item.files, signal);
 }

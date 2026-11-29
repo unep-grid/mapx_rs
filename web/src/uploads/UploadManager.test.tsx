@@ -14,7 +14,8 @@ const i18n: I18n = { language: 'en', requestedLanguage: 'en', setLanguage: async
 
 function setup(canPublish = true) {
   const send = vi.fn(async () => ({ id: 'u1', offset: 1, size: 1, state: 'queued' }));
-  const manager = createManager(send as unknown as typeof sendFile, () => {});
+  const manager = createManager(send as unknown as typeof sendFile, () => {}, async () => null);
+  manager.setScope('u1', 'P');
   manager.setOpen(true);
   const view = render(
     <I18nContext value={i18n}>
@@ -62,7 +63,7 @@ describe('UploadManager', () => {
     act(() => manager.addFiles([new File(['x'], 'a.gpkg')]));
     expect(screen.getByText('Only publishers of the open project can upload sources')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Upload all' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Send a' }));
+    expect(screen.getByRole('button', { name: 'Send a' })).toBeDisabled();
     expect(send).not.toHaveBeenCalled();
   });
 });

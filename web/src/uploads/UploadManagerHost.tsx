@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The upload manager of the shell: the project shown and whether the caller
 // publishes there (publishers, admins and root, as the API checks).
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
+
+import { useOwner } from '@/notifications/NotificationSync';
 
 import { useOptionalProjects } from '@/projects/store';
 import { ViewsContext } from '@/views/store';
@@ -19,5 +21,8 @@ export function useCanPublish(): { project: string | null; canPublish: boolean }
 
 export function UploadManagerHost() {
   const { project, canPublish } = useCanPublish();
+  const owner = useOwner();
+  // Datasets belong to who added them and where.
+  useEffect(() => uploadManager.setScope(owner, project), [owner, project]);
   return <UploadManager manager={uploadManager} project={project} canPublish={canPublish} />;
 }
