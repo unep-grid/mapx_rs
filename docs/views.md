@@ -265,6 +265,8 @@ of projects and thousands of users), 20 at most, case-insensitive:
   (root: any), the view's own left out, by id or a title in any language;
 - `GET .../edit/members?q=`: members of the view's project by address,
   for its publishers and admins (403 otherwise);
+- `GET ./edit/sources?q=&type=external`: external (metadata) sources
+  of the view's project the caller may pick, same rule, for raster views;
 - `GET ./edit/sources?q=`: sources a vector view may use (legacy source
   picker, "readable"): vector sources of the view's project whose layer
   exists, that the caller edited or reads by a group of their role or by id,
@@ -286,10 +288,14 @@ of projects and thousands of users), 20 at most, case-insensitive:
 | Source layer (vector) | sources, searched, one; its geometry as read ("Polygon (n = 1,234)"), a choice when the layer holds several kinds | the layer and mask are ones the caller may pick now, checked at every save that sends them; the kind asked, else the stored one, else the most frequent; a layer in use cannot be cleared |
 | Source attribute, secondary attributes | the layer's attributes | columns of the layer; the type is read from it |
 | Add a mask, source layer mask | sources, searched, one | another readable layer with a geometry |
+| Raster tile links (raster) | tiles endpoint (WMS GetMap with `{bbox-epsg-3857}`, or a `{z}/{x}/{y}` template), legend image, tile size (256, 512), mirror flag, legend titles by language; "Test" loads the zoom 0 tile and the legend as images in the browser, only when asked (the server never fetches these URLs) | http(s) URLs without user or password, at most 4000 characters |
+| Metadata source (raster) | external sources, searched, one | an external source of the view's project the caller may pick now; not required, so legacy views save back (legacy required it; the metadata badge says when it is missing) |
 
 `PUT /projects/{p}/views/{v}` takes `{versionId, title, abstract,
-projects, readers, editorGroups, editors, source?}` (`source`: `{layer,
-attribute, attributes, mask}`, vector views only, absent: unchanged) and answers `{versionId}`, the
+projects, readers, editorGroups, editors, source?, raster?}` (`source`: `{layer,
+attribute, attributes, mask, geometry}`, vector views only; `raster`:
+`{tiles, legend, tileSize, useMirror, legendTitles, metadataId}`, raster
+views only; absent: unchanged) and answers `{versionId}`, the
 version it wrote. It writes a new `view_versions` row in one transaction,
 the `views` row locked: another version saved since `versionId` gives 409
 `stale` (legacy only warned); the form says so and reads the view again on
@@ -308,7 +314,11 @@ the value summary (`attribute.table`), as legacy; lines get
 route. Errors: 400 `bad_version`, `title_required`, `too_long`,
 `bad_language`, `bad_text`, `bad_groups`, `bad_projects`, `bad_editors`,
 `bad_source`, `bad_attribute`, `bad_geometry`, `no_geometry`, `too_many`.
-The form sends `source` only when it changed: a rename leaves the layer
+A raster source sets `source.tiles` (the template twice, as legacy),
+`legend`, `tileSize`, `useMirror`, `legendTitles` and `metadataId`, keeping
+the other keys; a metadata source drops the inline `source.meta` (legacy).
+Errors there: `bad_tiles`, `bad_legend`, `bad_tile_size`, `bad_mirror`,
+`bad_metadata`, `bad_raster`. The form sends `source` and `raster` only when they changed: a rename leaves the layer
 alone even when its access or columns changed since.
 
 ## Filters
