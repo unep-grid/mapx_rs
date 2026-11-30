@@ -99,6 +99,29 @@ test('two editors sync cells, locks, and geometry in real time', async ({ browse
     await expect(geomDialog).toHaveCount(0);
     await expect(winB.getByTestId('geom-cell-1')).toHaveAttribute('data-geom-status', 'present');
 
+    // 5. Schema & row operations sync live across both editors.
+    await winA.getByRole('button', { name: 'Column', exact: true }).click();
+    const addColDialog = pageA.getByRole('dialog', { name: 'Add column' });
+    await expect(addColDialog).toBeVisible();
+    await addColDialog.getByPlaceholder('e.g. notes_2026').fill('notes_e2e');
+    await addColDialog.getByRole('button', { name: 'Add column' }).click();
+    await expect(addColDialog).toHaveCount(0);
+    await expect(winB.getByRole('button', { name: 'notes_e2e', exact: true })).toBeVisible();
+
+    // Add a row and see it live in B, then delete it.
+    await winA.getByRole('button', { name: 'Row', exact: true }).click();
+    await expect(winB.getByTestId('cell-2-gid')).toBeVisible();
+    await winA.getByRole('checkbox', { name: 'Select row 2' }).check();
+    await winA.getByRole('button', { name: 'Delete (1)' }).click();
+    await pageA.getByRole('alertdialog').getByRole('button', { name: 'Delete rows' }).click();
+    await expect(winB.getByTestId('cell-2-gid')).toHaveCount(0);
+
+    // Clean up added column.
+    await winA.getByRole('button', { name: 'Column actions for notes_e2e' }).click();
+    await pageA.getByRole('menuitem', { name: 'Remove column' }).click();
+    await pageA.getByRole('alertdialog').getByRole('button', { name: 'Remove column' }).click();
+    await expect(winB.getByRole('button', { name: 'notes_e2e', exact: true })).toHaveCount(0);
+
     expect(errorsA).toEqual([]);
     expect(errorsB).toEqual([]);
   } finally {

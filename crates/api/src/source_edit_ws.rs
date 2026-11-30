@@ -483,6 +483,263 @@ fn clean_pg_error(err: &sqlx::Error) -> String {
     err.to_string()
 }
 
+/// Checks inside an active transaction that no other session holds a lock on `source_id`.
+async fn assert_not_locked_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    source_id: &str,
+    session_id: &str,
+) -> Result<(), EditError> {
+    sqlx::query!(
+        "select pg_advisory_xact_lock(hashtext('mapx.source_lock.' || $1))",
+        source_id
+    )
+    .execute(&mut **tx)
+    .await
+    .map_err(|e| EditError::Database(e.to_string()))?;
+
+    let conflict = sqlx::query!(
+        r#"select scope, email
+           from source_edit_locks
+           where source_id = $1
+             and session_id <> $2::text::uuid
+             and expires_at > now()
+           limit 1"#,
+        source_id,
+        session_id,
+    )
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(|e| EditError::Database(e.to_string()))?;
+
+    if let Some(holder) = conflict {
+        return Err(EditError::Locked {
+            scope: holder.scope,
+            by_email: holder.email,
+        });
+    }
+    Ok(())
+}
+
+/// Adds a nullable attribute column with a whitelisted PostgreSQL type.
+///
+/// # Errors
+/// Returns [`EditError::Locked`], [`EditError::Invalid`], or [`EditError::Database`].
+pub async fn add_column(
+    db: &PgPool,
+    source_id: &str,
+    session_id: &str,
+    column: &str,
+    pg_type: &str,
+) -> Result<Value, EditError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    assert_not_locked_tx(&mut tx, source_id, session_id).await?;
+    let col = sqlx::query_scalar!(
+        "select mapx_source_add_column($1, $2, $3)",
+        source_id,
+        column,
+        pg_type
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| EditError::Invalid(clean_pg_error(&e)))?;
+    tx.commit()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    Ok(col.unwrap_or(Value::Null))
+}
+
+/// Renames an editable attribute column and updates referencing views.
+///
+/// # Errors
+/// Returns [`EditError::Locked`], [`EditError::Invalid`], or [`EditError::Database`].
+pub async fn rename_column(
+    db: &PgPool,
+    source_id: &str,
+    session_id: &str,
+    from: &str,
+    to: &str,
+) -> Result<Value, EditError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    assert_not_locked_tx(&mut tx, source_id, session_id).await?;
+    let res = sqlx::query_scalar!(
+        "select mapx_source_rename_column($1, $2, $3)",
+        source_id,
+        from,
+        to
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| EditError::Invalid(clean_pg_error(&e)))?;
+    tx.commit()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    Ok(res.unwrap_or(Value::Null))
+}
+
+/// Duplicates an attribute column (type + values) into a new column.
+///
+/// # Errors
+/// Returns [`EditError::Locked`], [`EditError::Invalid`], or [`EditError::Database`].
+pub async fn duplicate_column(
+    db: &PgPool,
+    source_id: &str,
+    session_id: &str,
+    from: &str,
+    to: &str,
+) -> Result<Value, EditError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    assert_not_locked_tx(&mut tx, source_id, session_id).await?;
+    let res = sqlx::query_scalar!(
+        "select mapx_source_duplicate_column($1, $2, $3)",
+        source_id,
+        from,
+        to
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| EditError::Invalid(clean_pg_error(&e)))?;
+    tx.commit()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    Ok(res.unwrap_or(Value::Null))
+}
+
+/// Drops an editable attribute column (`gid`, `geom`, `_mx*` are protected).
+///
+/// # Errors
+/// Returns [`EditError::Locked`], [`EditError::Invalid`], or [`EditError::Database`].
+pub async fn remove_column(
+    db: &PgPool,
+    source_id: &str,
+    session_id: &str,
+    column: &str,
+) -> Result<Value, EditError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    assert_not_locked_tx(&mut tx, source_id, session_id).await?;
+    let res = sqlx::query_scalar!(
+        "select mapx_source_remove_column($1, $2)",
+        source_id,
+        column
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| EditError::Invalid(clean_pg_error(&e)))?;
+    tx.commit()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    Ok(res.unwrap_or(Value::Null))
+}
+
+/// Inserts a new row (optionally with geometry when `geometry_edit_allowed`).
+///
+/// # Errors
+/// Returns [`EditError::Forbidden`], [`EditError::Locked`], [`EditError::Invalid`], or [`EditError::Database`].
+pub async fn add_row(
+    db: &PgPool,
+    source_id: &str,
+    session_id: &str,
+    geometry_edit_allowed: bool,
+    geojson: Option<&Value>,
+) -> Result<Value, EditError> {
+    if geojson.is_some_and(|v| !v.is_null()) && !geometry_edit_allowed {
+        return Err(EditError::Forbidden(
+            "Adding a row with geometry requires developer permission".into(),
+        ));
+    }
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    assert_not_locked_tx(&mut tx, source_id, session_id).await?;
+    let row = sqlx::query_scalar!("select mapx_source_add_row($1, $2)", source_id, geojson)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| EditError::Invalid(clean_pg_error(&e)))?;
+    tx.commit()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    Ok(row.unwrap_or(Value::Null))
+}
+
+/// Deletes up to 500 rows by `gid`.
+///
+/// # Errors
+/// Returns [`EditError::Locked`], [`EditError::Invalid`], or [`EditError::Database`].
+pub async fn remove_rows(
+    db: &PgPool,
+    source_id: &str,
+    session_id: &str,
+    gids: &[i64],
+) -> Result<Value, EditError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    assert_not_locked_tx(&mut tx, source_id, session_id).await?;
+    let res = sqlx::query_scalar!("select mapx_source_remove_rows($1, $2)", source_id, gids)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| EditError::Invalid(clean_pg_error(&e)))?;
+    tx.commit()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    Ok(res.unwrap_or(Value::Null))
+}
+
+/// Validates geometries in `source_id` using `ST_IsValid`.
+///
+/// # Errors
+/// Returns [`EditError::Invalid`] or [`EditError::Database`].
+pub async fn validate_geom(db: &PgPool, source_id: &str) -> Result<Value, EditError> {
+    let res = sqlx::query_scalar!("select mapx_source_validate_geom($1)", source_id)
+        .fetch_one(db)
+        .await
+        .map_err(|e| EditError::Invalid(clean_pg_error(&e)))?;
+    Ok(res.unwrap_or(Value::Null))
+}
+
+/// Repairs invalid geometries in `source_id` using `ST_MakeValid` (developer only).
+///
+/// # Errors
+/// Returns [`EditError::Forbidden`], [`EditError::Locked`], [`EditError::Invalid`], or [`EditError::Database`].
+pub async fn repair_geom(
+    db: &PgPool,
+    source_id: &str,
+    session_id: &str,
+    geometry_edit_allowed: bool,
+) -> Result<Value, EditError> {
+    if !geometry_edit_allowed {
+        return Err(EditError::Forbidden(
+            "Geometry repair requires developer permission".into(),
+        ));
+    }
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    assert_not_locked_tx(&mut tx, source_id, session_id).await?;
+    let res = sqlx::query_scalar!("select mapx_source_repair_geom($1)", source_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| EditError::Invalid(clean_pg_error(&e)))?;
+    tx.commit()
+        .await
+        .map_err(|e| EditError::Database(e.to_string()))?;
+    Ok(res.unwrap_or(Value::Null))
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ClientMessage {
@@ -508,6 +765,48 @@ enum ClientMessage {
     UpdateGeom {
         gid: i64,
         geom: Option<Value>,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    AddColumn {
+        column: String,
+        #[serde(rename = "pgType")]
+        pg_type: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    RenameColumn {
+        from: String,
+        to: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    DuplicateColumn {
+        from: String,
+        to: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    RemoveColumn {
+        column: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    AddRow {
+        geom: Option<Value>,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    RemoveRows {
+        gids: Vec<i64>,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    ValidateGeom {
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    RepairGeom {
         #[serde(rename = "requestId")]
         request_id: Option<String>,
     },
@@ -688,6 +987,218 @@ async fn handle_client_text(
                 request_id,
             )
             .await;
+        }
+        other => {
+            handle_schema_or_row_message(socket, db, room, editable, session_id, other).await;
+        }
+    }
+}
+
+async fn handle_schema_or_row_message(
+    socket: &mut WebSocket,
+    db: &PgPool,
+    room: &SourceRoom,
+    editable: &EditableSource,
+    session_id: &str,
+    msg: ClientMessage,
+) {
+    match msg {
+        ClientMessage::AddColumn {
+            column,
+            pg_type,
+            request_id,
+        } => {
+            let res = add_column(db, &editable.source_id, session_id, &column, &pg_type).await;
+            reply_schema_op(
+                socket,
+                room,
+                editable,
+                session_id,
+                "add_column",
+                res,
+                request_id,
+            )
+            .await;
+        }
+        ClientMessage::RenameColumn {
+            from,
+            to,
+            request_id,
+        } => {
+            let res = rename_column(db, &editable.source_id, session_id, &from, &to).await;
+            reply_schema_op(
+                socket,
+                room,
+                editable,
+                session_id,
+                "rename_column",
+                res,
+                request_id,
+            )
+            .await;
+        }
+        ClientMessage::DuplicateColumn {
+            from,
+            to,
+            request_id,
+        } => {
+            let res = duplicate_column(db, &editable.source_id, session_id, &from, &to).await;
+            reply_schema_op(
+                socket,
+                room,
+                editable,
+                session_id,
+                "duplicate_column",
+                res,
+                request_id,
+            )
+            .await;
+        }
+        ClientMessage::RemoveColumn { column, request_id } => {
+            let res = remove_column(db, &editable.source_id, session_id, &column).await;
+            reply_schema_op(
+                socket,
+                room,
+                editable,
+                session_id,
+                "remove_column",
+                res,
+                request_id,
+            )
+            .await;
+        }
+        other => {
+            handle_row_or_geom_maintenance(socket, db, room, editable, session_id, other).await;
+        }
+    }
+}
+
+async fn handle_row_or_geom_maintenance(
+    socket: &mut WebSocket,
+    db: &PgPool,
+    room: &SourceRoom,
+    editable: &EditableSource,
+    session_id: &str,
+    msg: ClientMessage,
+) {
+    match msg {
+        ClientMessage::AddRow { geom, request_id } => {
+            match add_row(
+                db,
+                &editable.source_id,
+                session_id,
+                editable.geometry_edit_allowed,
+                geom.as_ref(),
+            )
+            .await
+            {
+                Ok(row) => {
+                    let revision = room.next_revision();
+                    let _ = send_json(
+                        socket,
+                        &json!({ "type": "ack", "requestId": request_id, "revision": revision, "row": row }),
+                    )
+                    .await;
+                    room.broadcast(&json!({
+                        "type": "row_added",
+                        "revision": revision,
+                        "bySessionId": session_id,
+                        "byEmail": editable.user.email,
+                        "row": row,
+                    }));
+                }
+                Err(err) => {
+                    let _ = send_json(socket, &err.to_json(request_id.as_deref())).await;
+                }
+            }
+        }
+        ClientMessage::RemoveRows { gids, request_id } => {
+            match remove_rows(db, &editable.source_id, session_id, &gids).await {
+                Ok(deleted) => {
+                    let revision = room.next_revision();
+                    let _ = send_json(
+                        socket,
+                        &json!({ "type": "ack", "requestId": request_id, "revision": revision, "deleted": deleted }),
+                    )
+                    .await;
+                    room.broadcast(&json!({
+                        "type": "rows_removed",
+                        "revision": revision,
+                        "bySessionId": session_id,
+                        "byEmail": editable.user.email,
+                        "gids": deleted["gids"],
+                    }));
+                }
+                Err(err) => {
+                    let _ = send_json(socket, &err.to_json(request_id.as_deref())).await;
+                }
+            }
+        }
+        ClientMessage::ValidateGeom { request_id } => {
+            match validate_geom(db, &editable.source_id).await {
+                Ok(report) => {
+                    let _ = send_json(
+                        socket,
+                        &json!({ "type": "ack", "requestId": request_id, "report": report }),
+                    )
+                    .await;
+                }
+                Err(err) => {
+                    let _ = send_json(socket, &err.to_json(request_id.as_deref())).await;
+                }
+            }
+        }
+        ClientMessage::RepairGeom { request_id } => {
+            let res = repair_geom(
+                db,
+                &editable.source_id,
+                session_id,
+                editable.geometry_edit_allowed,
+            )
+            .await;
+            reply_schema_op(
+                socket,
+                room,
+                editable,
+                session_id,
+                "repair_geom",
+                res,
+                request_id,
+            )
+            .await;
+        }
+        _ => {}
+    }
+}
+
+async fn reply_schema_op(
+    socket: &mut WebSocket,
+    room: &SourceRoom,
+    editable: &EditableSource,
+    session_id: &str,
+    op: &str,
+    res: Result<Value, EditError>,
+    request_id: Option<String>,
+) {
+    match res {
+        Ok(data) => {
+            let revision = room.next_revision();
+            let _ = send_json(
+                socket,
+                &json!({ "type": "ack", "requestId": request_id, "revision": revision, "data": data }),
+            )
+            .await;
+            room.broadcast(&json!({
+                "type": "schema_changed",
+                "revision": revision,
+                "op": op,
+                "bySessionId": session_id,
+                "byEmail": editable.user.email,
+                "data": data,
+            }));
+        }
+        Err(err) => {
+            let _ = send_json(socket, &err.to_json(request_id.as_deref())).await;
         }
     }
 }

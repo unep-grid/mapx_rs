@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into views (id, type) values ('V_RENAME', 'vt')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "eefc071c283c5843f0ebbfe7d001405757b8f53f14ee9e48a4f88fa5b41c8208"
+}

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_source_add_column($1, $2, $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_source_add_column",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d7047c1b6c719d38d982b8b9529fba84f472be8289b335115de4241854e86898"
+}

@@ -49,7 +49,7 @@ export interface SourceTablePageResponse {
   type: string;
   title: Record<string, string>;
   geometryEditAllowed: boolean;
-  identity: SourceIdentity;
+  identity?: SourceIdentity;
   locks: SourceLocks;
   columns: SourceColumn[];
   rows: SourceRow[];

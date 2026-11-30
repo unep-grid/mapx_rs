@@ -341,17 +341,22 @@ pub(crate) async fn table_page(
         return internal(&"table builds closed");
     };
 
-    let result: sqlx::Result<Option<(Value, Value, Value)>> = async {
+    let result: sqlx::Result<Option<(Option<Value>, Value, Value)>> = async {
         let mut tx = auth.db().begin().await?;
         sqlx::query_scalar!("select set_config('statement_timeout', $1, true)", TIMEOUT)
             .fetch_one(&mut *tx)
             .await?;
-        let identity = sqlx::query_scalar!("select mapx_source_identity($1)", editable.source_id)
-            .fetch_one(&mut *tx)
-            .await?;
-        let Some(identity) = identity else {
-            tx.commit().await?;
-            return Ok(None);
+        let identity = if q.count {
+            let id = sqlx::query_scalar!("select mapx_source_identity($1)", editable.source_id)
+                .fetch_one(&mut *tx)
+                .await?;
+            if id.is_none() {
+                tx.commit().await?;
+                return Ok(None);
+            }
+            id
+        } else {
+            None
         };
         let page = sqlx::query_scalar!(
             "select mapx_source_table_page($1, $2, $3, $4, $5, $6, $7, $8)",
@@ -385,7 +390,9 @@ pub(crate) async fn table_page(
                     "geometryEditAllowed".into(),
                     json!(editable.geometry_edit_allowed),
                 );
-                obj.insert("identity".into(), identity);
+                if let Some(id) = identity {
+                    obj.insert("identity".into(), id);
+                }
                 obj.insert("locks".into(), locks);
             }
             personal(Json(page).into_response())

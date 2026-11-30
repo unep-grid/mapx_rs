@@ -21,7 +21,20 @@ import {
   type ColumnDef,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, Crosshair, Lock, Pencil, Users } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Crosshair,
+  Lock,
+  MoreVertical,
+  Pencil,
+  Plus,
+  Redo2,
+  Trash2,
+  Undo2,
+  Users,
+} from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow } from '@/components/floating-window';
@@ -36,6 +49,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import { cn } from '@/lib/utils';
@@ -44,6 +64,7 @@ import { notify } from '@/notifications';
 import { useOptionalProjects } from '@/projects/store';
 import { resolveText } from '@/views/model';
 
+import { AddColumnDialog, ColumnNameDialog, GeomValidationDialog } from './ColumnDialogs';
 import { GeometryMockDialog } from './GeometryMockDialog';
 import { sourceEditorStore, type OpenSourceEditor } from './store';
 import type {
@@ -58,7 +79,14 @@ import type {
   SourceTablePageResponse,
   WsConnectionStatus,
 } from './types';
-import { SourceEditSession } from './ws-client';
+import { SourceEditSession, type GeomValidationReport } from './ws-client';
+
+interface HistoryEntry {
+  gid: number;
+  column: string;
+  prevValue: unknown;
+  nextValue: unknown;
+}
 
 const PAGE_SIZE = 100;
 const ROW_HEIGHT = 36;
@@ -197,6 +225,21 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
 
+  // Slice 3: schema ops, row selection/removal, geom validation, undo/redo.
+  const [addColOpen, setAddColOpen] = useState(false);
+  const [colAction, setColAction] = useState<{
+    mode: 'rename' | 'duplicate';
+    column: string;
+  } | null>(null);
+  const [removeColTarget, setRemoveColTarget] = useState<string | null>(null);
+  const [selectedGids, setSelectedGids] = useState<Set<number>>(() => new Set());
+  const [removeRowsConfirmOpen, setRemoveRowsConfirmOpen] = useState(false);
+  const [geomReportOpen, setGeomReportOpen] = useState(false);
+  const [geomReport, setGeomReport] = useState<GeomValidationReport | null>(null);
+  const [repairingGeom, setRepairingGeom] = useState(false);
+  const [undoStack, setUndoStack] = useState<HistoryEntry[]>([]);
+  const [redoStack, setRedoStack] = useState<HistoryEntry[]>([]);
+
   const sessionRef = useRef<SourceEditSession | null>(null);
   const nextAfterGidRef = useRef<number | null>(null);
   const loadedCountRef = useRef(0);
@@ -263,7 +306,7 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
         setColumns(page.columns);
         setHasGeom(page.hasGeom);
         setGeomSimpleType(page.geomSimpleType);
-        setIdentity(page.identity);
+        if (page.identity) setIdentity(page.identity);
         setGeometryEditAllowed(page.geometryEditAllowed);
         setLocks(page.locks);
         if (page.total !== null) setTotal(page.total);
@@ -343,6 +386,37 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
           });
           return changed ? next : prev;
         });
+        refreshMapTiles();
+      },
+      onSchemaChanged: () => {
+        nextAfterGidRef.current = null;
+        loadedCountRef.current = 0;
+        void fetchPageRef.current(true);
+        refreshMapTiles();
+      },
+      onRowAdded: (row) => {
+        setRows((prev) => {
+          if (prev.some((r) => r.gid === row.gid)) return prev;
+          const next = [...prev, row];
+          loadedCountRef.current = next.length;
+          return next;
+        });
+        setTotal((t) => (t !== null ? t + 1 : null));
+        refreshMapTiles();
+      },
+      onRowsRemoved: (gids) => {
+        const drop = new Set(gids);
+        setRows((prev) => {
+          const next = prev.filter((r) => !drop.has(r.gid));
+          loadedCountRef.current = next.length;
+          return next;
+        });
+        setSelectedGids((prev) => {
+          const next = new Set(prev);
+          for (const g of gids) next.delete(g);
+          return next;
+        });
+        setTotal((t) => (t !== null ? Math.max(0, t - gids.length) : null));
         refreshMapTiles();
       },
       onResyncRequired: () => {
@@ -447,12 +521,21 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
       setCellError(null);
       setEditingCell(null);
 
+      const currentRow = rows.find((r) => r.gid === gid);
+      const prevPending = pendingEdits.get(pendingKey(gid, col.name));
+      const prevValue = prevPending ? prevPending.value : currentRow?.[col.name];
+
       if (batchMode) {
         setPendingEdits((prev) => {
           const next = new Map(prev);
           next.set(pendingKey(gid, col.name), { gid, column: col.name, value: parsed.value });
           return next;
         });
+        setUndoStack((prev) => [
+          ...prev.slice(-49),
+          { gid, column: col.name, prevValue, nextValue: parsed.value },
+        ]);
+        setRedoStack([]);
         return;
       }
 
@@ -460,6 +543,11 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
       if (!sess) return;
       try {
         await sess.updateCells([{ gid, column: col.name, value: parsed.value }]);
+        setUndoStack((prev) => [
+          ...prev.slice(-49),
+          { gid, column: col.name, prevValue, nextValue: parsed.value },
+        ]);
+        setRedoStack([]);
       } catch (e: unknown) {
         notify({
           title: e instanceof Error ? e.message : 'Failed to update cell',
@@ -467,8 +555,119 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
         });
       }
     },
+    [batchMode, pendingEdits, rows, win.projectId],
+  );
+
+  const applyHistoryEntry = useCallback(
+    async (entry: HistoryEntry, direction: 'undo' | 'redo') => {
+      const targetValue = direction === 'undo' ? entry.prevValue : entry.nextValue;
+      if (batchMode) {
+        setPendingEdits((prev) => {
+          const next = new Map(prev);
+          next.set(pendingKey(entry.gid, entry.column), {
+            gid: entry.gid,
+            column: entry.column,
+            value: targetValue,
+          });
+          return next;
+        });
+        return;
+      }
+      const sess = sessionRef.current;
+      if (!sess) return;
+      try {
+        await sess.updateCells([{ gid: entry.gid, column: entry.column, value: targetValue }]);
+      } catch (e: unknown) {
+        notify({
+          title: e instanceof Error ? e.message : 'Failed to revert cell',
+          project: win.projectId,
+        });
+      }
+    },
     [batchMode, win.projectId],
   );
+
+  const handleUndo = useCallback(async () => {
+    const entry = undoStack.at(-1);
+    if (!entry) return;
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev, entry]);
+    await applyHistoryEntry(entry, 'undo');
+  }, [undoStack, applyHistoryEntry]);
+
+  const handleRedo = useCallback(async () => {
+    const entry = redoStack.at(-1);
+    if (!entry) return;
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev, entry]);
+    await applyHistoryEntry(entry, 'redo');
+  }, [redoStack, applyHistoryEntry]);
+
+  const handleAddRow = useCallback(async () => {
+    const sess = sessionRef.current;
+    if (!sess) return;
+    try {
+      await sess.addRow(null);
+    } catch (e: unknown) {
+      notify({
+        title: e instanceof Error ? e.message : 'Failed to add row',
+        project: win.projectId,
+      });
+    }
+  }, [win.projectId]);
+
+  const handleRemoveSelectedRows = useCallback(async () => {
+    const sess = sessionRef.current;
+    if (!sess || selectedGids.size === 0) return;
+    const gids = Array.from(selectedGids);
+    setRemoveRowsConfirmOpen(false);
+    try {
+      await sess.removeRows(gids);
+      setSelectedGids(new Set());
+      notify({ title: `Deleted ${gids.length} row(s)`, project: win.projectId });
+    } catch (e: unknown) {
+      notify({
+        title: e instanceof Error ? e.message : 'Failed to delete rows',
+        project: win.projectId,
+      });
+    }
+  }, [selectedGids, win.projectId]);
+
+  const handleValidateGeom = useCallback(async () => {
+    const sess = sessionRef.current;
+    if (!sess) return;
+    setGeomReport(null);
+    setGeomReportOpen(true);
+    try {
+      const report = await sess.validateGeom();
+      setGeomReport(report);
+    } catch (e: unknown) {
+      setGeomReportOpen(false);
+      notify({
+        title: e instanceof Error ? e.message : 'Geometry validation failed',
+        project: win.projectId,
+      });
+    }
+  }, [win.projectId]);
+
+  const handleRepairGeom = useCallback(async () => {
+    const sess = sessionRef.current;
+    if (!sess) return;
+    setRepairingGeom(true);
+    try {
+      const repaired = await sess.repairGeom();
+      notify({ title: `Repaired ${repaired} invalid geometry(ies)`, project: win.projectId });
+      const report = await sess.validateGeom();
+      setGeomReport(report);
+    } catch (e: unknown) {
+      notify({
+        title: e instanceof Error ? e.message : 'Geometry repair failed',
+        project: win.projectId,
+      });
+    } finally {
+      setRepairingGeom(false);
+    }
+  }, [win.projectId]);
 
   const handleZoomFeature = useCallback(
     async (gid: number) => {
@@ -603,30 +802,60 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
       defs.push(
         columnHelper.accessor((r) => r[col.name], {
           id: col.name,
-          size: col.name === 'gid' ? 76 : 160,
+          size: col.name === 'gid' ? 96 : 168,
           header: () => {
             const active = sortColumn === col.name;
             return (
-              <button
-                type="button"
-                title={`${col.name} (${col.pgType})`}
-                className="flex w-full items-center gap-1 text-left font-medium text-foreground hover:text-primary"
-                onClick={() => {
-                  if (sortColumn === col.name) {
-                    setSortDesc((d) => !d);
-                  } else {
-                    setSortColumn(col.name);
-                    setSortDesc(false);
-                  }
-                }}>
-                <span className="truncate">{col.name}</span>
-                {active &&
-                  (sortDesc ? (
-                    <ArrowDown className="size-3 shrink-0" />
-                  ) : (
-                    <ArrowUp className="size-3 shrink-0" />
-                  ))}
-              </button>
+              <div className="flex w-full items-center gap-1">
+                <button
+                  type="button"
+                  title={`${col.name} (${col.pgType})`}
+                  className="flex min-w-0 flex-1 items-center gap-1 text-left font-medium text-foreground hover:text-primary"
+                  onClick={() => {
+                    if (sortColumn === col.name) {
+                      setSortDesc((d) => !d);
+                    } else {
+                      setSortColumn(col.name);
+                      setSortDesc(false);
+                    }
+                  }}>
+                  <span className="truncate">{col.name}</span>
+                  {active &&
+                    (sortDesc ? (
+                      <ArrowDown className="size-3 shrink-0" />
+                    ) : (
+                      <ArrowUp className="size-3 shrink-0" />
+                    ))}
+                </button>
+                {col.editable && canWrite && !batchMode && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <IconButton
+                        shape="square"
+                        aria-label={`Column actions for ${col.name}`}
+                        className="shrink-0 border-transparent bg-transparent hover:border-border">
+                        <MoreVertical aria-hidden="true" />
+                      </IconButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onSelect={() => setColAction({ mode: 'rename', column: col.name })}>
+                        Rename column
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => setColAction({ mode: 'duplicate', column: col.name })}>
+                        Duplicate column
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onSelect={() => setRemoveColTarget(col.name)}>
+                        Remove column
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
             );
           },
           cell: ({ row }) => {
@@ -675,6 +904,31 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
                       {cellError}
                     </div>
                   )}
+                </div>
+              );
+            }
+
+            if (col.name === 'gid') {
+              const checked = selectedGids.has(gid);
+              return (
+                <div
+                  data-testid={`cell-${gid}-gid`}
+                  className="flex h-full w-full items-center gap-2 px-2 text-small text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select row ${gid}`}
+                    checked={checked}
+                    disabled={!canWrite || batchMode}
+                    onChange={(e) => {
+                      setSelectedGids((prev) => {
+                        const next = new Set(prev);
+                        if (e.target.checked) next.add(gid);
+                        else next.delete(gid);
+                        return next;
+                      });
+                    }}
+                  />
+                  <span>{gid}</span>
                 </div>
               );
             }
@@ -728,6 +982,7 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
     batchMode,
     geometryEditAllowed,
     cellError,
+    selectedGids,
     commitCellEdit,
     handleZoomFeature,
     handleOpenGeomEdit,
@@ -802,8 +1057,53 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
               placeholder="Search rows…"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="w-56"
+              className="w-48"
             />
+            <Button
+              type="button"
+              disabled={!canWrite || batchMode}
+              onClick={() => setAddColOpen(true)}>
+              <Plus className="size-3.5" aria-hidden="true" />
+              Column
+            </Button>
+            <Button
+              type="button"
+              disabled={!canWrite || batchMode}
+              onClick={() => void handleAddRow()}>
+              <Plus className="size-3.5" aria-hidden="true" />
+              Row
+            </Button>
+            {selectedGids.size > 0 && (
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!canWrite || batchMode}
+                onClick={() => setRemoveRowsConfirmOpen(true)}>
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                Delete ({selectedGids.size})
+              </Button>
+            )}
+            {hasGeom && (
+              <Button
+                type="button"
+                disabled={wsStatus !== 'connected'}
+                onClick={() => void handleValidateGeom()}>
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                Validate geom
+              </Button>
+            )}
+            <IconButton
+              aria-label="Undo cell edit"
+              disabled={!canWrite || undoStack.length === 0}
+              onClick={() => void handleUndo()}>
+              <Undo2 aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              aria-label="Redo cell edit"
+              disabled={!canWrite || redoStack.length === 0}
+              onClick={() => void handleRedo()}>
+              <Redo2 aria-hidden="true" />
+            </IconButton>
 
             <div className="ms-auto flex flex-wrap items-center gap-2">
               <Badge
@@ -935,6 +1235,88 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
           onCancel={handleCancelGeomEdit}
         />
       )}
+
+      <AddColumnDialog
+        open={addColOpen}
+        onOpenChange={setAddColOpen}
+        onSubmit={async (colName, pgType) => {
+          const sess = sessionRef.current;
+          if (!sess) throw new Error('Not connected');
+          await sess.addColumn(colName, pgType);
+          notify({ title: `Added column "${colName}"`, project: win.projectId });
+        }}
+      />
+
+      {colAction && (
+        <ColumnNameDialog
+          key={`${colAction.mode}-${colAction.column}`}
+          open
+          mode={colAction.mode}
+          sourceColumn={colAction.column}
+          onOpenChange={(next) => !next && setColAction(null)}
+          onSubmit={async (targetName) => {
+            const sess = sessionRef.current;
+            if (!sess) throw new Error('Not connected');
+            if (colAction.mode === 'rename') {
+              await sess.renameColumn(colAction.column, targetName);
+              notify({
+                title: `Renamed "${colAction.column}" to "${targetName}"`,
+                project: win.projectId,
+              });
+            } else {
+              await sess.duplicateColumn(colAction.column, targetName);
+              notify({
+                title: `Duplicated "${colAction.column}" as "${targetName}"`,
+                project: win.projectId,
+              });
+            }
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={removeColTarget !== null}
+        onOpenChange={(next) => !next && setRemoveColTarget(null)}
+        title={`Remove column "${removeColTarget ?? ''}"?`}
+        description="This permanently drops the column and its data from the source table."
+        confirmLabel="Remove column"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => {
+          const col = removeColTarget;
+          setRemoveColTarget(null);
+          if (!col || !sessionRef.current) return;
+          void sessionRef.current
+            .removeColumn(col)
+            .then(() => notify({ title: `Removed column "${col}"`, project: win.projectId }))
+            .catch((e: unknown) =>
+              notify({
+                title: e instanceof Error ? e.message : 'Failed to remove column',
+                project: win.projectId,
+              }),
+            );
+        }}
+      />
+
+      <ConfirmDialog
+        open={removeRowsConfirmOpen}
+        onOpenChange={setRemoveRowsConfirmOpen}
+        title={`Delete ${selectedGids.size} selected row(s)?`}
+        description="This permanently removes the selected rows from the source table."
+        confirmLabel="Delete rows"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => void handleRemoveSelectedRows()}
+      />
+
+      <GeomValidationDialog
+        open={geomReportOpen}
+        report={geomReport}
+        canRepair={geometryEditAllowed && canWrite}
+        repairing={repairingGeom}
+        onRepair={handleRepairGeom}
+        onOpenChange={setGeomReportOpen}
+      />
 
       <Dialog open={loadError !== null} onOpenChange={(next) => !next && setLoadError(null)}>
         <DialogContent className="max-w-md" aria-describedby={undefined}>

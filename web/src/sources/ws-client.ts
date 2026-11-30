@@ -9,8 +9,18 @@ import type {
   LockScope,
   RoomMember,
   SourceLocks,
+  SourceRow,
   WsConnectionStatus,
 } from './types';
+
+export interface GeomValidationReport {
+  total: number;
+  valid: number;
+  invalid: number;
+  nullCount: number;
+  emptyCount: number;
+  samples: { gid: number; reason: string }[];
+}
 
 export interface JoinedPayload {
   sessionId: string;
@@ -35,6 +45,9 @@ export interface EditSessionHandlers {
   onMembersChanged: (members: RoomMember[]) => void;
   onLocksChanged: (locks: SourceLocks) => void;
   onPatchesApplied: (payload: PatchesAppliedPayload) => void;
+  onSchemaChanged: (op: string) => void;
+  onRowAdded: (row: SourceRow) => void;
+  onRowsRemoved: (gids: number[]) => void;
   onResyncRequired: (revision: number) => void;
 }
 
@@ -168,6 +181,25 @@ export class SourceEditSession {
       this.handlers.onPatchesApplied(payload);
       return;
     }
+    if (type === 'schema_changed') {
+      if (typeof data.revision === 'number') this.lastRevision = data.revision;
+      this.handlers.onSchemaChanged(typeof data.op === 'string' ? data.op : 'schema');
+      return;
+    }
+    if (type === 'row_added') {
+      if (typeof data.revision === 'number') this.lastRevision = data.revision;
+      if (data.row && typeof data.row === 'object') {
+        this.handlers.onRowAdded(data.row as SourceRow);
+      }
+      return;
+    }
+    if (type === 'rows_removed') {
+      if (typeof data.revision === 'number') this.lastRevision = data.revision;
+      if (Array.isArray(data.gids)) {
+        this.handlers.onRowsRemoved(data.gids as number[]);
+      }
+      return;
+    }
     if (type === 'resync_required') {
       const rev = typeof data.revision === 'number' ? data.revision : 0;
       this.lastRevision = rev;
@@ -210,6 +242,44 @@ export class SourceEditSession {
   async updateGeom(gid: number, geom: Record<string, unknown> | null): Promise<GeomPatch> {
     const res = await this.sendRequest({ type: 'update_geom', gid, geom });
     return res.geom as GeomPatch;
+  }
+
+  async addColumn(column: string, pgType: string): Promise<void> {
+    await this.sendRequest({ type: 'add_column', column, pgType });
+  }
+
+  async renameColumn(from: string, to: string): Promise<void> {
+    await this.sendRequest({ type: 'rename_column', from, to });
+  }
+
+  async duplicateColumn(from: string, to: string): Promise<void> {
+    await this.sendRequest({ type: 'duplicate_column', from, to });
+  }
+
+  async removeColumn(column: string): Promise<void> {
+    await this.sendRequest({ type: 'remove_column', column });
+  }
+
+  async addRow(geom: Record<string, unknown> | null = null): Promise<SourceRow> {
+    const res = await this.sendRequest({ type: 'add_row', geom });
+    return res.row as SourceRow;
+  }
+
+  async removeRows(gids: number[]): Promise<number[]> {
+    const res = await this.sendRequest({ type: 'remove_rows', gids });
+    const deleted = res.deleted as { gids?: number[] } | undefined;
+    return deleted?.gids ?? [];
+  }
+
+  async validateGeom(): Promise<GeomValidationReport> {
+    const res = await this.sendRequest({ type: 'validate_geom' });
+    return res.report as GeomValidationReport;
+  }
+
+  async repairGeom(): Promise<number> {
+    const res = await this.sendRequest({ type: 'repair_geom' });
+    const data = res.data as { repaired?: number } | undefined;
+    return data?.repaired ?? 0;
   }
 
   private startHeartbeat(): void {

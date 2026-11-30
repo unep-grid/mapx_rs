@@ -7,8 +7,9 @@ mod common;
 
 use common::{project, user};
 use mapx_api::source_edit_ws::{
-    EditError, LockScope, acquire_lock, apply_cell_updates, apply_geom_update, refresh_lock,
-    release_lock,
+    EditError, LockScope, acquire_lock, add_column, add_row, apply_cell_updates, apply_geom_update,
+    duplicate_column, refresh_lock, release_lock, remove_column, remove_rows, rename_column,
+    repair_geom, validate_geom,
 };
 use serde_json::json;
 use sqlx::PgPool;
@@ -230,4 +231,135 @@ async fn geom_updates_enforce_developer_acl_promote_multi_and_clear(db: PgPool) 
         .expect("clear geom");
     assert_eq!(cleared["geomStatus"], "null");
     assert!(cleared["bbox"].is_null());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn schema_and_row_ops_update_table_views_and_protect_reserved_columns(db: PgPool) {
+    let _ = setup_source(&db).await;
+
+    // Register a view referencing `pop` on `mx_poly_edit`.
+    sqlx::query!("insert into views (id, type) values ('V_RENAME', 'vt')")
+        .execute(&db)
+        .await
+        .expect("view");
+    let vdata = json!({
+        "source": { "layerInfo": { "name": "mx_poly_edit" } },
+        "attribute": { "name": "pop", "names": ["pop", "name"] }
+    });
+    sqlx::query!(
+        "insert into view_versions (view_id, type, project_id, readers, data)
+         values ('V_RENAME', 'vt', 'P', '{public}', $1)",
+        vdata
+    )
+    .execute(&db)
+    .await
+    .expect("view version");
+
+    // Add column with whitelisted type; reject bad type or bad name.
+    let col = add_column(&db, "mx_poly_edit", SESSION_A, "notes", "text")
+        .await
+        .expect("add_column");
+    assert_eq!(col["name"], "notes");
+    assert_eq!(col["simpleType"], "string");
+    assert!(
+        add_column(&db, "mx_poly_edit", SESSION_A, "bad;drop", "text")
+            .await
+            .is_err()
+    );
+    assert!(
+        add_column(&db, "mx_poly_edit", SESSION_A, "ok_name", "xml")
+            .await
+            .is_err()
+    );
+
+    // Rename `pop` -> `population` updates both layer and referencing view.
+    let renamed = rename_column(&db, "mx_poly_edit", SESSION_A, "pop", "population")
+        .await
+        .expect("rename");
+    assert_eq!(renamed["to"], "population");
+    let view_after: serde_json::Value =
+        sqlx::query_scalar("select data from views_current where view_id = 'V_RENAME'")
+            .fetch_one(&db)
+            .await
+            .expect("view after");
+    assert_eq!(view_after["attribute"]["name"], "population");
+    assert_eq!(view_after["attribute"]["names"][0], "population");
+
+    // Duplicate column copies values.
+    let dup = duplicate_column(&db, "mx_poly_edit", SESSION_A, "population", "pop_copy")
+        .await
+        .expect("duplicate");
+    assert_eq!(dup["name"], "pop_copy");
+    let copied: i32 = sqlx::query_scalar("select pop_copy from layers.mx_poly_edit where gid = 1")
+        .fetch_one(&db)
+        .await
+        .expect("copied");
+    assert_eq!(copied, 100);
+
+    // Remove column protects gid/geom and drops user columns.
+    assert!(
+        remove_column(&db, "mx_poly_edit", SESSION_A, "gid")
+            .await
+            .is_err()
+    );
+    assert!(
+        remove_column(&db, "mx_poly_edit", SESSION_A, "geom")
+            .await
+            .is_err()
+    );
+    remove_column(&db, "mx_poly_edit", SESSION_A, "pop_copy")
+        .await
+        .expect("remove pop_copy");
+
+    // Add row (make `name` nullable first or pass default) & remove rows.
+    sqlx::raw_sql("alter table layers.mx_poly_edit alter column name drop not null")
+        .execute(&db)
+        .await
+        .expect("nullable");
+    let added = add_row(&db, "mx_poly_edit", SESSION_A, true, None)
+        .await
+        .expect("add_row");
+    let new_gid = added["gid"].as_i64().expect("new gid");
+    assert!(new_gid >= 3);
+
+    let removed = remove_rows(&db, "mx_poly_edit", SESSION_A, &[new_gid])
+        .await
+        .expect("remove_rows");
+    assert_eq!(removed["gids"][0], new_gid);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn validate_and_repair_geom_detects_and_fixes_bowtie_polygon(db: PgPool) {
+    let _ = setup_source(&db).await;
+
+    // Insert a self-intersecting bowtie polygon directly into row 2.
+    sqlx::raw_sql(
+        "update layers.mx_poly_edit
+         set geom = ST_Multi(ST_GeomFromText('POLYGON((0 0, 2 2, 2 0, 0 2, 0 0))', 4326))
+         where gid = 2",
+    )
+    .execute(&db)
+    .await
+    .expect("bowtie");
+
+    let before = validate_geom(&db, "mx_poly_edit").await.expect("validate");
+    assert_eq!(before["invalid"], 1);
+    assert_eq!(before["samples"][0]["gid"], 2);
+
+    // Non-developer cannot repair.
+    assert!(matches!(
+        repair_geom(&db, "mx_poly_edit", SESSION_A, false).await,
+        Err(EditError::Forbidden(_))
+    ));
+
+    let rep = repair_geom(&db, "mx_poly_edit", SESSION_A, true)
+        .await
+        .expect("repair");
+    assert_eq!(rep["repaired"], 1);
+
+    let after = validate_geom(&db, "mx_poly_edit")
+        .await
+        .expect("validate after");
+    assert_eq!(after["invalid"], 0);
+    assert_eq!(after["valid"], 2);
 }

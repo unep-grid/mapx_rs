@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id, readers, data)\n         values ('V_RENAME', 'vt', 'P', '{public}', $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c473349eb16db3b03dcb24ac3ccd9d5e10ce2ecdbffcbe65a52ff09b52ebc7b5"
+}

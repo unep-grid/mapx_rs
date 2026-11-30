@@ -322,3 +322,80 @@ async fn identity_detects_invalid_duplicate_gid(db: PgPool) {
     assert_eq!(body["identity"]["hasGid"], true);
     assert_eq!(body["identity"]["gidValid"], false);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn benchmark_100k_rows_keyset_and_cell_update_stay_fast(db: PgPool) {
+    let (_, _, editor_c, _) = setup_world(&db).await;
+    let editor_u = sqlx::query_scalar!("select id from users where email = 'editor@test'")
+        .fetch_one(&db)
+        .await
+        .expect("editor");
+
+    sqlx::raw_sql(
+        "create table layers.mx_bench_100k (
+            gid serial primary key,
+            label text,
+            val integer,
+            geom geometry(Point, 4326)
+         );
+         insert into layers.mx_bench_100k (label, val, geom)
+         select 'row_' || g, g, ST_SetSRID(ST_MakePoint((g % 360) - 180, (g % 180) - 90), 4326)
+         from generate_series(1, 100000) as g;
+         analyze layers.mx_bench_100k;",
+    )
+    .execute(&db)
+    .await
+    .expect("100k rows");
+
+    register_source(
+        &db,
+        "mx_bench_100k",
+        "vector",
+        "P",
+        Some(editor_u),
+        &[],
+        "Bench 100k",
+    )
+    .await;
+
+    let app = app(db.clone());
+
+    // Deep keyset page at row 95,000 (count=0): O(log N) via PK index.
+    let t0 = std::time::Instant::now();
+    let (st, page) = get(
+        &app,
+        "/projects/P/sources/mx_bench_100k/table?limit=100&after_gid=95000&count=0",
+        Some(&editor_c),
+    )
+    .await;
+    let keyset_ms = t0.elapsed().as_millis();
+    assert_eq!(st, StatusCode::OK);
+    let rows = page["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 100);
+    assert_eq!(rows[0]["gid"], 95001);
+    assert_eq!(rows[0]["__mx_geom_status"], "present");
+    assert!(
+        keyset_ms < 100,
+        "deep keyset page on 100k rows took {keyset_ms}ms (expected < 100ms)"
+    );
+
+    // Transactional cell update on gid 95,001.
+    let t1 = std::time::Instant::now();
+    let patches = mapx_api::source_edit_ws::apply_cell_updates(
+        &db,
+        "mx_bench_100k",
+        "33333333-3333-4333-8333-333333333333",
+        &json!([{ "gid": 95001, "column": "label", "value": "updated_95001" }]),
+    )
+    .await
+    .expect("update 100k");
+    let update_ms = t1.elapsed().as_millis();
+    assert_eq!(patches[0]["value"], "updated_95001");
+    assert!(
+        update_ms < 100,
+        "cell update on 100k rows took {update_ms}ms (expected < 100ms)"
+    );
+    eprintln!(
+        "100k-row benchmark: keyset(after_gid=95000)={keyset_ms}ms, update_cell={update_ms}ms"
+    );
+}

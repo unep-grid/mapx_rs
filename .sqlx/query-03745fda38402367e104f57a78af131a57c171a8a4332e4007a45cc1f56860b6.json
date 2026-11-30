@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_source_duplicate_column($1, $2, $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_source_duplicate_column",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "03745fda38402367e104f57a78af131a57c171a8a4332e4007a45cc1f56860b6"
+}
