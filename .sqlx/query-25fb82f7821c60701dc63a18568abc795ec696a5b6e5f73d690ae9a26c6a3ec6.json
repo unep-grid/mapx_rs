@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from source_edit_locks where source_id = $1 and expires_at <= now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "25fb82f7821c60701dc63a18568abc795ec696a5b6e5f73d690ae9a26c6a3ec6"
+}

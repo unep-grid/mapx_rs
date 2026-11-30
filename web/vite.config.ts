@@ -31,6 +31,7 @@ export default defineConfig({
       '^/api/(auth|projects|search|users|epsg)([/?]|$)': {
         target: process.env.MAPX_API_PROXY ?? 'http://api.mapx.rs',
         changeOrigin: true,
+        ws: true,
         rewrite: (p: string) => p.replace(/^\/api/, ''),
       },
     },

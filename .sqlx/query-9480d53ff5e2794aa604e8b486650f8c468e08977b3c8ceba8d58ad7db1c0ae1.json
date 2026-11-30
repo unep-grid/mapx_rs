@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from source_edit_locks\n               where source_id = $1 and scope = $2 and session_id = $3::text::uuid",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9480d53ff5e2794aa604e8b486650f8c468e08977b3c8ceba8d58ad7db1c0ae1"
+}

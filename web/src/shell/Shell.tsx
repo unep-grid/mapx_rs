@@ -40,6 +40,9 @@ const ViewEditorWindows = lazy(() =>
 const ViewCodeEditorWindows = lazy(() =>
   import('@/views/ViewCodeEditor').then((m) => ({ default: m.ViewCodeEditorWindows })),
 );
+const SourceTableEditorWindows = lazy(() =>
+  import('@/sources/SourceTableEditor').then((m) => ({ default: m.SourceTableEditorWindows })),
+);
 import {
   browserStorage,
   clampWidth,
@@ -218,6 +221,7 @@ export function Shell() {
               <ViewMetadataWindow />
               <ViewEditorWindows />
               <ViewCodeEditorWindows />
+              <SourceTableEditorWindows />
               <UploadManagerHost />
             </Suspense>
 

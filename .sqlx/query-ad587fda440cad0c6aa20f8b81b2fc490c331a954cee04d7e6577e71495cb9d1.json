@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into sources (id, type) values ('mx_poly_edit', 'vector')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "ad587fda440cad0c6aa20f8b81b2fc490c331a954cee04d7e6577e71495cb9d1"
+}

@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::auth::Auth;
+use crate::auth::store::User;
 use crate::authz::{self, Refusal, Role};
 use crate::projects::{ProjectsState, internal, personal, unavailable};
 use crate::tiles::{BUILDS, TIMEOUT};
@@ -53,6 +54,7 @@ pub(crate) struct EditableSource {
     pub source_id: String,
     pub kind: String,
     pub title: Value,
+    pub user: User,
     pub geometry_edit_allowed: bool,
 }
 
@@ -114,6 +116,7 @@ pub(crate) async fn editable_source(
         source_id: row.source_id,
         kind: row.kind,
         title: row.title,
+        user,
         geometry_edit_allowed,
     })
 }

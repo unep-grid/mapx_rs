@@ -10,7 +10,7 @@ publish.workspace = true
 
 [dependencies]
 mapx-core.workspace = true
-axum.workspace = true
+axum = { workspace = true, features = ["ws"] }
 tokio = { workspace = true, features = ["sync", "time", "process", "fs", "io-util"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true

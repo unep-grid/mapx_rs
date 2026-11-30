@@ -26,6 +26,8 @@ pub struct ProjectsState {
     default_project: Option<Arc<str>>,
     /// `MAPX_APP_URL`, without a trailing slash.
     app_url: Option<Arc<str>>,
+    /// Active multi-user source editing WebSocket rooms.
+    edit_hub: Arc<crate::source_edit_ws::EditHub>,
 }
 
 impl ProjectsState {
@@ -40,6 +42,10 @@ impl ProjectsState {
     pub(crate) fn app_url(&self) -> Option<&str> {
         self.app_url.as_deref()
     }
+
+    pub(crate) fn edit_hub(&self) -> Arc<crate::source_edit_ws::EditHub> {
+        self.edit_hub.clone()
+    }
 }
 
 /// Routes under `/projects`; without the auth service every request answers 503.
@@ -52,6 +58,7 @@ pub fn routes(
         auth,
         default_project: default_project.map(Arc::from),
         app_url: app_url.map(|u| Arc::from(u.trim_end_matches('/'))),
+        edit_hub: Arc::new(crate::source_edit_ws::EditHub::new()),
     };
     Router::new()
         .route("/projects", get(list).post(crate::project_create::create))
@@ -498,5 +505,9 @@ fn source_routes() -> Router<ProjectsState> {
         .route(
             "/projects/{id}/sources/{source}/features/{gid}",
             get(crate::source_table::feature),
+        )
+        .route(
+            "/projects/{id}/sources/{source}/edit/ws",
+            get(crate::source_edit_ws::ws_handler),
         )
 }

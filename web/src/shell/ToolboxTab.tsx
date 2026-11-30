@@ -32,6 +32,7 @@ import { SaveListStateDialog } from '@/views/SaveListStateDialog';
 import { metaKey, ViewsContext } from '@/views/store';
 import { NewViewDialog } from '@/views/ViewLifecycleDialogs';
 import { AddLocalFilesButton } from '@/local-views/AddLocalFilesButton';
+import { SourcePickerDialog } from '@/sources/SourcePickerDialog';
 import { uploadManager } from '@/uploads/manager';
 
 export interface ToolboxTabProps {
@@ -78,8 +79,10 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
   const { t, language } = useI18n();
   const { preference, setPreference } = useTheme();
   const { may, inProject } = useAccess();
+  const { current: currentProject } = useOptionalProjects();
   const [apiOpen, setApiOpen] = useState(false);
   const [usersOpen, setUsersOpen] = useState(false);
+  const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
   /**
    * The reason a tool is unavailable, or undefined: first the access it
    * needs, then whether it is built (`ready`).
@@ -142,9 +145,19 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         <ListButton icon={I.metadata} reason={reason('publisher')}>
           {t('btn_edit_source_metadata')}
         </ListButton>
-        <ListButton icon={I.table} reason={reason('publisher')}>
+        <ListButton
+          icon={I.table}
+          reason={reason('publisher', true)}
+          onClick={() => setSourcePickerOpen(true)}>
           {t('btn_edit_source_attributes_table')}
         </ListButton>
+        {currentProject && (
+          <SourcePickerDialog
+            open={sourcePickerOpen}
+            onOpenChange={setSourcePickerOpen}
+            projectId={currentProject.id}
+          />
+        )}
         <ListButton
           icon={I.upload}
           reason={reason('publisher', true)}

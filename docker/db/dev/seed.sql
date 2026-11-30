@@ -253,10 +253,10 @@ insert into layers.mx_dev_edit_rivers (name, len, geom) values
 insert into sources (id, type) values ('mx_dev_edit_lakes', 'vector'), ('mx_dev_edit_rivers', 'vector')
 on conflict (id) do nothing;
 delete from source_versions where source_id in ('mx_dev_edit_lakes', 'mx_dev_edit_rivers');
-insert into source_versions (source_id, type, project_id, readers, data) values
-    ('mx_dev_edit_lakes', 'vector', 'MX-DEV-EDIT', '{publishers}',
+insert into source_versions (source_id, type, project_id, readers, editor_groups, data) values
+    ('mx_dev_edit_lakes', 'vector', 'MX-DEV-EDIT', '{publishers}', '{publishers}',
         '{"meta": {"text": {"title": {"en": "Dev lakes"}}}}'),
-    ('mx_dev_edit_rivers', 'vector', 'MX-DEV-EDIT', '{publishers}',
+    ('mx_dev_edit_rivers', 'vector', 'MX-DEV-EDIT', '{publishers}', '{publishers}',
         '{"meta": {"text": {"title": {"en": "Dev rivers"}}}}');
 
 -- A raster view of MX-DEV-EDIT and an external metadata source for it: the

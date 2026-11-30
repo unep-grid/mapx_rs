@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_source_update_cells($1, $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_source_update_cells",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "15f2e976d6fbb1b919f2d0c149beb2d04d2aa37ca9e53c38535deb99a2ceae88"
+}

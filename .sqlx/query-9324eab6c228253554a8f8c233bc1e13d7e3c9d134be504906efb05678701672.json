@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select scope, email\n           from source_edit_locks\n           where source_id = $1\n             and session_id <> $2::text::uuid\n             and expires_at > now()\n           limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "scope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "9324eab6c228253554a8f8c233bc1e13d7e3c9d134be504906efb05678701672"
+}
