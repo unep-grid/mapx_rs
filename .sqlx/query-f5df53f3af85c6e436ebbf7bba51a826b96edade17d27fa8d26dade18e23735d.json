@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.source_id as \"source_id!\",\n                  s.type as \"kind!\",\n                  coalesce(s.data #> '{meta,text,title}', '{}'::jsonb) as \"title!\",\n                  (to_regclass(format('layers.%I', s.source_id)) is not null) as \"has_layer!\",\n                  ($5::boolean\n                   or s.editor_id = $3\n                   or s.editor_groups::text[] && $4::text[]\n                   or exists (select 1 from source_version_editors e\n                              where e.version_id = s.id and e.user_id = $3)) as \"can_edit!\"\n           from sources_current s\n           where s.source_id = $1\n             and s.project_id = $2\n             and s.type in ('vector', 'tabular')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "title!",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "has_layer!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "can_edit!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "TextArray",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f5df53f3af85c6e436ebbf7bba51a826b96edade17d27fa8d26dade18e23735d"
+}

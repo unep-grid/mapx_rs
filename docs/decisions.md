@@ -74,15 +74,15 @@ Accepted 2026-11-26.
 
 **Alternatives.** Drop GeoServer; keep it on the critical path.
 
-## D-8 — Tabulator for the data grid
+## D-8 — Data grid: TanStack Table + TanStack Virtual (supersedes Tabulator for editing)
 
-Accepted 2026-11-26.
+Accepted 2026-11-26; amended 2026-11-30.
 
-**Context.** Handsontable (attribute table, source preview, joins, vector edit) is commercial in recent versions.
+**Context.** Handsontable (attribute table, source preview, joins, vector edit) is commercial in recent versions. Tabulator was initially chosen for read-only attribute tables (`AttributeTable.tsx`), while `@glideapps/glide-data-grid` failed React 19 / `npm audit` (`minimatch` via `@linaria/react`) / licence (`react-easy-swipe`) checks.
 
-**Decision.** Tabulator as DataGrid behind a project component.
+**Decision.** Use `@tanstack/react-table` + `@tanstack/react-virtual` (MIT, React 19 native, DOM-accessible, zero audit issues) for the multi-user source attribute table editor, and converge read-only attribute tables onto the same component over time.
 
-**Alternatives.** Handsontable; AG Grid Community; Glide.
+**Alternatives.** Handsontable (incompatible licence); Glide Data Grid (pre-release React 19, audit/licence debt); Tabulator (imperative DOM, not idiomatic React for live multi-user cell patches).
 
 ## D-9 — ECharts for charts, d3 for bespoke visuals
 

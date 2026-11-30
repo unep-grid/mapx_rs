@@ -17,6 +17,7 @@ pub mod project_settings;
 pub mod projects;
 pub mod s3;
 pub mod search;
+mod source_table;
 mod tiles;
 pub mod upload;
 pub mod view_edit;

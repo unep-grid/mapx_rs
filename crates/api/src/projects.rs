@@ -74,6 +74,7 @@ pub fn routes(
         )
         .route("/projects/{id}/role", get(role))
         .merge(view_routes())
+        .merge(source_routes())
         .route(
             "/projects/{id}/settings",
             get(crate::project_settings::get).put(crate::project_settings::put),
@@ -480,5 +481,22 @@ fn view_routes() -> Router<ProjectsState> {
         .route(
             "/projects/{id}/views/{view}/tiles/{z}/{x}/{y}",
             get(crate::tiles::tile),
+        )
+}
+
+/// Editable source attribute tables and features of a project.
+fn source_routes() -> Router<ProjectsState> {
+    Router::new()
+        .route(
+            "/projects/{id}/sources",
+            get(crate::source_table::list_editable),
+        )
+        .route(
+            "/projects/{id}/sources/{source}/table",
+            get(crate::source_table::table_page),
+        )
+        .route(
+            "/projects/{id}/sources/{source}/features/{gid}",
+            get(crate::source_table::feature),
         )
 }

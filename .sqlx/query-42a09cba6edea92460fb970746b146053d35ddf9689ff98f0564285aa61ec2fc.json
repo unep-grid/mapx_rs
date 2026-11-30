@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_source_feature($1, $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_source_feature",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "42a09cba6edea92460fb970746b146053d35ddf9689ff98f0564285aa61ec2fc"
+}

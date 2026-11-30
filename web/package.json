@@ -28,6 +28,7 @@
     "@fontsource/noto-sans-sc": "5.3.1",
     "@maplibre/geojson-vt": "6.3.3",
     "@maplibre/vt-pbf": "4.3.3",
+    "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.14.26",
     "@tmcw/togeojson": "7.1.3",
     "class-variance-authority": "0.7.1",

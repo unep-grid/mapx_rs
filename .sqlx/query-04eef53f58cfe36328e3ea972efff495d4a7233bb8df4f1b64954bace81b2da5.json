@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_source_table_page($1, $2, $3, $4, $5, $6, $7, $8)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_source_table_page",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Int8",
+        "Int4",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "04eef53f58cfe36328e3ea972efff495d4a7233bb8df4f1b64954bace81b2da5"
+}
