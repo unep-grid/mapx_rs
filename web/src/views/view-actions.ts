@@ -16,6 +16,8 @@ export interface ActionsInput {
   onSettings: () => void;
   /** Opens the editor window (editors of the view, in its own project). */
   onEdit?: () => void;
+  /** Opens the code window of a custom code view (developers). */
+  onEditCode?: () => void;
   onReset: () => void;
   /** Opens the attribute table of the view. */
   onTable: () => void;
@@ -39,6 +41,7 @@ export function actionsOf(
   settingsId: string,
   t: T,
   signedIn: boolean,
+  developer = false,
 ): ViewAction[] {
   const { view } = p;
   const later = t('app_coming_soon');
@@ -124,7 +127,14 @@ export function actionsOf(
     );
   if (edit && (vt || rt || cc))
     out.push(soon('dashboard', I.dashboard, t('btn_opt_edit_dashboard')));
-  if (edit && cc) out.push(soon('edit-code', I.editCode, t('btn_opt_edit_custom_code')));
+  // The code: developers only, as legacy (others do not see the action).
+  if (edit && cc && developer && p.onEditCode)
+    out.push({
+      id: 'edit-code',
+      icon: I.editCode,
+      label: t('btn_opt_edit_custom_code'),
+      onSelect: p.onEditCode,
+    });
   if (edit && vtGeom) out.push(soon('style', I.style, t('btn_opt_edit_style')));
   if (edit) out.push(soon('delete', I.remove, t('btn_opt_delete')));
   if (signedIn) out.push(soon('share', I.share, t('btn_opt_share_to_project')));

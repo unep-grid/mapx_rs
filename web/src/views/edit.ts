@@ -55,6 +55,10 @@ export interface EditForm {
   raster: RasterDraft | null;
   /** The caller may choose sources (publishers); else they are shown, not changed. */
   pickSources: boolean;
+  /** The code of a custom code view (null for the other types). */
+  code: CodeDraft | null;
+  /** The caller writes code (a developer). */
+  writeCode: boolean;
 }
 
 /** A source as its picker shows it. */
@@ -140,6 +144,14 @@ export function decodeForm(body: unknown): EditForm | null {
     source: type === 'vt' ? withTitles(decodeSource(data), decodeSources(body.sources)) : null,
     raster: type === 'rt' ? decodeRaster(data, decodeSources(body.sources)) : null,
     pickSources: body.pickSources === true,
+    code:
+      type === 'cc'
+        ? {
+            methods: typeof data.methods === 'string' ? data.methods : '',
+            metadata: metadataOf(data, decodeSources(body.sources)),
+          }
+        : null,
+    writeCode: body.writeCode === true,
   };
 }
 
@@ -447,4 +459,23 @@ export function sampleTile(template: string): string {
     .replace('{bbox-epsg-3857}', WORLD_3857)
     .replace(/\{z\}|\{x\}|\{y\}/g, '0')
     .replace('{quadkey}', '0');
+}
+
+/** What the code window of a custom code view edits (legacy `data.methods`). */
+export interface CodeDraft {
+  methods: string;
+  /** The external source holding its metadata (legacy required one). */
+  metadata: EditSource | null;
+}
+
+/** The metadata link of a raster or custom code document, titled from the answer. */
+function metadataOf(data: Record<string, unknown>, known: EditSource[]): EditSource | null {
+  const s = isObject(data.source) ? data.source : {};
+  const id = typeof s.metadataId === 'string' && s.metadataId ? s.metadataId : null;
+  return id ? (known.find((k) => k.id === id) ?? { id, title: {} }) : null;
+}
+
+/** The API body of a code save: the code alone (the other fields stay as stored). */
+export function codeBody(versionId: string, d: CodeDraft): Record<string, unknown> {
+  return { versionId, code: { methods: d.methods, metadataId: d.metadata?.id ?? null } };
 }

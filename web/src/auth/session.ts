@@ -12,6 +12,8 @@ export interface User {
   isRoot?: boolean;
   /** May create projects (root, or a configured creator). */
   isProjectCreator?: boolean;
+  /** Writes custom code views (a configured developer, legacy developer role). */
+  isDeveloper?: boolean;
 }
 
 export type SessionState =

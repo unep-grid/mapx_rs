@@ -277,3 +277,14 @@ values ('MX-DEV-V-EDIT-RT', 'rt', 'MX-DEV-EDIT', 910006, now(), '{self,members}'
                "tiles": ["https://tiles.mapx.test/{z}/{x}/{y}.png"],
                "legend": "https://tiles.mapx.test/legend.png"}
 }');
+
+-- A custom code view of MX-DEV-EDIT: e2e-editor@ (a developer of the stack,
+-- MAPX_DEVELOPER_IDS) edits its code in the e2e view editor spec.
+insert into views (id, type) values ('MX-DEV-V-EDIT-CC', 'cc') on conflict (id) do nothing;
+delete from view_versions where view_id = 'MX-DEV-V-EDIT-CC';
+insert into view_versions (view_id, type, project_id, editor_id, modified_at, readers, editor_groups, data)
+values ('MX-DEV-V-EDIT-CC', 'cc', 'MX-DEV-EDIT', 910006, now(), '{self,members}', '{self}', '{
+    "title": {"en": "Dev edit code"},
+    "collections": ["Dev"],
+    "methods": "return {\n  onInit: function (o) {},\n  onClose: function (o) {},\n};"
+}');

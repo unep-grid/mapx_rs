@@ -102,6 +102,7 @@ export function ViewsPanel() {
     temporary,
     local,
     editors,
+    codeEditors,
   } = useViews();
   const { canPublish } = useCanPublish();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
@@ -649,6 +650,11 @@ export function ViewsPanel() {
             view.local || view.temporary || !project
               ? undefined
               : () => editors.open(metaKey(project, view.id))
+          }
+          onEditCode={
+            view.type === 'cc' && project
+              ? () => codeEditors.open(metaKey(project, view.id))
+              : undefined
           }
           onToggle={() => {
             setFocusKey(row.key);

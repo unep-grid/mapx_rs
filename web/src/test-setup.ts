@@ -18,3 +18,15 @@ if (typeof window !== 'undefined') {
   proto.releasePointerCapture ??= () => {};
   proto.scrollIntoView ??= () => {};
 }
+
+// jsdom does not lay text out: ranges have no rectangles. CodeMirror (the
+// code editor) measures with them; empty ones keep it working in tests.
+if (typeof Range !== 'undefined') {
+  const range = Range.prototype as Partial<Range>;
+  range.getClientRects ??= () => {
+    const list = [] as unknown as DOMRectList;
+    Object.assign(list, { item: () => null });
+    return list;
+  };
+  range.getBoundingClientRect ??= () => new DOMRect();
+}

@@ -90,6 +90,7 @@ function setup() {
           active,
           reload: () => {},
           editors: createOpenWindows(),
+          codeEditors: createOpenWindows(),
         }}>
         {children}
       </ViewsContext>

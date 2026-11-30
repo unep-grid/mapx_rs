@@ -484,6 +484,7 @@
   "view_badge_public_valid": "Esta vista es visible para todos los usuarios",
   "view_badge_shared": "Vista compartida",
   "view_badge_temp_shared": "Esta vista está temporalmente vinculada a este proyecto.",
+  "view_dashboard_script": "Vuestro script",
   "view_edit_current": "Editar la vista",
   "view_filter_by_values": "Filtrar por valores",
   "view_filter_input": "Filtrar vistas dentro del proyecto actual ...",

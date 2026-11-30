@@ -52,6 +52,8 @@ export interface ViewCardProps {
   onSettings: () => void;
   /** Opens the editor window of the view (its editors, in its own project). */
   onEdit?: () => void;
+  /** Opens the code window of a custom code view (developers). */
+  onEditCode?: () => void;
   onToggle: () => void;
   onReset: () => void;
   onTable: () => void;
@@ -84,6 +86,10 @@ export function ViewCard(p: ViewCardProps) {
     session?.subscribe ?? noSubscribe,
     () => session?.getSnapshot().status === 'signed_in',
   );
+  const developer = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => {
+    const s = session?.getSnapshot();
+    return s?.status === 'signed_in' && s.user.isDeveloper === true;
+  });
   return (
     <article
       data-slot="view-item"
@@ -168,7 +174,7 @@ export function ViewCard(p: ViewCardProps) {
           )}
           <ViewActionBar
             label={t('app_view_tools', { title: p.title })}
-            actions={actionsOf(p, settingsId, t, signedIn)}
+            actions={actionsOf(p, settingsId, t, signedIn, developer)}
           />
           {p.settingsOpen && <ViewSettingsSection view={view} id={settingsId} />}
         </div>

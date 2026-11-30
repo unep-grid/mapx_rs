@@ -174,3 +174,30 @@ describe('actionsOf, local views', () => {
     expect(out.every((a) => !a.disabled)).toBe(true);
   });
 });
+
+describe('the code action', () => {
+  const cc = view({ type: 'cc', editable: true, data: {} });
+  const withCode = (developer: boolean, v = cc) =>
+    actionsOf(
+      {
+        view: v,
+        project: 'P',
+        settingsOpen: false,
+        onSettings: () => {},
+        onReset: () => {},
+        onTable: () => {},
+        onEditCode: () => {},
+        tools,
+      },
+      'S',
+      t,
+      true,
+      developer,
+    ).find((a) => a.id === 'edit-code');
+  it('opens the code window of a custom code view, for developers only', () => {
+    expect(withCode(true)).toMatchObject({ label: 'Edit code' });
+    expect(withCode(true)?.disabled).toBeFalsy();
+    expect(withCode(false)).toBeUndefined();
+    expect(withCode(true, view({ type: 'vt', editable: true, data: vt }))).toBeUndefined();
+  });
+});

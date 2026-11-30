@@ -160,6 +160,8 @@ export interface ViewsState {
   project: string | null;
   /** The open view editors: `metaKey(project, view)`, several at once. */
   editors: OpenWindows;
+  /** The open code windows of custom code views, as the editors. */
+  codeEditors: OpenWindows;
   /** Reads the project's views again (after a save); the list stays on screen until the answer. */
   reload: () => void;
 }

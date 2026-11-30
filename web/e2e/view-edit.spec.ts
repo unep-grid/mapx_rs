@@ -167,6 +167,19 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await expect(rt.getByRole('list', { name: 'Metadata source: chosen' })).toContainText(
     'Dev raster metadata',
   );
+  // A custom code view: its code in its own large window (the editor is a developer).
+  const ccCard = page.locator('[data-slot="view-item"][data-view-id="MX-DEV-V-EDIT-CC"]');
+  await ccCard.locator('[aria-pressed]').first().click();
+  await ccCard.getByRole('button', { name: 'Edit code' }).click();
+  const code = page.getByRole('dialog', { name: /^Edit code : Dev edit code/ });
+  const script = code.getByRole('textbox', { name: 'Your script' });
+  await expect(script).toContainText('onInit');
+  await script.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.type('// e2e\n');
+  await code.getByRole('button', { name: 'Save' }).click();
+  await expect(code.getByText(/^Saved at /)).toBeVisible();
+  await expect(script).toContainText('// e2e');
   // The 409 of the stale save is an expected answer, not an app error.
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });

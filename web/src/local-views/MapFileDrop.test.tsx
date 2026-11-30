@@ -48,6 +48,7 @@ function setup(project: string | null = 'P') {
     active,
     reload: () => {},
     editors: createOpenWindows(),
+    codeEditors: createOpenWindows(),
   } satisfies ViewsState;
   const wrap = (children: ReactNode) => (
     <I18nContext value={i18n}>

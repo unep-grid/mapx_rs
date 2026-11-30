@@ -77,6 +77,7 @@ export function ViewsProvider({
   const [table] = useState(() => createOpenWindows());
   const [metadata] = useState(() => createOpenWindows());
   const [editors] = useState(() => createOpenWindows());
+  const [codeEditors] = useState(() => createOpenWindows());
   const [list] = useState(() => createListStore());
   const [temporary] = useState(() => createTemporaryViews());
   const temporaryViews = useSyncExternalStore(temporary.subscribe, temporary.getSnapshot);
@@ -96,7 +97,8 @@ export function ViewsProvider({
     table.closeAll();
     metadata.closeAll();
     editors.closeAll();
-  }, [caller, table, metadata, editors]);
+    codeEditors.closeAll();
+  }, [caller, table, metadata, editors, codeEditors]);
   // What to show: null waits (the project store is loading), "" is no
   // project, undefined keeps what is shown (the project store failed).
   const project = load
@@ -148,6 +150,7 @@ export function ViewsProvider({
       table.closeAll();
       metadata.closeAll();
       editors.closeAll();
+      codeEditors.closeAll();
       shownProject.current = project;
     }
     if (!wanted) return;
@@ -200,6 +203,7 @@ export function ViewsProvider({
     table,
     metadata,
     editors,
+    codeEditors,
     reloads,
   ]);
   useEffect(() => onUploadDone((p) => p === project && setReloads((n) => n + 1)), [project]);
@@ -252,6 +256,7 @@ export function ViewsProvider({
       table,
       metadata,
       editors,
+      codeEditors,
       list,
       temporary,
       local,
@@ -266,6 +271,7 @@ export function ViewsProvider({
       table,
       metadata,
       editors,
+      codeEditors,
       list,
       temporary,
       local,

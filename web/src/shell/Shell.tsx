@@ -37,6 +37,9 @@ const ViewMetadataWindow = lazy(() =>
 const ViewEditorWindows = lazy(() =>
   import('@/views/ViewEditor').then((m) => ({ default: m.ViewEditorWindows })),
 );
+const ViewCodeEditorWindows = lazy(() =>
+  import('@/views/ViewCodeEditor').then((m) => ({ default: m.ViewCodeEditorWindows })),
+);
 import {
   browserStorage,
   clampWidth,
@@ -214,6 +217,7 @@ export function Shell() {
               <AttributeTable />
               <ViewMetadataWindow />
               <ViewEditorWindows />
+              <ViewCodeEditorWindows />
               <UploadManagerHost />
             </Suspense>
 
