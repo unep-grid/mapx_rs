@@ -220,7 +220,9 @@ The metadata issue badge is a button (dialog of the failed tests).
 | Settings | vector, raster | shows the settings section ("Filters") |
 | Download, code template, attribute table | vector with an attribute (download: raster, custom code too) | later (M4, M5) |
 | Edit | editors of the view, in its own project | opens the view's editor window ("Editing a view") |
-| Dashboard, edit code, style, remove | editors of the view, in its own project (style: declared geometry) | later (M5) |
+| Edit code | custom code views, developers | opens the code window ("Editing a view") |
+| Remove | editors of the view, in its own project | asks, then deletes ("Creating and deleting views") |
+| Dashboard, style | editors of the view, in its own project (style: declared geometry) | later (M5) |
 | Share in another project | signed in | later |
 | Open original project | shared views | later |
 | Read / edit story map | story maps | later (M6) |
@@ -338,6 +340,31 @@ source picker: a member granted edit on a view sees them read-only
 URLs are parsed as browsers do (WHATWG; backslashes refused). An untouched
 template keeps the stored tile list. The form sends `source` and `raster` only when they changed: a rename leaves the layer
 alone even when its access or columns changed since.
+
+## Creating and deleting views
+
+"Create a new view" (Toolbox, Views; publishers of the project; legacy
+`tools_view_new.R`) asks a type (vector, raster, story map; custom code for
+developers) and a title in the interface language, then opens the new
+view's editor window. `POST /projects/{p}/views` `{type, title: {lang:
+text}}` answers 201 `{id}`: a draft read and edited by its creator
+(`self`) until its read groups are set; a raster or custom code view comes
+with its external metadata source, titled as the view (legacy). Errors:
+`bad_type`, `title_required`, `bad_language`, `too_long`; 403 for custom
+code without the developer role.
+
+"Remove this view" (action bar, editors of the view in its own project)
+asks first, in a dialog (legacy text: it cannot be undone, the view leaves
+every project and story map). `DELETE /projects/{p}/views/{v}` answers
+`{id, sourceDeleted}`: the view and all its versions go (shared and
+external listings with them); its external metadata source of the project
+goes too when no other view uses it (legacy). Its windows close, and the
+list reads the project again.
+
+The round trip (`crates/api/tests/view_roundtrip.rs`, run with the importer
+fixture): every view of the light dump, its General part sent back
+unchanged, saves back byte for byte (825 of 832); the 7 without an English
+title are refused, as legacy, and only those.
 
 ## Filters
 
