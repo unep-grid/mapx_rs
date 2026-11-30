@@ -170,7 +170,7 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   // A custom code view: its code in its own large window (the editor is a developer).
   const ccCard = page.locator('[data-slot="view-item"][data-view-id="MX-DEV-V-EDIT-CC"]');
   await ccCard.locator('[aria-pressed]').first().click();
-  await ccCard.getByRole('button', { name: 'Edit code' }).click();
+  await ccCard.getByRole('button', { name: 'Edit code', exact: true }).click();
   const code = page.getByRole('dialog', { name: /^Edit code : Dev edit code/ });
   const script = code.getByRole('textbox', { name: 'Your script' });
   await expect(script).toContainText('onInit');

@@ -292,8 +292,18 @@ of projects and thousands of users), 20 at most, case-insensitive:
 | WMS configurator (raster) | a service address (https), its layers (named, titled, with a box, as legacy), one picked: "Generate URLs" fills the tiles (GetMap 1.1.1, EPSG:3857, `{bbox-epsg-3857}`, the tile size) and the legend (GetLegendGraphic) | the browser reads GetCapabilities, as legacy: https, the service must allow CORS; fetched and parsed in a worker (`wms-fetch.ts`, `wms-parse.ts`, streaming `saxes`), at most 20 MB and 20 s, without credentials or referrer; the API never fetches these URLs (no request forgery to guard); http services wait for the mirror |
 | Metadata source (raster) | external sources, searched, one | a new link: publishers, to an external source of the view's project they may pick now (global ones are not offered, as the legacy view picker); a link kept as it is needs no check; an established link is replaced, never removed; not required for a view without one, so legacy views save back (the metadata badge says it is missing) |
 
+A custom code view has its code window ("Edit code", developers only:
+`MAPX_DEVELOPER_IDS`, legacy developer role; legacy "Edit custom code"):
+a large CodeMirror editor (MIT; legacy Monaco) for `data.methods` and its
+external metadata source, saved alone (`code`), with the version check and
+"Saved at" of the editor window. The code runs on the map in a later
+version (M6): no preview yet. The form answer carries the code (`methods`)
+and `writeCode`; others see it read-only.
+
 `PUT /projects/{p}/views/{v}` takes `{versionId, title, abstract,
-projects, readers, editorGroups, editors, source?, raster?}` (`source`: `{layer,
+projects, readers, editorGroups, editors, source?, raster?, code?}`; the
+general fields come with `title`, absent: kept as stored, readers and
+editors included (a section window saves its part alone); (`source`: `{layer,
 attribute, attributes, mask, geometry}`, vector views only; `raster`:
 `{tiles, legend, tileSize, useMirror, legendTitles, metadataId}`, raster
 views only; absent: unchanged) and answers `{versionId}`, the
@@ -319,7 +329,8 @@ A raster source sets `source.tiles` (the template twice, as legacy),
 `legend`, `tileSize`, `useMirror`, `legendTitles` and `metadataId`, keeping
 the other keys; a metadata source drops the inline `source.meta` (legacy).
 Errors there: `bad_tiles`, `bad_legend`, `bad_tile_size`, `bad_mirror`,
-`bad_metadata`, `bad_raster`. Choosing sources (layer, mask, metadata) is for publishers, as the legacy
+`bad_metadata`, `bad_raster`, and for `code` (`{methods, metadataId}`,
+custom code views, developers, at most 500 000 characters) `bad_code`. Choosing sources (layer, mask, metadata) is for publishers, as the legacy
 source picker: a member granted edit on a view sees them read-only
 (`pickSources` in the form answer) and the source searches answer 403.
 URLs are parsed as browsers do (WHATWG; backslashes refused). An untouched

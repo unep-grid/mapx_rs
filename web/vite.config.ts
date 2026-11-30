@@ -9,7 +9,16 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Dependencies only workers import: the dev server does not scan workers, and
   // finding one late re-optimizes and reloads every open page (e2e: random failures).
-  optimizeDeps: { include: ['saxes'] },
+  // CodeMirror: reached through lazy windows only, pre-bundled the same way.
+  optimizeDeps: {
+    include: [
+      'saxes',
+      'codemirror',
+      '@codemirror/lang-javascript',
+      '@codemirror/state',
+      '@codemirror/view',
+    ],
+  },
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
