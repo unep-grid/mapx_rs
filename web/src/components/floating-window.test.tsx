@@ -136,6 +136,26 @@ describe('FloatingWindow', () => {
     expect(box(win)).toEqual({ x: 557.5, y: 15, w: 577.5, h: 870 });
   });
 
+  it('keeps its layout when a move changes nothing, and halves never overlap on a narrow screen', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const win = screen.getByRole('dialog', { name: 'Table' });
+    const max = screen.getByRole('button', { name: 'Maximize' });
+    fireEvent.click(max);
+    // Maximized: no room to move; still maximized, its place kept.
+    fireEvent.keyDown(screen.getByRole('button', { name: /Move the window/ }), {
+      key: 'ArrowRight',
+    });
+    expect(max).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(max);
+    expect(box(win)).toEqual({ x: 100, y: 100, w: 400, h: 300 });
+    // 600 px wide: each half is 277.5 px, under the 320 px minimum.
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 600 });
+    fireEvent.click(screen.getByRole('button', { name: 'Left half of the screen' }));
+    expect(box(win)).toMatchObject({ x: 15, w: 277.5 });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
+  });
+
   it('moves with the pointer by its title bar', () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));

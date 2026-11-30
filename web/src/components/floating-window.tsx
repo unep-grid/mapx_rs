@@ -140,16 +140,43 @@ export function FloatingWindow({
     ref.current?.focus();
   }, [focusRequest, layer]);
 
-  // The viewport changes: a laid-out window keeps its place, a free one stays inside.
+  /** A laid-out place, inside the viewport; never wider than its half (no overlap). */
+  const lay = (l: Exclude<Layout, 'free'>) => {
+    const { vw, vh } = viewport();
+    return clampRect(placed(l, vw, vh), vw, vh, 0, 0);
+  };
+
+  // The viewport changes: a laid-out window keeps its place, a free one stays
+  // inside; a drag in progress ends (its start no longer holds).
   useEffect(() => {
     const onResize = () => {
-      const { vw, vh } = viewport();
-      setRect((r) => fit(layout === 'free' ? r : placed(layout, vw, vh)));
+      drag.current = null;
+      setRect((r) => (layout === 'free' ? fit(r) : lay(layout)));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fit` reads the viewport only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fit` and `lay` read the viewport only.
   }, [layout, minWidth, minHeight]);
+
+  /** `base` moved or sized by (dx, dy), inside the viewport. */
+  const shifted = (base: WindowRect, kind: 'move' | 'resize', dx: number, dy: number) =>
+    fit(
+      kind === 'move'
+        ? { ...base, x: base.x + dx, y: base.y + dy }
+        : { ...base, width: base.width + dx, height: base.height + dy },
+    );
+  /** Moved or sized by hand: free again, only when it did change. */
+  const place = (next: WindowRect) => {
+    if (
+      next.x === rect.x &&
+      next.y === rect.y &&
+      next.width === rect.width &&
+      next.height === rect.height
+    )
+      return;
+    free();
+    setRect(next);
+  };
 
   const begin = (kind: 'move' | 'resize', e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || drag.current) return;
@@ -172,14 +199,7 @@ export function FloatingWindow({
     if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
     d.moved = true;
     dragged.current = true;
-    free();
-    setRect(
-      fit(
-        d.kind === 'move'
-          ? { ...d.start, x: d.start.x + dx, y: d.start.y + dy }
-          : { ...d.start, width: d.start.width + dx, height: d.start.height + dy },
-      ),
-    );
+    place(shifted(d.start, d.kind, dx, dy));
   };
   const end = (e: React.PointerEvent<HTMLElement>) => {
     if (drag.current?.pointer === e.pointerId) drag.current = null;
@@ -192,16 +212,8 @@ export function FloatingWindow({
     }
     setSteps((s) => (s === kind ? null : kind));
   };
-  const step = (kind: 'move' | 'resize', dx: number, dy: number) => {
-    free();
-    setRect((r) =>
-      fit(
-        kind === 'move'
-          ? { ...r, x: r.x + dx, y: r.y + dy }
-          : { ...r, width: r.width + dx, height: r.height + dy },
-      ),
-    );
-  };
+  const step = (kind: 'move' | 'resize', dx: number, dy: number) =>
+    place(shifted(rect, kind, dx, dy));
   const nudge = (kind: 'move' | 'resize', e: React.KeyboardEvent) => {
     const step = e.shiftKey ? BIG_STEP : STEP;
     const delta: Record<string, [number, number]> = {
@@ -213,14 +225,7 @@ export function FloatingWindow({
     const d = delta[e.key];
     if (!d) return;
     e.preventDefault();
-    free();
-    setRect((r) =>
-      fit(
-        kind === 'move'
-          ? { ...r, x: r.x + d[0], y: r.y + d[1] }
-          : { ...r, width: r.width + d[0], height: r.height + d[1] },
-      ),
-    );
+    place(shifted(rect, kind, d[0], d[1]));
   };
   /** A layout button: on, or off back to the place before any layout. */
   const toggle = (next: Exclude<Layout, 'free'>) => {
@@ -230,9 +235,8 @@ export function FloatingWindow({
       return;
     }
     if (layout === 'free') restore.current = rect;
-    const { vw, vh } = viewport();
     setLayout(next);
-    setRect(fit(placed(next, vw, vh)));
+    setRect(lay(next));
   };
 
   const iconButton =
