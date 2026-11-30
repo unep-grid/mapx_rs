@@ -96,7 +96,7 @@ UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
 | Panel handle | `web/src/components/panel-handle.tsx` | 05: 40 × 40, radius 10, `aria-expanded` / `aria-controls`, optional counter; `attached`: merged with its open panel (below) |
 | View item, ring toggle, badges, action bar | `web/src/components/view-item.tsx` | 03, 04: ring in the view type colour (3 px, 5 px when on or hovered), muted badges |
 | List button, list group | `web/src/components/list-button.tsx` | 04: Toolbox rows, label first, icon last; `reason`: unavailable but focusable (aria-disabled), the reason as a tag ("Soon", "Admins", "Sign in"…) that describes it |
-| Floating window | `web/src/components/floating-window.tsx` | legacy mx-window, board 04 modal grammar: not modal, moved by its title bar and resized by its corner grip (pointer drag, one pointer at a time; arrow keys on both; a click on either shows four step buttons, the single-pointer way, WCAG 2.5.7), maximize / restore, kept inside even a viewport smaller than its minimum, kept 15 px inside the viewport, Escape closes, focus back to the opener; content clipped with `clip-path` (Chromium paints long composited scrollers past `overflow: hidden`). For tables, metadata and other readings beside the map |
+| Floating window | `web/src/components/floating-window.tsx` | legacy mx-window, board 04 modal grammar: not modal, moved by its title bar and resized by its corner grip (pointer drag, one pointer at a time; arrow keys on both; a click on either shows four step buttons, the single-pointer way, WCAG 2.5.7), laid out on the left half, the right half or the whole screen (toggles; again: back to its place; kept on a viewport resize; moved or sized by hand: free again), 52 px title bar (title on the left, 32 px round layout buttons, close apart), padded body (`WindowBody`: 24 × 20 px, scrolling; `flush` for tables and code, `fixed` when parts scroll themselves), kept inside even a viewport smaller than its minimum, kept 15 px inside the viewport, Escape closes, focus back to the opener; content clipped with `clip-path` (Chromium paints long composited scrollers past `overflow: hidden`). For tables, metadata and other readings beside the map |
 | Feature popup | `web/src/components/feature-popup.tsx` | 04, 05: one block per view, `[ No value ]` |
 | Theme toggles | `web/src/theme/ThemeToggle.tsx` | 06: dark / vegetation / water as map controls |
 | Chip picker | `web/src/components/chip-picker.tsx` | legacy selectize with remove buttons: a multiple choice that scales; the chosen as removable chips in the field, then a search box; fixed options (groups) and server results (projects, users: never a full list), ARIA 1.2 combobox, the list in the flow (a window never clips it), Backspace removes the last chip, Escape closes the list only |
@@ -117,7 +117,11 @@ Windows draw between z-30 and z-49, under menus and popovers (z-50); past
 saved asks before it closes, whatever the way out (Close, its title bar,
 Escape): keep editing (focused) or close without saving
 (`components/discard-bar.tsx`).
-Legacy had one modal at a time: a Shiny limit, not a design.
+Legacy had one modal at a time: a Shiny limit, not a design. The window grammar
+(legacy `mx-window`, user 2026-11-30) is the same everywhere: title bar with
+the layout buttons (left half, right half, maximize: the expand / compact
+toggle) and close; a body with the one padding (`WindowBody`), fields 20 px
+apart; footer actions on the left, the corner grip on the right.
 
 #### Toolbox
 

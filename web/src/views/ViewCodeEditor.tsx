@@ -11,7 +11,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore 
 
 import { ChipPicker, type PickerOption } from '@/components/chip-picker';
 import { DiscardBar } from '@/components/discard-bar';
-import { FloatingWindow } from '@/components/floating-window';
+import { FloatingWindow, WindowBody } from '@/components/floating-window';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
@@ -192,7 +192,7 @@ export function CodeWindow({
           </p>
         </div>
       }>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-3">
+      <WindowBody fixed className="gap-3">
         {load.state === 'loading' && (
           <p role="status" className="text-small text-muted-foreground">
             {t('app_view_edit_loading')}
@@ -279,7 +279,7 @@ export function CodeWindow({
             </div>
           </>
         )}
-      </div>
+      </WindowBody>
     </FloatingWindow>
   );
 }

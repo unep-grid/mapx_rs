@@ -7,7 +7,7 @@
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
-import { FloatingWindow } from '@/components/floating-window';
+import { FloatingWindow, WindowBody } from '@/components/floating-window';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
 import { isMessageKey } from '@/i18n/translate';
@@ -96,9 +96,9 @@ function MetaWindow({
           {t('btn_close')}
         </Button>
       }>
-      <div
+      <WindowBody
         role="region"
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-small"
+        className="text-small"
         tabIndex={0}
         aria-label={t('meta_view_modal_title')}>
         {meta === 'loading' && <p role="status">{t('search_results_loading')}</p>}
@@ -116,7 +116,7 @@ function MetaWindow({
             {summary && <SummarySection summary={summary} />}
           </div>
         )}
-      </div>
+      </WindowBody>
     </FloatingWindow>
   );
 }

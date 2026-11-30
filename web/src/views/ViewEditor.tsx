@@ -20,7 +20,7 @@ import {
 
 import { ChipPicker, type PickerOption } from '@/components/chip-picker';
 import { DiscardBar } from '@/components/discard-bar';
-import { FloatingWindow } from '@/components/floating-window';
+import { FloatingWindow, WindowBody } from '@/components/floating-window';
 import { I18nField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
@@ -188,7 +188,7 @@ export function ViewEditor({
           </p>
         </div>
       }>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <WindowBody>
         {confirmClose && (
           <div className="mb-3">
             <DiscardBar onKeep={() => setConfirmClose(false)} onDiscard={onClose} />
@@ -229,7 +229,7 @@ export function ViewEditor({
             onReload={readAgain}
           />
         )}
-      </div>
+      </WindowBody>
     </FloatingWindow>
   );
 }
@@ -373,7 +373,7 @@ function GeneralForm({
       noValidate
       aria-describedby={hasIssues || refusal ? issuesId : undefined}
       onSubmit={(e) => void save(e)}
-      className="flex flex-col gap-4">
+      className="flex flex-col gap-5">
       <div id={issuesId} role="alert" className="empty:hidden">
         {(hasIssues || refusal) && (
           <p className="rounded-[5px] bg-destructive px-3 py-2 text-small text-background">
@@ -393,7 +393,7 @@ function GeneralForm({
           </Button>
         </div>
       )}
-      <fieldset disabled={saving} className="flex min-w-0 flex-col gap-4">
+      <fieldset disabled={saving} className="flex min-w-0 flex-col gap-5">
         <I18nField
           label={t('view_title')}
           field="title"
@@ -463,7 +463,7 @@ function GeneralForm({
         />
         {source && (
           // Members who edit see the source; publishers choose it.
-          <fieldset disabled={!form.pickSources} className="flex min-w-0 flex-col gap-4">
+          <fieldset disabled={!form.pickSources} className="flex min-w-0 flex-col gap-5">
             <SourceSection
               api={api}
               project={project}

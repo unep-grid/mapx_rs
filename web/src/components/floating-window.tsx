@@ -2,17 +2,29 @@
 /**
  * Floating window (legacy mx-window; board 04 modal grammar): a card over
  * the map, not modal, that the user moves by its title bar and resizes by
- * its corner grip, kept inside the viewport. Title bar centred, scrolling
- * body, footer actions on the left. For tables, metadata and other large
- * readings that sit beside the map.
+ * its corner grip, kept inside the viewport; or laid out: the left or the
+ * right half of the screen, or the whole of it (pressed again: back to its
+ * place). Title bar with the title on the left and the layout buttons on
+ * the right; a padded scrolling body (`WindowBody`); footer actions on the
+ * left. The one grammar of every editor and large reading of MapX.
  *
  * Keyboard and single pointer (WCAG 2.1.1, 2.5.7): the title bar and the
  * grip are buttons that move or resize with the arrow keys (Shift: 50 px);
  * a click on either (without dragging) shows four step buttons doing the
- * same; "Maximize" toggles the full map area; Escape closes; focus goes into the
+ * same; the layout buttons are toggles (aria-pressed); Escape closes; focus goes into the
  * window on open and back to the opener on close.
  */
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, Minimize2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
+  PanelRight,
+  X,
+} from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 
@@ -48,6 +60,17 @@ const BIG_STEP = 50;
 
 const viewport = () => ({ vw: window.innerWidth, vh: window.innerHeight });
 
+/** Free (moved and sized by hand), or laid out on the screen. */
+type Layout = 'free' | 'left' | 'right' | 'max';
+
+/** The place of a laid-out window: halves side by side, a margin between. */
+function placed(layout: Exclude<Layout, 'free'>, vw: number, vh: number): WindowRect {
+  const height = vh - 2 * MARGIN;
+  if (layout === 'max') return { x: MARGIN, y: MARGIN, width: vw - 2 * MARGIN, height };
+  const width = (vw - 3 * MARGIN) / 2;
+  return { x: layout === 'left' ? MARGIN : 2 * MARGIN + width, y: MARGIN, width, height };
+}
+
 export function FloatingWindow({
   title,
   aside,
@@ -72,8 +95,14 @@ export function FloatingWindow({
     const at = { ...initial, x: initial.x + layer.offset, y: initial.y + layer.offset };
     return clampRect(at, vw, vh, minWidth, minHeight);
   });
-  /** The size before "Maximize", to restore. */
-  const [restore, setRestore] = useState<WindowRect | null>(null);
+  const [layout, setLayout] = useState<Layout>('free');
+  /** The place before the window was laid out, to go back to. */
+  const restore = useRef<WindowRect | null>(null);
+  /** Moved or sized by hand: free again, from where it is. */
+  const free = () => {
+    restore.current = null;
+    setLayout('free');
+  };
   /** The drag in progress: one pointer only, the one that started it. */
   const drag = useRef<{
     kind: 'move' | 'resize';
@@ -111,13 +140,16 @@ export function FloatingWindow({
     ref.current?.focus();
   }, [focusRequest, layer]);
 
-  // The viewport shrinks: the window follows.
+  // The viewport changes: a laid-out window keeps its place, a free one stays inside.
   useEffect(() => {
-    const onResize = () => setRect((r) => fit(r));
+    const onResize = () => {
+      const { vw, vh } = viewport();
+      setRect((r) => fit(layout === 'free' ? r : placed(layout, vw, vh)));
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `fit` reads the viewport only.
-  }, [minWidth, minHeight]);
+  }, [layout, minWidth, minHeight]);
 
   const begin = (kind: 'move' | 'resize', e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || drag.current) return;
@@ -140,7 +172,7 @@ export function FloatingWindow({
     if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
     d.moved = true;
     dragged.current = true;
-    setRestore(null);
+    free();
     setRect(
       fit(
         d.kind === 'move'
@@ -161,7 +193,7 @@ export function FloatingWindow({
     setSteps((s) => (s === kind ? null : kind));
   };
   const step = (kind: 'move' | 'resize', dx: number, dy: number) => {
-    setRestore(null);
+    free();
     setRect((r) =>
       fit(
         kind === 'move'
@@ -181,7 +213,7 @@ export function FloatingWindow({
     const d = delta[e.key];
     if (!d) return;
     e.preventDefault();
-    setRestore(null);
+    free();
     setRect((r) =>
       fit(
         kind === 'move'
@@ -190,19 +222,26 @@ export function FloatingWindow({
       ),
     );
   };
-  const toggleMax = () => {
-    if (restore) {
-      setRect(fit(restore));
-      setRestore(null);
+  /** A layout button: on, or off back to the place before any layout. */
+  const toggle = (next: Exclude<Layout, 'free'>) => {
+    if (layout === next) {
+      if (restore.current) setRect(fit(restore.current));
+      free();
       return;
     }
+    if (layout === 'free') restore.current = rect;
     const { vw, vh } = viewport();
-    setRestore(rect);
-    setRect(fit({ x: MARGIN, y: MARGIN, width: vw, height: vh }));
+    setLayout(next);
+    setRect(fit(placed(next, vw, vh)));
   };
 
   const iconButton =
-    'inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-faded text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+    'inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-faded text-foreground hover:bg-accent aria-pressed:border-ring aria-pressed:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  const layouts = [
+    ['left', PanelLeft, 'app_window_left_half'],
+    ['right', PanelRight, 'app_window_right_half'],
+    ['max', layout === 'max' ? Minimize2 : Maximize2, 'app_window_maximize'],
+  ] as const;
   return (
     <div
       ref={ref}
@@ -232,7 +271,7 @@ export function FloatingWindow({
           paint a long composited scroller past overflow: hidden); the shadow
           stays on the outer box. */}
       <div className="flex h-full flex-col overflow-hidden rounded-lg [clip-path:inset(0_round_10px)]">
-        <div className="relative flex min-h-10 items-center gap-2 border-b border-input px-2">
+        <div className="relative flex min-h-13 shrink-0 items-center gap-1.5 border-b border-input ps-4 pe-2.5">
           {/* The title bar moves the window: a button, for the keyboard too. */}
           <button
             type="button"
@@ -250,28 +289,32 @@ export function FloatingWindow({
           />
           <h2
             id={titleId}
-            className="pointer-events-none relative m-0 min-w-0 flex-1 truncate text-center text-body">
+            className="pointer-events-none relative m-0 min-w-0 flex-1 truncate text-body font-medium">
             {title}
           </h2>
           {aside && (
-            <span className="pointer-events-none relative text-small text-muted-foreground tabular-nums">
+            <span className="pointer-events-none relative me-2 text-small text-muted-foreground tabular-nums">
               {aside}
             </span>
           )}
+          {layouts.map(([key, Icon, label]) => (
+            <button
+              key={key}
+              type="button"
+              title={t(label)}
+              onClick={() => toggle(key)}
+              aria-pressed={layout === key}
+              className={cn(iconButton, 'relative')}>
+              <Icon aria-hidden="true" className="size-4" />
+              <span className="sr-only">{t(label)}</span>
+            </button>
+          ))}
           <button
             type="button"
-            onClick={toggleMax}
-            aria-pressed={restore !== null}
-            className={cn(iconButton, 'relative')}>
-            {restore ? (
-              <Minimize2 aria-hidden="true" className="size-3.5" />
-            ) : (
-              <Maximize2 aria-hidden="true" className="size-3.5" />
-            )}
-            <span className="sr-only">{t('app_window_maximize')}</span>
-          </button>
-          <button type="button" onClick={onClose} className={cn(iconButton, 'relative')}>
-            <X aria-hidden="true" className="size-3.5" />
+            title={t('btn_close')}
+            onClick={onClose}
+            className={cn(iconButton, 'relative ms-1.5')}>
+            <X aria-hidden="true" className="size-4" />
             <span className="sr-only">{t('btn_close')}</span>
           </button>
         </div>
@@ -301,7 +344,7 @@ export function FloatingWindow({
           </div>
         )}
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-        <div className="relative flex min-h-10 items-center gap-2 border-t border-input px-2 py-1.5 pe-8">
+        <div className="relative flex min-h-13 shrink-0 items-center gap-2 border-t border-input px-4 py-2 pe-9">
           {footer}
           {/* The grip resizes the window: a button, for the keyboard too. */}
           <button
@@ -327,6 +370,33 @@ export function FloatingWindow({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The body of a window: the one padding of every window, scrolling.
+ * `flush`: no padding (tables, code: they fill the window); `fixed`: no
+ * scroll (the content scrolls its own parts).
+ */
+export function WindowBody({
+  children,
+  className,
+  flush = false,
+  fixed = false,
+  ...rest
+}: React.HTMLAttributes<HTMLDivElement> & { flush?: boolean; fixed?: boolean }) {
+  return (
+    <div
+      data-slot="window-body"
+      className={cn(
+        'flex min-h-0 flex-1 flex-col',
+        !fixed && 'overflow-y-auto',
+        !flush && 'px-6 py-5',
+        className,
+      )}
+      {...rest}>
+      {children}
     </div>
   );
 }

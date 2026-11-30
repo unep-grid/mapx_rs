@@ -98,6 +98,44 @@ describe('FloatingWindow', () => {
     expect(opener).toHaveFocus();
   });
 
+  it('snaps to the left or right half, back to its place when pressed again, and follows the viewport', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const win = screen.getByRole('dialog', { name: 'Table' });
+    const left = screen.getByRole('button', { name: 'Left half of the screen' });
+    const right = screen.getByRole('button', { name: 'Right half of the screen' });
+    const max = screen.getByRole('button', { name: 'Maximize' });
+    // Halves of 1200 × 900, 15 px margins and a 15 px gap between them.
+    fireEvent.click(left);
+    expect(left).toHaveAttribute('aria-pressed', 'true');
+    expect(box(win)).toEqual({ x: 15, y: 15, w: 577.5, h: 870 });
+    fireEvent.click(right);
+    expect(left).toHaveAttribute('aria-pressed', 'false');
+    expect(right).toHaveAttribute('aria-pressed', 'true');
+    expect(box(win)).toEqual({ x: 607.5, y: 15, w: 577.5, h: 870 });
+    // Another layout, then off: the place before the first one.
+    fireEvent.click(max);
+    expect(right).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(max);
+    expect(box(win)).toEqual({ x: 100, y: 100, w: 400, h: 300 });
+    // The viewport changes: a snapped window keeps its half.
+    fireEvent.click(right);
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1000 });
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(box(win)).toEqual({ x: 507.5, y: 15, w: 477.5, h: 870 });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    // Moved by hand: free again, at its snapped size.
+    const move = screen.getByRole('button', { name: /Move the window/ });
+    fireEvent.keyDown(move, { key: 'ArrowLeft', shiftKey: true });
+    expect(right).toHaveAttribute('aria-pressed', 'false');
+    expect(box(win)).toEqual({ x: 557.5, y: 15, w: 577.5, h: 870 });
+  });
+
   it('moves with the pointer by its title bar', () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
