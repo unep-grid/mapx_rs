@@ -123,6 +123,7 @@ mod tests {
             language: None,
             is_root,
             is_project_creator: false,
+            is_developer: false,
         }
     }
 

@@ -19,6 +19,10 @@ pub struct User {
     /// (legacy Helm `projectCreators`); set by `Auth`, never stored.
     #[serde(rename = "isProjectCreator")]
     pub is_project_creator: bool,
+    /// Writes custom code views and dashboards: an id of `MAPX_DEVELOPER_IDS`
+    /// (legacy developer role, `config$dev$members`); set by `Auth`, never stored.
+    #[serde(rename = "isDeveloper")]
+    pub is_developer: bool,
 }
 
 /// Outcome of a sign-in attempt. Why a code was refused (none pending,
@@ -144,7 +148,7 @@ pub async fn sign_in(db: &PgPool, a: Attempt<'_>) -> sqlx::Result<SignIn> {
            where users.email::text = excluded.email::text
              -- a disabled account (root's users tools) never signs in
              and not users.is_hidden
-           returning id, email::text as "email!", language, false as "is_root!", false as "is_project_creator!""#,
+           returning id, email::text as "email!", language, false as "is_root!", false as "is_project_creator!", false as "is_developer!""#,
         row.sent_to,
         a.language,
     )
@@ -182,7 +186,7 @@ pub async fn session_user(db: &PgPool, digest: &[u8]) -> sqlx::Result<Option<Use
            where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
              -- a disabled account (root's users tools) has no session
              and not u.is_hidden
-           returning u.id, u.email::text as "email!", u.language, false as "is_root!", false as "is_project_creator!""#,
+           returning u.id, u.email::text as "email!", u.language, false as "is_root!", false as "is_project_creator!", false as "is_developer!""#,
         digest,
     )
     .fetch_optional(db)

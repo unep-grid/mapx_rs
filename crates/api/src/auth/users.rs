@@ -112,6 +112,7 @@ pub(super) async fn list(
                 language: r.language.clone(),
                 is_root: false,
                 is_project_creator: false,
+                is_developer: false,
             });
             json!({
                 "id": r.id,

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update sessions s set last_seen_at = now()\n           from users u\n           where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id\n             -- a disabled account (root's users tools) has no session\n             and not u.is_hidden\n           returning u.id, u.email::text as \"email!\", u.language, false as \"is_root!\", false as \"is_project_creator!\"",
+  "query": "update sessions s set last_seen_at = now()\n           from users u\n           where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id\n             -- a disabled account (root's users tools) has no session\n             and not u.is_hidden\n           returning u.id, u.email::text as \"email!\", u.language, false as \"is_root!\", false as \"is_project_creator!\", false as \"is_developer!\"",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,11 @@
         "ordinal": 4,
         "name": "is_project_creator!",
         "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "is_developer!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -39,8 +44,9 @@
       null,
       true,
       null,
+      null,
       null
     ]
   },
-  "hash": "e9fa30b809813f9d6aada83aa6915058a564263dcad0a8377d17fc210d40f3ff"
+  "hash": "56f2fe2b654c4ca879a9a089be18c4bbdd669f90273a5ae351d5a1983ee7f247"
 }

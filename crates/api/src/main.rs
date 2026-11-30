@@ -185,10 +185,14 @@ async fn auth_from_env() -> std::io::Result<Option<mapx_api::auth::Auth>> {
                     format!("MAPX_PROJECT_CREATOR_IDS: {e}"),
                 )
             })?;
+    // Developers, the same way (legacy developer role): custom code views.
+    let developers = mapx_api::auth::parse_root_ids(&var("MAPX_DEVELOPER_IDS").unwrap_or_default())
+        .map_err(|e| Error::new(ErrorKind::InvalidInput, format!("MAPX_DEVELOPER_IDS: {e}")))?;
     let auth = mapx_api::auth::Auth::new(db, key.as_bytes(), mailer, limits, secure)
         .map_err(invalid)?
         .with_roots(roots)
-        .with_creators(creators);
+        .with_creators(creators)
+        .with_developers(developers);
     Ok(Some(auth))
 }
 

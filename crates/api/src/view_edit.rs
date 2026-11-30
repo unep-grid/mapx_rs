@@ -202,13 +202,15 @@ pub(crate) async fn editing(
 /// Keys of `data` the editor's sections read; the rest stays on the server
 /// (a story or a style can be large, and the save merges into the stored
 /// document).
-const FORM_KEYS: [&str; 6] = [
+const FORM_KEYS: [&str; 7] = [
     "title",
     "abstract",
     "projects",
     "source",
     "attribute",
     "geometry",
+    // The code of a custom code view (its code window).
+    "methods",
 ];
 
 fn form_view(row: &ViewRow) -> Value {
@@ -258,6 +260,8 @@ pub(crate) async fn form(
                 "sources": sources,
                 // Choosing sources (layer, mask, metadata) is for publishers.
                 "pickSources": e.role >= Role::Publisher,
+                // Writing custom code is for developers (legacy developer role).
+                "writeCode": e.user.is_developer,
             }))
             .into_response(),
         ),
@@ -581,9 +585,18 @@ pub(crate) async fn save(
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
-    let general = match validate(&body) {
-        Ok(g) => g,
-        Err(code) => return refuse(StatusCode::BAD_REQUEST, code),
+    let Some(version_id) = id(&body["versionId"]) else {
+        return refuse(StatusCode::BAD_REQUEST, "bad_version");
+    };
+    // The General section is sent with its title (a window of another
+    // section, the code, leaves it out: kept as stored).
+    let general = if body["title"].is_null() {
+        None
+    } else {
+        match validate(&body) {
+            Ok(g) => Some(g),
+            Err(code) => return refuse(StatusCode::BAD_REQUEST, code),
+        }
     };
     // Projects: those already listed stay; a new one needs the caller to
     // publish there (legacy: the caller's publisher projects).
@@ -593,7 +606,7 @@ pub(crate) async fn save(
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-    for p in &general.projects {
+    for p in general.iter().flat_map(|g| &g.projects) {
         if listed.contains(p.as_str()) {
             continue;
         }
@@ -613,7 +626,19 @@ pub(crate) async fn save(
         Err(Checked::Refused(code)) => return refuse(StatusCode::BAD_REQUEST, code),
         Err(Checked::Failed(e)) => return internal(&e),
     };
-    match write(db, &view, &user, &general, vector.as_ref(), raster.as_ref()).await {
+    let code = match code_choice(db, &project, &user, role, &current, &body["code"]).await {
+        Ok(c) => c,
+        Err(Checked::Refused(code)) => return refuse(StatusCode::BAD_REQUEST, code),
+        Err(Checked::Failed(e)) => return internal(&e),
+    };
+    let changes = Changes {
+        version_id,
+        general: general.as_ref(),
+        vector: vector.as_ref(),
+        raster: raster.as_ref(),
+        code: code.as_ref(),
+    };
+    match write(db, &view, &user, &changes).await {
         Ok(Written::Saved(id)) => {
             personal(Json(json!({ "versionId": id.to_string() })).into_response())
         }
@@ -743,8 +768,7 @@ async fn vector_set(
 }
 
 /// The source of a raster view as sent, checked (None: not sent): raster
-/// views only; a metadata source is an external source the caller may pick
-/// now (legacy checked it at every save).
+/// views only, its metadata link checked (`metadata_link`).
 async fn raster_choice(
     db: &sqlx::PgPool,
     project: &str,
@@ -759,38 +783,109 @@ async fn raster_choice(
     if current.kind != "rt" {
         return Err(Checked::Refused("bad_raster"));
     }
+    metadata_link(
+        db,
+        project,
+        user,
+        role,
+        current,
+        choice.metadata_id.as_deref(),
+    )
+    .await?;
+    Ok(Some(choice))
+}
+
+/// A metadata link of a raster or custom code view (`source.metadataId`):
+/// one kept as it is exposes nothing new; an established one is not removed
+/// (legacy required one); a new one is for publishers, to an external
+/// source they may pick now (legacy checked it at every save).
+async fn metadata_link(
+    db: &sqlx::PgPool,
+    project: &str,
+    user: &User,
+    role: Role,
+    current: &ViewRow,
+    asked: Option<&str>,
+) -> Result<(), Checked> {
     let stored = current.data["source"]["metadataId"].as_str();
-    match (&choice.metadata_id, stored) {
-        // A link kept as it is: nothing new is exposed.
-        (Some(id), Some(s)) if id == s => return Ok(Some(choice)),
-        // An established link is not removed (legacy required one).
+    match (asked, stored) {
+        (Some(id), Some(s)) if id == s => return Ok(()),
         (None, Some(_)) => return Err(Checked::Refused("bad_metadata")),
+        (None, None) => return Ok(()),
         _ => {}
     }
-    if let Some(id) = &choice.metadata_id {
-        // A new link: publishers only (legacy), to a source they may pick now.
-        if role < Role::Publisher {
-            return Err(Checked::Refused("bad_metadata"));
-        }
-        let ids = [id.clone()];
-        let ok = crate::view_source::readable(
-            db,
-            project,
-            user.id,
-            role,
-            SourceQuery {
-                text: "",
-                ids: Some(&ids),
-                limit: 1,
-                kind: SourceKind::External,
-            },
-        )
-        .await?;
-        if ok.is_empty() {
-            return Err(Checked::Refused("bad_metadata"));
-        }
+    if role < Role::Publisher {
+        return Err(Checked::Refused("bad_metadata"));
     }
-    Ok(Some(choice))
+    let ids = [asked.unwrap_or_default().to_owned()];
+    let ok = crate::view_source::readable(
+        db,
+        project,
+        user.id,
+        role,
+        SourceQuery {
+            text: "",
+            ids: Some(&ids),
+            limit: 1,
+            kind: SourceKind::External,
+        },
+    )
+    .await?;
+    if ok.is_empty() {
+        return Err(Checked::Refused("bad_metadata"));
+    }
+    Ok(())
+}
+
+/// The code of a custom code view as sent (legacy `view_edit_custom.R`):
+/// `{methods, metadataId}`, custom code views only, by developers only
+/// (`MAPX_DEVELOPER_IDS`, legacy developer role).
+pub(crate) struct CodeChoice {
+    pub methods: String,
+    pub metadata_id: Option<String>,
+}
+
+/// Longest custom code kept (legacy had no bound; real views are a few KB).
+const CODE_MAX: usize = 500_000;
+
+async fn code_choice(
+    db: &sqlx::PgPool,
+    project: &str,
+    user: &User,
+    role: Role,
+    current: &ViewRow,
+    sent: &Value,
+) -> Result<Option<CodeChoice>, Checked> {
+    if sent.is_null() {
+        return Ok(None);
+    }
+    if current.kind != "cc" || !user.is_developer {
+        return Err(Checked::Refused("bad_code"));
+    }
+    let methods = sent["methods"]
+        .as_str()
+        .filter(|m| m.len() <= CODE_MAX)
+        .ok_or(Checked::Refused("bad_code"))?
+        .to_owned();
+    let metadata_id = match &sent["metadataId"] {
+        Value::Null => None,
+        Value::String(s) if crate::view_source::source_id_ok(s) => Some(s.clone()),
+        _ => return Err(Checked::Refused("bad_metadata")),
+    };
+    metadata_link(db, project, user, role, current, metadata_id.as_deref()).await?;
+    Ok(Some(CodeChoice {
+        methods,
+        metadata_id,
+    }))
+}
+
+/// What a save writes: the version it was made from and the parts sent.
+struct Changes<'a> {
+    version_id: i64,
+    general: Option<&'a General>,
+    vector: Option<&'a VectorSet>,
+    raster: Option<&'a RasterChoice>,
+    code: Option<&'a CodeChoice>,
 }
 
 /// Texts by language as sent, over the stored entries that are not texts
@@ -807,15 +902,45 @@ fn texts_over(stored: &Value, sent: &Map<String, Value>) -> Value {
     Value::Object(out)
 }
 
+/// The keys of `data` a save sets, from the stored document and the parts sent.
+fn data_patch(base: &Value, c: &Changes<'_>) -> Map<String, Value> {
+    let mut set = Map::new();
+    if let Some(g) = c.general {
+        set.insert("title".into(), texts_over(&base["title"], &g.title));
+        set.insert(
+            "abstract".into(),
+            texts_over(&base["abstract"], &g.abstract_),
+        );
+        set.insert("projects".into(), json!(g.projects));
+    }
+    if let Some(v) = c.vector {
+        set.extend(crate::view_source::vector_patch(base, v));
+    }
+    if let Some(r) = c.raster {
+        set.extend(crate::view_raster::raster_patch(base, r));
+    }
+    if let Some(code) = c.code {
+        set.insert("methods".into(), json!(code.methods));
+        let mut source = base["source"].as_object().cloned().unwrap_or_default();
+        if let Some(id) = &code.metadata_id {
+            source.insert("metadataId".into(), json!(id));
+            // The external source holds the metadata (legacy).
+            source.remove("meta");
+        }
+        set.insert("source".into(), Value::Object(source));
+    }
+    set
+}
+
 /// The new version in one transaction, the view row locked so two saves
-/// from the same version cannot both pass the check.
+/// from the same version cannot both pass the check. Parts not sent keep
+/// the stored values (the General part: readers, editor groups and editors
+/// by id too).
 async fn write(
     db: &sqlx::PgPool,
     view: &str,
     user: &User,
-    g: &General,
-    vector: Option<&VectorSet>,
-    raster: Option<&RasterChoice>,
+    c: &Changes<'_>,
 ) -> sqlx::Result<Written> {
     let mut tx = db.begin().await?;
     sqlx::query!("select id from views where id = $1 for update", view)
@@ -827,7 +952,7 @@ async fn write(
     )
     .fetch_one(&mut *tx)
     .await?;
-    if base.id != g.version_id {
+    if base.id != c.version_id {
         return Ok(Written::Stale);
     }
     // Editors by id: a new one is a member of the view's own project
@@ -838,50 +963,49 @@ async fn write(
     )
     .fetch_all(&mut *tx)
     .await?;
-    let added: Vec<i64> = g
-        .editors
-        .iter()
-        .copied()
-        .filter(|e| *e != user.id && !granted.contains(e))
-        .collect();
-    let members = sqlx::query_scalar!(
-        r#"select count(*) as "n!" from project_members
-           where project_id = $1 and user_id = any($2)"#,
-        base.project_id,
-        &added,
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    if usize::try_from(members).unwrap_or(0) != added.len() {
-        return Ok(Written::BadEditors);
-    }
-    let mut editors = g.editors.clone();
+    let mut editors = match c.general {
+        Some(g) => {
+            let added: Vec<i64> = g
+                .editors
+                .iter()
+                .copied()
+                .filter(|e| *e != user.id && !granted.contains(e))
+                .collect();
+            let members = sqlx::query_scalar!(
+                r#"select count(*) as "n!" from project_members
+                   where project_id = $1 and user_id = any($2)"#,
+                base.project_id,
+                &added,
+            )
+            .fetch_one(&mut *tx)
+            .await?;
+            if usize::try_from(members).unwrap_or(0) != added.len() {
+                return Ok(Written::BadEditors);
+            }
+            g.editors.clone()
+        }
+        None => granted,
+    };
     if !editors.contains(&user.id) {
         editors.push(user.id);
     }
-    let mut set = json!({
-        "title": texts_over(&base.data["title"], &g.title),
-        "abstract": texts_over(&base.data["abstract"], &g.abstract_),
-        "projects": g.projects,
-    });
-    if let (Some(v), Some(obj)) = (vector, set.as_object_mut()) {
-        obj.extend(crate::view_source::vector_patch(&base.data, v));
-    }
-    if let (Some(r), Some(obj)) = (raster, set.as_object_mut()) {
-        obj.extend(crate::view_raster::raster_patch(&base.data, r));
-    }
+    let set = data_patch(&base.data, c);
+    let readers = c.general.map(|g| g.readers.clone());
+    let editor_groups = c.general.map(|g| g.editor_groups.clone());
     let new_id = sqlx::query_scalar!(
         r#"insert into view_versions (view_id, type, project_id, editor_id, modified_at,
                                     readers, editor_groups, data)
            select view_id, type, project_id, $2, now(),
-                  $3::text[]::access_groups, $4::text[]::access_groups, data || $5::jsonb
+                  coalesce($3::text[], readers::text[])::access_groups,
+                  coalesce($4::text[], editor_groups::text[])::access_groups,
+                  data || $5::jsonb
            from view_versions where id = $1
            returning id"#,
         base.id,
         user.id,
-        &g.readers,
-        &g.editor_groups,
-        set,
+        readers.as_deref(),
+        editor_groups.as_deref(),
+        Value::Object(set),
     )
     .fetch_one(&mut *tx)
     .await?;

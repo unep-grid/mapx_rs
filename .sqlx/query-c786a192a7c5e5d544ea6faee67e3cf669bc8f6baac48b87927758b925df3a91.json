@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id, editor_id, modified_at,\n                                    readers, editor_groups, data)\n           select view_id, type, project_id, $2, now(),\n                  coalesce($3::text[], readers::text[])::access_groups,\n                  coalesce($4::text[], editor_groups::text[])::access_groups,\n                  data || $5::jsonb\n           from view_versions where id = $1\n           returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "TextArray",
+        "TextArray",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c786a192a7c5e5d544ea6faee67e3cf669bc8f6baac48b87927758b925df3a91"
+}

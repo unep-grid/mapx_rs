@@ -75,6 +75,7 @@ pub struct Auth {
     /// Root user ids (docs/auth.md, "Roles").
     roots: Arc<[i64]>,
     creators: Arc<[i64]>,
+    developers: Arc<[i64]>,
 }
 
 impl std::fmt::Debug for Auth {
@@ -84,6 +85,7 @@ impl std::fmt::Debug for Auth {
             .field("secure_cookie", &self.secure_cookie)
             .field("roots", &self.roots.len())
             .field("creators", &self.creators.len())
+            .field("developers", &self.developers.len())
             .finish_non_exhaustive()
     }
 }
@@ -128,6 +130,7 @@ impl Auth {
             secure_cookie,
             roots: Arc::from([]),
             creators: Arc::from([]),
+            developers: Arc::from([]),
         })
     }
 
@@ -147,10 +150,19 @@ impl Auth {
         self
     }
 
+    /// The developer ids (`MAPX_DEVELOPER_IDS`, same forms): they write custom
+    /// code views (legacy developer role). Root is not one by default.
+    #[must_use]
+    pub fn with_developers(mut self, ids: impl IntoIterator<Item = i64>) -> Self {
+        self.developers = ids.into_iter().collect();
+        self
+    }
+
     /// `user` with its root and creator flags from the configuration.
     fn with_root_flag(&self, mut user: User) -> User {
         user.is_root = self.roots.contains(&user.id);
         user.is_project_creator = user.is_root || self.creators.contains(&user.id);
+        user.is_developer = self.developers.contains(&user.id);
         user
     }
 

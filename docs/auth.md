@@ -174,6 +174,7 @@ the app origin; other `/api/` paths answer 404.
 | `MAPX_COOKIE_SECURE` | `1` on HTTPS: `__Host-` cookie with `Secure` |
 | `MAPX_ROOT_IDS` | Root user ids, `[1,17,55]` or `1,17,55` (stack: `[910001]`, admin@mapx.test) |
 | `MAPX_PROJECT_CREATOR_IDS` | User ids allowed to create projects besides root, same forms (stack: `[910002,910005]`, publisher@ and e2e-admin@) |
+| `MAPX_DEVELOPER_IDS` | User ids who write custom code views (legacy developer role), same forms; root is not one by default (stack: `[910006]`, e2e-editor@) |
 | `MAPX_APP_URL` | Public URL of the app, for links in project mails (stack: `http://app.mapx.rs`) |
 | `MAPX_AUTH_CODES_PER_EMAIL` | Codes per address in ten minutes, default 3 (stack: 30, for the e2e specs) |
 

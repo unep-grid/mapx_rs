@@ -21,6 +21,9 @@ use tower::ServiceExt;
 pub const ROOT_ID: i64 = 42;
 /// Id of a project creator (`MAPX_PROJECT_CREATOR_IDS`) in every test app.
 pub const CREATOR_ID: i64 = 43;
+/// Id of a developer (`MAPX_DEVELOPER_IDS`) in every test app.
+#[allow(dead_code)]
+pub const DEVELOPER_ID: i64 = 44;
 
 pub fn app(db: PgPool) -> Router {
     app_with_roots(db, &[ROOT_ID])
@@ -48,7 +51,8 @@ pub fn app_and_outbox(
     let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false)
         .expect("auth")
         .with_roots(roots.iter().copied())
-        .with_creators([CREATOR_ID]);
+        .with_creators([CREATOR_ID])
+        .with_developers([DEVELOPER_ID]);
     let app = router(Config {
         s3: None,
         auth: Some(auth),
