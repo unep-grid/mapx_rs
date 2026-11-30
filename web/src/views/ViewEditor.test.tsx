@@ -354,3 +354,24 @@ describe('ViewEditor for a member who edits', () => {
     expect(screen.getByLabelText('View title (English)')).toBeEnabled();
   });
 });
+
+describe('ViewEditor unsaved changes', () => {
+  it('asks before closing with changes not saved', async () => {
+    const { onClose } = setup(async () => ({ ok: true, versionId: '13' }));
+    fireEvent.change(await screen.findByLabelText('View title (English)'), {
+      target: { value: 'Changed' },
+    });
+    const close = within(win()).getAllByRole('button', { name: 'Close' }).at(-1);
+    if (close) fireEvent.click(close);
+    const ask = await screen.findByRole('alertdialog', { name: 'Changes are not saved.' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(within(ask).getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+    // Escape on it keeps editing; the window stays.
+    fireEvent.keyDown(within(ask).getByRole('button', { name: 'Keep editing' }), { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    if (close) fireEvent.click(close);
+    fireEvent.click(await screen.findByRole('button', { name: 'Close without saving' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+});

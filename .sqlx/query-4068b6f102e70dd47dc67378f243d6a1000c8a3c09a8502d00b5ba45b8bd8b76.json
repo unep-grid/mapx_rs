@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select editor_id from view_versions where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "editor_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "4068b6f102e70dd47dc67378f243d6a1000c8a3c09a8502d00b5ba45b8bd8b76"
+}

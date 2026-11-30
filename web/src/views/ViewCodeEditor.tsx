@@ -10,6 +10,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { ChipPicker, type PickerOption } from '@/components/chip-picker';
+import { DiscardBar } from '@/components/discard-bar';
 import { FloatingWindow } from '@/components/floating-window';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
@@ -89,6 +90,11 @@ export function CodeWindow({
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [refusal, setRefusal] = useState<MessageKey | null>(null);
+  // The version saves are made from (it advances with each save, without a read).
+  const [version, setVersion] = useState<string | null>(null);
+  // The code as saved last (or read): changes since are not saved.
+  const [baseline, setBaseline] = useState<CodeDraft | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
   const readAgain = () => {
     setLoad({ state: 'loading' });
     setReads((n) => n + 1);
@@ -99,6 +105,8 @@ export function CodeWindow({
       if (abort.signal.aborted) return;
       setLoad(form?.code ? { state: 'ready', form } : { state: 'failed' });
       setDraft(form?.code ?? null);
+      setBaseline(form?.code ?? null);
+      setVersion(form?.versionId ?? null);
       setRefusal(null);
     });
     return () => abort.abort();
@@ -119,16 +127,22 @@ export function CodeWindow({
 
   const form = load.state === 'ready' ? load.form : null;
   const canWrite = Boolean(form?.writeCode);
+  const dirty = Boolean(draft && baseline) && JSON.stringify(draft) !== JSON.stringify(baseline);
+  // Every way out (Close, the title bar, Escape) asks first when changes are not saved.
+  const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
   const save = async () => {
-    if (!form || !draft || saving) return;
+    if (!form || !draft || !version || saving) return;
+    const sent = draft;
     setSaving(true);
-    const res = await api.save(project, viewId, codeBody(form.versionId, draft));
+    const res = await api.save(project, viewId, codeBody(version, sent));
     setSaving(false);
     if (res.ok) {
+      // The window stays on the text as typed: only the version advances.
+      setVersion(res.versionId);
+      setBaseline(sent);
       setSavedAt(new Date());
       notify({ title: t('app_view_edit_saved', { title }), level: 'success', reveal: false });
       reload();
-      readAgain();
       return;
     }
     setRefusal(SAVE_ERRORS[res.error] ?? 'app_view_edit_issues');
@@ -144,7 +158,7 @@ export function CodeWindow({
           {t('btn_opt_edit_custom_code')} : <span className="text-muted-foreground">{title}</span>
         </>
       }
-      onClose={onClose}
+      onClose={requestClose}
       focusRequest={focusRequest}
       // Large: code needs room (beside the side panel, most of the map).
       initial={{
@@ -157,7 +171,7 @@ export function CodeWindow({
       minHeight={320}
       footer={
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={requestClose}>
             {t('btn_close')}
           </Button>
           <Button
@@ -194,6 +208,7 @@ export function CodeWindow({
             </Button>
           </div>
         )}
+        {confirmClose && <DiscardBar onKeep={() => setConfirmClose(false)} onDiscard={onClose} />}
         {form && draft && (
           <>
             <div role="alert" className="empty:hidden">
@@ -213,7 +228,10 @@ export function CodeWindow({
             {!canWrite && (
               <p className="text-small text-muted-foreground">{t('app_view_code_read_only')}</p>
             )}
-            <fieldset disabled={!canWrite || saving} className="flex min-w-0 flex-col">
+            {/* The metadata link: publishers choose it (pickSources). */}
+            <fieldset
+              disabled={!canWrite || !form.pickSources || saving}
+              className="flex min-w-0 flex-col">
               <ChipPicker
                 label={t('app_view_edit_metadata')}
                 hint={t('app_view_edit_metadata_hint')}
@@ -245,8 +263,8 @@ export function CodeWindow({
                     </p>
                   }>
                   <CodeEditor
-                    // A new read: a new document.
-                    key={form.versionId}
+                    // A new read: a new document (a save keeps it, its history and cursor).
+                    key={reads}
                     value={draft.methods}
                     label={t('view_dashboard_script')}
                     readOnly={!canWrite}

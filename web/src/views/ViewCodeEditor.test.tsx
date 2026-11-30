@@ -52,8 +52,11 @@ const editor = async () => {
 
 describe('CodeWindow', () => {
   it('edits and saves the code alone, with the metadata link kept', async () => {
-    const save = vi.fn(async () => ({ ok: true as const, versionId: '13' }));
-    setup(true, save);
+    const save = vi.fn<(b: Record<string, unknown>) => Promise<SaveResult>>(async () => ({
+      ok: true,
+      versionId: '13',
+    }));
+    const api = setup(true, save);
     const view = await editor();
     expect(view.state.doc.toString()).toBe('return {};');
     expect(within(win()).getByRole('list', { name: 'Metadata source: chosen' })).toHaveTextContent(
@@ -67,6 +70,38 @@ describe('CodeWindow', () => {
       code: { methods: '// v2\nreturn {};', metadataId: 'mx_meta' },
     });
     expect(await within(win()).findByText(/^Saved at /)).toBeInTheDocument();
+    // The window stays on the text as typed: no read again; the next save uses the new version.
+    expect(api.load).toHaveBeenCalledTimes(1);
+    act(() => view.dispatch({ changes: { from: 0, insert: '// v3\n' } }));
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.calls[1]?.[0]).toMatchObject({ versionId: '13' });
+  });
+
+  it('asks before closing with code not saved', async () => {
+    const onClose = vi.fn();
+    const api = {
+      load: vi.fn(async () => decodeForm(FORM(true))),
+      save: vi.fn(),
+      searchSources: vi.fn(async () => []),
+    } as unknown as ViewEditApi;
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      codeEditors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <CodeWindow project="P" viewId="C" title="Code" onClose={onClose} api={api} />
+      </ViewsContext>,
+    );
+    const view = await editor();
+    act(() => view.dispatch({ changes: { from: 0, insert: 'x' } }));
+    fireEvent.click(within(win()).getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Changes are not saved.' }),
+    ).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('is read-only for who does not write code', async () => {

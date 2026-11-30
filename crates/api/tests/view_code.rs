@@ -106,9 +106,17 @@ async fn a_developer_saves_the_code_alone(db: PgPool) {
     .await
     .expect("editors");
     editors.sort_unstable();
-    let mut want = vec![w.granted, DEVELOPER_ID];
-    want.sort_unstable();
-    assert_eq!(editors, want, "the grants stay; the developer is added");
+    assert_eq!(editors, [w.granted], "the grants stay as they are");
+    let editor: Option<i64> =
+        sqlx::query_scalar!("select editor_id from view_versions where id = $1", id)
+            .fetch_one(&db)
+            .await
+            .expect("editor");
+    assert_eq!(
+        editor,
+        Some(DEVELOPER_ID),
+        "the developer is the last editor"
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -167,4 +175,32 @@ async fn only_developers_write_code_and_only_in_custom_code_views(db: PgPool) {
         (status, res["error"].clone()),
         (StatusCode::BAD_REQUEST, json!("bad_version"))
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_general_field_asks_for_the_whole_section_and_an_empty_save_is_refused(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
+    let version = w.version.to_string();
+    for (body, code) in [
+        (
+            json!({ "versionId": version, "readers": ["self"] }),
+            "title_required",
+        ),
+        (json!({ "versionId": version }), "nothing_to_save"),
+    ] {
+        let (status, res) = send(
+            &app,
+            "PUT",
+            "/projects/P/views/C",
+            Some(&w.publisher),
+            &body,
+        )
+        .await;
+        assert_eq!(
+            (status, res["error"].clone()),
+            (StatusCode::BAD_REQUEST, json!(code)),
+            "{body}"
+        );
+    }
 }

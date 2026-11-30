@@ -115,8 +115,13 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await expect(again.getByRole('option', { name: EDITOR })).toBeVisible();
   await access.press('Escape');
   await expect(access).toHaveAttribute('aria-expanded', 'false');
-  // The footer's Close (the title bar has its own).
+  // The footer's Close (the title bar has its own): the removed chip is not
+  // saved, so the window asks first.
   await again.getByRole('button', { name: 'Close' }).last().click();
+  await again
+    .getByRole('alertdialog', { name: 'Changes are not saved.' })
+    .getByRole('button', { name: 'Close without saving' })
+    .click();
   await expect(again).toBeHidden();
 
   // A raster view: its tiles tested as images (answered here), its metadata linked.

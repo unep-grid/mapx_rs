@@ -19,6 +19,7 @@ import {
 } from 'react';
 
 import { ChipPicker, type PickerOption } from '@/components/chip-picker';
+import { DiscardBar } from '@/components/discard-bar';
 import { FloatingWindow } from '@/components/floating-window';
 import { I18nField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -127,6 +128,10 @@ export function ViewEditor({
   const [reads, setReads] = useState(0);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  // The form has changes not saved: closing asks first (Close, the title bar, Escape).
+  const [dirty, setDirty] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
   const readAgain = () => {
     setLoad({ state: 'loading' });
     setReads((n) => n + 1);
@@ -149,7 +154,7 @@ export function ViewEditor({
           {t('view_edit_current')} : <span className="text-muted-foreground">{title}</span>
         </>
       }
-      onClose={onClose}
+      onClose={requestClose}
       focusRequest={focusRequest}
       // Beside the side panel, tall and narrow as the legacy panel.
       initial={{
@@ -161,7 +166,7 @@ export function ViewEditor({
       minWidth={340}
       footer={
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={requestClose}>
             {t('btn_close')}
           </Button>
           <Button
@@ -184,6 +189,11 @@ export function ViewEditor({
         </div>
       }>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        {confirmClose && (
+          <div className="mb-3">
+            <DiscardBar onKeep={() => setConfirmClose(false)} onDiscard={onClose} />
+          </div>
+        )}
         {load.state === 'loading' && (
           <p role="status" className="text-small text-muted-foreground">
             {t('app_view_edit_loading')}
@@ -210,6 +220,7 @@ export function ViewEditor({
             api={api}
             saving={saving}
             onSaving={setSaving}
+            onDirty={setDirty}
             onSaved={() => {
               setSavedAt(new Date());
               reload();
@@ -231,6 +242,7 @@ function GeneralForm({
   api,
   saving,
   onSaving,
+  onDirty,
   onSaved,
   onReload,
 }: {
@@ -241,6 +253,8 @@ function GeneralForm({
   api: ViewEditApi;
   saving: boolean;
   onSaving: (on: boolean) => void;
+  /** Whether the draft differs from what was read. */
+  onDirty: (dirty: boolean) => void;
   onSaved: () => void;
   onReload: () => void;
 }) {
@@ -332,6 +346,14 @@ function GeneralForm({
     if (!key)
       notify({ title: t('app_view_edit_failed', { title }), level: 'error', reveal: false });
   };
+
+  const dirty =
+    JSON.stringify(generalBody(form.versionId, draft)) !==
+      JSON.stringify(generalBody(form.versionId, form.draft)) ||
+    changedSource(source, form.source) !== null ||
+    (!source?.layer && Boolean(form.source?.layer)) ||
+    changedRaster(raster, form.raster) !== null;
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   const hasIssues = tried && Object.keys(errors).length > 0;
   return (

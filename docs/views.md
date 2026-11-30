@@ -301,9 +301,11 @@ version (M6): no preview yet. The form answer carries the code (`methods`)
 and `writeCode`; others see it read-only.
 
 `PUT /projects/{p}/views/{v}` takes `{versionId, title, abstract,
-projects, readers, editorGroups, editors, source?, raster?, code?}`; the
-general fields come with `title`, absent: kept as stored, readers and
-editors included (a section window saves its part alone); (`source`: `{layer,
+projects, readers, editorGroups, editors, source?, raster?, code?}`;  the
+general fields come together (any of them asks for all, `title_required`
+else), absent: kept as stored, readers and editors by id included, as
+legacy saved the code alone (a section window saves its part alone; a
+save with no part is `nothing_to_save`); (`source`: `{layer,
 attribute, attributes, mask, geometry}`, vector views only; `raster`:
 `{tiles, legend, tileSize, useMirror, legendTitles, metadataId}`, raster
 views only; absent: unchanged) and answers `{versionId}`, the

@@ -151,6 +151,18 @@ pub(crate) fn validate(body: &Value) -> Result<General, &'static str> {
     })
 }
 
+/// The fields of the General section.
+const GENERAL_KEYS: [&str; 6] = [
+    "title",
+    "abstract",
+    "projects",
+    "readers",
+    "editorGroups",
+    "editors",
+];
+/// The other sections, saved alone or with it.
+const SECTION_KEYS: [&str; 3] = ["source", "raster", "code"];
+
 fn refuse(status: StatusCode, code: &str) -> Response {
     personal((status, Json(json!({ "error": code }))).into_response())
 }
@@ -588,9 +600,10 @@ pub(crate) async fn save(
     let Some(version_id) = id(&body["versionId"]) else {
         return refuse(StatusCode::BAD_REQUEST, "bad_version");
     };
-    // The General section is sent with its title (a window of another
-    // section, the code, leaves it out: kept as stored).
-    let general = if body["title"].is_null() {
+    // The General section is sent whole, or not at all (a window of another
+    // section, the code, leaves it out: kept as stored); any of its fields
+    // asks for all of them, so no change is ever dropped silently.
+    let general = if GENERAL_KEYS.iter().all(|k| body[*k].is_null()) {
         None
     } else {
         match validate(&body) {
@@ -598,6 +611,9 @@ pub(crate) async fn save(
             Err(code) => return refuse(StatusCode::BAD_REQUEST, code),
         }
     };
+    if general.is_none() && SECTION_KEYS.iter().all(|k| body[*k].is_null()) {
+        return refuse(StatusCode::BAD_REQUEST, "nothing_to_save");
+    }
     // Projects: those already listed stay; a new one needs the caller to
     // publish there (legacy: the caller's publisher projects).
     let listed: BTreeSet<&str> = current.data["projects"]
@@ -864,7 +880,7 @@ async fn code_choice(
     }
     let methods = sent["methods"]
         .as_str()
-        .filter(|m| m.len() <= CODE_MAX)
+        .filter(|m| m.chars().count() <= CODE_MAX)
         .ok_or(Checked::Refused("bad_code"))?
         .to_owned();
     let metadata_id = match &sent["metadataId"] {
@@ -921,13 +937,15 @@ fn data_patch(base: &Value, c: &Changes<'_>) -> Map<String, Value> {
     }
     if let Some(code) = c.code {
         set.insert("methods".into(), json!(code.methods));
-        let mut source = base["source"].as_object().cloned().unwrap_or_default();
-        if let Some(id) = &code.metadata_id {
+        // The source only for a new link: the rest stays as stored (legacy saved the code alone).
+        let stored = base["source"]["metadataId"].as_str();
+        if let Some(id) = code.metadata_id.as_deref().filter(|id| Some(*id) != stored) {
+            let mut source = base["source"].as_object().cloned().unwrap_or_default();
             source.insert("metadataId".into(), json!(id));
             // The external source holds the metadata (legacy).
             source.remove("meta");
+            set.insert("source".into(), Value::Object(source));
         }
-        set.insert("source".into(), Value::Object(source));
     }
     set
 }
@@ -963,7 +981,7 @@ async fn write(
     )
     .fetch_all(&mut *tx)
     .await?;
-    let mut editors = match c.general {
+    let editors = match c.general {
         Some(g) => {
             let added: Vec<i64> = g
                 .editors
@@ -982,13 +1000,16 @@ async fn write(
             if usize::try_from(members).unwrap_or(0) != added.len() {
                 return Ok(Written::BadEditors);
             }
-            g.editors.clone()
+            // The caller is among the editors by id (legacy edit config).
+            let mut editors = g.editors.clone();
+            if !editors.contains(&user.id) {
+                editors.push(user.id);
+            }
+            editors
         }
+        // Another section alone: the grants as they are (legacy code save).
         None => granted,
     };
-    if !editors.contains(&user.id) {
-        editors.push(user.id);
-    }
     let set = data_patch(&base.data, c);
     let readers = c.general.map(|g| g.readers.clone());
     let editor_groups = c.general.map(|g| g.editor_groups.clone());

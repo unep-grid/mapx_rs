@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * CodeMirror (code-editor.tsx) in the MapX grammar: the theme tokens only,
+ * no colour of its own. Scoped to the code editor.
+ */
+.mx-code-editor .cm-editor {
+  height: 100%;
+  color: var(--color-foreground);
+  background-color: var(--color-background);
+  font-size: 13px;
+}
+.mx-code-editor .cm-editor.cm-focused {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.mx-code-editor .cm-scroller {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.mx-code-editor .cm-content {
+  caret-color: var(--color-foreground);
+}
+.mx-code-editor .cm-gutters {
+  background-color: var(--color-muted);
+  color: var(--color-muted-foreground);
+  border: 0;
+}
+.mx-code-editor .cm-activeLine,
+.mx-code-editor .cm-activeLineGutter {
+  background-color: var(--color-muted);
+}

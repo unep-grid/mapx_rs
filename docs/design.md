@@ -113,7 +113,10 @@ reading (attribute tables, metadata, the upload manager) opens in its own
 the others, 24 px aside from the last; the same item opened again (a
 view's editor) brings its window to the front, focused (`focusRequest`).
 Windows draw between z-30 and z-49, under menus and popovers (z-50); past
-19 open windows the topmost share a layer.
+19 open windows the topmost share a layer. An editor window with changes not
+saved asks before it closes, whatever the way out (Close, its title bar,
+Escape): keep editing (focused) or close without saving
+(`components/discard-bar.tsx`).
 Legacy had one modal at a time: a Shiny limit, not a design.
 
 #### Toolbox
