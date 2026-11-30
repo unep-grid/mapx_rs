@@ -124,6 +124,17 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
     .click();
   await expect(again).toBeHidden();
 
+  // The 409 of the stale save is an expected answer, not an app error.
+  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
+});
+
+test('a raster view: tiles tested as images, WMS layers read by the browser, metadata linked', async ({
+  page,
+}) => {
+  const errors = appErrors(page);
+  await page.goto('/');
+  await signIn(page, EDITOR);
+  await page.goto(`/?project=${PROJECT}`);
   // A raster view: its tiles tested as images (answered here), its metadata linked.
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
@@ -172,6 +183,14 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await expect(rt.getByRole('list', { name: 'Metadata source: chosen' })).toContainText(
     'Dev raster metadata',
   );
+  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
+});
+
+test('a developer edits the code of a custom code view in its own window', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto('/');
+  await signIn(page, EDITOR);
+  await page.goto(`/?project=${PROJECT}`);
   // A custom code view: its code in its own large window (the editor is a developer).
   const ccCard = page.locator('[data-slot="view-item"][data-view-id="MX-DEV-V-EDIT-CC"]');
   await ccCard.locator('[aria-pressed]').first().click();
@@ -185,8 +204,15 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await code.getByRole('button', { name: 'Save' }).click();
   await expect(code.getByText(/^Saved at /)).toBeVisible();
   await expect(script).toContainText('// e2e');
+  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
+});
+
+test('a publisher creates a view from the Toolbox and deletes it, confirmed', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto('/');
+  await signIn(page, EDITOR);
+  await page.goto(`/?project=${PROJECT}`);
   // A new view from the Toolbox: its editor opens; then it is deleted, confirmed.
-  await code.getByRole('button', { name: 'Close' }).last().click();
   await page.getByRole('tab', { name: 'Toolbox' }).click();
   await page.getByRole('button', { name: 'Create a new view' }).click();
   const create = page.getByRole('dialog', { name: 'Create a new view' });
@@ -203,6 +229,5 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   const confirm = page.getByRole('dialog', { name: `Delete ${fresh}` });
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(freshCard).toHaveCount(0);
-  // The 409 of the stale save is an expected answer, not an app error.
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
