@@ -269,12 +269,23 @@ export function generalErrors(d: GeneralDraft): Record<string, MessageKey> {
   return out;
 }
 
+/** The General part to send: only when it changed since read (legacy views save back equal). */
+export function changedGeneral(
+  versionId: string,
+  d: GeneralDraft,
+  loaded: GeneralDraft,
+): Record<string, unknown> | null {
+  const now = generalBody(versionId, d);
+  return JSON.stringify(now) === JSON.stringify(generalBody(versionId, loaded)) ? null : now;
+}
+
 /** The API body of the General section. */
 export function generalBody(versionId: string, d: GeneralDraft): Record<string, unknown> {
   return {
     versionId,
-    title: trimmed(d.title),
-    abstract: trimmed(d.abstract),
+    // As written (blank entries too): an untouched language saves back equal.
+    title: { ...d.title },
+    abstract: { ...d.abstract },
     projects: d.projects.map((p) => p.id),
     readers: READER_GROUPS.filter((g) => d.readers.includes(g)),
     editorGroups: EDITOR_GROUPS.filter((g) => d.editorGroups.includes(g)),

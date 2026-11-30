@@ -140,7 +140,9 @@ describe('ViewEditor', () => {
 
   it('says a view saved meanwhile and reads it again', async () => {
     const { api } = setup(async () => ({ ok: false, error: 'stale' }));
-    await screen.findByLabelText('View title (English)');
+    fireEvent.change(await screen.findByLabelText('View title (English)'), {
+      target: { value: 'Lakes, later' },
+    });
     fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Someone saved this view');
     fireEvent.click(screen.getByRole('button', { name: 'Reload the view' }));
@@ -301,7 +303,14 @@ describe('ViewEditor raster', () => {
     );
     const tiles = await screen.findByLabelText('URL of tiles endpoint');
     expect(tiles).toHaveValue('https://x.org/{z}/{x}/{y}.png');
+    // Nothing changed: nothing sent, said.
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Nothing changed: nothing to save.')).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
     // A rename alone sends no raster part.
+    fireEvent.change(screen.getByLabelText('View title (English)'), {
+      target: { value: 'Renamed' },
+    });
     fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0]?.[0]).not.toHaveProperty('raster');

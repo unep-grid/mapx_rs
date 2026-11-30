@@ -19,7 +19,7 @@ pub mod s3;
 pub mod search;
 mod tiles;
 pub mod upload;
-mod view_edit;
+pub mod view_edit;
 mod view_meta;
 mod view_raster;
 mod view_source;

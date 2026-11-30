@@ -36,7 +36,8 @@ use crate::views::ViewRow;
 /// Legacy `validation.json`: `viewTitle` 1–300, `viewAbstract` up to 5000.
 pub(crate) const TITLE_MAX: usize = 300;
 pub(crate) const ABSTRACT_MAX: usize = 5000;
-const MAX_PROJECTS: usize = 100;
+/// Legacy views are shown in many projects (153 in the light dump): a bound, not a rule.
+const MAX_PROJECTS: usize = 5000;
 const MAX_EDITORS: usize = 500;
 const READER_GROUPS: [&str; 5] = ["self", "public", "members", "publishers", "admins"];
 const EDITOR_GROUPS: [&str; 3] = ["self", "publishers", "admins"];
@@ -62,8 +63,10 @@ fn tag_ok(tag: &str) -> bool {
         && parts.all(|p| (1..=8).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
-/// Text by language: trimmed, blank entries dropped, each at most `max`
-/// characters; `Err` on a bad tag, a non-string or a text too long.
+/// Text by language, kept as written (blank entries too: legacy forms stored
+/// one per language, and a document read unchanged saves back equal), each
+/// at most `max` characters once trimmed; `Err` on a bad tag, a non-string
+/// or a text too long.
 fn i18n(v: &Value, max: usize) -> Result<Map<String, Value>, &'static str> {
     let Some(obj) = v.as_object() else {
         return if v.is_null() {
@@ -74,16 +77,14 @@ fn i18n(v: &Value, max: usize) -> Result<Map<String, Value>, &'static str> {
     };
     let mut out = Map::new();
     for (tag, text) in obj {
-        let text = text.as_str().ok_or("bad_text")?.trim();
+        let text = text.as_str().ok_or("bad_text")?;
         if !tag_ok(tag) {
             return Err("bad_language");
         }
-        if text.chars().count() > max {
+        if text.trim().chars().count() > max {
             return Err("too_long");
         }
-        if !text.is_empty() {
-            out.insert(tag.clone(), Value::String(text.to_owned()));
-        }
+        out.insert(tag.clone(), Value::String(text.to_owned()));
     }
     Ok(out)
 }
@@ -116,18 +117,25 @@ fn id(v: &Value) -> Option<i64> {
 pub(crate) fn validate(body: &Value) -> Result<General, &'static str> {
     let version_id = id(&body["versionId"]).ok_or("bad_version")?;
     let title = i18n(&body["title"], TITLE_MAX)?;
-    if !title.contains_key("en") {
+    if title
+        .get("en")
+        .and_then(Value::as_str)
+        .is_none_or(|t| t.trim().is_empty())
+    {
         return Err("title_required");
     }
     let abstract_ = i18n(&body["abstract"], ABSTRACT_MAX)?;
     let list = body["projects"].as_array().ok_or("bad_projects")?;
-    let mut projects = BTreeSet::new();
+    // In the given order (the stored one), once each.
+    let mut projects: Vec<String> = Vec::new();
     for p in list {
         let p = p
             .as_str()
             .filter(|p| !p.is_empty() && p.len() <= 64)
             .ok_or("bad_projects")?;
-        projects.insert(p.to_owned());
+        if !projects.iter().any(|x| x == p) {
+            projects.push(p.to_owned());
+        }
     }
     if projects.len() > MAX_PROJECTS {
         return Err("too_many");
@@ -144,7 +152,7 @@ pub(crate) fn validate(body: &Value) -> Result<General, &'static str> {
         version_id,
         title,
         abstract_,
-        projects: projects.into_iter().collect(),
+        projects,
         readers: groups(&body["readers"], &READER_GROUPS)?,
         editor_groups: groups(&body["editorGroups"], &EDITOR_GROUPS)?,
         editors: editors.into_iter().collect(),
@@ -927,7 +935,10 @@ fn data_patch(base: &Value, c: &Changes<'_>) -> Map<String, Value> {
             "abstract".into(),
             texts_over(&base["abstract"], &g.abstract_),
         );
-        set.insert("projects".into(), json!(g.projects));
+        // No key added for nothing (a legacy view may have no project list).
+        if base.get("projects").is_some() || !g.projects.is_empty() {
+            set.insert("projects".into(), json!(g.projects));
+        }
     }
     if let Some(v) = c.vector {
         set.extend(crate::view_source::vector_patch(base, v));
@@ -1049,6 +1060,62 @@ async fn write(
     Ok(Written::Saved(new_id))
 }
 
+/// The General part of a stored view sent back unchanged, as the editor
+/// sends it (`web/src/views/edit.ts`: the text entries that are strings, the
+/// projects that are strings, the known groups), checked as a save checks
+/// it, then applied as a save applies it: the document after the save. The
+/// round trip of the fixture views (`crates/api/tests/view_roundtrip.rs`) asks
+/// it to be the stored document, unchanged.
+///
+/// # Errors
+///
+/// The code a save would answer (`title_required` for a view without an
+/// English title, as legacy).
+pub fn general_round_trip(
+    data: &Value,
+    readers: &[String],
+    editor_groups: &[String],
+) -> Result<Value, &'static str> {
+    let strings = |v: &Value| -> Value {
+        Value::Object(
+            v.as_object()
+                .into_iter()
+                .flatten()
+                .filter(|(_, x)| x.is_string())
+                .map(|(k, x)| (k.clone(), x.clone()))
+                .collect(),
+        )
+    };
+    let listed = |v: &Value| -> Value {
+        json!(
+            v.as_array()
+                .into_iter()
+                .flatten()
+                .filter(|p| p.is_string())
+                .collect::<Vec<_>>()
+        )
+    };
+    let body = json!({
+        "versionId": "1",
+        "title": strings(&data["title"]),
+        "abstract": strings(&data["abstract"]),
+        "projects": listed(&data["projects"]),
+        "readers": READER_GROUPS.iter().filter(|g| readers.iter().any(|r| r == *g)).collect::<Vec<_>>(),
+        "editorGroups": EDITOR_GROUPS.iter().filter(|g| editor_groups.iter().any(|r| r == *g)).collect::<Vec<_>>(),
+        "editors": [],
+    });
+    let g = validate(&body)?;
+    let changes = Changes {
+        version_id: g.version_id,
+        general: Some(&g),
+        vector: None,
+        raster: None,
+        code: None,
+    };
+    let mut out = data.as_object().cloned().unwrap_or_default();
+    out.extend(data_patch(data, &changes));
+    Ok(Value::Object(out))
+}
 #[cfg(test)]
 mod tests {
     use super::validate;
@@ -1067,12 +1134,13 @@ mod tests {
     }
 
     #[test]
-    fn a_general_section_is_trimmed_and_ordered() {
+    fn a_general_section_keeps_texts_as_written() {
         let g = validate(&body()).expect("valid");
         assert_eq!(g.version_id, 12);
+        // As written, blank entries too (a document read unchanged saves back equal).
         assert_eq!(
             serde_json::Value::Object(g.title),
-            json!({ "en": "Lakes", "pt-BR": "Lagos" })
+            json!({ "en": " Lakes ", "fr": "", "pt-BR": "Lagos" })
         );
         assert_eq!(g.projects, ["Q"]);
         assert_eq!(g.readers, ["self", "public"]);
@@ -1084,6 +1152,11 @@ mod tests {
         let cases = [
             ("versionId", json!("x"), "bad_version"),
             ("title", json!({ "fr": "Lacs" }), "title_required"),
+            (
+                "title",
+                json!({ "en": "  ", "fr": "Lacs" }),
+                "title_required",
+            ),
             ("title", json!({ "en": "x".repeat(301) }), "too_long"),
             ("title", json!({ "EN!": "x", "en": "y" }), "bad_language"),
             ("abstract", json!({ "en": 3 }), "bad_text"),

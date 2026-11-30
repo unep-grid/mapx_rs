@@ -34,7 +34,7 @@ import {
   type EditProject,
   type EditUser,
   type GeneralDraft,
-  generalBody,
+  changedGeneral,
   generalErrors,
   type SourceDraft,
   changedRaster,
@@ -264,15 +264,20 @@ function GeneralForm({
   const [raster, setRaster] = useState<RasterDraft | null>(form.raster);
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<MessageKey | null>(null);
+  // Save asked with nothing changed: said, nothing sent.
+  const [nothing, setNothing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const issuesId = useId();
   const set = <K extends keyof GeneralDraft>(key: K, value: GeneralDraft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setRefusal(null);
+    setNothing(false);
   };
   // Errors show once a save was tried, and follow the draft from then on.
   const allErrors = () => ({
-    ...generalErrors(draft),
+    // Each part is checked only when it changed (a legacy view without an English
+    // title still saves its source).
+    ...(changedGeneral(form.versionId, draft, form.draft) ? generalErrors(draft) : {}),
     // A section is checked only when it changed: a rename never fails on an old source.
     ...(source && (changedSource(source, form.source) || (!source.layer && form.source?.layer))
       ? sourceErrors(source, form.source)
@@ -327,13 +332,19 @@ function GeneralForm({
       );
       return;
     }
-    onSaving(true);
-    const body = generalBody(form.versionId, draft);
-    // The source only when it changed: a rename leaves the layer alone.
+    // Only the parts that changed: a rename leaves the layer alone, an untouched
+    // view is not saved at all.
+    const general = changedGeneral(form.versionId, draft, form.draft);
     const chosen = changedSource(source, form.source);
-    if (chosen) body.source = chosen;
     const tiles = changedRaster(raster, form.raster);
+    if (!general && !chosen && !tiles) {
+      setNothing(true);
+      return;
+    }
+    const body: Record<string, unknown> = general ?? { versionId: form.versionId };
+    if (chosen) body.source = chosen;
     if (tiles) body.raster = tiles;
+    onSaving(true);
     const res = await api.save(project, form.id, body);
     onSaving(false);
     if (res.ok) {
@@ -348,8 +359,7 @@ function GeneralForm({
   };
 
   const dirty =
-    JSON.stringify(generalBody(form.versionId, draft)) !==
-      JSON.stringify(generalBody(form.versionId, form.draft)) ||
+    changedGeneral(form.versionId, draft, form.draft) !== null ||
     changedSource(source, form.source) !== null ||
     (!source?.layer && Boolean(form.source?.layer)) ||
     changedRaster(raster, form.raster) !== null;
@@ -371,6 +381,11 @@ function GeneralForm({
           </p>
         )}
       </div>
+      {nothing && (
+        <p role="status" className="text-small text-muted-foreground">
+          {t('app_view_edit_nothing')}
+        </p>
+      )}
       {refusal === 'app_view_edit_stale' && (
         <div>
           <Button variant="secondary" size="sm" onClick={onReload}>

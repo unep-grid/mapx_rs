@@ -8,6 +8,7 @@ import {
   decodeSource,
   decodeSourceInfo,
   generalErrors,
+  changedGeneral,
   changedRaster,
   changedSource,
   decodeRaster,
@@ -104,7 +105,8 @@ describe('generalBody', () => {
     });
     expect(body).toEqual({
       versionId: '12',
-      title: { en: 'Lakes' },
+      // As written: blank entries and spaces stay (legacy views save back equal).
+      title: { en: ' Lakes ', fr: '' },
       abstract: { en: 'About' },
       projects: ['Q'],
       readers: ['self', 'public'],
@@ -357,5 +359,22 @@ describe('the raster section', () => {
       'https://x.org/wms?bbox=-20037508.34,-20037508.34,20037508.34,20037508.34&w=256',
     );
     expect(sampleTile('https://x.org/{z}/{x}/{y}.png')).toBe('https://x.org/0/0/0.png');
+  });
+});
+
+describe('changedGeneral', () => {
+  it('sends the General part only when it changed', () => {
+    const form = decodeForm(answer);
+    if (!form) throw new Error('form');
+    expect(changedGeneral('12', form.draft, form.draft)).toBeNull();
+    // A legacy view without an English title: untouched, nothing is checked nor sent.
+    const french = { ...form.draft, title: { fr: 'Lacs' } };
+    expect(changedGeneral('12', french, french)).toBeNull();
+    expect(
+      changedGeneral('12', { ...form.draft, abstract: { en: 'New' } }, form.draft),
+    ).toMatchObject({
+      versionId: '12',
+      abstract: { en: 'New' },
+    });
   });
 });

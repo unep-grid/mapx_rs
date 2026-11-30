@@ -340,6 +340,7 @@
   "app_view_edit_metadata_required": "A linked metadata source stays: choose another one to replace it.",
   "app_view_edit_mirror_hint": "For servers without HTTPS or CORS (the mirror comes in a later version).",
   "app_view_edit_no_geometry": "The source layer has no geometry MapX draws.",
+  "app_view_edit_nothing": "Nothing changed: nothing to save.",
   "app_view_edit_reload": "Reload the view",
   "app_view_edit_saved": "{{title}} saved",
   "app_view_edit_saved_at": "Saved at {{time}}",
