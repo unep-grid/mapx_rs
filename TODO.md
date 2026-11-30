@@ -131,7 +131,7 @@ the stories (moved up from M6) and the toolbox tools. Projections are parked
   - [x] **d. Custom code section** — code window for developers (`MAPX_DEVELOPER_IDS`): CodeMirror editor, metadata source, saved alone (the general part optional, grants kept), unsaved changes asked in every editor window; no map preview until custom code runs (M6) (0291c75, ddd1b64).
   - [x] **e. Round trip** — every light-dump view saves back JSON-equal (825 of 832; the 7 without an English title refused, as legacy): texts as written, project order kept, parts sent only when changed; create a view from the Toolbox (raster and code views with their metadata source) and delete one, confirmed, locked against saves (45aaf2c, f9f16e2, 452ffe3).
 - [ ] **Vector style editor** — the `vt` section: rules, classes, missing values, symbols (board 08).
-- [ ] **Vector edit** — attribute table editing, multi-user (WebSocket, locks, revisions), on the read table of M4.
+- [x] **Vector edit** — multi-user attribute & geometry table editor (`axum` WebSocket + PostgreSQL atomic locks `table`/`geometry` without Redis + PL/pgSQL keyset pagination & transactional cell/geom/schema/row/validate/repair ops + React `@tanstack/react-table` v9 / `@tanstack/react-virtual` in `FloatingWindow` + pluggable `GeometryMockDialog` ready for M6 Draw + 100k-row benchmark: 24 ms keyset, 7 ms write + 2-browser Playwright e2e) — 2365ff6
 - [ ] **Story player** — rewritten from scratch (modern, clean), the legacy story documents as they are; fixture stories as tests.
 - [ ] **Story editor** — structure (steps, slides) and visual (map state, media) in one editor, in place in the player: no separate structure editor.
 - [ ] **Toolbox tools** — the "soon" entries, one item each, in toolbox order.
