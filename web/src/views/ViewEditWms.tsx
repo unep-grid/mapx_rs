@@ -98,7 +98,6 @@ export function WmsHelper({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            size="sm"
             disabled={!serviceOk(service) || loaded.state === 'loading'}
             onClick={getLayers}>
             {t('app_wms_load')}
@@ -127,7 +126,6 @@ export function WmsHelper({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              size="sm"
               onClick={() => {
                 onGenerate({
                   tiles: tileUrl(loaded.from, layer.id, tileSize),

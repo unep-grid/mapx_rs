@@ -19,7 +19,7 @@ import {
 } from 'react';
 
 import { ChipPicker, type PickerOption } from '@/components/chip-picker';
-import { DiscardBar } from '@/components/discard-bar';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow, WindowBody } from '@/components/floating-window';
 import { I18nField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -166,14 +166,11 @@ export function ViewEditor({
       minWidth={340}
       footer={
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={requestClose}>
-            {t('btn_close')}
-          </Button>
+          <Button onClick={requestClose}>{t('btn_close')}</Button>
           <Button
             type="submit"
             form={formId}
             variant="primary"
-            size="sm"
             disabled={load.state !== 'ready' || saving}>
             {t('btn_save')}
           </Button>
@@ -189,11 +186,19 @@ export function ViewEditor({
         </div>
       }>
       <WindowBody>
-        {confirmClose && (
-          <div className="mb-3">
-            <DiscardBar onKeep={() => setConfirmClose(false)} onDiscard={onClose} />
-          </div>
-        )}
+        <ConfirmDialog
+          open={confirmClose}
+          onOpenChange={setConfirmClose}
+          title={t('app_unsaved_text')}
+          description={t('app_unsaved_text')}
+          cancelLabel={t('app_unsaved_keep')}
+          confirmLabel={t('app_unsaved_discard')}
+          destructive
+          onConfirm={() => {
+            setConfirmClose(false);
+            onClose();
+          }}
+        />
         {load.state === 'loading' && (
           <p role="status" className="text-small text-muted-foreground">
             {t('app_view_edit_loading')}
@@ -204,9 +209,7 @@ export function ViewEditor({
             <p role="alert" className="text-small text-destructive">
               {t('app_view_edit_load_failed')}
             </p>
-            <Button size="sm" onClick={readAgain}>
-              {t('app_view_edit_reload')}
-            </Button>
+            <Button onClick={readAgain}>{t('app_view_edit_reload')}</Button>
           </div>
         )}
         {load.state === 'ready' && (
@@ -388,9 +391,7 @@ function GeneralForm({
       )}
       {refusal === 'app_view_edit_stale' && (
         <div>
-          <Button size="sm" onClick={onReload}>
-            {t('app_view_edit_reload')}
-          </Button>
+          <Button onClick={onReload}>{t('app_view_edit_reload')}</Button>
         </div>
       )}
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-5">

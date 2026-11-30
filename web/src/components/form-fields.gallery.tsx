@@ -37,10 +37,15 @@ function FormExample() {
         multiline
         hint="Shown under the title in the view card."
       />
-      <SelectField label="View type" value={type} onChange={setType}>
-        <option value="vt">Vector</option>
-        <option value="rt">Raster</option>
-      </SelectField>
+      <SelectField
+        label="View type"
+        value={type}
+        onChange={setType}
+        options={[
+          { value: 'vt', label: 'Vector' },
+          { value: 'rt', label: 'Raster' },
+        ]}
+      />
       <CheckRow label="Public view" checked={publicView} onChange={setPublicView} />
       <CheckList
         legend="Read access groups"
@@ -101,6 +106,7 @@ export default defineEntry({
     'FieldError',
     'TextFieldProps',
     'TextField',
+    'SelectFieldOption',
     'SelectField',
     'CheckRow',
     'I18nField',

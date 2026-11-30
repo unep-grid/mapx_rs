@@ -296,11 +296,8 @@ function TableWindow({
       minHeight={240}
       footer={
         <>
-          <Button size="sm" onClick={onClose}>
-            {t('btn_close')}
-          </Button>
+          <Button onClick={onClose}>{t('btn_close')}</Button>
           <Button
-            size="sm"
             aria-disabled="true"
             title={t('app_coming_soon')}
             className="aria-disabled:opacity-50">

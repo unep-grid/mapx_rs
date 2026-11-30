@@ -88,13 +88,9 @@ export function NewViewDialog({
             <SelectField
               label={t('view_type_select')}
               value={type}
-              onChange={(v) => setType(types.find((k) => k === v) ?? 'vt')}>
-              {types.map((k) => (
-                <option key={k} value={k}>
-                  {t(k)}
-                </option>
-              ))}
-            </SelectField>
+              onChange={(v) => setType(types.find((k) => k === v) ?? 'vt')}
+              options={types.map((k) => ({ value: k, label: t(k) }))}
+            />
             <TextField
               label={t('view_title')}
               value={title}
@@ -108,7 +104,7 @@ export function NewViewDialog({
             />
           </form>
         </DialogBody>
-        <DialogFooter className="justify-end gap-2">
+        <DialogFooter>
           <DialogClose asChild>
             <Button type="button">{t('btn_cancel')}</Button>
           </DialogClose>
@@ -167,10 +163,7 @@ export function DeleteViewDialog({
         <DialogBody className="text-body">
           <p>{t('app_view_delete_text')}</p>
         </DialogBody>
-        <DialogFooter className="items-center justify-between gap-3">
-          <p role="status" className={cn('min-w-0 text-small', failed && 'text-destructive')}>
-            {failed ? t('app_view_delete_failed', { title }) : ''}
-          </p>
+        <DialogFooter>
           <div className="flex shrink-0 gap-2">
             {/* Cancel first: the safe choice has the focus. */}
             <DialogClose asChild>
@@ -184,6 +177,11 @@ export function DeleteViewDialog({
               {t('app_view_delete_action')}
             </Button>
           </div>
+          <p
+            role="status"
+            className={cn('ms-auto min-w-0 text-small', failed && 'text-destructive')}>
+            {failed ? t('app_view_delete_failed', { title }) : ''}
+          </p>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -11,12 +11,12 @@ import { FloatingWindow } from '@/components/floating-window';
 import { uploadIcons } from '@/components/icons';
 import { IconButton } from '@/components/icon-button';
 import { Progress } from '@/components/progress';
+import { SearchSelect } from '@/components/search-select';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { selectFieldClass } from '@/lib/form';
 import { cardClass } from '@/lib/surface';
 import { cn } from '@/lib/utils';
 
@@ -190,36 +190,34 @@ function ItemCard({
             />
           )}
           {item.source.spatial && o.createView && (
-            <div className="flex flex-col gap-1 ps-6">
-              <label htmlFor={`${id}-attr`} className="text-small text-muted-foreground">
-                {t('app_up_attribute')}
-              </label>
+            <div className="ps-6">
               {item.attributes ? (
-                <select
+                <SearchSelect
                   id={`${id}-attr`}
-                  className={selectFieldClass}
+                  label={t('app_up_attribute')}
                   value={o.attribute ?? ''}
-                  onChange={(e) => set({ attribute: e.target.value || null })}
-                  aria-describedby={`${id}-attr-hint`}>
-                  <option value="">{t('app_up_attribute_auto')}</option>
-                  {item.attributes.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <Input
-                  id={`${id}-attr`}
-                  value={o.attribute ?? ''}
+                  onChange={(v) => set({ attribute: v || null })}
+                  options={item.attributes.map((a) => ({ value: a, label: a }))}
                   placeholder={t('app_up_attribute_auto')}
-                  onChange={(e) => set({ attribute: e.target.value || null })}
-                  aria-describedby={`${id}-attr-hint`}
+                  hint={t('app_up_attribute_hint')}
                 />
+              ) : (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={`${id}-attr`} className="text-small text-muted-foreground">
+                    {t('app_up_attribute')}
+                  </label>
+                  <Input
+                    id={`${id}-attr`}
+                    value={o.attribute ?? ''}
+                    placeholder={t('app_up_attribute_auto')}
+                    onChange={(e) => set({ attribute: e.target.value || null })}
+                    aria-describedby={`${id}-attr-hint`}
+                  />
+                  <p id={`${id}-attr-hint`} className="text-small text-muted-foreground">
+                    {t('app_up_attribute_hint')}
+                  </p>
+                </div>
               )}
-              <p id={`${id}-attr-hint`} className="text-small text-muted-foreground">
-                {t('app_up_attribute_hint')}
-              </p>
             </div>
           )}
           <OptionRow

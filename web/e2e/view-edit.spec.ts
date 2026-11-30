@@ -67,7 +67,8 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await src.getByRole('combobox', { name: 'Source layer' }).fill('river');
   await src.getByRole('option', { name: /Dev rivers/ }).click();
   await expect(src.getByText('Line (n = 2)')).toBeVisible();
-  await src.getByLabel('Source attribute').selectOption('name');
+  await src.getByRole('combobox', { name: 'Source attribute' }).click();
+  await src.getByRole('option', { name: /^name\b/ }).click();
   await src.getByRole('button', { name: 'Save' }).click();
   await expect(src.getByText(/^Saved at /)).toBeVisible();
   // Read again after the save: the layer by its title.
@@ -118,7 +119,7 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   // The footer's Close (the title bar has its own): the removed chip is not
   // saved, so the window asks first.
   await again.getByRole('button', { name: 'Close' }).last().click();
-  await again
+  await page
     .getByRole('alertdialog', { name: 'Changes are not saved.' })
     .getByRole('button', { name: 'Close without saving' })
     .click();

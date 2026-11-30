@@ -91,11 +91,7 @@ function MetaWindow({
         width: Math.min(720, vw - 30),
         height: Math.round(vh * 0.75),
       }}
-      footer={
-        <Button size="sm" onClick={onClose}>
-          {t('btn_close')}
-        </Button>
-      }>
+      footer={<Button onClick={onClose}>{t('btn_close')}</Button>}>
       <WindowBody
         role="region"
         className="text-small"

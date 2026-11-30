@@ -275,10 +275,7 @@ function Matrix({
             </ul>
           </section>
         )}
-        <div className="flex items-center justify-between gap-3">
-          <p role="status" className="min-w-0 text-small">
-            {message ?? ''}
-          </p>
+        <div className="flex items-center gap-3">
           <div className="flex shrink-0 gap-2">
             <DialogClose asChild>
               <Button type="button">{t('btn_close')}</Button>
@@ -291,6 +288,9 @@ function Matrix({
               {t('app_members_save', { count: changes.length })}
             </Button>
           </div>
+          <p role="status" className="ms-auto min-w-0 text-small">
+            {message ?? ''}
+          </p>
         </div>
       </DialogFooter>
     </>

@@ -97,10 +97,12 @@ export function RasterSection({
       <SelectField
         label={t('source_raster_tile_size')}
         value={String(draft.tileSize)}
-        onChange={(v) => set({ tileSize: v === '256' ? 256 : 512 })}>
-        <option value="256">256</option>
-        <option value="512">512</option>
-      </SelectField>
+        onChange={(v) => set({ tileSize: v === '256' ? 256 : 512 })}
+        options={[
+          { value: '256', label: '256' },
+          { value: '512', label: '512' },
+        ]}
+      />
       <WmsHelper
         tileSize={draft.tileSize}
         onGenerate={({ tiles: generated, legend: legendGenerated }) =>
@@ -116,7 +118,6 @@ export function RasterSection({
       <div className="flex flex-col items-start gap-2">
         <Button
           type="button"
-          size="sm"
           disabled={!canTest}
           onClick={() =>
             setTest((p) => ({

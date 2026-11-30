@@ -55,12 +55,11 @@ describe('UsersWindow', () => {
     await waitFor(() => expect(ana).toHaveTextContent('Disabled'));
     expect(within(ana).getByRole('button', { name: 'Enable: ana@x.org' })).toBeInTheDocument();
     fireEvent.click(within(ana).getByRole('button', { name: 'Delete: ana@x.org' }));
-    // The confirmation takes the focus, the question as its description.
-    const confirm = within(ana).getByRole('button', { name: 'Delete: ana@x.org' });
-    expect(confirm).toHaveFocus();
-    expect(confirm).toHaveAccessibleDescription('Delete this account?');
+    // Clean ConfirmDialog modal opens, focusing Cancel first.
+    const modal = await screen.findByRole('alertdialog', { name: 'Delete this account?' });
+    expect(within(modal).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     expect(await axeViolations(document.body)).toEqual([]);
-    fireEvent.click(confirm);
+    fireEvent.click(within(modal).getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(fetchFn).toHaveBeenCalledWith(
         '/api/users/1',

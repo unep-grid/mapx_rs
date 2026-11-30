@@ -44,9 +44,11 @@ test('root disables, enables and deletes an account from the toolbox', async ({
   await row.getByRole('button', { name: `Enable: ${someone}` }).click();
   await expect(row).not.toContainText('Disabled');
 
-  // Deleted after its confirmation.
+  // Deleted after its modal confirmation.
   await row.getByRole('button', { name: `Delete: ${someone}` }).click();
-  await row.getByRole('button', { name: `Delete: ${someone}` }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Delete this account?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(win.getByRole('rowheader', { name: someone })).toHaveCount(0);
   await other.close();
   expect(errors).toEqual([]);

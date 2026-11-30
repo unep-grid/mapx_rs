@@ -196,9 +196,11 @@ describe('Shell on wide screens', () => {
     await renderShell();
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Toolbox' }));
     const select = await screen.findByRole('combobox', { name: 'Theme' });
-    fireEvent.change(select, { target: { value: 'water_dark' } });
+    fireEvent.click(select);
+    fireEvent.click(screen.getByRole('option', { name: 'Water dark' }));
     expect(document.documentElement.dataset.mxTheme).toBe('water_dark');
-    fireEvent.change(select, { target: { value: 'system' } });
+    fireEvent.click(select);
+    fireEvent.click(screen.getByRole('option', { name: 'Follow the system' }));
     expect(document.documentElement.dataset.mxTheme).toBe('color_light');
   });
 

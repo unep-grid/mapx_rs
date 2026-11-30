@@ -292,7 +292,7 @@ export function CatalogTab() {
         ))}
       </ul>
       {total !== null && next < total && status === 'idle' && shownKey === key && (
-        <Button size="sm" onClick={showMore} disabled={more} className="self-center">
+        <Button onClick={showMore} disabled={more} className="self-center">
           {t('app_catalog_more')}
         </Button>
       )}

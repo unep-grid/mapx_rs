@@ -19,18 +19,21 @@ describe('NewViewDialog', () => {
         create={create}
       />,
     );
-    const type = screen.getByLabelText('Type of the view');
-    expect([...(type as HTMLSelectElement).options].map((o) => o.value)).toEqual([
-      'vt',
-      'rt',
-      'sm',
+    const type = screen.getByRole('combobox', { name: 'Type of the view' });
+    fireEvent.click(type);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Vector',
+      'Raster',
+      'Story map',
     ]);
+    fireEvent.keyDown(type, { key: 'Escape' });
     expect(await axeViolations(document.body)).toEqual([]);
     // No title: said here, nothing sent.
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(screen.getByText('An English title is required.')).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
-    fireEvent.change(type, { target: { value: 'rt' } });
+    fireEvent.click(type);
+    fireEvent.click(screen.getByRole('option', { name: 'Raster' }));
     fireEvent.change(screen.getByLabelText('View title'), { target: { value: ' Cover ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('MX-NEW'));
@@ -45,11 +48,8 @@ describe('NewViewDialog', () => {
         create={create}
       />,
     );
-    expect(
-      [...(screen.getByLabelText('Type of the view') as HTMLSelectElement).options].map(
-        (o) => o.value,
-      ),
-    ).toContain('cc');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Type of the view' }));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain('Custom code');
   });
 });
 

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { ChipPicker, type PickerOption } from '@/components/chip-picker';
 import { CheckRow, SelectField } from '@/components/form-fields';
+import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 
@@ -110,13 +111,9 @@ export function SourceSection({
                   : info.geometry.kind
               }
               onChange={(geometry) => onChange({ ...draft, geometry })}
-              error={error('source.geometry')}>
-              {info.geometry.kinds.map((k) => (
-                <option key={k.kind} value={k.kind}>
-                  {kindText(k)}
-                </option>
-              ))}
-            </SelectField>
+              options={info.geometry.kinds.map((k) => ({ value: k.kind, label: kindText(k) }))}
+              error={error('source.geometry')}
+            />
           ) : (
             <div className="flex flex-col gap-1">
               <span className="text-small text-muted-foreground">
@@ -133,7 +130,7 @@ export function SourceSection({
               </p>
             </div>
           )}
-          <SelectField
+          <SearchSelect
             label={t('source_select_variable')}
             value={draft.attribute}
             onChange={(attribute) =>
@@ -143,18 +140,20 @@ export function SourceSection({
                 attributes: draft.attributes.filter((a) => a !== attribute),
               })
             }
-            error={error('source.attribute')}>
-            <option value="">{t('app_view_edit_choose_attribute')}</option>
-            {/* The stored one, even when the layer no longer has it (the API says so). */}
-            {draft.attribute && !names.includes(draft.attribute) && (
-              <option value={draft.attribute}>{draft.attribute}</option>
-            )}
-            {info?.attributes.map((a) => (
-              <option key={a.name} value={a.name}>
-                {a.name}
-              </option>
-            ))}
-          </SelectField>
+            placeholder={t('app_view_edit_choose_attribute')}
+            options={[
+              // The stored one, even when the layer no longer has it (the API says so).
+              ...(draft.attribute && !names.includes(draft.attribute)
+                ? [{ value: draft.attribute, label: draft.attribute }]
+                : []),
+              ...(info?.attributes.map((a): SearchSelectOption => ({
+                value: a.name,
+                label: a.name,
+                meta: a.type,
+              })) ?? []),
+            ]}
+            error={error('source.attribute')}
+          />
           <ChipPicker
             label={t('source_select_variable_alt')}
             value={draft.attributes.map((a) => ({ id: a, label: a }))}

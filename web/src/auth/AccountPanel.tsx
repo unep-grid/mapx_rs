@@ -7,6 +7,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import type * as React from 'react';
 
+import { SelectField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import {
   DialogBody,
@@ -20,7 +21,6 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import { LANGUAGE_NAMES, LANGUAGES } from '@/i18n/languages';
 import type { MessageKey } from '@/i18n/translate';
-import { selectFieldClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 import { ROLE_LABEL } from '@/projects/roles';
@@ -115,34 +115,26 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
                 </ul>
               )}
             </section>
-            <div className="flex flex-col gap-1">
-              <label htmlFor={ids.lang} className="text-small text-muted-foreground">
-                {t('app_account_mail_language')}
-              </label>
-              <select
-                id={ids.lang}
-                className={selectFieldClass}
-                value={account.language ?? ''}
-                onChange={(e) => {
-                  const next = e.target.value || null;
-                  const before = account.language;
-                  const asked = ++languageAsked.current;
-                  setAccount({ ...account, language: next });
-                  void setAccountLanguage(next).then((r) => {
-                    if (r.ok || asked !== languageAsked.current) return;
-                    // Refused: back to what is stored.
-                    setAccount((a) => (a ? { ...a, language: before } : a));
-                    notify({ title: t('app_login_unavailable'), level: 'error', project: null });
-                  });
-                }}>
-                <option value="">{t('app_account_mail_language_default')}</option>
-                {LANGUAGES.map((l) => (
-                  <option key={l} value={l}>
-                    {LANGUAGE_NAMES[l]}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label={t('app_account_mail_language')}
+              value={account.language ?? ''}
+              onChange={(val) => {
+                const next = val || null;
+                const before = account.language;
+                const asked = ++languageAsked.current;
+                setAccount({ ...account, language: next });
+                void setAccountLanguage(next).then((r) => {
+                  if (r.ok || asked !== languageAsked.current) return;
+                  // Refused: back to what is stored.
+                  setAccount((a) => (a ? { ...a, language: before } : a));
+                  notify({ title: t('app_login_unavailable'), level: 'error', project: null });
+                });
+              }}
+              options={[
+                { value: '', label: t('app_account_mail_language_default') },
+                ...LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] })),
+              ]}
+            />
             <EmailChange onChanged={() => void session.refresh()} />
             <DeleteAccount
               email={account.email}
@@ -161,7 +153,7 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
             <p role="alert" className="text-small text-destructive">
               {t('app_account_load_failed')}
             </p>
-            <Button type="button" size="sm" onClick={() => setAttempt((a) => a + 1)}>
+            <Button type="button" onClick={() => setAttempt((a) => a + 1)}>
               {t('app_retry')}
             </Button>
           </div>
@@ -284,7 +276,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
               onChange={(e) => setNext(e.target.value)}
               className="min-w-0 flex-1"
             />
-            <Button type="submit" size="sm" disabled={busy || !next.trim()}>
+            <Button type="submit" disabled={busy || !next.trim()}>
               {t('login_send_pwd')}
             </Button>
           </div>
@@ -306,7 +298,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
               onChange={(e) => setCode(formatCode(e.target.value))}
               className="min-w-0 flex-1 font-mono"
             />
-            <Button type="submit" size="sm" disabled={busy || !code}>
+            <Button type="submit" disabled={busy || !code}>
               {t('app_account_email_confirm')}
             </Button>
           </div>
@@ -380,7 +372,7 @@ function DeleteAccount({
             aria-describedby={error ? ids.status : undefined}
             className="min-w-0 flex-1"
           />
-          <Button type="submit" size="sm" variant="destructive" disabled={busy || !matches}>
+          <Button type="submit" variant="destructive" disabled={busy || !matches}>
             {t('app_account_delete_action')}
           </Button>
         </div>

@@ -27,6 +27,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { SelectField } from '@/components/form-fields';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,7 +35,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { focusRing } from '@/lib/focus';
-import { selectFieldClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
@@ -251,13 +251,13 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
           }}
         />
       )}
-      <DialogFooter className="justify-between">
-        <p aria-live="polite" className="text-small text-muted-foreground">
-          {t('app_projects_shown', { count: shown.length, total })}
-        </p>
+      <DialogFooter>
         <DialogClose asChild>
           <Button type="button">{t('btn_close')}</Button>
         </DialogClose>
+        <p aria-live="polite" className="ms-auto text-small text-muted-foreground">
+          {t('app_projects_shown', { count: shown.length, total })}
+        </p>
       </DialogFooter>
     </>
   );
@@ -538,14 +538,12 @@ interface ToolsProps {
 /** Scope, role, themes and sort (legacy "Search tools"). */
 function SearchTools({ filters, onChange, topics }: ToolsProps) {
   const { t } = useI18n();
-  const ids = { role: useId(), sort: useId() };
   const active =
     filters.scope !== 'all' ||
     filters.role !== 'any' ||
     filters.topics.length > 0 ||
     filters.sort !== 'default';
   const ToolsIcon = projectIcons.tools;
-  const field = selectFieldClass;
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -589,41 +587,33 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
             </label>
           ))}
         </fieldset>
-        <label htmlFor={ids.role} className="flex flex-col gap-1 text-small text-muted-foreground">
-          {t('project_list_role')}
-          <select
-            id={ids.role}
-            className={field}
-            value={filters.role}
-            onChange={(e) => {
-              const role = PROJECT_ROLES.find((r) => r === e.target.value) ?? 'any';
-              onChange((f) => ({ ...f, role }));
-            }}>
-            <option value="any">{t('project_list_all_roles')}</option>
-            {[...PROJECT_ROLES].reverse().map((role) => (
-              <option key={role} value={role}>
-                {t(ROLE_LABEL[role])}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label htmlFor={ids.sort} className="flex flex-col gap-1 text-small text-muted-foreground">
-          {t('sort_label')}
-          <select
-            id={ids.sort}
-            className={field}
-            value={filters.sort}
-            onChange={(e) => {
-              const sort = PROJECT_SORTS.find((s) => s === e.target.value) ?? 'default';
-              onChange((f) => ({ ...f, sort }));
-            }}>
-            {PROJECT_SORTS.map((sort) => (
-              <option key={sort} value={sort}>
-                {t(SORT_LABEL[sort])}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label={t('project_list_role')}
+          value={filters.role}
+          onChange={(v) => {
+            const role = PROJECT_ROLES.find((r) => r === v) ?? 'any';
+            onChange((f) => ({ ...f, role }));
+          }}
+          options={[
+            { value: 'any', label: t('project_list_all_roles') },
+            ...[...PROJECT_ROLES].reverse().map((role) => ({
+              value: role,
+              label: t(ROLE_LABEL[role]),
+            })),
+          ]}
+        />
+        <SelectField
+          label={t('sort_label')}
+          value={filters.sort}
+          onChange={(v) => {
+            const sort = PROJECT_SORTS.find((s) => s === v) ?? 'default';
+            onChange((f) => ({ ...f, sort }));
+          }}
+          options={PROJECT_SORTS.map((sort) => ({
+            value: sort,
+            label: t(SORT_LABEL[sort]),
+          }))}
+        />
         {topics.length > 0 && (
           <fieldset className="flex flex-col">
             <legend className="mb-1 w-full border-b border-border pb-0.5 text-small text-muted-foreground">

@@ -95,7 +95,8 @@ test('a publisher uploads a large file from the Toolbox, and a local view from i
   const local = manager.locator('[data-slot="upload-item"]', { hasText: 'e2e lakes' });
   await expect(local.getByText('From the local view “e2e lakes” (WGS 84)')).toBeVisible();
   await local.getByText('Settings').click();
-  await local.getByRole('combobox', { name: 'Attribute of the view' }).selectOption('n');
+  await local.getByRole('combobox', { name: 'Attribute of the view' }).click();
+  await local.getByRole('option', { name: 'n', exact: true }).click();
   await local.getByRole('button', { name: 'Send e2e lakes' }).click();
   await expect(notes.filter({ hasText: 'e2e lakes.geojson' }).first()).toHaveAttribute(
     'data-state',

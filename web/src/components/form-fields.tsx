@@ -8,9 +8,16 @@ import type * as React from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useI18n } from '@/i18n/context';
 import { LANGUAGE_NAMES, formLanguages, isLanguage } from '@/i18n/languages';
-import { fieldClass, selectFieldClass } from '@/lib/form';
+import { fieldClass } from '@/lib/form';
 import { cn } from '@/lib/utils';
 
 /** A titled block of a form, on the solid surface. */
@@ -121,38 +128,57 @@ export function TextField({
   );
 }
 
+const EMPTY_SENTINEL = '__mapx_select_empty__';
+
+export interface SelectFieldOption {
+  value: string;
+  label: string;
+}
+
 export function SelectField({
   label,
   value,
   onChange,
+  options,
   error,
   hint,
-  children,
+  disabled,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  options: readonly SelectFieldOption[];
   error?: string;
   hint?: string;
-  children: React.ReactNode;
+  disabled?: boolean;
 }) {
   const id = useId();
   const described =
     [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
+  const encode = (v: string) => (v === '' ? EMPTY_SENTINEL : v);
+  const decode = (v: string) => (v === EMPTY_SENTINEL ? '' : v);
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-small text-muted-foreground">
+      <label id={`${id}-label`} htmlFor={id} className="text-small text-muted-foreground">
         {label}
       </label>
-      <select
-        id={id}
-        className={selectFieldClass}
-        value={value}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={described}
-        onChange={(e) => onChange(e.target.value)}>
-        {children}
-      </select>
+      <Select value={encode(value)} disabled={disabled} onValueChange={(v) => onChange(decode(v))}>
+        <SelectTrigger
+          id={id}
+          aria-labelledby={`${id}-label`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={described}
+          className="h-9 w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((opt) => (
+            <SelectItem key={encode(opt.value)} value={encode(opt.value)}>
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {hint && (
         <p id={`${id}-hint`} className="text-meta text-muted-foreground">
           {hint}

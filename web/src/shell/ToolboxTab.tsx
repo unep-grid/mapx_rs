@@ -10,6 +10,13 @@ import { useContext, useState, useSyncExternalStore } from 'react';
 import { SessionContext } from '@/auth/session';
 import { panelIcons, toolIcons } from '@/components/icons';
 import { ListButton, ListGroup } from '@/components/list-button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useI18n } from '@/i18n/context';
 import { getTheme, THEME_IDS } from '@/mapx-style/themes';
 import { CreateProjectDialog } from '@/projects/CreateProjectDialog';
@@ -99,14 +106,17 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
     <div className="flex flex-col gap-6 px-2.5 py-3">
       <ListGroup title={t('title_config_spotlight')}>
         {/* Legacy spotlight controls, listed until the tool lands (soon). */}
-        <label className="flex items-center justify-between gap-2 px-1 text-small text-muted-foreground">
+        <div className="flex items-center justify-between gap-2 px-1 text-small text-muted-foreground">
           <span>{t('select_spotlight_mode')}</span>
-          <select
-            disabled
-            className="h-7 min-w-0 rounded-sm border border-input bg-background px-1 text-small">
-            <option>{t('spotlight_where_any')}</option>
-          </select>
-        </label>
+          <Select value="any" disabled>
+            <SelectTrigger aria-label={t('select_spotlight_mode')} size="sm" className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="any">{t('spotlight_where_any')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <ListButton icon={panelIcons.spotlight} reason={reason('anyone')}>
           {t('btn_overlap_spotlight')}
         </ListButton>
@@ -179,25 +189,29 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
           {t('title_settings_colors')}
         </h3>
         <div className="flex flex-col gap-1 rounded-sm border border-input bg-surface-faded p-1">
-          <label className="flex items-center justify-between gap-2 px-1 text-small">
+          <div className="flex items-center justify-between gap-2 px-1 text-small">
             <span>{t('app_theme_choose')}</span>
-            <select
-              className="h-7 min-w-0 rounded-sm border border-input bg-background px-1 text-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            <Select
               value={preference}
-              onChange={(e) => {
-                if (isPreference(e.target.value)) setPreference(e.target.value);
+              onValueChange={(v) => {
+                if (isPreference(v)) setPreference(v);
               }}>
-              <option value="system">{t('app_theme_follow_system')}</option>
-              {THEME_IDS.map((id) => {
-                const label = getTheme(id).label;
-                return (
-                  <option key={id} value={id}>
-                    {label[language] ?? label.en ?? id}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
+              <SelectTrigger aria-label={t('app_theme_choose')} size="sm" className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="system">{t('app_theme_follow_system')}</SelectItem>
+                {THEME_IDS.map((id) => {
+                  const label = getTheme(id).label;
+                  return (
+                    <SelectItem key={id} value={id}>
+                      {label[language] ?? label.en ?? id}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
           <ListButton icon={panelIcons.themeManager} reason={reason('anyone')}>
             {t('mx_theme_open_manager')}
           </ListButton>

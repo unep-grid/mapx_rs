@@ -86,13 +86,11 @@ export default defineEntry({
               ))}
             </Row>
           ))}
-          <Row label="Sizes, with icon">
-            {(['sm', 'default'] as const).map((size) => (
-              <Button key={size} type="button" size={size} {...sid(`button/size/${size}`)}>
-                <Plus aria-hidden="true" />
-                {size}
-              </Button>
-            ))}
+          <Row label="With icon (single 32 px height)">
+            <Button type="button" {...sid('button/with-icon')}>
+              <Plus aria-hidden="true" />
+              Add layer
+            </Button>
           </Row>
         </div>
       ),

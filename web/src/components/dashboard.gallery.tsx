@@ -56,7 +56,6 @@ function InteractiveDashboard() {
             <Button
               key={p.id}
               type="button"
-              size="sm"
               variant={active ? 'primary' : 'default'}
               onClick={() => toggleWidget(p)}>
               {active ? `Remove ${p.kind}` : `Add ${p.kind}`}

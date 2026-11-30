@@ -88,11 +88,9 @@ describe('UploadManager', () => {
     );
     fireEvent.click(screen.getByText('Settings'));
     const select = screen.getByRole('combobox', { name: 'Attribute of the view' });
-    expect(
-      within(select)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Picked by the server', 'name', 'depth']);
+    expect(select).toHaveAttribute('placeholder', 'Picked by the server');
+    fireEvent.focus(select);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['name', 'depth']);
     expect(
       screen.queryByRole('checkbox', { name: 'Assign the coordinate system below' }),
     ).toBeNull();

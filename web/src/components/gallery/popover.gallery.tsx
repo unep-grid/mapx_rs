@@ -54,7 +54,7 @@ export default defineEntry({
           <PopoverContent aria-label="Layer details" className="flex flex-col gap-2">
             <p className="text-small">Forest cover</p>
             <p className="text-small text-muted-foreground">Tree canopy above 30 %, 2020.</p>
-            <Button type="button" size="sm" className="self-start">
+            <Button type="button" className="self-start">
               Zoom to layer
             </Button>
           </PopoverContent>

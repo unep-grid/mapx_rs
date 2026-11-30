@@ -97,12 +97,7 @@ export function InviteDialog({ projectId, open, onOpenChange, api: given }: Invi
             </div>
           </form>
         </DialogBody>
-        <DialogFooter className="items-center justify-between gap-3">
-          <p
-            role="status"
-            className={cn('min-w-0 text-small', status && !status.ok && 'text-destructive')}>
-            {status?.text ?? ''}
-          </p>
+        <DialogFooter>
           <div className="flex shrink-0 gap-2">
             <DialogClose asChild>
               <Button type="button">{t('btn_close')}</Button>
@@ -115,6 +110,14 @@ export function InviteDialog({ projectId, open, onOpenChange, api: given }: Invi
               {t('btn_invite')}
             </Button>
           </div>
+          <p
+            role="status"
+            className={cn(
+              'ms-auto min-w-0 text-small',
+              status && !status.ok && 'text-destructive',
+            )}>
+            {status?.text ?? ''}
+          </p>
         </DialogFooter>
       </DialogContent>
     </Dialog>

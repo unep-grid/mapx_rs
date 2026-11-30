@@ -64,9 +64,8 @@ describe('ProjectSettingsDialog', () => {
       target: { value: 'High Alps' },
     });
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Oceans' }));
-    fireEvent.change(within(dialog).getByLabelText('Default boundary type'), {
-      target: { value: 'wmo' },
-    });
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Default boundary type' }));
+    fireEvent.click(screen.getByRole('option', { name: /WMO/i }));
     fireEvent.click(
       within(dialog).getByRole('checkbox', {
         name: 'Allow non-members to request a membership to this project (only if public)',

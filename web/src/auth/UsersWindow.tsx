@@ -6,6 +6,7 @@
 // row. Root accounts (configuration) offer neither.
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow } from '@/components/floating-window';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,24 +30,13 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
   const [total, setTotal] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<ReadonlySet<number>>(() => new Set());
-  /** The row asking "Delete?" (one at a time). */
-  const [confirming, setConfirming] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState<UserRow | null>(null);
   const [generation, setGeneration] = useState(0);
   const searchId = useId();
-  const questionId = useId();
   const latest = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
-  /** Each row's Delete button, to come back to after a cancel. */
-  const deleteButtons = useRef(new Map<number, HTMLButtonElement>());
   /** Where focus goes once the rows change: a row's first action, or the search box. */
   const focusAfter = useRef<{ id: number | null } | null>(null);
-  // The confirmation, once drawn, takes the focus.
-  useEffect(() => {
-    if (confirming !== null)
-      document
-        .querySelector<HTMLElement>(`[data-user-id="${confirming}"] [data-slot="confirm-delete"]`)
-        ?.focus();
-  }, [confirming]);
   useEffect(() => {
     const want = focusAfter.current;
     if (!want) return;
@@ -168,11 +158,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
         height: Math.round(vh * 0.7),
       }}
       minWidth={360}
-      footer={
-        <Button size="sm" onClick={onClose}>
-          {t('btn_close')}
-        </Button>
-      }
+      footer={<Button onClick={onClose}>{t('btn_close')}</Button>}
       data-slot="users-window">
       <div className="flex h-full min-h-0 flex-col gap-2 p-2.5">
         <label htmlFor={searchId} className="sr-only">
@@ -191,7 +177,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
             <p role="alert" className="text-small text-destructive">
               {t('app_users_load_failed')}
             </p>
-            <Button type="button" size="sm" onClick={() => setGeneration((g) => g + 1)}>
+            <Button type="button" onClick={() => setGeneration((g) => g + 1)}>
               {t('app_retry')}
             </Button>
           </div>
@@ -250,57 +236,19 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                   <td className="px-1 py-1">
                     {!u.isRoot && (
                       <div className="flex justify-end gap-1">
-                        {confirming === u.id ? (
-                          <>
-                            <span id={`${questionId}-${u.id}`} className="self-center">
-                              {t('app_users_confirm_delete')}
-                            </span>
-                            {/* Focus moves here when asked; the question is its description. */}
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              data-slot="confirm-delete"
-                              disabled={busy.has(u.id)}
-                              onClick={() => remove(u)}
-                              aria-label={`${t('app_users_delete')}: ${u.email}`}
-                              aria-describedby={`${questionId}-${u.id}`}>
-                              {t('app_users_delete')}
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setConfirming(null);
-                                // Back to the row's Delete once it is drawn again.
-                                requestAnimationFrame(() =>
-                                  deleteButtons.current.get(u.id)?.focus(),
-                                );
-                              }}>
-                              {t('login_cancel')}
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              size="sm"
-                              aria-busy={busy.has(u.id) || undefined}
-                              disabled={busy.has(u.id)}
-                              onClick={() => toggle(u)}
-                              aria-label={`${t(u.isDisabled ? 'app_users_enable' : 'app_users_disable')}: ${u.email}`}>
-                              {t(u.isDisabled ? 'app_users_enable' : 'app_users_disable')}
-                            </Button>
-                            <Button
-                              ref={(el) => {
-                                if (el) deleteButtons.current.set(u.id, el);
-                                else deleteButtons.current.delete(u.id);
-                              }}
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => setConfirming(u.id)}
-                              aria-label={`${t('app_users_delete')}: ${u.email}`}>
-                              {t('app_users_delete')}
-                            </Button>
-                          </>
-                        )}
+                        <Button
+                          aria-busy={busy.has(u.id) || undefined}
+                          disabled={busy.has(u.id)}
+                          onClick={() => toggle(u)}
+                          aria-label={`${t(u.isDisabled ? 'app_users_enable' : 'app_users_disable')}: ${u.email}`}>
+                          {t(u.isDisabled ? 'app_users_enable' : 'app_users_disable')}
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          onClick={() => setConfirming(u)}
+                          aria-label={`${t('app_users_delete')}: ${u.email}`}>
+                          {t('app_users_delete')}
+                        </Button>
                       </div>
                     )}
                   </td>
@@ -309,12 +257,27 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
             </tbody>
           </table>
           {total !== null && rows.length < total && (
-            <Button size="sm" className="mx-auto mt-2 block" onClick={more}>
+            <Button className="mx-auto mt-2 block" onClick={more}>
               {t('app_users_more')}
             </Button>
           )}
         </div>
       </div>
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+        title={t('app_users_confirm_delete')}
+        description={confirming ? `${t('app_users_confirm_delete')} (${confirming.email})` : ''}
+        cancelLabel={t('login_cancel')}
+        confirmLabel={t('app_users_delete')}
+        destructive
+        busy={confirming !== null && busy.has(confirming.id)}
+        onConfirm={() => {
+          if (confirming) void remove(confirming);
+        }}
+      />
     </FloatingWindow>
   );
 }

@@ -162,7 +162,7 @@ export function InvitationGate({
               </p>
             )}
           </DialogBody>
-          <DialogFooter className="flex-wrap justify-end gap-2">
+          <DialogFooter>
             <DialogClose asChild>
               <Button type="button">{t('btn_close')}</Button>
             </DialogClose>

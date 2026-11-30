@@ -219,7 +219,7 @@ describe('ViewEditor source', () => {
         <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
       </ViewsContext>,
     );
-    expect(await screen.findByText('Polygon (n = 1,234)')).toBeInTheDocument();
+    expect((await screen.findAllByText('Polygon (n = 1,234)')).length).toBeGreaterThan(0);
     const attribute = screen.getByLabelText('Source attribute');
     expect(attribute).toHaveValue('depth');
     expect(chips('Secondary attributes')).toEqual(['name']);
@@ -234,7 +234,8 @@ describe('ViewEditor source', () => {
     fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Choose the source attribute.')).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
-    fireEvent.change(attribute, { target: { value: 'name' } });
+    fireEvent.focus(attribute);
+    fireEvent.mouseDown(screen.getByRole('option', { name: /name/ }));
     // A mask, then save.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Add a mask' }));
     expect(screen.getByRole('combobox', { name: 'Source layer mask' })).toBeInTheDocument();

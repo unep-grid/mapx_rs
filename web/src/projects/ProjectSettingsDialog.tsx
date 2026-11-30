@@ -292,20 +292,18 @@ function SettingsForm({
                 label={t('project_id_theme')}
                 value={draft.theme}
                 onChange={(v) => set('theme', v)}
-                error={error('theme')}>
-                <option value="">{t('app_theme_app_default')}</option>
-                {THEME_IDS.map((id) => {
-                  const label = getTheme(id).label;
-                  return (
-                    <option key={id} value={id}>
-                      {label[language] ?? label.en ?? id}
-                    </option>
-                  );
-                })}
-                {draft.theme && !THEME_IDS.some((id) => id === draft.theme) && (
-                  <option value={draft.theme}>{t('app_theme_custom', { id: draft.theme })}</option>
-                )}
-              </SelectField>
+                error={error('theme')}
+                options={[
+                  { value: '', label: t('app_theme_app_default') },
+                  ...THEME_IDS.map((id) => {
+                    const label = getTheme(id).label;
+                    return { value: id, label: label[language] ?? label.en ?? id };
+                  }),
+                  ...(draft.theme && !THEME_IDS.some((id) => id === draft.theme)
+                    ? [{ value: draft.theme, label: t('app_theme_custom', { id: draft.theme }) }]
+                    : []),
+                ]}
+              />
             </FormSection>
 
             <FormSection title={t('project_map_settings')}>
@@ -346,13 +344,12 @@ function SettingsForm({
                 label={t('project_map_projection_type')}
                 value={draft.projection}
                 onChange={(v) => set('projection', PROJECTIONS.find((p) => p === v) ?? 'mercator')}
-                error={error('mapProjection.name')}>
-                {PROJECTIONS.map((p) => (
-                  <option key={p} value={p}>
-                    {t(`project_map_projection_${p}` as MessageKey)}
-                  </option>
-                ))}
-              </SelectField>
+                error={error('mapProjection.name')}
+                options={PROJECTIONS.map((p) => ({
+                  value: p,
+                  label: t(`project_map_projection_${p}` as MessageKey),
+                }))}
+              />
               <CheckRow
                 label={t('project_disable_globe')}
                 checked={draft.disableGlobe}
@@ -362,13 +359,12 @@ function SettingsForm({
                 label={t('project_map_boundary_type')}
                 value={draft.boundaryType}
                 onChange={(v) => set('boundaryType', BOUNDARY_TYPES.find((b) => b === v) ?? 'un')}
-                error={error('mapBoundaryType')}>
-                {BOUNDARY_TYPES.map((b) => (
-                  <option key={b} value={b}>
-                    {t(`project_map_boundary_type_${b}` as MessageKey)}
-                  </option>
-                ))}
-              </SelectField>
+                error={error('mapBoundaryType')}
+                options={BOUNDARY_TYPES.map((b) => ({
+                  value: b,
+                  label: t(`project_map_boundary_type_${b}` as MessageKey),
+                }))}
+              />
             </FormSection>
 
             <FormSection title={t('project_access_settings')}>
@@ -387,10 +383,7 @@ function SettingsForm({
           </fieldset>
         </form>
       </DialogBody>
-      <DialogFooter className="items-center justify-between gap-3">
-        <p role="status" className="min-w-0 text-small text-destructive">
-          {banner ? t(banner) : ''}
-        </p>
+      <DialogFooter>
         <div className="flex shrink-0 gap-2">
           <DialogClose asChild>
             <Button type="button">{t('btn_cancel')}</Button>
@@ -399,6 +392,9 @@ function SettingsForm({
             {t('btn_save')}
           </Button>
         </div>
+        <p role="status" className="ms-auto min-w-0 text-small text-destructive">
+          {banner ? t(banner) : ''}
+        </p>
       </DialogFooter>
     </>
   );

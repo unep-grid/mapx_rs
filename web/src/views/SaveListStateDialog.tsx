@@ -86,10 +86,7 @@ export function SaveListStateDialog({
               : t('app_list_state_unavailable')}
           </p>
         </DialogBody>
-        <DialogFooter className="items-center justify-between gap-3">
-          <p role="status" className={cn('min-w-0 text-small', failed && 'text-destructive')}>
-            {failed ? t('app_list_state_save_failed') : ''}
-          </p>
+        <DialogFooter>
           <div className="flex shrink-0 gap-2">
             <DialogClose asChild>
               <Button type="button">{t('btn_close')}</Button>
@@ -102,6 +99,11 @@ export function SaveListStateDialog({
               {t('btn_save')}
             </Button>
           </div>
+          <p
+            role="status"
+            className={cn('ms-auto min-w-0 text-small', failed && 'text-destructive')}>
+            {failed ? t('app_list_state_save_failed') : ''}
+          </p>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -113,7 +113,7 @@ export function CreateProjectDialog({
             )}
           </form>
         </DialogBody>
-        <DialogFooter className="justify-end gap-2">
+        <DialogFooter>
           <DialogClose asChild>
             <Button type="button" disabled={busy}>
               {t('btn_cancel')}

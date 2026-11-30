@@ -10,7 +10,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { ChipPicker, type PickerOption } from '@/components/chip-picker';
-import { DiscardBar } from '@/components/discard-bar';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow, WindowBody } from '@/components/floating-window';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
@@ -171,12 +171,9 @@ export function CodeWindow({
       minHeight={320}
       footer={
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={requestClose}>
-            {t('btn_close')}
-          </Button>
+          <Button onClick={requestClose}>{t('btn_close')}</Button>
           <Button
             variant="primary"
-            size="sm"
             disabled={!form || !canWrite || saving}
             onClick={() => void save()}>
             {t('btn_save')}
@@ -203,12 +200,22 @@ export function CodeWindow({
             <p role="alert" className="text-small text-destructive">
               {t('app_view_edit_load_failed')}
             </p>
-            <Button size="sm" onClick={readAgain}>
-              {t('app_view_edit_reload')}
-            </Button>
+            <Button onClick={readAgain}>{t('app_view_edit_reload')}</Button>
           </div>
         )}
-        {confirmClose && <DiscardBar onKeep={() => setConfirmClose(false)} onDiscard={onClose} />}
+        <ConfirmDialog
+          open={confirmClose}
+          onOpenChange={setConfirmClose}
+          title={t('app_unsaved_text')}
+          description={t('app_unsaved_text')}
+          cancelLabel={t('app_unsaved_keep')}
+          confirmLabel={t('app_unsaved_discard')}
+          destructive
+          onConfirm={() => {
+            setConfirmClose(false);
+            onClose();
+          }}
+        />
         {form && draft && (
           <>
             <div role="alert" className="empty:hidden">
@@ -220,9 +227,7 @@ export function CodeWindow({
             </div>
             {refusal === 'app_view_edit_stale' && (
               <div>
-                <Button size="sm" onClick={readAgain}>
-                  {t('app_view_edit_reload')}
-                </Button>
+                <Button onClick={readAgain}>{t('app_view_edit_reload')}</Button>
               </div>
             )}
             {!canWrite && (
