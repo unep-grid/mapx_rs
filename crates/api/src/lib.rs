@@ -20,6 +20,7 @@ pub mod search;
 mod tiles;
 pub mod upload;
 pub mod view_edit;
+mod view_lifecycle;
 mod view_meta;
 mod view_raster;
 mod view_source;

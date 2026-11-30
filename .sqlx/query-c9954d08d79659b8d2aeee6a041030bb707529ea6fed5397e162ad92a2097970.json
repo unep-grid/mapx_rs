@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select data #> '{meta,text,title}' as \"t!\" from sources_current where source_id = $1 and type = 'external'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "t!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c9954d08d79659b8d2aeee6a041030bb707529ea6fed5397e162ad92a2097970"
+}

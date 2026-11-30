@@ -73,52 +73,7 @@ pub fn routes(
             put(crate::project_lifecycle::set_featured),
         )
         .route("/projects/{id}/role", get(role))
-        .route("/projects/{id}/views", get(crate::views::list))
-        .route(
-            "/projects/{id}/views/{view}",
-            get(crate::views::one).put(crate::view_edit::save),
-        )
-        .route("/projects/{id}/views-state", put(crate::views_state::save))
-        .route(
-            "/projects/{id}/views/{view}/extent",
-            get(crate::tiles::extent),
-        )
-        .route(
-            "/projects/{id}/views/{view}/edit",
-            get(crate::view_edit::form),
-        )
-        .route(
-            "/projects/{id}/views/{view}/edit/projects",
-            get(crate::view_edit::search_projects),
-        )
-        .route(
-            "/projects/{id}/views/{view}/edit/members",
-            get(crate::view_edit::search_members),
-        )
-        .route(
-            "/projects/{id}/views/{view}/edit/sources",
-            get(crate::view_edit::search_sources),
-        )
-        .route(
-            "/projects/{id}/views/{view}/edit/sources/{source}",
-            get(crate::view_edit::source_info),
-        )
-        .route(
-            "/projects/{id}/views/{view}/summary",
-            get(crate::tiles::summary),
-        )
-        .route(
-            "/projects/{id}/views/{view}/metadata",
-            get(crate::view_meta::metadata),
-        )
-        .route(
-            "/projects/{id}/views/{view}/table",
-            get(crate::view_table::table),
-        )
-        .route(
-            "/projects/{id}/views/{view}/tiles/{z}/{x}/{y}",
-            get(crate::tiles::tile),
-        )
+        .merge(view_routes())
         .route(
             "/projects/{id}/settings",
             get(crate::project_settings::get).put(crate::project_settings::put),
@@ -470,4 +425,60 @@ async fn favorite_clear(
         Ok(_) => personal(StatusCode::NO_CONTENT.into_response()),
         Err(e) => internal(&e),
     }
+}
+
+/// The views of a project: list, one, edit, create and delete, tiles, table, metadata.
+fn view_routes() -> Router<ProjectsState> {
+    Router::new()
+        .route(
+            "/projects/{id}/views",
+            get(crate::views::list).post(crate::view_lifecycle::create),
+        )
+        .route(
+            "/projects/{id}/views/{view}",
+            get(crate::views::one)
+                .put(crate::view_edit::save)
+                .delete(crate::view_lifecycle::delete),
+        )
+        .route("/projects/{id}/views-state", put(crate::views_state::save))
+        .route(
+            "/projects/{id}/views/{view}/extent",
+            get(crate::tiles::extent),
+        )
+        .route(
+            "/projects/{id}/views/{view}/edit",
+            get(crate::view_edit::form),
+        )
+        .route(
+            "/projects/{id}/views/{view}/edit/projects",
+            get(crate::view_edit::search_projects),
+        )
+        .route(
+            "/projects/{id}/views/{view}/edit/members",
+            get(crate::view_edit::search_members),
+        )
+        .route(
+            "/projects/{id}/views/{view}/edit/sources",
+            get(crate::view_edit::search_sources),
+        )
+        .route(
+            "/projects/{id}/views/{view}/edit/sources/{source}",
+            get(crate::view_edit::source_info),
+        )
+        .route(
+            "/projects/{id}/views/{view}/summary",
+            get(crate::tiles::summary),
+        )
+        .route(
+            "/projects/{id}/views/{view}/metadata",
+            get(crate::view_meta::metadata),
+        )
+        .route(
+            "/projects/{id}/views/{view}/table",
+            get(crate::view_table::table),
+        )
+        .route(
+            "/projects/{id}/views/{view}/tiles/{z}/{x}/{y}",
+            get(crate::tiles::tile),
+        )
 }

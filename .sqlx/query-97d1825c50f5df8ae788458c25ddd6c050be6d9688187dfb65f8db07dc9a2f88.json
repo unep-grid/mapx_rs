@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update view_versions set data = jsonb_set(data, '{source,metadataId}', to_jsonb($2::text)) where view_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97d1825c50f5df8ae788458c25ddd6c050be6d9688187dfb65f8db07dc9a2f88"
+}

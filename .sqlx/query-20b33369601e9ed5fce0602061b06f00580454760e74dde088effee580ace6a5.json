@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from sources s\n                   where s.id = $1 and s.type = 'external'\n                     and exists (select 1 from sources_current c\n                                 where c.source_id = s.id and c.project_id = $2)\n                     and not exists (select 1 from views_current v\n                                     where v.data #>> '{source,metadataId}' = s.id)\n                   returning s.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "20b33369601e9ed5fce0602061b06f00580454760e74dde088effee580ace6a5"
+}

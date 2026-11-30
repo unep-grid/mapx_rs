@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into source_versions (source_id, type, project_id, editor_id, modified_at,\n                                              readers, editor_groups, data)\n                 values ($1, 'external', $2, $3, now(), '{publishers}', '{publishers}',\n                         jsonb_build_object('meta', jsonb_build_object('text',\n                           jsonb_build_object('title', $4::jsonb, 'abstract', '{}'::jsonb))))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e53c7df50c3a41eb6bee67c9c538c5d8b3e04d65ae8d6f3c25ab74abc9e4ae99"
+}

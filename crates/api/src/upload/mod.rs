@@ -4,7 +4,7 @@
 //! own uploads; the same routes serve the app and scripted imports.
 
 mod gdal;
-mod ids;
+pub(crate) mod ids;
 mod job;
 mod store;
 
