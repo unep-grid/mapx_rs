@@ -485,6 +485,7 @@
   "view_badge_shared": "分享的视图",
   "view_badge_temp_shared": "此视图暂时链接到此项目",
   "view_dashboard_script": "你的脚本",
+  "view_delete_confirm": "点击确认按钮删除此视图。此操作无法撤消。该视图也将从其他项目中移除，包括 '故事地图'、'GeoServer' 图层，并且所有引用将丢失。数据源（如果有）不会受到影响。",
   "view_edit_current": "编辑视图",
   "view_filter_by_values": "按值筛选",
   "view_filter_input": "筛选当前项目中的视图...",
@@ -492,6 +493,7 @@
   "view_target_editors": "有编辑权限的组",
   "view_target_readers": "有读取权限的组",
   "view_title": "视图标题",
+  "view_type_select": "视图类型",
   "vt": "向量",
   "yes": "是"
 }

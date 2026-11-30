@@ -22,6 +22,8 @@ import { UsersWindow } from '@/auth/UsersWindow';
 import { SearchApiDialog } from '@/search/SearchApiDialog';
 import { useTheme } from '@/theme/useTheme';
 import { SaveListStateDialog } from '@/views/SaveListStateDialog';
+import { metaKey, ViewsContext } from '@/views/store';
+import { NewViewDialog } from '@/views/ViewLifecycleDialogs';
 import { AddLocalFilesButton } from '@/local-views/AddLocalFilesButton';
 import { uploadManager } from '@/uploads/manager';
 
@@ -117,9 +119,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         </label>
       </ListGroup>
       <ListGroup title={t('title_tools_views')}>
-        <ListButton icon={I.add} reason={reason('publisher')}>
-          {t('btn_add_view')}
-        </ListButton>
+        <NewViewTool reason={reason('publisher', true)} />
         <AddLocalFilesButton reason={inProject ? undefined : t('app_tool_need_project')} />
       </ListGroup>
       <ListGroup title={t('title_tools_sources')}>
@@ -283,3 +283,39 @@ function ProjectTools({ reason }: { reason: (need: Need, ready?: boolean) => str
 }
 
 const noSubscribe = () => () => {};
+
+/**
+ * "Create a new view" (publishers; legacy tools_view_new.R): a type and a
+ * title; created, the list reads the project again and the view's editor
+ * window opens (docs/views.md, "Creating and deleting views").
+ */
+function NewViewTool({ reason }: { reason: string | undefined }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const views = useContext(ViewsContext);
+  const { current } = useOptionalProjects();
+  const session = useContext(SessionContext);
+  const developer = useSyncExternalStore(session?.subscribe ?? noSubscribe, () => {
+    const s = session?.getSnapshot();
+    return s?.status === 'signed_in' && s.user.isDeveloper === true;
+  });
+  return (
+    <>
+      <ListButton icon={toolIcons.add} reason={reason} onClick={() => setOpen(true)}>
+        {t('btn_add_view')}
+      </ListButton>
+      {current && (
+        <NewViewDialog
+          project={current.id}
+          open={open}
+          onOpenChange={setOpen}
+          developer={developer}
+          onCreated={(id) => {
+            views?.reload();
+            views?.editors.open(metaKey(current.id, id));
+          }}
+        />
+      )}
+    </>
+  );
+}

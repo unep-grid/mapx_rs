@@ -485,6 +485,7 @@
   "view_badge_shared": "Vista compartida",
   "view_badge_temp_shared": "Esta vista está temporalmente vinculada a este proyecto.",
   "view_dashboard_script": "Vuestro script",
+  "view_delete_confirm": "Haga clic en el botón de confirmar para eliminar esta vista. Esta acción no se puede deshacer. La vista también se eliminará de otros proyectos, incluidas las capas de 'Story Maps' y 'GeoServer', y se perderán todas las referencias. La fuente de datos, si la hay, no se verá afectada.",
   "view_edit_current": "Editar la vista",
   "view_filter_by_values": "Filtrar por valores",
   "view_filter_input": "Filtrar vistas dentro del proyecto actual ...",
@@ -492,6 +493,7 @@
   "view_target_editors": "Grupos con acceso de edición",
   "view_target_readers": "Grupos con acceso de lectura",
   "view_title": "Título de la vista",
+  "view_type_select": "Tipo de vista",
   "vt": "Vector",
   "yes": "Si"
 }

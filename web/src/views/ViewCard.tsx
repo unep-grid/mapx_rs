@@ -54,6 +54,8 @@ export interface ViewCardProps {
   onEdit?: () => void;
   /** Opens the code window of a custom code view (developers). */
   onEditCode?: () => void;
+  /** Asks to delete the view (its editors, in its own project). */
+  onDelete?: () => void;
   onToggle: () => void;
   onReset: () => void;
   onTable: () => void;

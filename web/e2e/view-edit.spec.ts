@@ -185,6 +185,24 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await code.getByRole('button', { name: 'Save' }).click();
   await expect(code.getByText(/^Saved at /)).toBeVisible();
   await expect(script).toContainText('// e2e');
+  // A new view from the Toolbox: its editor opens; then it is deleted, confirmed.
+  await code.getByRole('button', { name: 'Close' }).last().click();
+  await page.getByRole('tab', { name: 'Toolbox' }).click();
+  await page.getByRole('button', { name: 'Create a new view' }).click();
+  const create = page.getByRole('dialog', { name: 'Create a new view' });
+  const fresh = `Dev new view ${randomUUID().slice(0, 8)}`;
+  await create.getByLabel('View title').fill(fresh);
+  await create.getByRole('button', { name: 'Create' }).click();
+  const freshEditor = page.getByRole('dialog', { name: `Edit view : ${fresh}` });
+  await expect(freshEditor.getByLabel('View title (English)')).toHaveValue(fresh);
+  await freshEditor.getByRole('button', { name: 'Close' }).last().click();
+  await page.getByRole('tab', { name: "Project's views" }).click();
+  const freshCard = page.locator('[data-slot="view-item"]').filter({ hasText: fresh });
+  await freshCard.locator('[aria-pressed]').first().click();
+  await freshCard.getByRole('button', { name: 'Remove this view' }).click();
+  const confirm = page.getByRole('dialog', { name: `Delete ${fresh}` });
+  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await expect(freshCard).toHaveCount(0);
   // The 409 of the stale save is an expected answer, not an app error.
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });

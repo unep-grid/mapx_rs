@@ -25,6 +25,7 @@ const ids = (v: ViewItem, signedIn = false, project = 'P') =>
       onSettings: () => {},
       onReset: () => {},
       onTable: () => {},
+      onDelete: () => {},
       onRemoveTemporary: () => {},
       tools,
     },

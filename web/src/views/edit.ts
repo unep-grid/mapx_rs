@@ -490,3 +490,48 @@ function metadataOf(data: Record<string, unknown>, known: EditSource[]): EditSou
 export function codeBody(versionId: string, d: CodeDraft): Record<string, unknown> {
   return { versionId, code: { methods: d.methods, metadataId: d.metadata?.id ?? null } };
 }
+
+export type CreateResult = { ok: true; id: string } | { ok: false; error: SaveError };
+
+/** Creates a view of a type with a title in one language (publishers; custom code: developers). */
+export async function createView(
+  project: string,
+  type: ItemType,
+  title: Record<string, string>,
+  fetchFn: typeof fetch = (...a) => fetch(...a),
+): Promise<CreateResult> {
+  try {
+    const res = await fetchFn(`/api/projects/${encodeURIComponent(project)}/views`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, title }),
+    });
+    const answer: unknown = await res.json().catch(() => null);
+    if (res.ok && isObject(answer) && typeof answer.id === 'string')
+      return { ok: true, id: answer.id };
+    if (res.status === 401 || res.status === 403) return { ok: false, error: 'forbidden' };
+    if (res.status === 400 && isObject(answer) && typeof answer.error === 'string')
+      return { ok: false, error: answer.error };
+    return { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'failed' };
+  }
+}
+
+/** Deletes a view with all its versions (its editors, in its own project). */
+export async function deleteView(
+  project: string,
+  view: string,
+  fetchFn: typeof fetch = (...a) => fetch(...a),
+): Promise<boolean> {
+  try {
+    const res = await fetchFn(path(project, view), {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

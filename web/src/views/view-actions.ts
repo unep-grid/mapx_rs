@@ -18,6 +18,8 @@ export interface ActionsInput {
   onEdit?: () => void;
   /** Opens the code window of a custom code view (developers). */
   onEditCode?: () => void;
+  /** Asks to delete the view (its editors, in its own project). */
+  onDelete?: () => void;
   onReset: () => void;
   /** Opens the attribute table of the view. */
   onTable: () => void;
@@ -136,7 +138,8 @@ export function actionsOf(
       onSelect: p.onEditCode,
     });
   if (edit && vtGeom) out.push(soon('style', I.style, t('btn_opt_edit_style')));
-  if (edit) out.push(soon('delete', I.remove, t('btn_opt_delete')));
+  if (edit && p.onDelete)
+    out.push({ id: 'delete', icon: I.remove, label: t('btn_opt_delete'), onSelect: p.onDelete });
   if (signedIn) out.push(soon('share', I.share, t('btn_opt_share_to_project')));
   if (shared && !view.temporary) out.push(soon('home', I.home, t('btn_opt_home_project')));
   // A temporary view (legacy): imported as an external view later; unlinked now.

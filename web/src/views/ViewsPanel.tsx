@@ -61,6 +61,7 @@ import { metaKey, useViews } from './store';
 import { useViewTools } from './useViewTools';
 import { ViewCard } from './ViewCard';
 import { ViewsFilterBar } from './ViewsFilterBar';
+import { DeleteViewDialog } from './ViewLifecycleDialogs';
 
 /** Estimated heights before a row is measured: a closed card (60 px and a 10 px gap), a group header. */
 const VIEW_ROW = 70;
@@ -103,6 +104,7 @@ export function ViewsPanel() {
     local,
     editors,
     codeEditors,
+    reload,
   } = useViews();
   const { canPublish } = useCanPublish();
   const filterStates = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
@@ -120,6 +122,8 @@ export function ViewsPanel() {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   /** Views whose settings section is open. */
   const [settingsOpen, setSettingsOpen] = useState<ReadonlySet<string>>(() => new Set());
+  /** The view asked to be deleted (a confirmation), or null. */
+  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   // Legend images that did not load (a source down, a URL gone): not shown.
   const [brokenLegends, setBrokenLegends] = useState<ReadonlySet<string>>(new Set());
   const baseId = useId();
@@ -662,6 +666,11 @@ export function ViewsPanel() {
           }}
           onReset={() => filters.reset(view.id)}
           onTable={() => table.open(view.id)}
+          onDelete={
+            view.local || view.temporary || !project
+              ? undefined
+              : () => setDeleting({ id: view.id, title: row.entry.title })
+          }
           onMetadata={() => metadata.open(metaKey(project ?? view.projectId ?? '', view.id))}
           onRemoveTemporary={
             view.temporary
@@ -802,6 +811,29 @@ export function ViewsPanel() {
   return (
     <div data-slot="views-panel" className="flex min-h-0 flex-1 flex-col">
       {toolsDialog}
+      {deleting && project && (
+        <DeleteViewDialog
+          project={project}
+          view={deleting.id}
+          title={deleting.title}
+          open
+          onOpenChange={(o) => {
+            if (!o) setDeleting(null);
+          }}
+          onDeleted={() => {
+            const id = deleting.id;
+            // Off the map, its windows closed, the list read again.
+            active.set(id, false);
+            filters.reset(id);
+            table.close(id);
+            metadata.close(metaKey(project, id));
+            editors.close(metaKey(project, id));
+            codeEditors.close(metaKey(project, id));
+            setDeleting(null);
+            reload();
+          }}
+        />
+      )}
       {editedGroup?.type === 'group' && (
         <GroupDialog
           key={editedGroup.id}
