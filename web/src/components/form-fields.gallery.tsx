@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { useState } from 'react';
+
+import { defineEntry } from '@/gallery/entry';
+
+import {
+  CheckList,
+  CheckRow,
+  FieldError,
+  FormSection,
+  I18nField,
+  SelectField,
+  TextField,
+} from './form-fields';
+
+function FormExample() {
+  // #region form
+  const [title, setTitle] = useState<Record<string, string>>({ en: 'Forest cover 2020' });
+  const [abstract, setAbstract] = useState('');
+  const [type, setType] = useState('vt');
+  const [publicView, setPublicView] = useState(false);
+  const [groups, setGroups] = useState<string[]>(['members']);
+  return (
+    <form noValidate className="flex max-w-lg flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
+      <I18nField
+        label="View title"
+        field="title"
+        values={title}
+        onChange={setTitle}
+        error={() => undefined}
+        required
+      />
+      <TextField
+        label="View abstract (English)"
+        value={abstract}
+        onChange={setAbstract}
+        multiline
+        hint="Shown under the title in the view card."
+      />
+      <SelectField label="View type" value={type} onChange={setType}>
+        <option value="vt">Vector</option>
+        <option value="rt">Raster</option>
+      </SelectField>
+      <CheckRow label="Public view" checked={publicView} onChange={setPublicView} />
+      <CheckList
+        legend="Read access groups"
+        items={[
+          { id: 'public', label: 'Public' },
+          { id: 'members', label: 'Members' },
+          { id: 'publishers', label: 'Publishers' },
+        ]}
+        value={groups}
+        onChange={setGroups}
+        searchLabel="Filter groups"
+        ordered
+      />
+    </form>
+  );
+  // #endregion
+}
+
+export default defineEntry({
+  id: 'form-fields',
+  name: 'Form fields',
+  group: 'Forms',
+  status: 'stable',
+  file: 'components/form-fields.tsx',
+  board: '08',
+  purpose: 'Long forms as one column of labelled fields, each tied to its hint and its error.',
+  use: [
+    'Every form in a window or dialog: view editor, project settings, create view.',
+    'Texts in several languages: I18nField (English and the interface language, others folded).',
+  ],
+  dontUse: [
+    'Many or server-side choices (users, projects, sources): use Chip picker.',
+    'A bare box in a toolbar: use Input.',
+  ],
+  anatomy: [
+    { part: 'FormSection', role: 'A titled group of fields on a quiet card.' },
+    {
+      part: 'TextField / SelectField',
+      role: 'Label above, control, hint, error; multiline for long text.',
+    },
+    {
+      part: 'CheckRow / CheckList',
+      role: 'One checkbox row; a short fixed list of checkboxes, checked first.',
+    },
+    { part: 'FieldError', role: 'The error line under a field, tied by aria-describedby.' },
+  ],
+  a11y: [
+    'Label, hint and error tied with htmlFor and aria-describedby; invalid fields carry aria-invalid.',
+    'Fields 20 px apart in windows (gap-5).',
+  ],
+  tokens: ['text-small (label)', 'muted-foreground (label, hint)', 'destructive (error)'],
+  decision: {
+    choice: 'All forms use these fields; errors only through FieldError.',
+    why: 'Inline error and hint paragraphs were copied in 13 places with slight differences.',
+  },
+  exports: [
+    'FormSection',
+    'FieldError',
+    'TextFieldProps',
+    'TextField',
+    'SelectField',
+    'CheckRow',
+    'I18nField',
+    'CheckItem',
+    'CheckList',
+  ],
+  examples: [
+    { id: 'form', title: 'A view form', render: () => <FormExample /> },
+    {
+      id: 'section',
+      title: 'Section and error',
+      render: () => (
+        // #region section
+        <FormSection title="Source">
+          <TextField
+            label="Source layer"
+            value=""
+            onChange={() => {}}
+            error="Choose a source layer."
+          />
+          <FieldError message="Saved errors are listed here too." />
+        </FormSection>
+        // #endregion
+      ),
+    },
+  ],
+});

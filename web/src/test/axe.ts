@@ -9,7 +9,7 @@ export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'
  * axe violations under `root` (default: the whole document, so portalled
  * popovers and dialogs are included), as `rule: selector` lines.
  * `color-contrast` is off: jsdom does not compute styles. It runs in the
- * browser (web/e2e/ui-catalog.spec.ts).
+ * browser (web/e2e/ui-gallery.spec.ts).
  */
 export async function axeViolations(root: Element = document.body): Promise<string[]> {
   const result = await axe.run(root, {

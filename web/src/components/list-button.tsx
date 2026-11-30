@@ -74,6 +74,23 @@ export function ListButton({
   );
 }
 
+export interface ListLinkProps extends React.ComponentProps<'a'> {
+  icon?: LucideIcon;
+}
+
+/**
+ * A list row that navigates (`href`): the list button's look, a link's
+ * semantics. `aria-current="page"` marks the current item.
+ */
+export function ListLink({ icon: Icon, className, children, ...props }: ListLinkProps) {
+  return (
+    <a data-slot="list-link" className={cn(listButtonClass, 'no-underline', className)} {...props}>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {Icon && <Icon aria-hidden="true" className="size-3.5 shrink-0" />}
+    </a>
+  );
+}
+
 /** A titled group of list buttons (Toolbox sections). */
 export function ListGroup({
   title,

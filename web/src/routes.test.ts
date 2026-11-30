@@ -5,10 +5,9 @@ describe('routeFor', () => {
   it.each([
     ['/', 'home'],
     ['', 'home'],
-    ['/catalog', 'catalog'],
-    ['/catalog/', 'catalog'],
-    ['/gallery', 'catalog'],
-    ['/catalog/x', 'home'],
+    ['/gallery', 'gallery'],
+    ['/gallery/', 'gallery'],
+    ['/gallery/x', 'home'],
     ['/unknown', 'home'],
   ] as const)('%j is %s', (path, route) => {
     expect(routeFor(path)).toBe(route);

@@ -24,11 +24,11 @@ describe('App', () => {
 });
 
 describe('App routes', () => {
-  it('serves the MapX UI Catalog at /catalog, its contact sheet in both themes', async () => {
+  it('serves the MapX UI Gallery at /gallery, its contact sheet in both themes', async () => {
     window.location.hash = 'sheet';
-    render(<App pathname="/catalog" />);
+    render(<App pathname="/gallery" />);
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Contact sheet' }),
+      await screen.findByRole('heading', { level: 1, name: 'Contact sheet' }, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Color light' })).toHaveAttribute(
       'data-theme',

@@ -121,7 +121,7 @@ What the project's state forbids stays in the menu, reached by the arrow
 keys but never chosen (`aria-disabled`), its reason as its description:
 "Remove this project from Featured before archiving it", "Unarchive this
 project before adding it to Featured", "The default project cannot be
-archived.". A change says so in a toast ("… archived", "… unarchived",
+archived.". A change says so in a notification ("… archived", "… unarchived",
 "… featured", "… removed from featured"); a refusal on a list changed
 meanwhile gives the same reason. The list then reloads (archived projects
 sort last) and the open project is read again; when the row has left the

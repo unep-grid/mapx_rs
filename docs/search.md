@@ -174,7 +174,7 @@ project open, without changing the project.
 - **Catalog.** "Activate this view" (a toggle, pressed while the view is on;
   only with a project open): a view of the project goes on the map; another
   one is read in the project, added to the list for the session and put on
-  the map, and a toast says it goes when the project reloads. While the
+  the map, and a notification says it goes when the project reloads. While the
   view loads the toggle is busy (`aria-busy`), never disabled, so focus
   stays; another project shown meanwhile gets nothing.
 - **List.** Temporary views come first, with the badge "This view is

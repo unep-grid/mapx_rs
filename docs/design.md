@@ -75,13 +75,13 @@ deferred (TODO.md); until then e2e axe runs without `color-contrast`
 
 ## Components
 
-The MapX UI Catalog (`/catalog`, `npm run catalog -w web`) is the reference of
-every element: one entry per library component in a `*.catalog.tsx` next to it
+The MapX UI Gallery (`/gallery`, `npm run gallery -w web`) is the reference of
+every element: one entry per library component in a `*.gallery.tsx` next to it
 (purpose, use / do not use, anatomy, variants, accessibility, tokens, the
-decision and live examples in both themes), and `docs/ui-catalog.md`, generated
-from the same entries (`npm run catalog:md -w web`; the web tests fail when a
+decision and live examples in both themes), and `docs/ui-gallery.md`, generated
+from the same entries (`npm run gallery:md -w web`; the web tests fail when a
 library export has no entry or the text is stale). This section keeps the
-foundations; the catalog is the inventory.
+foundations; the gallery is the inventory.
 
 Components follow the MapX boards (02 typography, 03 iconography, 04
 components): Noto Sans in one weight (400) with the measured size scale
@@ -173,7 +173,6 @@ of inverting the shape. To reuse for (user, 2026-11-27):
 | Popover      | `web/src/components/ui/popover.tsx`           | MIT     |                                               |
 | Tooltip      | `web/src/components/ui/tooltip.tsx`           | MIT     | needs the app-root `TooltipProvider`          |
 | Menu         | `web/src/components/ui/dropdown-menu.tsx`     | MIT     | non-modal by default (see below)              |
-| Toast        | `web/src/components/ui/toast.tsx`, `toaster.tsx`, `web/src/lib/toast.ts` | MIT / GPL | Radix Toast; `toast()` queue |
 | Panel        | `web/src/components/panel.tsx`                | GPL     | titled region, optional collapse (map panels); `bodyClassName` for a scrolling body |
 | Splitter     | `web/src/components/splitter.tsx`             | GPL     | WAI-ARIA window splitter: drag, arrows, Home/End; follows RTL. `SplitterButtons`: narrower / wider buttons, the single-pointer alternative to dragging (WCAG 2.5.7) |
 
@@ -186,7 +185,7 @@ one `TooltipProvider` for shared delays.
 shadcn/ui and keep the MIT header and provenance line
 (`provenance.test.ts`, `scripts/spdx.sh`, notice in
 `web/public/THIRD_PARTY_NOTICES.md`). MapX's own components (icon button,
-panel, splitter, toaster) and every test live outside `ui/` under GPL.
+panel, splitter) and every test live outside `ui/` under GPL.
 
 **Tokens only.** `web/src/components/tokens-only.test.ts` scans the `.tsx`,
 `.ts` and `.css` files of `web/src/components/`, `web/src/gallery/` and
@@ -214,9 +213,8 @@ Radix select does the same with no opt-out, and traps focus: the e2e test
 keeps `aria-hidden-focus` on and accepts it only on the nodes Radix marked
 `data-aria-hidden`, then checks after every key that focus stays inside.
 
-**Toasts.** Mount `<Toaster />` once (the app does). The app itself does not
-call `toast()`: what happens is said in the notification panel (below); the
-component stays for the gallery and for later uses.
+**No toasts.** There is no toast component: what happens is said in the
+notification panel (below).
 
 ### Notifications
 
@@ -240,8 +238,8 @@ anywhere.
   server job open the panel on that note (highlighted); progress never does.
   Opened so, it closes again after 10 s unless the pointer or focus is on
   it, or something it shows still runs. Notes are said aloud by the panel's
-  live regions (`role=status`, errors `role=alert`), never by toasts (the
-  app no longer calls `toast()`).
+  live regions (`role=status`, errors `role=alert`), never by toasts (there are
+  none).
 - **Panel:** the bell (board 05, region 4) with the unread count (no ring while a job runs: its
   progress is in the panel); open, the panel sits above it on the solid surface (`PanelHandle attached above`):
   icon by level or state, time, description (or the job's lines), progress
