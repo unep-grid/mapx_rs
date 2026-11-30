@@ -100,6 +100,29 @@ function parseInputValue(
   }
 }
 
+function headerTypeAccent(colId: string, columns: SourceColumn[]): string {
+  if (colId === '__mx_geom_action') return 'border-t-sky-500';
+  if (colId === 'gid') return 'border-t-muted-foreground/40';
+  const col = columns.find((c) => c.name === colId);
+  if (!col) return 'border-t-transparent';
+  switch (col.simpleType) {
+    case 'integer':
+    case 'number':
+      return 'border-t-amber-500';
+    case 'string':
+      return 'border-t-emerald-500';
+    case 'boolean':
+      return 'border-t-violet-500';
+    case 'date':
+    case 'timestamp':
+      return 'border-t-cyan-500';
+    case 'json':
+      return 'border-t-pink-500';
+    default:
+      return 'border-t-transparent';
+  }
+}
+
 function formatCellValue(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'object') return JSON.stringify(value);
@@ -526,33 +549,40 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
       defs.push(
         columnHelper.display({
           id: '__mx_geom_action',
-          header: () => <span className="text-meta font-semibold">Geom</span>,
-          size: 130,
+          header: () => (
+            <span className="text-meta font-semibold" title="PostGIS geometry">
+              Geom
+            </span>
+          ),
+          size: 112,
           cell: ({ row }) => {
             const gid = row.original.gid;
             const status: GeomStatus = row.original.__mx_geom_status ?? 'null';
             return (
               <div
-                className="flex items-center gap-1"
+                className="flex items-center justify-center gap-1 px-1"
                 data-testid={`geom-cell-${gid}`}
                 data-geom-status={status}>
-                <Badge variant={status === 'present' ? 'secondary' : 'outline'}>{status}</Badge>
-                {status === 'present' && (
-                  <IconButton
-                    size="sm"
-                    aria-label={`Zoom to feature ${gid}`}
-                    onClick={() => void handleZoomFeature(gid)}>
-                    <Crosshair className="size-3.5" />
-                  </IconButton>
-                )}
                 {geometryEditAllowed && (
                   <IconButton
-                    size="sm"
+                    shape="square"
                     aria-label={`Edit geometry ${gid}`}
+                    title={status === 'present' ? 'Edit geometry' : `Add geometry (${status})`}
                     disabled={!canWrite || batchMode}
                     onClick={() => void handleOpenGeomEdit(gid)}>
-                    <Pencil className="size-3.5" />
+                    <Pencil aria-hidden="true" />
                   </IconButton>
+                )}
+                {status === 'present' ? (
+                  <IconButton
+                    shape="square"
+                    aria-label={`Zoom to feature ${gid}`}
+                    title="Zoom to feature"
+                    onClick={() => void handleZoomFeature(gid)}>
+                    <Crosshair aria-hidden="true" />
+                  </IconButton>
+                ) : (
+                  <span className="text-meta italic text-muted-foreground">{status}</span>
                 )}
               </div>
             );
@@ -571,6 +601,7 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
             return (
               <button
                 type="button"
+                title={`${col.name} (${col.pgType})`}
                 className="flex w-full items-center gap-1 text-left font-medium text-foreground hover:text-primary"
                 onClick={() => {
                   if (sortColumn === col.name) {
@@ -599,27 +630,44 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
               editingCell !== null && editingCell.gid === gid && editingCell.column === col.name;
 
             if (isEditing) {
+              const hasErr = cellError !== null;
               return (
-                <input
-                  autoFocus
-                  aria-label={`Edit ${col.name} row ${gid}`}
-                  className="h-7 w-full rounded-sm border border-primary bg-background px-1.5 text-small text-foreground outline-none"
-                  value={editingCell.draft}
-                  onChange={(e) =>
-                    setEditingCell((prev) => (prev ? { ...prev, draft: e.target.value } : null))
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void commitCellEdit(gid, col, editingCell.draft);
-                    } else if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setCellError(null);
-                      setEditingCell(null);
-                    }
-                  }}
-                  onBlur={() => void commitCellEdit(gid, col, editingCell.draft)}
-                />
+                <div className="relative h-full w-full p-0.5">
+                  <input
+                    autoFocus
+                    aria-label={`Edit ${col.name} row ${gid}`}
+                    aria-invalid={hasErr}
+                    className={cn(
+                      'h-7 w-full rounded-sm border bg-background px-1.5 text-small text-foreground outline-none',
+                      hasErr
+                        ? 'border-destructive ring-1 ring-destructive'
+                        : 'border-primary ring-1 ring-primary/40',
+                    )}
+                    value={editingCell.draft}
+                    onChange={(e) => {
+                      if (cellError) setCellError(null);
+                      setEditingCell((prev) => (prev ? { ...prev, draft: e.target.value } : null));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void commitCellEdit(gid, col, editingCell.draft);
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setCellError(null);
+                        setEditingCell(null);
+                      }
+                    }}
+                    onBlur={() => void commitCellEdit(gid, col, editingCell.draft)}
+                  />
+                  {hasErr && (
+                    <div
+                      role="alert"
+                      className="pointer-events-none absolute start-0 top-full z-30 mt-1 whitespace-nowrap rounded-sm border border-destructive bg-background px-2 py-1 text-meta font-medium text-destructive shadow-md">
+                      {cellError}
+                    </div>
+                  )}
+                </div>
               );
             }
 
@@ -671,6 +719,7 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
     canWrite,
     batchMode,
     geometryEditAllowed,
+    cellError,
     commitCellEdit,
     handleZoomFeature,
     handleOpenGeomEdit,
@@ -800,12 +849,12 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
             </div>
           )}
 
-          {/* Validation / load error */}
-          {(cellError || loadError) && (
+          {/* Load error */}
+          {loadError && (
             <div
               role="alert"
               className="rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-small text-destructive">
-              {cellError ?? loadError}
+              {loadError}
             </div>
           )}
 
@@ -818,15 +867,18 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
                 Loading attribute table…
               </div>
             ) : (
-              <table className="w-max min-w-full border-collapse text-small">
-                <thead className="sticky top-0 z-10 border-b border-border bg-surface">
+              <table className="w-max min-w-full border-separate border-spacing-0 text-small">
+                <thead className="sticky top-0 z-20 bg-background">
                   {table.getHeaderGroups().map((hg) => (
                     <tr key={hg.id}>
                       {hg.headers.map((header) => (
                         <th
                           key={header.id}
                           style={{ width: header.getSize() }}
-                          className="border-r border-border px-2 py-2 text-left text-meta font-semibold last:border-r-0">
+                          className={cn(
+                            'border-t-2 border-r border-b border-border bg-background px-2 py-2 text-left text-meta font-semibold last:border-r-0',
+                            headerTypeAccent(header.column.id, columns),
+                          )}>
                           {flexRender(header.column.columnDef.header, header.getContext())}
                         </th>
                       ))}
@@ -854,7 +906,7 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
                               width: cell.column.getSize(),
                               maxWidth: cell.column.getSize(),
                             }}
-                            className="border-r border-border/50 p-0 last:border-r-0">
+                            className="border-r border-b border-border/50 p-0 last:border-r-0">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
                         ))}

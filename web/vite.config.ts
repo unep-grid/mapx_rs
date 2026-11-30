@@ -33,6 +33,15 @@ export default defineConfig({
         changeOrigin: true,
         ws: true,
         rewrite: (p: string) => p.replace(/^\/api/, ''),
+        configure: (proxy) => {
+          const ignoreClosed = (err: NodeJS.ErrnoException) => {
+            if (err.code === 'EPIPE' || err.code === 'ECONNRESET') return;
+          };
+          proxy.on('error', ignoreClosed);
+          proxy.on('proxyReqWs', (_proxyReq, _req, socket) => {
+            socket.on('error', ignoreClosed);
+          });
+        },
       },
     },
   },

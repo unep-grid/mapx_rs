@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Maximize2, PanelLeft, PanelRight, Settings, X } from 'lucide-react';
+import { Crosshair, Maximize2, PanelLeft, PanelRight, Pencil, Settings, X } from 'lucide-react';
 
 import { defineEntry } from '@/gallery/entry';
 import { forced, forcedState, INTERACTION_STATES, Row, sid } from '@/gallery/parts';
@@ -24,7 +24,11 @@ export default defineEntry({
     'View card actions: use the view item action bar.',
   ],
   variants: [
-    { name: 'default', when: '32 px circle, faded border.' },
+    {
+      name: 'round (default)',
+      when: '32 px circle, faded border — title bars, dialogs, toolbars.',
+    },
+    { name: 'square', when: '24 px compact square — dense table cells and inline row actions.' },
     { name: 'pressed', when: 'A toggle (window layout, theme flag): aria-pressed, ring border.' },
   ],
   a11y: ['aria-label is required (enforced by TypeScript props).', 'Toggles expose aria-pressed.'],
@@ -72,6 +76,23 @@ export default defineEntry({
           ))}
           <IconButton aria-label="Settings (pressed)" aria-pressed {...sid('icon-button/pressed')}>
             <Settings aria-hidden="true" />
+          </IconButton>
+        </Row>
+      ),
+    },
+    {
+      id: 'square-dense',
+      title: 'Compact square (24 px) for dense table cells',
+      render: () => (
+        <Row label="Square 24 px icon buttons">
+          <IconButton shape="square" aria-label="Edit geometry">
+            <Pencil aria-hidden="true" />
+          </IconButton>
+          <IconButton shape="square" aria-label="Zoom to feature">
+            <Crosshair aria-hidden="true" />
+          </IconButton>
+          <IconButton shape="square" aria-label="Edit geometry (disabled)" disabled>
+            <Pencil aria-hidden="true" />
           </IconButton>
         </Row>
       ),
