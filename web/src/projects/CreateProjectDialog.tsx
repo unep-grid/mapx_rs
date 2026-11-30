@@ -13,12 +13,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
-import { cn } from '@/lib/utils';
 
 import { createErrorKey, createProject, type CreateResult } from './create';
 import { useProjectStore } from './store';
@@ -115,16 +114,18 @@ export function CreateProjectDialog({
           </form>
         </DialogBody>
         <DialogFooter className="justify-end gap-2">
-          <DialogClose className={roundButtonClass} disabled={busy}>
-            {t('btn_cancel')}
+          <DialogClose asChild>
+            <Button type="button" disabled={busy}>
+              {t('btn_cancel')}
+            </Button>
           </DialogClose>
-          <button
+          <Button
             type="submit"
             form={ids.form}
-            className={cn(roundButtonClass, 'border-ring')}
+            variant="primary"
             disabled={busy || name.trim().length === 0}>
             {t('project_manage_btn_create')}
-          </button>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

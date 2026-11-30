@@ -46,7 +46,7 @@ export default defineEntry({
         // #region live
         <Popover>
           <PopoverTrigger asChild>
-            <Button type="button" variant="outline" {...sid('popover/trigger')}>
+            <Button type="button" {...sid('popover/trigger')}>
               <Info aria-hidden="true" />
               Open popover
             </Button>
@@ -54,7 +54,7 @@ export default defineEntry({
           <PopoverContent aria-label="Layer details" className="flex flex-col gap-2">
             <p className="text-small">Forest cover</p>
             <p className="text-small text-muted-foreground">Tree canopy above 30 %, 2020.</p>
-            <Button type="button" size="sm" variant="secondary" className="self-start">
+            <Button type="button" size="sm" className="self-start">
               Zoom to layer
             </Button>
           </PopoverContent>

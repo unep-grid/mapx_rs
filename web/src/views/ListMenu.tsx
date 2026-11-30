@@ -26,10 +26,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
-import { roundButtonClass } from '@/lib/form';
-import { cn } from '@/lib/utils';
 import { parseColor } from '@/mapx-style/color';
 
 import {
@@ -297,12 +296,12 @@ export function GroupDialog({
             </label>
           </DialogBody>
           <DialogFooter>
-            <DialogClose type="button" className={roundButtonClass}>
-              {t('btn_close')}
+            <DialogClose asChild>
+              <Button type="button">{t('btn_close')}</Button>
             </DialogClose>
-            <button type="submit" className={cn(roundButtonClass, 'border-ring')}>
+            <Button type="submit" variant="primary">
               {t('btn_save')}
-            </button>
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

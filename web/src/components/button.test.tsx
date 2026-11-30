@@ -46,10 +46,4 @@ describe('button tokens', () => {
     );
     expect(c.filter((x) => x.includes('/'))).toEqual([]);
   });
-
-  it('link variant uses the link token', () => {
-    const c = classes({ variant: 'link' });
-    expect(c).toContain('text-link');
-    expect(c).not.toContain('text-primary');
-  });
 });

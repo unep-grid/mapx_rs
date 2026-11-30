@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Form grammar shared by dialogs (mx_base.css): native selects and text
-// areas styled as the MapX field, round buttons of dialog footers and tools.
+// Form grammar shared by dialogs: native selects and text areas styled as the MapX field.
 import { focusRing } from './focus';
 import { cn } from './utils';
 
@@ -12,9 +11,3 @@ export const fieldClass = cn(
 
 /** A select of the field height. */
 export const selectFieldClass = cn(fieldClass, 'h-9');
-
-/** Round button (dialog footers, search tools). */
-export const roundButtonClass = cn(
-  'inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-background px-3 text-body text-foreground hover:bg-surface-contrast disabled:pointer-events-none disabled:opacity-50',
-  focusRing,
-);

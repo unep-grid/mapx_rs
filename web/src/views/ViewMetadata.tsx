@@ -92,7 +92,7 @@ function MetaWindow({
         height: Math.round(vh * 0.75),
       }}
       footer={
-        <Button variant="secondary" size="sm" onClick={onClose}>
+        <Button size="sm" onClick={onClose}>
           {t('btn_close')}
         </Button>
       }>

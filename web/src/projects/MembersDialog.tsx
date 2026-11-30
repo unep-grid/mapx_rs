@@ -17,12 +17,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
-import { cn } from '@/lib/utils';
 
 import {
   changesOf,
@@ -195,9 +194,9 @@ function Matrix({
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t('email')}
             />
-            <button type="submit" className={roundButtonClass} disabled={busy || !email.trim()}>
+            <Button type="submit" disabled={busy || !email.trim()}>
               {t('btn_add')}
-            </button>
+            </Button>
           </div>
         </form>
         <Input
@@ -281,14 +280,16 @@ function Matrix({
             {message ?? ''}
           </p>
           <div className="flex shrink-0 gap-2">
-            <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
-            <button
+            <DialogClose asChild>
+              <Button type="button">{t('btn_close')}</Button>
+            </DialogClose>
+            <Button
               type="button"
-              className={cn(roundButtonClass, 'border-ring')}
+              variant="primary"
               disabled={busy || changes.length === 0}
               onClick={() => void save()}>
               {t('app_members_save', { count: changes.length })}
-            </button>
+            </Button>
           </div>
         </div>
       </DialogFooter>

@@ -166,13 +166,13 @@ export function ViewEditor({
       minWidth={340}
       footer={
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={requestClose}>
+          <Button size="sm" onClick={requestClose}>
             {t('btn_close')}
           </Button>
           <Button
             type="submit"
             form={formId}
-            variant="secondary"
+            variant="primary"
             size="sm"
             disabled={load.state !== 'ready' || saving}>
             {t('btn_save')}
@@ -204,7 +204,7 @@ export function ViewEditor({
             <p role="alert" className="text-small text-destructive">
               {t('app_view_edit_load_failed')}
             </p>
-            <Button variant="secondary" size="sm" onClick={readAgain}>
+            <Button size="sm" onClick={readAgain}>
               {t('app_view_edit_reload')}
             </Button>
           </div>
@@ -388,7 +388,7 @@ function GeneralForm({
       )}
       {refusal === 'app_view_edit_stale' && (
         <div>
-          <Button variant="secondary" size="sm" onClick={onReload}>
+          <Button size="sm" onClick={onReload}>
             {t('app_view_edit_reload')}
           </Button>
         </div>

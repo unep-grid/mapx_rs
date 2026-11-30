@@ -21,7 +21,7 @@ function Example({ onSelect }: { onSelect?: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline">View</Button>
+        <Button>View</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuLabel>View</DropdownMenuLabel>

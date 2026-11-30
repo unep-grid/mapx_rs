@@ -11,6 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { LoginDialog } from '@/auth/LoginDialog';
 import { useSession } from '@/auth/session';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogBody,
@@ -21,9 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
-import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
-import { cn } from '@/lib/utils';
 import { resolveText } from '@/views/model';
 
 import {
@@ -164,32 +163,27 @@ export function InvitationGate({
             )}
           </DialogBody>
           <DialogFooter className="flex-wrap justify-end gap-2">
-            <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
+            <DialogClose asChild>
+              <Button type="button">{t('btn_close')}</Button>
+            </DialogClose>
             {canLogIn && (
-              <button
-                type="button"
-                className={cn(roundButtonClass, 'border-ring')}
-                onClick={() => setLoginOpen(true)}>
+              <Button type="button" variant="primary" onClick={() => setLoginOpen(true)}>
                 {t('login_label')}
-              </button>
+              </Button>
             )}
             {canSwitch && invited && (
-              <button
+              <Button
                 type="button"
-                className={cn(roundButtonClass, 'border-ring')}
+                variant="primary"
                 disabled={busy}
                 onClick={() => void switchAccount()}>
                 {t('app_invite_switch', { email: invited.email })}
-              </button>
+              </Button>
             )}
             {canAccept && (
-              <button
-                type="button"
-                className={cn(roundButtonClass, 'border-ring')}
-                disabled={busy}
-                onClick={() => void accept()}>
+              <Button type="button" variant="primary" disabled={busy} onClick={() => void accept()}>
                 {t('project_invite_message_accept', { project })}
-              </button>
+              </Button>
             )}
           </DialogFooter>
         </DialogContent>

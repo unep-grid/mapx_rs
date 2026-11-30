@@ -116,7 +116,6 @@ export function RasterSection({
       <div className="flex flex-col items-start gap-2">
         <Button
           type="button"
-          variant="secondary"
           size="sm"
           disabled={!canTest}
           onClick={() =>

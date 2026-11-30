@@ -7,6 +7,7 @@
 import { useId, useState } from 'react';
 
 import { SelectField, TextField } from '@/components/form-fields';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogBody,
@@ -17,7 +18,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
-import { roundButtonClass } from '@/lib/form';
 import { cn } from '@/lib/utils';
 import { notify } from '@/notifications';
 
@@ -109,14 +109,12 @@ export function NewViewDialog({
           </form>
         </DialogBody>
         <DialogFooter className="justify-end gap-2">
-          <DialogClose className={roundButtonClass}>{t('btn_cancel')}</DialogClose>
-          <button
-            type="submit"
-            form={formId}
-            className={cn(roundButtonClass, 'border-ring')}
-            disabled={busy}>
+          <DialogClose asChild>
+            <Button type="button">{t('btn_cancel')}</Button>
+          </DialogClose>
+          <Button type="submit" form={formId} variant="primary" disabled={busy}>
             {t('app_view_new_create')}
-          </button>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -175,14 +173,16 @@ export function DeleteViewDialog({
           </p>
           <div className="flex shrink-0 gap-2">
             {/* Cancel first: the safe choice has the focus. */}
-            <DialogClose className={roundButtonClass}>{t('btn_cancel')}</DialogClose>
-            <button
+            <DialogClose asChild>
+              <Button type="button">{t('btn_cancel')}</Button>
+            </DialogClose>
+            <Button
               type="button"
-              className={cn(roundButtonClass, 'border-destructive text-destructive')}
+              variant="destructive"
               disabled={busy}
               onClick={() => void confirm()}>
               {t('app_view_delete_action')}
-            </button>
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>

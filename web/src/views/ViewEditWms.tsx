@@ -98,7 +98,6 @@ export function WmsHelper({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant="secondary"
             size="sm"
             disabled={!serviceOk(service) || loaded.state === 'loading'}
             onClick={getLayers}>
@@ -128,7 +127,6 @@ export function WmsHelper({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="secondary"
               size="sm"
               onClick={() => {
                 onGenerate({

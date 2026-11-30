@@ -22,12 +22,6 @@ export const buttonVariants = cva(
           'border border-ring bg-background text-foreground hover:bg-accent active:bg-secondary-active',
         destructive:
           'border border-destructive bg-background text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive-active',
-        // Deprecated shadcn variants — kept until Phase 3 screen migration completes.
-        outline: 'border bg-transparent text-foreground hover:bg-accent',
-        secondary:
-          'bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-active',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
-        link: 'text-link underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-8 px-3 has-[>svg]:px-2.5',

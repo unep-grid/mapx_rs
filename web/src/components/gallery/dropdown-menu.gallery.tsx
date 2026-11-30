@@ -35,7 +35,7 @@ function MenuExample() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" {...sid('menu/trigger')}>
+        <Button type="button" {...sid('menu/trigger')}>
           Open menu
         </Button>
       </DropdownMenuTrigger>

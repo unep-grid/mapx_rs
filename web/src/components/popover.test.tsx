@@ -10,7 +10,7 @@ function Example() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline">Legend</Button>
+        <Button>Legend</Button>
       </PopoverTrigger>
       <PopoverContent aria-label="Legend">
         <p>Forest cover, 2020</p>

@@ -293,18 +293,11 @@ export function UploadManager({ manager, project, canPublish }: UploadManagerPro
       footer={
         <div className="flex w-full flex-wrap justify-between gap-2">
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => manager.setOpen(false)}>
-              {t('up_button_close')}
-            </Button>
-            <Button variant="outline" onClick={() => input.current?.click()}>
-              {t('up_button_add_files')}
-            </Button>
+            <Button onClick={() => manager.setOpen(false)}>{t('up_button_close')}</Button>
+            <Button onClick={() => input.current?.click()}>{t('up_button_add_files')}</Button>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={snap.items.length === 0}
-              onClick={() => manager.reset()}>
+            <Button disabled={snap.items.length === 0} onClick={() => manager.reset()}>
               {t('up_button_reset')}
             </Button>
             <Button

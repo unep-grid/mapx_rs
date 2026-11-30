@@ -27,12 +27,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { IconButton } from '@/components/icon-button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { focusRing } from '@/lib/focus';
-import { roundButtonClass, selectFieldClass } from '@/lib/form';
+import { selectFieldClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
@@ -65,8 +67,6 @@ const SORT_LABEL: Record<ProjectSort, MessageKey> = {
 
 /** Legacy theme keys (`project_theme_<topic>`), when the dictionary has one. */
 const themeKey = (topic: string) => `project_theme_${topic}` as MessageKey;
-
-const roundButton = roundButtonClass;
 
 export function ProjectBrowser({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
@@ -255,7 +255,9 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
         <p aria-live="polite" className="text-small text-muted-foreground">
           {t('app_projects_shown', { count: shown.length, total })}
         </p>
-        <DialogClose className={roundButton}>{t('btn_close')}</DialogClose>
+        <DialogClose asChild>
+          <Button type="button">{t('btn_close')}</Button>
+        </DialogClose>
       </DialogFooter>
     </>
   );
@@ -547,22 +549,24 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
-          type="button"
+        <IconButton
+          aria-label={
+            active
+              ? `${t('project_list_search_tools')}: ${t('project_list_filters_active')}`
+              : t('project_list_search_tools')
+          }
           data-active={active || undefined}
-          className={cn(roundButton, 'relative w-9 px-0 data-active:border-ring')}>
-          <ToolsIcon aria-hidden="true" className="size-4" />
-          <span className="sr-only">
-            {t('project_list_search_tools')}
-            {active ? `: ${t('project_list_filters_active')}` : ''}
+          className="relative data-active:border-ring">
+          <span className="relative inline-flex items-center justify-center">
+            <ToolsIcon aria-hidden="true" className="size-4" />
+            {active && (
+              <span
+                aria-hidden="true"
+                className="absolute -end-2.5 -top-2.5 size-2.5 rounded-full border-2 border-background bg-ring"
+              />
+            )}
           </span>
-          {active && (
-            <span
-              aria-hidden="true"
-              className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-ring"
-            />
-          )}
-        </button>
+        </IconButton>
       </PopoverTrigger>
       <PopoverContent
         align="end"

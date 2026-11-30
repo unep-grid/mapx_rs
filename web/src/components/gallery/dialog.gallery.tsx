@@ -85,7 +85,7 @@ export default defineEntry({
         // #region live
         <Dialog>
           <DialogTrigger asChild>
-            <Button type="button" variant="outline" {...sid('dialog/trigger')}>
+            <Button type="button" {...sid('dialog/trigger')}>
               Open dialog
             </Button>
           </DialogTrigger>
@@ -106,9 +106,7 @@ export default defineEntry({
             </DialogBody>
             <DialogFooter>
               <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
+                <Button type="button">Cancel</Button>
               </DialogClose>
               <DialogClose asChild>
                 <Button type="button">Copy link</Button>

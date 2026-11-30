@@ -15,6 +15,7 @@ import {
   SelectField,
   TextField,
 } from '@/components/form-fields';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogBody,
@@ -27,9 +28,7 @@ import {
 import { loadCountryNames } from '@/i18n/countries';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
-import { cn } from '@/lib/utils';
 import { useMap } from '@/map/context';
 import { getTheme, THEME_IDS } from '@/mapx-style/themes';
 
@@ -329,13 +328,9 @@ function SettingsForm({
                     />
                   ))}
                 </div>
-                <button
-                  type="button"
-                  className={cn(roundButtonClass, 'self-start')}
-                  disabled={!map}
-                  onClick={takeMapView}>
+                <Button type="button" className="self-start" disabled={!map} onClick={takeMapView}>
                   {t('app_map_pos_use_current')}
-                </button>
+                </Button>
                 <CheckRow
                   label={t('map_fit_to_bounds')}
                   checked={draft.fitToBounds}
@@ -397,14 +392,12 @@ function SettingsForm({
           {banner ? t(banner) : ''}
         </p>
         <div className="flex shrink-0 gap-2">
-          <DialogClose className={roundButtonClass}>{t('btn_cancel')}</DialogClose>
-          <button
-            type="submit"
-            form={formId}
-            className={cn(roundButtonClass, 'border-ring')}
-            disabled={saving}>
+          <DialogClose asChild>
+            <Button type="button">{t('btn_cancel')}</Button>
+          </DialogClose>
+          <Button type="submit" form={formId} variant="primary" disabled={saving}>
             {t('btn_save')}
-          </button>
+          </Button>
         </div>
       </DialogFooter>
     </>

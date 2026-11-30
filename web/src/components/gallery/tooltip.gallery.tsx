@@ -40,7 +40,7 @@ export default defineEntry({
         // #region live
         <Tooltip>
           <TooltipTrigger asChild>
-            <IconButton aria-label="Layers" variant="outline" {...sid('tooltip/trigger')}>
+            <IconButton aria-label="Layers" {...sid('tooltip/trigger')}>
               <Layers />
             </IconButton>
           </TooltipTrigger>

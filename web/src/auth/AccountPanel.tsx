@@ -161,11 +161,7 @@ export function AccountPanel({ email, onDone }: { email: string; onDone: () => v
             <p role="alert" className="text-small text-destructive">
               {t('app_account_load_failed')}
             </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => setAttempt((a) => a + 1)}>
+            <Button type="button" size="sm" onClick={() => setAttempt((a) => a + 1)}>
               {t('app_retry')}
             </Button>
           </div>

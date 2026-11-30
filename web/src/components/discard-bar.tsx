@@ -29,10 +29,10 @@ export function DiscardBar({ onKeep, onDiscard }: { onKeep: () => void; onDiscar
       <p id={id} className="min-w-0 flex-1 text-small">
         {t('app_unsaved_text')}
       </p>
-      <Button ref={keep} variant="secondary" size="sm" onClick={onKeep}>
+      <Button ref={keep} size="sm" onClick={onKeep}>
         {t('app_unsaved_keep')}
       </Button>
-      <Button variant="secondary" size="sm" onClick={onDiscard}>
+      <Button variant="destructive" size="sm" onClick={onDiscard}>
         {t('app_unsaved_discard')}
       </Button>
     </div>

@@ -171,11 +171,11 @@ export function CodeWindow({
       minHeight={320}
       footer={
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={requestClose}>
+          <Button size="sm" onClick={requestClose}>
             {t('btn_close')}
           </Button>
           <Button
-            variant="secondary"
+            variant="primary"
             size="sm"
             disabled={!form || !canWrite || saving}
             onClick={() => void save()}>
@@ -203,7 +203,7 @@ export function CodeWindow({
             <p role="alert" className="text-small text-destructive">
               {t('app_view_edit_load_failed')}
             </p>
-            <Button variant="secondary" size="sm" onClick={readAgain}>
+            <Button size="sm" onClick={readAgain}>
               {t('app_view_edit_reload')}
             </Button>
           </div>
@@ -220,7 +220,7 @@ export function CodeWindow({
             </div>
             {refusal === 'app_view_edit_stale' && (
               <div>
-                <Button variant="secondary" size="sm" onClick={readAgain}>
+                <Button size="sm" onClick={readAgain}>
                   {t('app_view_edit_reload')}
                 </Button>
               </div>

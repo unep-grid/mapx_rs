@@ -4,6 +4,7 @@
 // for everyone (docs/views.md, "List order").
 import { useContext, useState, useSyncExternalStore } from 'react';
 
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogBody,
@@ -14,7 +15,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n/context';
-import { roundButtonClass } from '@/lib/form';
 import { notificationCenter, notify } from '@/notifications';
 import { cn } from '@/lib/utils';
 
@@ -91,14 +91,16 @@ export function SaveListStateDialog({
             {failed ? t('app_list_state_save_failed') : ''}
           </p>
           <div className="flex shrink-0 gap-2">
-            <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
-            <button
+            <DialogClose asChild>
+              <Button type="button">{t('btn_close')}</Button>
+            </DialogClose>
+            <Button
               type="button"
-              className={cn(roundButtonClass, 'border-ring')}
+              variant="primary"
               disabled={busy || !snapshot}
               onClick={() => void submit()}>
               {t('btn_save')}
-            </button>
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>

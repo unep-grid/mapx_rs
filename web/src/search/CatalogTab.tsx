@@ -221,7 +221,6 @@ export function CatalogTab() {
           className="min-w-0 flex-1"
         />
         <Button
-          variant="ghost"
           size="icon"
           aria-expanded={filtersOpen}
           aria-controls={panelId}
@@ -237,7 +236,6 @@ export function CatalogTab() {
           )}
         </Button>
         <Button
-          variant="ghost"
           size="icon"
           aria-label={t('search_clear')}
           disabled={on === 0 && query === ''}
@@ -294,12 +292,7 @@ export function CatalogTab() {
         ))}
       </ul>
       {total !== null && next < total && status === 'idle' && shownKey === key && (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={showMore}
-          disabled={more}
-          className="self-center">
+        <Button size="sm" onClick={showMore} disabled={more} className="self-center">
           {t('app_catalog_more')}
         </Button>
       )}

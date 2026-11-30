@@ -10,7 +10,7 @@ function Example() {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="outline">Zoom in</Button>
+        <Button>Zoom in</Button>
       </TooltipTrigger>
       <TooltipContent>Zoom in (+)</TooltipContent>
     </Tooltip>

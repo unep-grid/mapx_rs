@@ -252,7 +252,7 @@ export function NotificationPanel({
           <div className="flex items-center justify-between gap-2 px-2 pt-1">
             <h2 className="text-body">{t('nc_button')}</h2>
             {snap.notes.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => void center.clear()}>
+              <Button size="sm" onClick={() => void center.clear()}>
                 <noteIcons.clear aria-hidden="true" className="size-4" />
                 {t('app_nc_clear')}
               </Button>
@@ -267,7 +267,7 @@ export function NotificationPanel({
               ))}
               {snap.more && (
                 <li ref={sentinel} className="flex justify-center p-1">
-                  <Button variant="ghost" size="sm" onClick={() => void center.loadMore()}>
+                  <Button size="sm" onClick={() => void center.loadMore()}>
                     {t('app_nc_older')}
                   </Button>
                 </li>

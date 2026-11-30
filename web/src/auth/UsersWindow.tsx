@@ -169,7 +169,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
       }}
       minWidth={360}
       footer={
-        <Button variant="secondary" size="sm" onClick={onClose}>
+        <Button size="sm" onClick={onClose}>
           {t('btn_close')}
         </Button>
       }
@@ -191,11 +191,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
             <p role="alert" className="text-small text-destructive">
               {t('app_users_load_failed')}
             </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => setGeneration((g) => g + 1)}>
+            <Button type="button" size="sm" onClick={() => setGeneration((g) => g + 1)}>
               {t('app_retry')}
             </Button>
           </div>
@@ -272,7 +268,6 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                             </Button>
                             <Button
                               size="sm"
-                              variant="secondary"
                               onClick={() => {
                                 setConfirming(null);
                                 // Back to the row's Delete once it is drawn again.
@@ -287,7 +282,6 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                           <>
                             <Button
                               size="sm"
-                              variant="secondary"
                               aria-busy={busy.has(u.id) || undefined}
                               disabled={busy.has(u.id)}
                               onClick={() => toggle(u)}
@@ -300,8 +294,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
                                 else deleteButtons.current.delete(u.id);
                               }}
                               size="sm"
-                              variant="ghost"
-                              className="text-destructive"
+                              variant="destructive"
                               onClick={() => setConfirming(u.id)}
                               aria-label={`${t('app_users_delete')}: ${u.email}`}>
                               {t('app_users_delete')}
@@ -316,7 +309,7 @@ export function UsersWindow({ onClose }: { onClose: () => void }) {
             </tbody>
           </table>
           {total !== null && rows.length < total && (
-            <Button variant="secondary" size="sm" className="mx-auto mt-2 block" onClick={more}>
+            <Button size="sm" className="mx-auto mt-2 block" onClick={more}>
               {t('app_users_more')}
             </Button>
           )}

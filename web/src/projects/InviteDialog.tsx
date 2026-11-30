@@ -13,10 +13,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { fieldClass, roundButtonClass } from '@/lib/form';
+import { fieldClass } from '@/lib/form';
 import { cn } from '@/lib/utils';
 
 import { createInvitationsApi, inviteErrorKey, type InvitationsApi } from './invitations';
@@ -103,14 +104,16 @@ export function InviteDialog({ projectId, open, onOpenChange, api: given }: Invi
             {status?.text ?? ''}
           </p>
           <div className="flex shrink-0 gap-2">
-            <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
-            <button
+            <DialogClose asChild>
+              <Button type="button">{t('btn_close')}</Button>
+            </DialogClose>
+            <Button
               type="submit"
               form={ids.form}
-              className={cn(roundButtonClass, 'border-ring')}
+              variant="primary"
               disabled={busy || !email.trim()}>
               {t('btn_invite')}
-            </button>
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>

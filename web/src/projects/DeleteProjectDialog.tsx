@@ -14,11 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
-import { roundButtonClass } from '@/lib/form';
-import { cn } from '@/lib/utils';
 import { resolveText } from '@/views/model';
 
 import {
@@ -172,17 +171,19 @@ export function DeleteProjectDialog({
           )}
         </DialogBody>
         <DialogFooter className="justify-end gap-2">
-          <DialogClose className={roundButtonClass} disabled={busy}>
-            {t('btn_cancel')}
+          <DialogClose asChild>
+            <Button type="button" disabled={busy}>
+              {t('btn_cancel')}
+            </Button>
           </DialogClose>
           {analysis && !blocked && (
-            <button
+            <Button
               type="submit"
               form={ids.form}
-              className={cn(roundButtonClass, 'border-destructive text-destructive')}
+              variant="destructive"
               disabled={busy || typed.trim() !== name.trim()}>
               {t('project_delete_action')}
-            </button>
+            </Button>
           )}
         </DialogFooter>
       </DialogContent>

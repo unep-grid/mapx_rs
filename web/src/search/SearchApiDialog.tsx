@@ -14,9 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
-import { roundButtonClass } from '@/lib/form';
 import { notify } from '@/notifications';
 
 export interface SearchConfig {
@@ -92,13 +92,12 @@ export function SearchApiDialog({
           onFocus={(e) => e.currentTarget.select()}
           className="min-w-0 flex-1 font-mono text-small"
         />
-        <button
+        <Button
           type="button"
-          className={roundButtonClass}
           onClick={() => copy(value)}
           aria-label={t('app_copy_named', { name: label })}>
           {t('app_copy')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -134,7 +133,9 @@ export function SearchApiDialog({
           )}
         </DialogBody>
         <DialogFooter>
-          <DialogClose className={roundButtonClass}>{t('btn_close')}</DialogClose>
+          <DialogClose asChild>
+            <Button type="button">{t('btn_close')}</Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
