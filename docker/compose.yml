@@ -117,7 +117,7 @@ services:
       # Project creators besides root: publisher@ and e2e-admin@mapx.test.
       MAPX_PROJECT_CREATOR_IDS: ${MAPX_PROJECT_CREATOR_IDS-[910002,910005]}
       # Developers (custom code views): e2e-editor@ for the view editor spec.
-      MAPX_DEVELOPER_IDS: ${MAPX_DEVELOPER_IDS-[910006]}
+      MAPX_DEVELOPER_IDS: ${MAPX_DEVELOPER_IDS-[910006,910007]}
       # e2e specs sign the seeded admin in on every run (default 3).
       MAPX_AUTH_CODES_PER_EMAIL: ${MAPX_AUTH_CODES_PER_EMAIL-30}
       # Links in project mails (roles, invitations).

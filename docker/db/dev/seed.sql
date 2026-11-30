@@ -23,7 +23,9 @@ using (values
     ('member@mapx.test', 910003),
     ('visitor@mapx.test', 910004),
     ('e2e-admin@mapx.test', 910005),
-    ('e2e-editor@mapx.test', 910006)
+    ('e2e-editor@mapx.test', 910006),
+    ('e2e-table-a@mapx.test', 910007),
+    ('e2e-table-b@mapx.test', 910008)
 ) as d (email, id)
 where u.email = d.email and u.id <> d.id;
 
@@ -33,7 +35,9 @@ insert into users (id, email, is_validated, validated_at) values
     (910003, 'member@mapx.test', true, now()),
     (910004, 'visitor@mapx.test', true, now()),
     (910005, 'e2e-admin@mapx.test', true, now()),
-    (910006, 'e2e-editor@mapx.test', true, now())
+    (910006, 'e2e-editor@mapx.test', true, now()),
+    (910007, 'e2e-table-a@mapx.test', true, now()),
+    (910008, 'e2e-table-b@mapx.test', true, now())
 on conflict (id) do nothing;
 
 do $$
@@ -47,11 +51,13 @@ begin
             (910003, 'member@mapx.test'),
             (910004, 'visitor@mapx.test'),
             (910005, 'e2e-admin@mapx.test'),
-            (910006, 'e2e-editor@mapx.test')
+            (910006, 'e2e-editor@mapx.test'),
+            (910007, 'e2e-table-a@mapx.test'),
+            (910008, 'e2e-table-b@mapx.test')
         ) as d (id, email) on u.id = d.id
         where u.email::text <> d.email
     ) then
-        raise exception 'dev seed: an id in 910001-910006 belongs to another address';
+        raise exception 'dev seed: an id in 910001-910008 belongs to another address';
     end if;
 end
 $$;
@@ -224,7 +230,10 @@ order by u.email;
 -- MX-DEV-EDIT: e2e-editor@ publishes there and edits MX-DEV-V-EDIT (the e2e
 -- view editor spec); the view is back to one version at every seed.
 delete from project_members where project_id = 'MX-DEV-EDIT';
-insert into project_members (project_id, user_id, role) values ('MX-DEV-EDIT', 910006, 'publisher');
+insert into project_members (project_id, user_id, role) values
+    ('MX-DEV-EDIT', 910006, 'publisher'),
+    ('MX-DEV-EDIT', 910007, 'publisher'),
+    ('MX-DEV-EDIT', 910008, 'publisher');
 insert into views (id, type) values ('MX-DEV-V-EDIT', 'vt') on conflict (id) do nothing;
 delete from view_versions where view_id = 'MX-DEV-V-EDIT';
 insert into view_versions (view_id, type, project_id, editor_id, modified_at, readers, editor_groups, data)

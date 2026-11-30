@@ -48,8 +48,8 @@ test('two editors sync cells, locks, and geometry in real time', async ({ browse
   const errorsB = appErrors(pageB);
 
   try {
-    const winA = await openLakesEditor(pageA, 'e2e-editor@mapx.test');
-    const winB = await openLakesEditor(pageB, 'admin@mapx.test');
+    const winA = await openLakesEditor(pageA, 'e2e-table-a@mapx.test');
+    const winB = await openLakesEditor(pageB, 'e2e-table-b@mapx.test');
 
     // 1. Both editors see 2 connected members.
     await expect(winA.getByTestId('presence-badge')).toContainText('2');
@@ -67,7 +67,7 @@ test('two editors sync cells, locks, and geometry in real time', async ({ browse
     // 3. Batch mode acquires table lock; B sees lock banner; Save releases it.
     await winA.getByRole('button', { name: 'Batch mode (lock table)' }).click();
     await expect(winA.getByTestId('ws-status')).toContainText('Batch (locked)');
-    await expect(winB.getByTestId('lock-banner')).toContainText('e2e-editor@mapx.test');
+    await expect(winB.getByTestId('lock-banner')).toContainText('e2e-table-a@mapx.test');
 
     const depthCellA = winA.getByTestId('cell-1-depth');
     await depthCellA.dblclick();
