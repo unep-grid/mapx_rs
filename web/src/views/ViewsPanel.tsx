@@ -23,7 +23,8 @@ import {
 import type * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import type { LegendEntry, ViewBadge } from '@/components/view-item';
+import type { ViewBadge } from '@/components/view-badge';
+import type { LegendEntry } from '@/components/view-item';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
 import { notificationCenter, notify } from '@/notifications';

@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { FoldHorizontal, UnfoldHorizontal } from 'lucide-react';
 import { Direction } from 'radix-ui';
 import { useRef, useState } from 'react';
 import type * as React from 'react';
 
 import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
-
-import { IconButton } from './icon-button';
 
 export interface SplitterProps extends Omit<
   React.ComponentProps<'div'>,
@@ -26,18 +23,12 @@ export interface SplitterProps extends Omit<
   side: 'start' | 'end';
   /** Pixels per arrow key; Shift moves four steps. */
   step?: number;
-  /**
-   * Labels of the step buttons a click (without dragging) shows beside the
-   * splitter: the single-pointer alternative to dragging (WCAG 2.5.7).
-   */
-  steps?: { narrower: string; wider: string };
 }
 
 /**
  * Vertical window splitter (WAI-ARIA separator pattern): drag it, or focus it
  * and use the arrow keys (Home and End for the smallest and largest size).
- * The hit area is 24 px wide; the visible grip is a thin bar. With `steps`,
- * a click without dragging shows narrower / wider buttons beside it.
+ * The hit area is 24 px wide; the visible grip is a thin bar.
  */
 export function Splitter({
   controls,
@@ -47,16 +38,13 @@ export function Splitter({
   onValueChange,
   side,
   step = 16,
-  steps,
   className,
   ...props
 }: SplitterProps) {
-  const [open, setOpen] = useState(false);
-  const moved = useRef(false);
   const dir = Direction.useDirection();
   const [dragging, setDragging] = useState(false);
   /** One pointer at a time: the one that started. */
-  const drag = useRef<{ pointer: number; x: number; y: number; value: number } | null>(null);
+  const drag = useRef<{ pointer: number; x: number; value: number } | null>(null);
   // The pane is on the physical left when it comes first in an LTR layout
   // or last in an RTL one; moving right then grows it.
   const sign = (side === 'start') === (dir !== 'rtl') ? 1 : -1;
@@ -79,17 +67,13 @@ export function Splitter({
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || drag.current) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, value };
-    moved.current = false;
+    drag.current = { pointer: e.pointerId, x: e.clientX, value };
     setDragging(true);
     e.preventDefault();
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current || e.pointerId !== drag.current.pointer) return;
-    // Any movement (a vertical swipe too) is no click; width follows x only.
-    if (Math.abs(e.clientX - drag.current.x) + Math.abs(e.clientY - drag.current.y) >= 3)
-      moved.current = true;
-    if (moved.current) set(drag.current.value + sign * (e.clientX - drag.current.x));
+    set(drag.current.value + sign * (e.clientX - drag.current.x));
   };
   const end = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current || e.pointerId !== drag.current.pointer) return;
@@ -97,11 +81,9 @@ export function Splitter({
     setDragging(false);
     if (e.currentTarget.hasPointerCapture?.(e.pointerId))
       e.currentTarget.releasePointerCapture(e.pointerId);
-    // A click, not a drag: the step buttons.
-    if (steps && e.type === 'pointerup' && !moved.current) setOpen((o) => !o);
   };
 
-  const separator = (
+  return (
     <div
       data-slot="splitter"
       role="separator"
@@ -125,80 +107,9 @@ export function Splitter({
         'active:before:border-ring active:before:bg-ring data-[dragging]:before:border-ring data-[dragging]:before:bg-ring',
         'focus-visible:before:border-ring',
         focusRing,
-        // With step buttons, the wrapper takes the placement.
-        steps ? 'h-full' : className,
+        className,
       )}
       {...props}
     />
-  );
-  if (!steps) return separator;
-  return (
-    <div className={cn('flex', className)}>
-      {separator}
-      {open && (
-        <div
-          data-slot="splitter-steps"
-          className="absolute start-full top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg bg-background p-1 shadow-sm">
-          <SplitterButtons
-            controls={controls}
-            value={value}
-            min={min}
-            max={max}
-            onValueChange={onValueChange}
-            narrowerLabel={steps.narrower}
-            widerLabel={steps.wider}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-export interface SplitterButtonsProps {
-  /** id of the pane whose size the buttons set. */
-  controls: string;
-  value: number;
-  min: number;
-  max: number;
-  onValueChange: (value: number) => void;
-  /** Pixels per click. */
-  step?: number;
-  narrowerLabel: string;
-  widerLabel: string;
-}
-
-/**
- * Narrower and wider buttons: the single-pointer alternative to dragging a
- * splitter (WCAG 2.5.7), for a panel header.
- */
-export function SplitterButtons({
-  controls,
-  value,
-  min,
-  max,
-  onValueChange,
-  step = 64,
-  narrowerLabel,
-  widerLabel,
-}: SplitterButtonsProps) {
-  return (
-    <>
-      <IconButton
-        aria-label={narrowerLabel}
-        aria-controls={controls}
-        size="sm"
-        disabled={value <= min}
-        onClick={() => onValueChange(Math.max(min, value - step))}>
-        <FoldHorizontal />
-      </IconButton>
-      <IconButton
-        aria-label={widerLabel}
-        aria-controls={controls}
-        size="sm"
-        disabled={value >= max}
-        onClick={() => onValueChange(Math.min(max, value + step))}>
-        <UnfoldHorizontal />
-      </IconButton>
-    </>
   );
 }

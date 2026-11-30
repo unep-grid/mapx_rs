@@ -75,13 +75,13 @@ deferred (TODO.md); until then e2e axe runs without `color-contrast`
 
 ## Components
 
-The MapX UI Gallery (`/gallery`, `npm run gallery -w web`) is the reference of
-every element: one entry per library component in a `*.gallery.tsx` next to it
-(purpose, use / do not use, anatomy, variants, accessibility, tokens, the
-decision and live examples in both themes), and `docs/ui-gallery.md`, generated
-from the same entries (`npm run gallery:md -w web`; the web tests fail when a
-library export has no entry or the text is stale). This section keeps the
-foundations; the gallery is the inventory.
+The **MapX UI Gallery** (`/gallery`, `npm run gallery -w web`) is the single live
+oracle for every UI component and theme in MapX: one scrollable page showing all
+8 MapX themes (UI + live `MapxStyle` basemap preview) and every library element
+from `web/src/components/` via its `*.gallery.tsx` entry. The test suite fails
+if any library export is missing from `/gallery` (`web/src/gallery/entries.test.tsx`).
+Never invent, copy, or restyle a component in a feature — add it to
+`web/src/components/` and `/gallery` first.
 
 Components follow the MapX boards (02 typography, 03 iconography, 04
 components): Noto Sans in one weight (400) with the measured size scale

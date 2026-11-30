@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { noteIcons, panelIcons } from '@/components/icons';
 import { PanelHandle } from '@/components/panel-handle';
+import { Progress } from '@/components/progress';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
 import { cn } from '@/lib/utils';
@@ -47,28 +48,6 @@ function NoteIcon({ note }: { note: Pick<Note, 'level' | 'state'> }) {
   );
 }
 
-function Progress({ value, label }: { value: number | null | undefined; label: string }) {
-  if (value === undefined) return null;
-  const known = value !== null;
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      {...(known ? { 'aria-valuenow': Math.round(value) } : {})}
-      className="h-1 w-full overflow-hidden rounded-full bg-muted">
-      <div
-        className={cn(
-          'h-full rounded-full bg-primary',
-          known ? 'transition-[width]' : 'w-1/3 animate-pulse',
-        )}
-        style={known ? { width: `${Math.max(0, Math.min(100, value))}%` } : undefined}
-      />
-    </div>
-  );
-}
-
 function Line({ line, running }: { line: NoteLine; running: boolean }) {
   return (
     <li className="flex flex-col gap-1">
@@ -80,7 +59,9 @@ function Line({ line, running }: { line: NoteLine; running: boolean }) {
         )}>
         {line.text}
       </span>
-      {running && <Progress value={line.progress} label={line.text} />}
+      {running && line.progress !== undefined && (
+        <Progress value={line.progress} label={line.text} />
+      )}
     </li>
   );
 }
@@ -126,7 +107,9 @@ function Entry({ note, time, revealed }: { note: ShownNote; time: string; reveal
             {note.description}
           </p>
         )}
-        {note.state === 'running' && <Progress value={note.progress} label={note.title} />}
+        {note.state === 'running' && note.progress !== undefined && (
+          <Progress value={note.progress} label={note.title} />
+        )}
         {note.lines.length > 0 && (
           <ul className="flex flex-col gap-1.5 text-muted-foreground">
             {note.lines.map((l) => (

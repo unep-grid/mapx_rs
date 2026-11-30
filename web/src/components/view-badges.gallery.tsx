@@ -2,8 +2,7 @@
 import { defineEntry } from '@/gallery/entry';
 import { Row, sid } from '@/gallery/parts';
 
-import { badgeIcons } from './icons';
-import { type ViewBadge, ViewBadges } from './view-item';
+import { type ViewBadge, ViewBadgeIcon, ViewBadges } from './view-badge';
 
 const LABELS: Record<ViewBadge, string> = {
   public: 'Public',
@@ -21,68 +20,57 @@ const ALL = Object.keys(LABELS) as ViewBadge[];
 export default defineEntry({
   id: 'view-badges',
   name: 'View badges',
-  group: 'Map grammar',
+  group: 'Badges',
   status: 'stable',
-  file: 'components/view-item.tsx',
-  board: '03, 04',
+  file: 'components/view-badge.tsx',
   purpose:
-    'The small status icons of a view, after its title: public, shared, metadata, issue, editable, restricted, stats…',
+    'Standalone status icons of a view: public, shared, temporary, local, metadata, issue, editable, restricted, stats.',
   use: [
-    'The view item title row, in this order of meaning; a badge with an action (metadata issues) is a button.',
+    'Standalone (`ViewBadgeIcon`) or in a view title row (`ViewBadges`); an actionable badge renders as a button.',
   ],
   dontUse: [
-    'A status in text elsewhere: use Badge.',
-    'Decoration: every badge says a fact about the view.',
+    'Text tags or counts: use Badge.',
+    'Decoration: every badge states a fact about the view.',
   ],
   variants: ALL.map((b) => ({ name: b, when: LABELS[b] })),
-  anatomy: [
-    { part: 'icon', role: 'lucide, by role (badgeIcons in components/icons.ts), 14 px.' },
-    {
-      part: 'colour',
-      role: 'By meaning (success, warning, link, destructive, view type colours).',
-    },
-    {
-      part: 'row',
-      role: 'Muted (40 % opacity, desaturated) until the item is hovered or focused.',
-    },
-  ],
   a11y: [
-    'Each badge is named (labels, translated); the row can describe its item (id).',
-    'A badge with an action is a button with its name as title.',
+    'Each badge has a translated label (`sr-only` + `title`); actionable badges are real buttons.',
   ],
   tokens: ['success', 'warning', 'link', 'destructive', 'view-rt, view-gj, view-cc, view-sm'],
   decision: {
-    choice: 'Badges are icons with names, muted at rest, in colour on hover: one row, one order.',
-    why: 'Legacy view cards showed the same icons (board 04); muted at rest, they do not compete with the title.',
+    choice:
+      'View badges are standalone entities (`components/view-badge.tsx`), muted at rest in a row and full colour on hover or focus.',
+    why: 'Badges are reused across view items, catalog cards, and metadata headers; they belong in their own module, not buried inside view-item.',
   },
-  exports: ['ViewBadge', 'ViewBadgesProps', 'ViewBadges'],
+  exports: [
+    'ViewBadge',
+    'VIEW_BADGE_COLOR',
+    'ViewBadgeIconProps',
+    'ViewBadgeIcon',
+    'ViewBadgesProps',
+    'ViewBadges',
+  ],
   examples: [
     {
       id: 'all',
-      title: 'Every badge, with its name',
+      title: 'Every standalone badge, in colour',
       render: () => (
-        // #region all
         <ul className="grid gap-2 sm:grid-cols-3">
-          {ALL.map((b) => {
-            const Icon = badgeIcons[b];
-            return (
-              <li key={b} className="flex items-center gap-2 text-small">
-                <Icon aria-hidden="true" className="size-4" />
-                <span className="font-mono">{b}</span>
-                <span className="text-muted-foreground">{LABELS[b]}</span>
-              </li>
-            );
-          })}
+          {ALL.map((b) => (
+            <li key={b} className="flex items-center gap-2 text-small">
+              <ViewBadgeIcon badge={b} label={LABELS[b]} />
+              <span className="font-mono">{b}</span>
+              <span className="text-muted-foreground">{LABELS[b]}</span>
+            </li>
+          ))}
         </ul>
-        // #endregion
       ),
     },
     {
       id: 'row',
-      title: 'A row, at rest and in a hovered item',
+      title: 'Badge row: muted at rest, hovered (full colour), and actionable button badge',
       render: () => (
-        // #region row
-        <Row label="At rest (muted), hovered (in colour)">
+        <Row label="Muted at rest vs hovered vs unmuted with action">
           <span {...sid('view-badges/rest')}>
             <ViewBadges
               badges={['public', 'issue', 'restricted', 'metadata', 'stats']}
@@ -95,8 +83,15 @@ export default defineEntry({
               labels={LABELS}
             />
           </span>
+          <span {...sid('view-badges/action')}>
+            <ViewBadges
+              muted={false}
+              badges={['public', 'issue', 'editable']}
+              labels={LABELS}
+              onBadge={{ issue: () => {} }}
+            />
+          </span>
         </Row>
-        // #endregion
       ),
     },
   ],

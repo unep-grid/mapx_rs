@@ -11,13 +11,14 @@ import type * as React from 'react';
 /** Groups of the gallery, in display order. */
 export const GALLERY_GROUPS = [
   'Foundations',
-  'Map grammar',
   'Actions',
+  'Badges',
   'Windows',
-  'Forms',
-  'Feedback',
   'Overlays',
   'Layout',
+  'Forms',
+  'Map grammar',
+  'Feedback',
 ] as const;
 export type GalleryGroup = (typeof GALLERY_GROUPS)[number];
 

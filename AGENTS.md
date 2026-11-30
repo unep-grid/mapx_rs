@@ -9,9 +9,9 @@ Read `PLAN.md` first. Open work is in `TODO.md`; choices are in
 2. Create a branch for it.
 3. Write the code yourself, tests first. Agents (or Codex) only review;
    they never implement.
-4. UI work: read the design boards named in the item (`_design_ref/`) before
-   coding; when done, rebuild the app container and compare a screenshot of
-   http://app.mapx.rs with those boards; fix visible gaps.
+4. UI work: check `/gallery` (`web/src/gallery/` and `web/src/components/`)
+   before coding; when done, rebuild/verify http://app.mapx.rs and
+   http://app.mapx.rs/gallery to confirm visual consistency across themes.
 5. Review by Codex or a reviewer agent; fix findings.
 6. Run `npm run check`; read the line `gate exit=<code>` itself and continue
    only on `gate exit=0`.
@@ -23,27 +23,27 @@ move to the next item.
 
 ## Rules
 
-- UI library only: before any UI work read `docs/ui-gallery.md` (live: `/gallery`). Screens
-  are built only from its elements; never restyle, copy or re-implement one in a feature (a
-  window, a button, a header button, a notice). A missing element goes into the library first,
-  with its `*.gallery.tsx` entry, then into the feature. After formatting, regenerate the text
-  with `npm run gallery:md -w web`.
-- Design refresh: at the start of a session, after a context compaction, and
-  every few UI items, re-read `docs/design.md` and the boards in `_design_ref/`
-  (03, 04, 05 above all) and compare the live app with them before more UI
-  work: drift builds up silently. Reading UI of a view goes in the view card
-  (legend, description, action bar, settings). Every editor (view, style,
-  code, dashboard, story…) and every large reading (tables, metadata) opens
-  in its own window, built on the window component (draggable, resizable),
-  never inline in the list. Windows are independent, as in a desktop app:
-  several open at once, the one used comes to the front, the same item
-  opened again focuses its window (legacy had one modal at a time: Shiny).
-  Pickers of users, projects or sources search the server as you type and
-  show the selection as removable chips: never a full list (thousands of
-  users, hundreds of projects).
+- UI oracle (`/gallery`): `http://app.mapx.rs/gallery` (`web/src/gallery/` and
+  `web/src/components/`) is the single curated source of truth for every MapX UI
+  component and theme (windows, dialogs, buttons, icon buttons, badges, progress
+  bars, sliders, selects, forms, notifications, map controls, view items, and
+  all 8 MapX themes). Screens are built only from these elements; never restyle,
+  copy or re-implement one in a feature. If a component does not exist yet, add
+  it to `web/src/components/` with a `*.gallery.tsx` entry first, then use it in
+  the feature.
+- Design principles: re-read `docs/design.md` and review `/gallery` regularly so
+  drift never builds up. Reading UI of a view goes in the view card (legend,
+  description, action bar, settings). Every editor (view, style, code,
+  dashboard, story…) and every large reading (tables, metadata) opens in its own
+  window, built on the window component (draggable, resizable), never inline in
+  the list. Windows are independent, as in a desktop app: several open at once,
+  the one used comes to the front, the same item opened again focuses its window
+  (legacy had one modal at a time: Shiny). Pickers of users, projects or sources
+  search the server as you type and show the selection as removable chips: never
+  a full list (thousands of users, hundreds of projects).
 - Commits: one-line Conventional Commits, no body, no Co-Authored-By or any trailer.
 - Legacy (`_mapx/`, `_mapx_doc/`) is reference only: never copy, wrap or run legacy code in the product.
-- The interface follows `_design_ref/` (D-15); the map follows the MapX style in `web/src/mapx-style/` (D-14). Never invent a palette, style or asset hosting.
+- The interface follows `/gallery` and the 8 MapX themes; the map follows the MapX style in `web/src/mapx-style/` (D-14). Never invent a palette, style or asset hosting.
 - SQL only through typed `sqlx` queries; never build SQL from strings.
 - Nothing long or blocking on the browser main thread (the reason MapX left R): large data is parsed, cloned and stringified in workers, kept as Blobs, read lazily (light records first, the payload when needed).
 - Read legacy code only from the local copy `_mapx/` (and docs from `_mapx_doc/`), never from `../mapx`; never modify or run either. The running legacy app (`*.mapx.localhost:8880`) may be looked at in a browser (screenshots, no changes); never touch its containers, secrets or env files; ask the user.

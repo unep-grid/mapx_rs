@@ -15,8 +15,7 @@
     "e2e:install": "playwright install chromium",
     "tokens": "MAPX_WRITE_TOKENS=1 vitest run src/theme/theme-css.test.ts",
     "gallery": "vite --open /gallery",
-    "gallery:build": "tsc -b && vite build && vite preview --open /gallery",
-    "gallery:md": "vitest run src/gallery/entries.test.tsx -u"
+    "gallery:build": "tsc -b && vite build && vite preview --open /gallery"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "6.2.5",

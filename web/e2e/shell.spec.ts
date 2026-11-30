@@ -238,7 +238,7 @@ test('the map position goes into the URL hash and is restored on reload', async 
   expect(fallback?.zoom).toBeLessThan(9);
 });
 
-test('desktop: the side panel resizes by keyboard and by clicks, hides by its handle, and keeps all after a reload', async ({
+test('desktop: the side panel resizes by keyboard, hides by its handle, and keeps all after a reload', async ({
   page,
 }) => {
   await page.setViewportSize(VIEWPORTS.desktop);
@@ -248,16 +248,12 @@ test('desktop: the side panel resizes by keyboard and by clicks, hides by its ha
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(splitter).toHaveAttribute('aria-valuenow', '502');
-  // Single-pointer alternative (WCAG 2.5.7): a click on the splitter shows step buttons.
-  await splitter.click();
-  await page.getByRole('button', { name: /narrower/ }).click();
-  await expect(splitter).toHaveAttribute('aria-valuenow', '438');
-  expect((await box(page, '[data-slot="main-panel"]')).w).toBe(438);
+  expect((await box(page, '[data-slot="main-panel"]')).w).toBe(502);
   await page.getByRole('button', { name: 'Controls panel' }).click();
   await expect(page.getByRole('group', { name: 'Map controls' })).toHaveCount(0);
   await page.reload();
   await waitForMap(page);
-  expect((await box(page, '[data-slot="main-panel"]')).w, 'width kept').toBe(438);
+  expect((await box(page, '[data-slot="main-panel"]')).w, 'width kept').toBe(502);
   await expect(
     page.getByRole('group', { name: 'Map controls' }),
     'controls stay hidden',

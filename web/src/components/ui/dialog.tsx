@@ -4,8 +4,8 @@ import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import type * as React from 'react';
 
+import { IconButton } from '@/components/icon-button';
 import { useI18n } from '@/i18n/context';
-import { focusRing } from '@/lib/focus';
 import { usePortalContainer } from '@/lib/portal';
 import { cn } from '@/lib/utils';
 
@@ -56,12 +56,6 @@ export const dialogContentClass = cn(
   'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
 );
 
-export const dialogCloseClass = cn(
-  'absolute top-2 end-2 inline-flex size-6 items-center justify-center rounded-full border border-faded text-foreground transition-colors hover:bg-accent disabled:pointer-events-none',
-  "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
-  focusRing,
-);
-
 export function DialogContent({
   className,
   children,
@@ -78,9 +72,14 @@ export function DialogContent({
         {...props}>
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close data-slot="dialog-close" className={dialogCloseClass}>
-            <X aria-hidden="true" />
-            <span className="sr-only">{t('btn_close')}</span>
+          <DialogPrimitive.Close asChild>
+            <IconButton
+              data-slot="dialog-close"
+              aria-label={t('btn_close')}
+              title={t('btn_close')}
+              className="absolute top-2.5 end-2.5">
+              <X aria-hidden="true" className="size-4" />
+            </IconButton>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>

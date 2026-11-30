@@ -14,26 +14,17 @@
  * same; the layout buttons are toggles (aria-pressed); Escape closes; focus goes into the
  * window on open and back to the opener on close.
  */
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Maximize2,
-  Minimize2,
-  PanelLeft,
-  PanelRight,
-  X,
-} from 'lucide-react';
+import { Maximize2, Minimize2, PanelLeft, PanelRight, X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 
 import { useI18n } from '@/i18n/context';
 import { cardClass } from '@/lib/surface';
-
-import { useWindowLayer } from './window-stack';
-import { clampRect, type WindowRect } from '@/lib/window-rect';
 import { cn } from '@/lib/utils';
+import { clampRect, type WindowRect } from '@/lib/window-rect';
+
+import { IconButton } from './icon-button';
+import { useWindowLayer } from './window-stack';
 
 export interface FloatingWindowProps {
   /** Title, centred in the title bar; also the window's name. */
@@ -64,10 +55,6 @@ const viewport = () => ({ vw: window.innerWidth, vh: window.innerHeight });
 export type WindowLayout = 'free' | 'left' | 'right' | 'max';
 type Layout = WindowLayout;
 
-/** The title-bar buttons of a window (legacy mx-window), shared by every window. */
-const titleBarButton =
-  'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-faded text-foreground hover:bg-accent aria-pressed:border-ring aria-pressed:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-
 /**
  * The layout tools of a window title bar: left half, right half, maximize
  * (the expand / compact toggle). Each is a toggle (aria-pressed); pressed
@@ -89,17 +76,16 @@ export function WindowLayoutButtons({
   return (
     <>
       {layouts.map(([key, Icon, label]) => (
-        <button
+        <IconButton
           key={key}
-          type="button"
+          aria-label={t(label)}
           title={t(label)}
           onClick={() => onToggle(key)}
           aria-pressed={layout === key}
           data-slot="window-layout-button"
-          className={titleBarButton}>
+          className="relative">
           <Icon aria-hidden="true" className="size-4" />
-          <span className="sr-only">{t(label)}</span>
-        </button>
+        </IconButton>
       ))}
     </>
   );
@@ -154,9 +140,6 @@ export function FloatingWindow({
     start: WindowRect;
     moved: boolean;
   } | null>(null);
-  /** A click without dragging on a handle: its step buttons (single pointer). */
-  const [steps, setSteps] = useState<'move' | 'resize' | null>(null);
-  const dragged = useRef(false);
 
   const fit = (r: WindowRect) => {
     const { vw, vh } = viewport();
@@ -231,7 +214,6 @@ export function FloatingWindow({
       start: rect,
       moved: false,
     };
-    dragged.current = false;
   };
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const d = drag.current;
@@ -240,22 +222,11 @@ export function FloatingWindow({
     const dy = e.clientY - d.y;
     if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
     d.moved = true;
-    dragged.current = true;
     place(shifted(d.start, d.kind, dx, dy));
   };
   const end = (e: React.PointerEvent<HTMLElement>) => {
     if (drag.current?.pointer === e.pointerId) drag.current = null;
   };
-  /** A click (pointer without dragging, Enter, Space) toggles the step buttons. */
-  const onHandleClick = (kind: 'move' | 'resize') => {
-    if (dragged.current) {
-      dragged.current = false;
-      return;
-    }
-    setSteps((s) => (s === kind ? null : kind));
-  };
-  const step = (kind: 'move' | 'resize', dx: number, dy: number) =>
-    place(shifted(rect, kind, dx, dy));
   const nudge = (kind: 'move' | 'resize', e: React.KeyboardEvent) => {
     const step = e.shiftKey ? BIG_STEP : STEP;
     const delta: Record<string, [number, number]> = {
@@ -281,7 +252,6 @@ export function FloatingWindow({
     setRect(lay(next));
   };
 
-  const iconButton = titleBarButton;
   return (
     <div
       ref={ref}
@@ -323,8 +293,6 @@ export function FloatingWindow({
             onPointerCancel={end}
             onLostPointerCapture={end}
             onKeyDown={(e) => nudge('move', e)}
-            onClick={() => onHandleClick('move')}
-            aria-expanded={steps === 'move'}
             className="absolute inset-0 cursor-move touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           />
           <h2
@@ -338,40 +306,14 @@ export function FloatingWindow({
             </span>
           )}
           <WindowLayoutButtons layout={layout} onToggle={toggle} />
-          <button
-            type="button"
+          <IconButton
+            aria-label={t('btn_close')}
             title={t('btn_close')}
             onClick={onClose}
-            className={cn(iconButton, 'relative ms-1.5')}>
+            className="relative ms-1.5">
             <X aria-hidden="true" className="size-4" />
-            <span className="sr-only">{t('btn_close')}</span>
-          </button>
+          </IconButton>
         </div>
-        {steps && (
-          <div
-            role="group"
-            aria-label={t(steps === 'move' ? 'app_window_move' : 'app_window_resize')}
-            data-slot="window-steps"
-            className="flex justify-center gap-1 border-b border-input py-1">
-            {(
-              [
-                ['left', -STEP, 0, ArrowLeft],
-                ['right', STEP, 0, ArrowRight],
-                ['up', 0, -STEP, ArrowUp],
-                ['down', 0, STEP, ArrowDown],
-              ] as const
-            ).map(([dir, dx, dy, Icon]) => (
-              <button
-                key={dir}
-                type="button"
-                onClick={() => step(steps, dx, dy)}
-                className={iconButton}>
-                <Icon aria-hidden="true" className="size-3.5" />
-                <span className="sr-only">{t(`app_window_${dir}`)}</span>
-              </button>
-            ))}
-          </div>
-        )}
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         <div className="relative flex min-h-13 shrink-0 items-center gap-2 border-t border-input px-4 py-2 pe-9">
           {footer}
@@ -386,8 +328,6 @@ export function FloatingWindow({
             onPointerCancel={end}
             onLostPointerCapture={end}
             onKeyDown={(e) => nudge('resize', e)}
-            onClick={() => onHandleClick('resize')}
-            aria-expanded={steps === 'resize'}
             data-slot="window-grip"
             className="absolute end-0 bottom-0 size-6 cursor-nwse-resize touch-none rounded-ee-lg text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring rtl:cursor-nesw-resize">
             <svg

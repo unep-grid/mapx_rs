@@ -28,13 +28,21 @@ describe('button tokens', () => {
     expect(c).not.toContain('bg-primary');
   });
 
-  it.each([
-    ['secondary', 'secondary'],
-    ['destructive', 'destructive'],
-  ] as const)('%s uses opaque hover and active tokens', (variant, role) => {
-    const c = classes({ variant });
+  it('primary uses the ring border token', () => {
+    const c = classes({ variant: 'primary' });
+    expect(c).toEqual(expect.arrayContaining(['border', 'border-ring', 'bg-background']));
+    expect(c.filter((x) => x.includes('/'))).toEqual([]);
+  });
+
+  it('destructive uses outlined danger tokens and opaque hover/active', () => {
+    const c = classes({ variant: 'destructive' });
     expect(c).toEqual(
-      expect.arrayContaining([`hover:bg-${role}-hover`, `active:bg-${role}-active`]),
+      expect.arrayContaining([
+        'border-destructive',
+        'text-destructive',
+        'hover:bg-destructive',
+        'active:bg-destructive-active',
+      ]),
     );
     expect(c.filter((x) => x.includes('/'))).toEqual([]);
   });

@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { axeViolations } from '@/test/axe';
 
-import { Splitter, SplitterButtons, type SplitterProps } from './splitter';
+import { Splitter, type SplitterProps } from './splitter';
 
 function Harness({
   initial = 300,
@@ -112,83 +112,5 @@ describe('Splitter', () => {
   it('has no axe violations', async () => {
     render(<Harness />);
     expect(await axeViolations()).toEqual([]);
-  });
-});
-
-function ButtonsHarness({ initial = 300 }: { initial?: number }) {
-  const [value, setValue] = useState(initial);
-  return (
-    <>
-      <div id="pane" data-testid="pane" style={{ width: value }} />
-      <SplitterButtons
-        controls="pane"
-        value={value}
-        min={240}
-        max={560}
-        step={64}
-        onValueChange={setValue}
-        narrowerLabel="Make views narrower"
-        widerLabel="Make views wider"
-      />
-    </>
-  );
-}
-
-describe('SplitterButtons', () => {
-  it('resizes by single clicks, the alternative to dragging (WCAG 2.5.7)', () => {
-    render(<ButtonsHarness />);
-    const wider = screen.getByRole('button', { name: 'Make views wider' });
-    const narrower = screen.getByRole('button', { name: 'Make views narrower' });
-    expect(wider).toHaveAttribute('aria-controls', 'pane');
-    fireEvent.click(wider);
-    expect(screen.getByTestId('pane')).toHaveStyle({ width: '364px' });
-    fireEvent.click(narrower);
-    fireEvent.click(narrower);
-    expect(screen.getByTestId('pane')).toHaveStyle({ width: '240px' });
-  });
-
-  it('stops at the range ends and disables the button there', () => {
-    render(<ButtonsHarness initial={520} />);
-    const wider = screen.getByRole('button', { name: 'Make views wider' });
-    fireEvent.click(wider);
-    expect(screen.getByTestId('pane')).toHaveStyle({ width: '560px' });
-    expect(wider).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Make views narrower' })).toBeEnabled();
-  });
-
-  it('has no axe violations', async () => {
-    render(<ButtonsHarness />);
-    expect(await axeViolations()).toEqual([]);
-  });
-});
-
-describe('Splitter step buttons', () => {
-  const steps = { narrower: 'Narrower', wider: 'Wider' };
-  const press = (sep: HTMLElement, x: number, y: number, pointerId = 1) =>
-    fireEvent.pointerDown(sep, { button: 0, clientX: x, clientY: y, pointerId });
-  const release = (sep: HTMLElement, x: number, y: number, pointerId = 1) =>
-    fireEvent.pointerUp(sep, { clientX: x, clientY: y, pointerId });
-
-  it('shows them on a tap, not after a drag or a vertical swipe', () => {
-    render(<Harness steps={steps} />);
-    const sep = separator();
-    press(sep, 100, 100);
-    release(sep, 100, 100);
-    expect(screen.getByRole('button', { name: 'Wider' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Wider' }));
-    expect(sep).toHaveAttribute('aria-valuenow', '364');
-    press(sep, 100, 100);
-    release(sep, 100, 100);
-    expect(screen.queryByRole('button', { name: 'Wider' })).toBeNull();
-    // A vertical swipe is no tap.
-    press(sep, 100, 100);
-    fireEvent.pointerMove(sep, { clientX: 100, clientY: 300, pointerId: 1 });
-    release(sep, 100, 300);
-    expect(screen.queryByRole('button', { name: 'Wider' })).toBeNull();
-    // Another pointer's release does not end the gesture.
-    press(sep, 100, 100, 1);
-    release(sep, 100, 100, 2);
-    release(sep, 100, 100, 1);
-    expect(screen.getByRole('button', { name: 'Wider' })).toBeInTheDocument();
   });
 });

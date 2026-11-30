@@ -6,15 +6,14 @@ import { forced, forcedState, INTERACTION_STATES, Row, sid } from '@/gallery/par
 
 import { Button } from '../ui/button';
 
-const VARIANTS = ['default', 'secondary', 'destructive', 'outline', 'ghost', 'link'] as const;
+const VARIANTS = ['default', 'primary', 'destructive'] as const;
 
 export default defineEntry({
   id: 'button',
   name: 'Button',
   group: 'Actions',
-  status: 'migrating',
+  status: 'stable',
   file: 'components/ui/button.tsx',
-  board: '04',
   purpose: 'The one action button: a quiet bordered rectangle with a text label.',
   use: [
     'Every action with a text label: Save, Close, Create, Delete, Add, Copy link.',
@@ -27,52 +26,50 @@ export default defineEntry({
     'Navigation to another page: use a link.',
   ],
   variants: [
-    { name: 'default', when: 'Every action. Quiet bordered rectangle (board 04 "Confirm").' },
+    { name: 'default', when: 'Every standard action. Quiet bordered rectangle.' },
     {
-      name: 'primary (target)',
-      when: 'The one main action of a window or dialog (Save, Create): the ring-coloured border.',
+      name: 'primary',
+      when: 'The one main action of a window or dialog (Save, Create): ring border.',
     },
-    {
-      name: 'destructive',
-      when: 'An action that deletes or discards: the danger colour. Target: outlined, not filled.',
-    },
-    { name: 'secondary, outline, ghost, link', when: 'Deprecated: being replaced by default.' },
-  ],
-  anatomy: [
-    { part: 'label', role: 'A verb that says what happens: "Save", not "OK".' },
-    { part: 'icon (optional)', role: 'Before the label, decorative (aria-hidden).' },
+    { name: 'destructive', when: 'An action that deletes or discards: danger outline.' },
   ],
   a11y: [
     'A real <button>; type="button" unless it submits a form.',
     'Focus: the 2 px ring outline (focusRing).',
     'Disabled: native disabled, 50 % opacity, no pointer events.',
   ],
-  tokens: ['border-faded', 'bg-background', 'bg-accent (hover)', 'ring (focus)', 'text-control'],
+  tokens: [
+    'border-faded',
+    'bg-background',
+    'bg-accent (hover)',
+    'ring (primary, focus)',
+    'destructive',
+  ],
   decision: {
-    choice:
-      'One action button for the whole app: default, primary and destructive only, one size. secondary, outline, ghost, link and the pill-shaped roundButtonClass are removed as screens migrate.',
-    why: 'Screens drifted into four button looks (pills in dialogs, filled sm in windows, ghost in toolbars). Board 04 shows one quiet bordered action; one look teaches users what is clickable.',
+    choice: 'One action button grammar: default, primary and destructive only.',
+    why: 'Eliminates competing pill, filled, and ghost button styles across dialogs and windows.',
   },
   exports: ['buttonVariants', 'ButtonProps', 'Button'],
   examples: [
     {
       id: 'actions',
-      title: 'A footer: close and the main action',
+      title: 'Footer pair: secondary close and primary action',
       render: () => (
-        // #region actions
         <div className="flex gap-2">
           <Button type="button">Close</Button>
-          <Button type="button">Save</Button>
+          <Button type="button" variant="primary">
+            Save
+          </Button>
+          <Button type="button" variant="destructive">
+            Delete
+          </Button>
         </div>
-        // #endregion
       ),
     },
     {
       id: 'states',
-      title: 'Every variant in every state',
-      note: 'Hover, active and focus are drawn at rest from the component’s own classes.',
+      title: 'Canonical variants in every state',
       render: () => (
-        // #region states
         <div className="flex flex-col gap-3">
           {VARIANTS.map((variant) => (
             <Row key={variant} label={`${variant}: rest, hover, active, focus, disabled`}>
@@ -90,7 +87,7 @@ export default defineEntry({
             </Row>
           ))}
           <Row label="Sizes, with icon">
-            {(['sm', 'default', 'lg'] as const).map((size) => (
+            {(['sm', 'default'] as const).map((size) => (
               <Button key={size} type="button" size={size} {...sid(`button/size/${size}`)}>
                 <Plus aria-hidden="true" />
                 {size}
@@ -98,7 +95,6 @@ export default defineEntry({
             ))}
           </Row>
         </div>
-        // #endregion
       ),
     },
   ],

@@ -15,10 +15,10 @@ import { cardClass, cardPadding } from '@/lib/surface';
 import { useOverflows } from '@/lib/overflow';
 import { cn } from '@/lib/utils';
 
-import { badgeIcons, type LucideIcon } from './icons';
+import type { LucideIcon } from './icons';
+import { type ViewBadge, ViewBadges } from './view-badge';
 
 export type ViewKind = 'vt' | 'rt' | 'gj' | 'sm' | 'cc';
-export type ViewBadge = keyof typeof badgeIcons;
 
 const RING: Record<ViewKind, { off: string; on: string }> = {
   vt: { off: 'border-view-vt', on: 'border-view-vt-on' },
@@ -26,18 +26,6 @@ const RING: Record<ViewKind, { off: string; on: string }> = {
   gj: { off: 'border-view-gj', on: 'border-view-gj-on' },
   sm: { off: 'border-view-sm', on: 'border-view-sm-on' },
   cc: { off: 'border-view-cc', on: 'border-view-cc-on' },
-};
-
-const BADGE_COLOR: Record<ViewBadge, string> = {
-  public: 'text-success',
-  shared: 'text-view-rt',
-  temporary: 'text-warning',
-  local: 'text-view-gj',
-  metadata: 'text-link',
-  issue: 'text-destructive',
-  editable: 'text-success',
-  restricted: 'text-view-cc',
-  stats: 'text-view-sm',
 };
 
 /** The ring toggle: 30 px circle, 3 px border, 5 px when on (or hovered). */
@@ -63,59 +51,6 @@ export function RingToggle({
         className,
       )}
     />
-  );
-}
-
-export interface ViewBadgesProps {
-  badges: readonly ViewBadge[];
-  /** Translated label per badge, read by screen readers. */
-  labels: Readonly<Record<ViewBadge, string>>;
-  /** Id of the row, for a list describing its item with it. */
-  id?: string;
-  /** Actions of some badges: those badges are buttons. */
-  onBadge?: Partial<Record<ViewBadge, () => void>>;
-}
-
-export function ViewBadges({ badges, labels, id, onBadge }: ViewBadgesProps) {
-  if (badges.length === 0) return null;
-  return (
-    <span
-      id={id}
-      data-slot="view-badges"
-      className="flex shrink-0 items-center gap-1 opacity-40 saturate-50 transition-[opacity,filter] group-hover/view:opacity-100 group-hover/view:saturate-100">
-      {badges.map((b) => {
-        const Icon: LucideIcon = badgeIcons[b];
-        return onBadge?.[b] ? (
-          // A badge with an action (the metadata issues) is a button, as legacy.
-          <button
-            key={b}
-            type="button"
-            title={labels[b]}
-            data-badge={b}
-            className={cn(
-              '-m-[5px] inline-flex size-6 cursor-pointer items-center justify-center rounded-sm',
-              BADGE_COLOR[b],
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-            )}
-            onClick={(e) => {
-              e.stopPropagation();
-              onBadge[b]?.();
-            }}>
-            <Icon aria-hidden="true" className="size-3.5" />
-            <span className="sr-only">{labels[b]}</span>
-          </button>
-        ) : (
-          <span
-            key={b}
-            title={labels[b]}
-            data-badge={b}
-            className={cn('inline-flex', BADGE_COLOR[b])}>
-            <Icon aria-hidden="true" className="size-3.5" />
-            <span className="sr-only">{labels[b]}</span>
-          </span>
-        );
-      })}
-    </span>
   );
 }
 

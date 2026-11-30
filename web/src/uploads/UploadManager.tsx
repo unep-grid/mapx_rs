@@ -10,6 +10,7 @@ import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { FloatingWindow } from '@/components/floating-window';
 import { uploadIcons } from '@/components/icons';
 import { IconButton } from '@/components/icon-button';
+import { Progress } from '@/components/progress';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -163,18 +164,7 @@ function ItemCard({
       )}
       {busy && (
         <div className="flex flex-col gap-1">
-          <div
-            role="progressbar"
-            aria-label={title}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="h-1 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-primary transition-[width]"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
+          <Progress value={percent} label={title} />
           <span className="text-small text-muted-foreground">
             {t('app_up_sending', { percent })}
           </span>

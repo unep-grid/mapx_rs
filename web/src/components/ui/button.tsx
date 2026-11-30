@@ -15,11 +15,14 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // MapX buttons: quiet, bordered, on the panel surface (board 04).
+        // MapX buttons: quiet, bordered, on the panel surface.
         default:
           'border border-faded bg-background text-foreground hover:bg-accent active:bg-secondary-active',
+        primary:
+          'border border-ring bg-background text-foreground hover:bg-accent active:bg-secondary-active',
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive-hover active:bg-destructive-active',
+          'border border-destructive bg-background text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive-active',
+        // Deprecated shadcn variants — kept until Phase 3 screen migration completes.
         outline: 'border bg-transparent text-foreground hover:bg-accent',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-active',

@@ -5,12 +5,12 @@ import { defineEntry } from '@/gallery/entry';
 import { forced, Row, sid, Specimen } from '@/gallery/parts';
 import { cn } from '@/lib/utils';
 
+import { IconButton } from '../icon-button';
 import { Button, buttonVariants } from '../ui/button';
 import {
   Dialog,
   DialogBody,
   DialogClose,
-  dialogCloseClass,
   DialogContent,
   dialogContentClass,
   DialogDescription,
@@ -70,7 +70,6 @@ export default defineEntry({
     'dialogOverlayClass',
     'DialogOverlay',
     'dialogContentClass',
-    'dialogCloseClass',
     'DialogContent',
     'DialogHeader',
     'DialogFooter',
@@ -140,14 +139,15 @@ export default defineEntry({
                 </div>
                 <div className="px-4 py-3 text-small">The link opens the map at this view.</div>
                 <div className="flex justify-start gap-2 border-t border-input px-3 py-2">
-                  <span className={buttonVariants({ variant: 'outline' })}>Cancel</span>
-                  <span className={buttonVariants()}>Copy link</span>
+                  <span className={buttonVariants()}>Cancel</span>
+                  <span className={buttonVariants({ variant: 'primary' })}>Copy link</span>
                 </div>
-                <span
-                  className={dialogCloseClass}
+                <IconButton
+                  aria-label="Close"
+                  className="absolute top-2.5 end-2.5"
                   {...forced(state === 'close-focus' ? 'focus-visible' : undefined)}>
-                  <X />
-                </span>
+                  <X aria-hidden="true" className="size-4" />
+                </IconButton>
               </div>
             ))}
           </Specimen>

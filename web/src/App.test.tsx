@@ -24,12 +24,11 @@ describe('App', () => {
 });
 
 describe('App routes', () => {
-  it('serves the MapX UI Gallery at /gallery, its contact sheet', async () => {
-    window.location.hash = 'sheet';
+  it('serves the single-page MapX UI Gallery at /gallery', async () => {
     render(<App pathname="/gallery" />);
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Contact sheet' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { level: 1, name: 'MapX UI Gallery' }, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Gallery' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Gallery navigation' })).toBeInTheDocument();
   });
 });

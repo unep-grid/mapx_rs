@@ -4,7 +4,7 @@
 // local (a dropped file: alone), temporary (added from the catalog) or shared (from another project), editable or restricted (own views only),
 // metadata and statistics (every listed type: vector, raster, story map,
 // custom code).
-import type { ViewBadge } from '@/components/view-item';
+import type { ViewBadge } from '@/components/view-badge';
 
 import type { ViewItem } from './types';
 

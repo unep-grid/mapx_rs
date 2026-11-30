@@ -56,17 +56,17 @@ async function axe(page: Page, label: string): Promise<void> {
 const content = (page: Page): Locator => page.locator('#gallery-main');
 
 async function openGallery(page: Page): Promise<void> {
-  const response = await page.goto('/gallery#sheet');
+  const response = await page.goto('/gallery');
   expect(response?.ok(), 'gallery responds with 2xx').toBe(true);
-  await expect(page.getByRole('heading', { level: 1, name: 'Contact sheet' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Themes & Map' })).toBeVisible();
 }
 
-/** Switch the page theme with the gallery's sun / moon button. */
+/** Switch the page theme with the Theme Studio bar's dark flag button. */
 async function pageTheme(page: Page, name: Theme): Promise<void> {
   const want = name.toLowerCase();
   const toggle = page
-    .getByRole('complementary', { name: 'MapX UI Gallery' })
-    .getByRole('button', { name: 'Dark theme' });
+    .getByRole('group', { name: 'Theme flags' })
+    .getByRole('button', { name: 'Toggle dark theme' });
   if ((await page.locator('html').getAttribute('data-theme')) !== want) await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', want);
 }

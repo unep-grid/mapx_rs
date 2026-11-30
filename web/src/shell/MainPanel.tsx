@@ -153,10 +153,6 @@ export function MainPanel({
           max={maxWidth}
           onValueChange={onWidthChange}
           side="start"
-          steps={{
-            narrower: t('app_panel_narrower', { panel: t('btn_panel_main') }),
-            wider: t('app_panel_wider', { panel: t('btn_panel_main') }),
-          }}
           className="pointer-events-auto absolute inset-y-0 -end-3"
         />
       )}

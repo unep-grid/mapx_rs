@@ -11,12 +11,11 @@
 import { useContext, useId, useRef, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
+import { type ViewBadge, ViewBadges } from '@/components/view-badge';
 import {
   RingToggle,
   type LegendEntry,
   ViewActionBar,
-  type ViewBadge,
-  ViewBadges,
   ViewDescription,
   ViewSection,
 } from '@/components/view-item';

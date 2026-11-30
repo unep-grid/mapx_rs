@@ -171,21 +171,6 @@ describe('FloatingWindow', () => {
     fireEvent.pointerMove(move, { clientX: 300, clientY: 300, pointerId: 3 });
     expect(box(win)).toMatchObject({ x: 160, y: 160 });
   });
-
-  it('offers step buttons to a single pointer: a click on a handle shows them', () => {
-    render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-    const win = screen.getByRole('dialog', { name: 'Table' });
-    const grip = screen.getByRole('button', { name: /Resize the window/ });
-    fireEvent.click(grip);
-    expect(grip).toHaveAttribute('aria-expanded', 'true');
-    const pad = screen.getByRole('group', { name: /Resize the window/ });
-    fireEvent.click(within(pad).getByRole('button', { name: 'Right' }));
-    fireEvent.click(within(pad).getByRole('button', { name: 'Down' }));
-    expect(box(win)).toMatchObject({ w: 410, h: 310 });
-    fireEvent.click(grip);
-    expect(screen.queryByRole('group', { name: /Resize the window/ })).toBeNull();
-  });
 });
 
 describe('several windows', () => {

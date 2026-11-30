@@ -3,8 +3,8 @@ import { defineEntry } from '@/gallery/entry';
 import { forced, Row, sid } from '@/gallery/parts';
 
 import { viewActionIcons } from './icons';
+import type { ViewBadge } from './view-badge';
 import {
-  type ViewBadge,
   type ViewKind,
   ViewActionBar,
   ViewDescription,

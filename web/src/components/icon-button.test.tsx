@@ -32,15 +32,17 @@ describe('IconButton', () => {
 
   it.each([
     ['sm', 'size-8'],
-    ['default', 'size-9'],
+    ['default', 'size-8'],
     ['lg', 'size-10'],
-  ] as const)('size %s is square (%s)', (size, cls) => {
+  ] as const)('size %s is round (%s)', (size, cls) => {
     render(
       <IconButton aria-label={size} size={size}>
         <Settings />
       </IconButton>,
     );
-    expect(screen.getByRole('button', { name: size }).className).toContain(cls);
+    const btn = screen.getByRole('button', { name: size });
+    expect(btn.className).toContain(cls);
+    expect(btn.className).toContain('rounded-full');
   });
 
   it('has no axe violations', async () => {

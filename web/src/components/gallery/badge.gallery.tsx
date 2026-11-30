@@ -9,7 +9,7 @@ import { Badge } from '../ui/badge';
 export default defineEntry({
   id: 'badge',
   name: 'Badge',
-  group: 'Feedback',
+  group: 'Badges',
   status: 'stable',
   file: 'components/ui/badge.tsx',
   purpose: 'A small tag with a state or a count: Draft, Public, Deprecated.',
