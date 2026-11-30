@@ -11,3 +11,5 @@ dist/
 /web/test-results/
 # Former development basemap folder (removed, D-14); keep it out of git.
 /.basemap/
+
+.antigravitycli
