@@ -129,7 +129,7 @@ the stories (moved up from M6) and the toolbox tools. Projections are parked
   - [x] **c1. Raster source section** — tiles, legend, size, mirror flag, legend titles, external metadata source (publishers; a link kept, never removed), browser-parsed URLs, image test in the browser; e2e (c343f17, 65dae9c).
   - [x] **c2. WMS helper** — https service, its layers read by the browser in a worker (streaming saxes, size, depth and time bounds, declared encoding), tile and legend URLs generated; the API never fetches user URLs; e2e (eefd5df, 3699740).
   - [x] **d. Custom code section** — code window for developers (`MAPX_DEVELOPER_IDS`): CodeMirror editor, metadata source, saved alone (the general part optional, grants kept), unsaved changes asked in every editor window; no map preview until custom code runs (M6) (0291c75, ddd1b64).
-  - [ ] **e. Round trip** — every fixture view decodes, opens in the editor and saves back JSON-equal (no edits); create a view (Toolbox → Views) and delete one with a confirmation.
+  - [x] **e. Round trip** — every light-dump view saves back JSON-equal (825 of 832; the 7 without an English title refused, as legacy): texts as written, project order kept, parts sent only when changed; create a view from the Toolbox (raster and code views with their metadata source) and delete one, confirmed, locked against saves (45aaf2c, f9f16e2, 452ffe3).
 - [ ] **Vector style editor** — the `vt` section: rules, classes, missing values, symbols (board 08).
 - [ ] **Vector edit** — attribute table editing, multi-user (WebSocket, locks, revisions), on the read table of M4.
 - [ ] **Story player** — rewritten from scratch (modern, clean), the legacy story documents as they are; fixture stories as tests.
