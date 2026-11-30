@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { defineEntry } from '@/gallery/entry';
 
 import {
-  CheckList,
   CheckRow,
   FieldError,
   FormSection,
@@ -19,7 +18,6 @@ function FormExample() {
   const [abstract, setAbstract] = useState('');
   const [type, setType] = useState('vt');
   const [publicView, setPublicView] = useState(false);
-  const [groups, setGroups] = useState<string[]>(['members']);
   return (
     <form noValidate className="flex max-w-lg flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
       <I18nField
@@ -47,18 +45,6 @@ function FormExample() {
         ]}
       />
       <CheckRow label="Public view" checked={publicView} onChange={setPublicView} />
-      <CheckList
-        legend="Read access groups"
-        items={[
-          { id: 'public', label: 'Public' },
-          { id: 'members', label: 'Members' },
-          { id: 'publishers', label: 'Publishers' },
-        ]}
-        value={groups}
-        onChange={setGroups}
-        searchLabel="Filter groups"
-        ordered
-      />
     </form>
   );
   // #endregion
@@ -110,8 +96,6 @@ export default defineEntry({
     'SelectField',
     'CheckRow',
     'I18nField',
-    'CheckItem',
-    'CheckList',
   ],
   examples: [
     { id: 'form', title: 'A view form', render: () => <FormExample /> },

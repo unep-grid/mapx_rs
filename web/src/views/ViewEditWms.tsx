@@ -5,7 +5,7 @@
 // generated into the raster fields. Folded until asked.
 import { useEffect, useRef, useState } from 'react';
 
-import { ChipPicker, type PickerOption } from '@/components/chip-picker';
+import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
 import { TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
@@ -38,7 +38,7 @@ export function WmsHelper({
   const { t } = useI18n();
   const [service, setService] = useState('');
   const [loaded, setLoaded] = useState<Loaded>({ state: 'idle' });
-  const [layer, setLayer] = useState<PickerOption | null>(null);
+  const [layer, setLayer] = useState<SearchSelectOption | null>(null);
   const [said, setSaid] = useState('');
   const current = useRef<AbortController | null>(null);
   // Closed while loading: the worker stops.
@@ -70,7 +70,11 @@ export function WmsHelper({
   };
   const options =
     loaded.state === 'done'
-      ? loaded.layers.map((l) => ({ id: l.name, label: l.title, hint: l.name }))
+      ? loaded.layers.map((l): SearchSelectOption => ({
+          value: l.name,
+          label: l.title,
+          meta: l.name,
+        }))
       : [];
   const status =
     loaded.state === 'loading'
@@ -113,11 +117,10 @@ export function WmsHelper({
           </p>
         </div>
         {options.length > 0 && (
-          <ChipPicker
+          <SearchSelect
             label={t('app_wms_layer')}
-            single
-            value={layer ? [layer] : []}
-            onChange={(next) => setLayer(next[0] ?? null)}
+            value={layer}
+            onChange={(_, o) => setLayer(o)}
             options={options}
             placeholder={t('app_wms_search_layers')}
           />
@@ -128,8 +131,8 @@ export function WmsHelper({
               type="button"
               onClick={() => {
                 onGenerate({
-                  tiles: tileUrl(loaded.from, layer.id, tileSize),
-                  legend: legendUrl(loaded.from, layer.id),
+                  tiles: tileUrl(loaded.from, layer.value, tileSize),
+                  legend: legendUrl(loaded.from, layer.value),
                 });
                 setSaid(t('app_wms_generated', { layer: layer.label }));
               }}>

@@ -62,11 +62,11 @@ describe('Gallery', () => {
   it('filters sections and navigation links live', () => {
     renderGallery();
     const search = screen.getByRole('searchbox', { name: 'Filter gallery components' });
-    fireEvent.change(search, { target: { value: 'chip' } });
+    fireEvent.change(search, { target: { value: 'search select' } });
     const nav = screen.getByRole('navigation', { name: 'Gallery navigation' });
-    expect(within(nav).getByRole('link', { name: /Chip picker/ })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: /Search select/ })).toHaveAttribute(
       'href',
-      '#chip-picker',
+      '#search-select',
     );
     expect(within(nav).queryByRole('link', { name: /^Tabs/ })).toBeNull();
   });

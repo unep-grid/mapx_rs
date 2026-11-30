@@ -18,7 +18,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { ChipPicker, type PickerOption } from '@/components/chip-picker';
+import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow, WindowBody } from '@/components/floating-window';
 import { I18nField } from '@/components/form-fields';
@@ -291,21 +291,24 @@ function GeneralForm({
   const error = (field: string) => (errors[field] ? t(errors[field]) : undefined);
 
   const projectOption = useCallback(
-    (p: EditProject): PickerOption => {
+    (p: EditProject): SearchSelectOption => {
       const text = resolveText(p.title, language).text;
-      return { id: p.id, label: text || p.id, hint: text ? p.id : undefined };
+      return { value: p.id, label: text || p.id, meta: text ? p.id : undefined };
     },
     [language],
   );
   const userOption = useCallback(
-    (u: EditUser): PickerOption => ({
-      id: `user:${u.id}`,
+    (u: EditUser): SearchSelectOption => ({
+      value: `user:${u.id}`,
       label: u.email ?? t('app_view_edit_user', { id: u.id }),
     }),
     [t],
   );
   const group = useCallback(
-    (g: string): PickerOption => ({ id: g, label: GROUP_LABEL[g] ? t(GROUP_LABEL[g]) : g }),
+    (g: string): SearchSelectOption => ({
+      value: g,
+      label: GROUP_LABEL[g] ? t(GROUP_LABEL[g]) : g,
+    }),
     [t],
   );
   const searchProjects = useCallback(
@@ -411,7 +414,8 @@ function GeneralForm({
           onChange={(v) => set('abstract', v)}
           error={error}
         />
-        <ChipPicker
+        <SearchSelect
+          multiple
           label={t('view_projects')}
           value={draft.projects.map(projectOption)}
           onChange={(next) =>
@@ -419,9 +423,9 @@ function GeneralForm({
               'projects',
               next.map(
                 (o) =>
-                  draft.projects.find((p) => p.id === o.id) ?? {
-                    id: o.id,
-                    title: o.hint ? { [language]: o.label } : {},
+                  draft.projects.find((p) => p.id === o.value) ?? {
+                    id: o.value,
+                    title: o.meta ? { [language]: o.label } : {},
                   },
               ),
             )
@@ -429,18 +433,20 @@ function GeneralForm({
           search={searchProjects}
           placeholder={t('app_view_edit_search_projects')}
         />
-        <ChipPicker
+        <SearchSelect
+          multiple
           label={t('view_target_readers')}
           value={draft.readers.map(group)}
           onChange={(next) =>
             set(
               'readers',
-              next.map((o) => o.id),
+              next.map((o) => o.value),
             )
           }
           options={READER_GROUPS.map(group)}
         />
-        <ChipPicker
+        <SearchSelect
+          multiple
           label={t('view_target_editors')}
           value={editAccess}
           onChange={(next) => {
@@ -448,11 +454,11 @@ function GeneralForm({
             setDraft((d) => ({
               ...d,
               editorGroups: next
-                .map((o) => o.id)
+                .map((o) => o.value)
                 .filter((g) => (EDITOR_GROUPS as readonly string[]).includes(g)),
               editors: next.flatMap((o) =>
-                o.id.startsWith('user:')
-                  ? [users.get(o.id) ?? { id: o.id.slice('user:'.length), email: o.label }]
+                o.value.startsWith('user:')
+                  ? [users.get(o.value) ?? { id: o.value.slice('user:'.length), email: o.label }]
                   : [],
               ),
             }));

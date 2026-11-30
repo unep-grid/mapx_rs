@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 
 import { axeViolations } from '@/test/axe';
@@ -12,22 +12,42 @@ const OPTIONS: SearchSelectOption[] = [
   { value: 'country_iso', label: 'country_iso', meta: 'text' },
 ];
 
-function Harness({ initial = '' }: { initial?: string }) {
+function SingleHarness({ initial = '' }: { initial?: string }) {
   const [value, setValue] = useState(initial);
   return (
     <SearchSelect
       label="Primary attribute"
       value={value}
-      onChange={setValue}
+      onChange={(v) => setValue(v)}
       options={OPTIONS}
       placeholder="Choose an attribute"
     />
   );
 }
 
+function MultiHarness({
+  initial = [],
+  search,
+}: {
+  initial?: SearchSelectOption[];
+  search?: (q: string, s: AbortSignal) => Promise<SearchSelectOption[]>;
+}) {
+  const [value, setValue] = useState<SearchSelectOption[]>(initial);
+  return (
+    <SearchSelect
+      multiple
+      label="Countries"
+      value={value}
+      onChange={setValue}
+      options={search ? [] : OPTIONS}
+      search={search}
+    />
+  );
+}
+
 describe('SearchSelect', () => {
-  it('filters options as the user types and selects via keyboard', async () => {
-    render(<Harness />);
+  it('single mode: filters as you type, selects via keyboard, and clears', async () => {
+    render(<SingleHarness />);
     const input = screen.getByRole('combobox', { name: 'Primary attribute' });
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'iso' } });
@@ -38,12 +58,40 @@ describe('SearchSelect', () => {
     expect(input).toHaveValue('country_iso');
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(await axeViolations()).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove country_iso' }));
+    expect(input).toHaveValue('');
   });
 
-  it('clears the selection with the clear button', () => {
-    render(<Harness initial="area_km2" />);
-    expect(screen.getByRole('combobox', { name: 'Primary attribute' })).toHaveValue('area_km2');
-    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
-    expect(screen.getByRole('combobox', { name: 'Primary attribute' })).toHaveValue('');
+  it('multiple mode: adds removable chips, removes last with Backspace, and passes axe', async () => {
+    render(<MultiHarness initial={OPTIONS.slice(0, 1)} />);
+    const chosen = screen.getByRole('list', { name: 'Countries: chosen' });
+    expect(within(chosen).getByText('pop_2020')).toBeInTheDocument();
+
+    const input = screen.getByRole('combobox', { name: 'Countries' });
+    fireEvent.focus(input);
+    fireEvent.click(screen.getByRole('option', { name: /area_km2/ }));
+    expect(within(chosen).getByText('area_km2')).toBeInTheDocument();
+    expect(await axeViolations()).toEqual([]);
+
+    fireEvent.keyDown(input, { key: 'Backspace' });
+    expect(within(chosen).queryByText('area_km2')).toBeNull();
+    expect(within(chosen).getByText('pop_2020')).toBeInTheDocument();
+  });
+
+  it('async server search: debounces and lists returned matches', async () => {
+    vi.useFakeTimers();
+    const search = vi.fn(async (q: string) =>
+      q ? [{ value: 'u1', label: 'ana@x.org', meta: 'Editor' }] : [],
+    );
+    render(<MultiHarness search={search} />);
+    const input = screen.getByRole('combobox', { name: 'Countries' });
+    fireEvent.change(input, { target: { value: 'ana' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(search).toHaveBeenCalledWith('ana', expect.any(AbortSignal));
+    expect(screen.getByRole('option', { name: /ana@x.org/ })).toBeInTheDocument();
+    vi.useRealTimers();
   });
 });

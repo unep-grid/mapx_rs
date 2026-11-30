@@ -3,7 +3,7 @@
 // columns of labelled fields): sections, text, select, checkbox rows, texts
 // by language, and a filterable list of checkboxes. Labels above fields,
 // hints and errors below, tied by aria-describedby.
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import type * as React from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
@@ -302,105 +302,5 @@ export function I18nField({
         </details>
       )}
     </div>
-  );
-}
-
-export interface CheckItem {
-  id: string;
-  label: string;
-  /** Shown but not changeable (with a hint saying why in its label). */
-  disabled?: boolean;
-}
-
-/**
- * A list of checkboxes, the checked ones first, filtered by a search field
- * when long (more than `searchFrom` items).
- */
-export function CheckList({
-  legend,
-  hint,
-  items,
-  value,
-  onChange,
-  searchLabel,
-  error,
-  searchFrom = 8,
-  ordered = false,
-}: {
-  legend: string;
-  hint?: string;
-  items: readonly CheckItem[];
-  value: readonly string[];
-  onChange: (ids: string[]) => void;
-  searchLabel: string;
-  error?: string;
-  searchFrom?: number;
-  /** Keep the items in the given order (a short fixed list: access groups). */
-  ordered?: boolean;
-}) {
-  const { t, language } = useI18n();
-  const [query, setQuery] = useState('');
-  const groupId = useId();
-  // The order is fixed when the list opens (checked first), so a click never moves a row.
-  const [first] = useState(() => new Set(value));
-  const collator = useMemo(() => new Intl.Collator(language, { sensitivity: 'base' }), [language]);
-  const rows = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase(language);
-    const shown = items.filter(
-      (r) =>
-        !q ||
-        r.id.toLocaleLowerCase(language).includes(q) ||
-        r.label.toLocaleLowerCase(language).includes(q),
-    );
-    if (ordered) return shown;
-    return shown.toSorted(
-      (a, b) =>
-        Number(first.has(b.id)) - Number(first.has(a.id)) || collator.compare(a.label, b.label),
-    );
-  }, [items, query, language, collator, first, ordered]);
-  const described =
-    [hint ? `${groupId}-hint` : '', error ? `${groupId}-error` : ''].filter(Boolean).join(' ') ||
-    undefined;
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-1" aria-describedby={described}>
-      <legend className="mb-1 text-body">{legend}</legend>
-      {hint && (
-        <p id={`${groupId}-hint`} className="text-meta text-muted-foreground">
-          {hint}
-        </p>
-      )}
-      {items.length > searchFrom && (
-        <div className="flex items-center gap-2">
-          <Input
-            type="search"
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <span className="shrink-0 text-small text-muted-foreground" aria-live="polite">
-            {t('app_countries_selected', { count: value.length })}
-          </span>
-        </div>
-      )}
-      {/* The fieldset is the group (named by its legend); this only scrolls. */}
-      <div
-        className={cn(
-          'flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-[5px] border border-input p-2',
-          error && 'border-destructive',
-        )}>
-        {rows.map((r, i) => (
-          <CheckRow
-            key={r.id}
-            label={r.label}
-            checked={value.includes(r.id)}
-            disabled={r.disabled}
-            invalidBy={i === 0 && error ? `${groupId}-error` : undefined}
-            onChange={(on) => onChange(on ? [...value, r.id] : value.filter((id) => id !== r.id))}
-          />
-        ))}
-      </div>
-      <FieldError id={`${groupId}-error`} message={error} />
-    </fieldset>
   );
 }

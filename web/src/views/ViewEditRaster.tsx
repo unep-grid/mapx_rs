@@ -8,7 +8,7 @@
 // these URLs), only when asked.
 import { useCallback, useState } from 'react';
 
-import { ChipPicker, type PickerOption } from '@/components/chip-picker';
+import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
 import { CheckRow, I18nField, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
@@ -49,9 +49,9 @@ export function RasterSection({
   } | null>(null);
 
   const option = useCallback(
-    (s: EditSource): PickerOption => {
+    (s: EditSource): SearchSelectOption => {
       const title = resolveText(s.title, language).text;
-      return { id: s.id, label: title || s.id, hint: title ? s.id : undefined };
+      return { value: s.id, label: title || s.id, meta: title ? s.id : undefined };
     },
     [language],
   );
@@ -171,18 +171,16 @@ export function RasterSection({
         error={error}
       />
       <fieldset disabled={!pickMetadata} className="flex min-w-0 flex-col">
-        <ChipPicker
+        <SearchSelect
           label={t('app_view_edit_metadata')}
           hint={t('app_view_edit_metadata_hint')}
-          single
-          value={draft.metadata ? [option(draft.metadata)] : []}
-          onChange={(next) => {
-            const o = next[0];
+          value={draft.metadata ? option(draft.metadata) : null}
+          onChange={(_, o) => {
             set({
               metadata: o
-                ? draft.metadata?.id === o.id
+                ? draft.metadata?.id === o.value
                   ? draft.metadata
-                  : { id: o.id, title: o.hint ? { [language]: o.label } : {} }
+                  : { id: o.value, title: o.meta ? { [language]: o.label } : {} }
                 : null,
             });
           }}

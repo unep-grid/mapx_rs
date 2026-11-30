@@ -59,9 +59,7 @@ describe('CodeWindow', () => {
     const api = setup(true, save);
     const view = await editor();
     expect(view.state.doc.toString()).toBe('return {};');
-    expect(within(win()).getByRole('list', { name: 'Metadata source: chosen' })).toHaveTextContent(
-      'Meta',
-    );
+    expect(within(win()).getByRole('combobox', { name: 'Metadata source' })).toHaveValue('Meta');
     act(() => view.dispatch({ changes: { from: 0, insert: '// v2\n' } }));
     fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(save).toHaveBeenCalled());

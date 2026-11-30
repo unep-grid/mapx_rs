@@ -9,7 +9,7 @@
 // preview yet.
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
-import { ChipPicker, type PickerOption } from '@/components/chip-picker';
+import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow, WindowBody } from '@/components/floating-window';
 import { Button } from '@/components/ui/button';
@@ -113,9 +113,9 @@ export function CodeWindow({
   }, [api, project, viewId, reads]);
 
   const option = useCallback(
-    (s: EditSource): PickerOption => {
+    (s: EditSource): SearchSelectOption => {
       const text = resolveText(s.title, language).text;
-      return { id: s.id, label: text || s.id, hint: text ? s.id : undefined };
+      return { value: s.id, label: text || s.id, meta: text ? s.id : undefined };
     },
     [language],
   );
@@ -237,19 +237,17 @@ export function CodeWindow({
             <fieldset
               disabled={!canWrite || !form.pickSources || saving}
               className="flex min-w-0 flex-col">
-              <ChipPicker
+              <SearchSelect
                 label={t('app_view_edit_metadata')}
                 hint={t('app_view_edit_metadata_hint')}
-                single
-                value={draft.metadata ? [option(draft.metadata)] : []}
-                onChange={(next) => {
-                  const o = next[0];
+                value={draft.metadata ? option(draft.metadata) : null}
+                onChange={(_, o) => {
                   setDraft({
                     ...draft,
                     metadata: o
-                      ? draft.metadata?.id === o.id
+                      ? draft.metadata?.id === o.value
                         ? draft.metadata
-                        : { id: o.id, title: o.hint ? { [language]: o.label } : {} }
+                        : { id: o.value, title: o.meta ? { [language]: o.label } : {} }
                       : null,
                   });
                   setRefusal(null);

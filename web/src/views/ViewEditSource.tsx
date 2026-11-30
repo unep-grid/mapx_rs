@@ -8,7 +8,6 @@
 // again and reads the types from the layer.
 import { useCallback, useEffect, useState } from 'react';
 
-import { ChipPicker, type PickerOption } from '@/components/chip-picker';
 import { CheckRow, SelectField } from '@/components/form-fields';
 import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
 import { useI18n } from '@/i18n/context';
@@ -56,9 +55,9 @@ export function SourceSection({
   const info = read && read.id === layerId ? read.info : undefined;
 
   const option = useCallback(
-    (s: EditSource): PickerOption => {
+    (s: EditSource): SearchSelectOption => {
       const title = resolveText(s.title, language).text;
-      return { id: s.id, label: title || s.id, hint: title ? s.id : undefined };
+      return { value: s.id, label: title || s.id, meta: title ? s.id : undefined };
     },
     [language],
   );
@@ -67,8 +66,8 @@ export function SourceSection({
       (await api.searchSources(project, view, text, signal)).map(option),
     [api, project, view, option],
   );
-  const fromOption = (o: PickerOption, known: EditSource | null): EditSource =>
-    known?.id === o.id ? known : { id: o.id, title: o.hint ? { [language]: o.label } : {} };
+  const fromOption = (o: SearchSelectOption, known: EditSource | null): EditSource =>
+    known?.id === o.value ? known : { id: o.value, title: o.meta ? { [language]: o.label } : {} };
 
   const names = info?.attributes.map((a) => a.name) ?? [];
   const kindText = (k: { kind: string; count: number }) =>
@@ -78,12 +77,10 @@ export function SourceSection({
     });
   return (
     <>
-      <ChipPicker
+      <SearchSelect
         label={t('source_select_layer')}
-        single
-        value={draft.layer ? [option(draft.layer)] : []}
-        onChange={(next) => {
-          const o = next[0];
+        value={draft.layer ? option(draft.layer) : null}
+        onChange={(_, o) => {
           const layer = o ? fromOption(o, draft.layer) : null;
           // Another layer: its attributes are others.
           const same = layer?.id === draft.layer?.id;
@@ -154,11 +151,14 @@ export function SourceSection({
             ]}
             error={error('source.attribute')}
           />
-          <ChipPicker
+          <SearchSelect
+            multiple
             label={t('source_select_variable_alt')}
-            value={draft.attributes.map((a) => ({ id: a, label: a }))}
-            onChange={(next) => onChange({ ...draft, attributes: next.map((o) => o.id) })}
-            options={names.filter((n) => n !== draft.attribute).map((n) => ({ id: n, label: n }))}
+            value={draft.attributes.map((a) => ({ value: a, label: a }))}
+            onChange={(next) => onChange({ ...draft, attributes: next.map((o) => o.value) })}
+            options={names
+              .filter((n) => n !== draft.attribute)
+              .map((n) => ({ value: n, label: n }))}
           />
           <CheckRow
             label={t('view_add_overlap_layer')}
@@ -170,12 +170,10 @@ export function SourceSection({
             }}
           />
           {masked && (
-            <ChipPicker
+            <SearchSelect
               label={t('source_select_layer_mask')}
-              single
-              value={draft.mask ? [option(draft.mask)] : []}
-              onChange={(next) => {
-                const o = next[0];
+              value={draft.mask ? option(draft.mask) : null}
+              onChange={(_, o) => {
                 onChange({ ...draft, mask: o ? fromOption(o, draft.mask) : null });
               }}
               search={search}

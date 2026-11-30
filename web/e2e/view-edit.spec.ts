@@ -72,7 +72,7 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await src.getByRole('button', { name: 'Save' }).click();
   await expect(src.getByText(/^Saved at /)).toBeVisible();
   // Read again after the save: the layer by its title.
-  await expect(src.getByRole('list', { name: 'Source layer: chosen' })).toContainText('Dev rivers');
+  await expect(src.getByRole('combobox', { name: 'Source layer' })).toHaveValue('Dev rivers');
 
   // Someone saves meanwhile (another tab: the API, with the version read).
   const again = await openEditor(page);
@@ -181,7 +181,7 @@ test('a raster view: tiles tested as images, WMS layers read by the browser, met
   await rt.getByRole('option', { name: /Dev raster metadata/ }).click();
   await rt.getByRole('button', { name: 'Save' }).click();
   await expect(rt.getByText(/^Saved at /)).toBeVisible();
-  await expect(rt.getByRole('list', { name: 'Metadata source: chosen' })).toContainText(
+  await expect(rt.getByRole('combobox', { name: 'Metadata source' })).toHaveValue(
     'Dev raster metadata',
   );
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);

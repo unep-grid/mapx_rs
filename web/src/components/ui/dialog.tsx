@@ -92,7 +92,7 @@ export function DialogHeader({ className, ...props }: React.ComponentProps<'div'
     <div
       data-slot="dialog-header"
       className={cn(
-        'flex flex-col gap-1 border-b border-input px-10 py-2.5 text-center',
+        'flex min-h-13 flex-col justify-center gap-1 border-b border-input px-12 py-2.5 text-center',
         className,
       )}
       {...props}

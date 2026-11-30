@@ -227,7 +227,7 @@ describe('ViewEditor source', () => {
     const layer = screen.getByRole('combobox', { name: 'Source layer' });
     fireEvent.change(layer, { target: { value: 'riv' } });
     fireEvent.click(await screen.findByRole('option', { name: /Rivers/ }));
-    expect(chips('Source layer')).toEqual(['Rivers']);
+    expect(layer).toHaveValue('Rivers');
     expect(await screen.findByText('Line (n = 2)')).toBeInTheDocument();
     expect(attribute).toHaveValue('');
     // Saving without an attribute is refused here.
@@ -235,7 +235,7 @@ describe('ViewEditor source', () => {
     expect(await screen.findByText('Choose the source attribute.')).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
     fireEvent.focus(attribute);
-    fireEvent.mouseDown(screen.getByRole('option', { name: /name/ }));
+    fireEvent.click(screen.getByRole('option', { name: /name/ }));
     // A mask, then save.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Add a mask' }));
     expect(screen.getByRole('combobox', { name: 'Source layer mask' })).toBeInTheDocument();

@@ -48,9 +48,9 @@ export function Panel({
     className,
   );
   const headerClass =
-    'flex min-h-11 items-center gap-2 border-b px-(--mx-space-gutter) py-1.5 group-data-[state=closed]:border-b-0';
+    'flex min-h-12 items-center gap-2 border-b px-4 py-2.5 group-data-[state=closed]:border-b-0';
   const titleClass = 'flex-1 text-body';
-  const bodyClass = cn('p-(--mx-space-gutter)', bodyClassName);
+  const bodyClass = cn('p-4', bodyClassName);
   const actionBar = actions ? <div className="flex items-center gap-1">{actions}</div> : null;
 
   if (!collapsible) {

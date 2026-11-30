@@ -16,17 +16,40 @@ const ATTRIBUTES: SearchSelectOption[] = [
   { value: 'iso3', label: 'iso3', meta: 'text' },
 ];
 
-function Sample() {
+const COUNTRIES: SearchSelectOption[] = [
+  { value: 'CHE', label: 'Switzerland', meta: 'CHE' },
+  { value: 'FRA', label: 'France', meta: 'FRA' },
+  { value: 'KEN', label: 'Kenya', meta: 'KEN' },
+  { value: 'BRA', label: 'Brazil', meta: 'BRA' },
+  { value: 'IND', label: 'India', meta: 'IND' },
+];
+
+function SingleSample() {
   const [value, setValue] = useState('iucn_cat');
   return (
-    <div className="max-w-sm" {...sid('search-select/sample')}>
+    <div className="max-w-sm" {...sid('search-select/single')}>
       <SearchSelect
         label="Primary attribute"
         value={value}
-        onChange={setValue}
+        onChange={(v) => setValue(v)}
         options={ATTRIBUTES}
         placeholder="Search among attributes…"
-        hint="Use SearchSelect when a single choice may have dozens or hundreds of options."
+      />
+    </div>
+  );
+}
+
+function MultiSample() {
+  const [value, setValue] = useState<SearchSelectOption[]>(COUNTRIES.slice(0, 2));
+  return (
+    <div className="max-w-md" {...sid('search-select/multiple')}>
+      <SearchSelect
+        multiple
+        label="Highlighted countries"
+        value={value}
+        onChange={setValue}
+        options={COUNTRIES}
+        hint="Type to filter; Backspace removes the last chip."
       />
     </div>
   );
@@ -39,30 +62,38 @@ export default defineEntry({
   status: 'stable',
   file: 'components/search-select.tsx',
   purpose:
-    'Single-choice searchable combobox for long or dynamic lists (view attributes, layers, countries).',
+    'Unified searchable combobox: single choice or multiple chips, backed by local options or async server search.',
   use: [
-    'Any single-value selector that can exceed ~15 options (e.g. primary attribute of a vector view).',
+    'Any single choice with dozens/hundreds of options (primary view attribute, source layer).',
+    'Any multiple choice with removable chips (countries, secondary attributes, projects, users).',
   ],
-  dontUse: [
-    'Short fixed lists (≤ 10 options): use Select.',
-    'Multiple selection with chips: use Chip picker.',
-  ],
+  dontUse: ['Short fixed single-choice lists (≤ 10 options): use Select.'],
   a11y: [
     'ARIA 1.2 combobox with listbox in the flow (never clipped by a FloatingWindow).',
-    'Keyboard navigation: ArrowDown, ArrowUp, Enter, Escape.',
+    'Keyboard: ArrowDown, ArrowUp, Enter, Escape; Backspace removes the last chip in multiple mode.',
   ],
-  tokens: ['border-input', 'bg-background', 'bg-popover', 'ring (focus)', 'text-link (selected)'],
+  tokens: ['border-input', 'bg-background', 'bg-popover', 'surface-faded (chips)', 'ring (focus)'],
   decision: {
-    choice:
-      'Dedicated SearchSelect for single-choice long lists alongside ChipPicker (multi-choice).',
-    why: 'A native <select> breaks down on tables with hundreds of attributes; SearchSelect brings instant filtering with the same MapX field grammar.',
+    choice: 'One unified SearchSelect combobox replacing ChipPicker and searchable CheckList.',
+    why: 'Eliminates overlapping picker components across views, projects, and upload forms.',
   },
-  exports: ['SearchSelectOption', 'SearchSelectProps', 'SearchSelect'],
+  exports: [
+    'SearchSelectOption',
+    'SingleSearchSelectProps',
+    'MultiSearchSelectProps',
+    'SearchSelectProps',
+    'SearchSelect',
+  ],
   examples: [
     {
-      id: 'sample',
-      title: 'Filterable single attribute selector',
-      render: () => <Sample />,
+      id: 'single',
+      title: 'Single choice (primary attribute)',
+      render: () => <SingleSample />,
+    },
+    {
+      id: 'multiple',
+      title: 'Multiple choice with removable chips (countries)',
+      render: () => <MultiSample />,
     },
   ],
 });

@@ -7,7 +7,6 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type * as React from 'react';
 
 import {
-  CheckList,
   CheckRow,
   FieldError,
   FormSection,
@@ -15,6 +14,7 @@ import {
   SelectField,
   TextField,
 } from '@/components/form-fields';
+import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -421,23 +421,33 @@ function CountryPicker({
     };
   }, [language]);
 
-  const items = useMemo(
+  const options = useMemo<SearchSelectOption[]>(
     () =>
       [...new Set([...Object.keys(names ?? {}), ...value])].map((code) => ({
-        id: code,
-        label: `${names?.[code] ?? code} (${code})`,
+        value: code,
+        label: names?.[code] ?? code,
+        meta: code,
+      })),
+    [names, value],
+  );
+  const selected = useMemo<SearchSelectOption[]>(
+    () =>
+      value.map((code) => ({
+        value: code,
+        label: names?.[code] ?? code,
+        meta: code,
       })),
     [names, value],
   );
   return (
-    <CheckList
-      legend={t('project_countries_highlight')}
-      items={items}
-      value={value}
-      onChange={onChange}
-      searchLabel={t('app_countries_search')}
+    <SearchSelect
+      multiple
+      label={t('project_countries_highlight')}
+      options={options}
+      value={selected}
+      onChange={(next) => onChange(next.map((o) => o.value))}
+      placeholder={t('app_countries_search')}
       error={error}
-      searchFrom={0}
     />
   );
 }
