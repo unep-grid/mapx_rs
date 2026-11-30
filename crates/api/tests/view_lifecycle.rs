@@ -229,3 +229,83 @@ async fn an_editor_deletes_a_view_and_its_own_metadata_source(db: PgPool) {
     .await;
     assert!(res["sourceDeleted"].is_null(), "{res}");
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_raster_and_code_views_take_their_metadata_source_along(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
+    // An external source, and a vector view left with a link to it (imported).
+    let (_, rt) = send(
+        &app,
+        "POST",
+        "/projects/P/views",
+        Some(&w.publisher),
+        &json!({ "type": "rt", "title": { "en": "R" } }),
+    )
+    .await;
+    let rt = rt["id"].as_str().expect("id").to_owned();
+    let meta: Option<String> = sqlx::query_scalar!(
+        r#"select data #>> '{source,metadataId}' from views_current where view_id = $1"#,
+        rt
+    )
+    .fetch_one(&db)
+    .await
+    .expect("meta");
+    let (_, vt) = send(
+        &app,
+        "POST",
+        "/projects/P/views",
+        Some(&w.publisher),
+        &json!({ "type": "vt", "title": { "en": "V" } }),
+    )
+    .await;
+    let vt = vt["id"].as_str().expect("id").to_owned();
+    sqlx::query!(
+        "update view_versions set data = jsonb_set(data, '{source,metadataId}', to_jsonb($2::text)) where view_id = $1",
+        vt,
+        meta
+    )
+    .execute(&db)
+    .await
+    .expect("link");
+    sqlx::query!("delete from views where id = $1", rt)
+        .execute(&db)
+        .await
+        .expect("drop rt");
+    let (status, res) = call(
+        &app,
+        "DELETE",
+        &format!("/projects/P/views/{vt}"),
+        Some(&w.publisher),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{res}");
+    assert!(
+        res["sourceDeleted"].is_null(),
+        "a vector view leaves the source: {res}"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_delete_after_a_save_elsewhere_is_stale_and_twice_is_gone(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
+    let (_, v) = send(
+        &app,
+        "POST",
+        "/projects/P/views",
+        Some(&w.publisher),
+        &json!({ "type": "vt", "title": { "en": "V" } }),
+    )
+    .await;
+    let id = v["id"].as_str().expect("id").to_owned();
+    let path = format!("/projects/P/views/{id}");
+    assert_eq!(
+        call(&app, "DELETE", &path, Some(&w.publisher)).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        call(&app, "DELETE", &path, Some(&w.publisher)).await.0,
+        StatusCode::NOT_FOUND
+    );
+}

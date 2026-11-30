@@ -487,6 +487,7 @@ function GeneralForm({
             onChange={(next) => {
               setRaster(next);
               setRefusal(null);
+              setNothing(false);
             }}
             error={error}
           />

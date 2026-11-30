@@ -167,7 +167,7 @@ export function DeleteViewDialog({
           <DialogTitle className="text-title">{t('app_view_delete_title', { title })}</DialogTitle>
         </DialogHeader>
         <DialogBody className="text-body">
-          <p>{t('view_delete_confirm')}</p>
+          <p>{t('app_view_delete_text')}</p>
         </DialogBody>
         <DialogFooter className="items-center justify-between gap-3">
           <p role="status" className={cn('min-w-0 text-small', failed && 'text-destructive')}>

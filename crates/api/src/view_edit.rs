@@ -65,7 +65,7 @@ fn tag_ok(tag: &str) -> bool {
 
 /// Text by language, kept as written (blank entries too: legacy forms stored
 /// one per language, and a document read unchanged saves back equal), each
-/// at most `max` characters once trimmed; `Err` on a bad tag, a non-string
+/// at most `max` characters; `Err` on a bad tag, a non-string
 /// or a text too long.
 fn i18n(v: &Value, max: usize) -> Result<Map<String, Value>, &'static str> {
     let Some(obj) = v.as_object() else {
@@ -81,7 +81,7 @@ fn i18n(v: &Value, max: usize) -> Result<Map<String, Value>, &'static str> {
         if !tag_ok(tag) {
             return Err("bad_language");
         }
-        if text.trim().chars().count() > max {
+        if text.chars().count() > max {
             return Err("too_long");
         }
         out.insert(tag.clone(), Value::String(text.to_owned()));
@@ -126,14 +126,18 @@ pub(crate) fn validate(body: &Value) -> Result<General, &'static str> {
     }
     let abstract_ = i18n(&body["abstract"], ABSTRACT_MAX)?;
     let list = body["projects"].as_array().ok_or("bad_projects")?;
-    // In the given order (the stored one), once each.
+    // In the given order (the stored one), once each; refused at the bound.
     let mut projects: Vec<String> = Vec::new();
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
     for p in list {
         let p = p
             .as_str()
             .filter(|p| !p.is_empty() && p.len() <= 64)
             .ok_or("bad_projects")?;
-        if !projects.iter().any(|x| x == p) {
+        if seen.insert(p) {
+            if seen.len() > MAX_PROJECTS {
+                return Err("too_many");
+            }
             projects.push(p.to_owned());
         }
     }
@@ -668,6 +672,7 @@ pub(crate) async fn save(
         }
         Ok(Written::Stale) => refuse(StatusCode::CONFLICT, "stale"),
         Ok(Written::BadEditors) => refuse(StatusCode::BAD_REQUEST, "bad_editors"),
+        Ok(Written::BadMetadata) => refuse(StatusCode::BAD_REQUEST, "bad_metadata"),
         Err(e) => internal(&e),
     }
 }
@@ -676,6 +681,8 @@ enum Written {
     Saved(i64),
     Stale,
     BadEditors,
+    /// The new metadata source went meanwhile (deleted with its last view).
+    BadMetadata,
 }
 
 enum Checked {
@@ -961,6 +968,30 @@ fn data_patch(base: &Value, c: &Changes<'_>) -> Map<String, Value> {
     set
 }
 
+/// A new metadata link: its source held while the version is written (a
+/// delete of its last view waits, then keeps it); false when it went first.
+async fn hold_new_metadata(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    base: &Value,
+    c: &Changes<'_>,
+) -> sqlx::Result<bool> {
+    let stored = base["source"]["metadataId"].as_str();
+    let asked = c
+        .raster
+        .and_then(|r| r.metadata_id.as_deref())
+        .or_else(|| c.code.and_then(|k| k.metadata_id.as_deref()));
+    let Some(m) = asked.filter(|m| Some(*m) != stored) else {
+        return Ok(true);
+    };
+    let held = sqlx::query_scalar!(
+        "select id from sources where id = $1 and type = 'external' for share",
+        m
+    )
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(held.is_some())
+}
+
 /// The new version in one transaction, the view row locked so two saves
 /// from the same version cannot both pass the check. Parts not sent keep
 /// the stored values (the General part: readers, editor groups and editors
@@ -983,6 +1014,9 @@ async fn write(
     .await?;
     if base.id != c.version_id {
         return Ok(Written::Stale);
+    }
+    if !hold_new_metadata(&mut tx, &base.data, c).await? {
+        return Ok(Written::BadMetadata);
     }
     // Editors by id: a new one is a member of the view's own project
     // (legacy: its members); those already granted stay as they are.

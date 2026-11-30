@@ -265,7 +265,7 @@ export function generalErrors(d: GeneralDraft): Record<string, MessageKey> {
     ['abstract', d.abstract, ABSTRACT_MAX],
   ] as const)
     for (const [lang, text] of Object.entries(values))
-      if ([...text.trim()].length > max) out[`${field}.${lang}`] = 'app_view_edit_too_long';
+      if ([...text].length > max) out[`${field}.${lang}`] = 'app_view_edit_too_long';
   return out;
 }
 

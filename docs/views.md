@@ -354,8 +354,9 @@ with its external metadata source, titled as the view (legacy). Errors:
 code without the developer role.
 
 "Remove this view" (action bar, editors of the view in its own project)
-asks first, in a dialog (legacy text: it cannot be undone, the view leaves
-every project and story map). `DELETE /projects/{p}/views/{v}` answers
+asks first, in a dialog that says what goes (the view and its versions,
+for good; its listings in other projects; story maps lose it; its own
+external metadata source; data sources stay). `DELETE /projects/{p}/views/{v}` answers
 `{id, sourceDeleted}`: the view and all its versions go (shared and
 external listings with them); its external metadata source of the project
 goes too when no other view uses it (legacy). Its windows close, and the
@@ -363,7 +364,7 @@ list reads the project again.
 
 The round trip (`crates/api/tests/view_roundtrip.rs`, run with the importer
 fixture): every view of the light dump, its General part sent back
-unchanged, saves back byte for byte (825 of 832); the 7 without an English
+unchanged, saves back JSON-equal (825 of 832; the client sends nothing for an untouched view, `changedGeneral`); the 7 without an English
 title are refused, as legacy, and only those.
 
 ## Filters

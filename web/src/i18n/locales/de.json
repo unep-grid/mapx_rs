@@ -485,7 +485,6 @@
   "view_badge_shared": "Freigegeben anzeigen",
   "view_badge_temp_shared": "Diese Ansicht ist vorübergehend mit diesem Projekt verknüpft",
   "view_dashboard_script": "Dein Skript",
-  "view_delete_confirm": "Klicken Sie auf die Bestätigungsschaltfläche, um diese Ansicht zu löschen. Diese Aktion kann nicht rückgängig gemacht werden. Die Ansicht wird auch aus anderen Projekten entfernt, einschließlich 'Story Maps' und 'GeoServer' Schichten, und alle Verweise werden verloren gehen. Die Datenquelle, falls vorhanden, wird nicht beeinflusst.",
   "view_edit_current": "Ansicht bearbeiten",
   "view_filter_by_values": "Nach Werten filtern",
   "view_filter_input": "Ansichten innerhalb des aktuellen Projekts filtern ...",

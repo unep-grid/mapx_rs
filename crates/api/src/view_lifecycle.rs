@@ -150,6 +150,12 @@ pub(crate) async fn create(
     }
 }
 
+enum Deleted {
+    Done(Option<String>),
+    Gone,
+    Stale,
+}
+
 pub(crate) async fn delete(
     State(st): State<ProjectsState>,
     Path((project, view)): Path<(String, String)>,
@@ -159,25 +165,48 @@ pub(crate) async fn delete(
         return unavailable();
     };
     let db = auth.db();
-    if let Err(refusal) = editing(auth, &headers, &project, &view, true).await {
-        return refusal;
-    }
+    // Who may: an editor in its own project, on the version read here; the
+    // transaction below deletes that version or nothing (a save meanwhile:
+    // 409, the rights are checked again on the next try).
+    let checked = match editing(auth, &headers, &project, &view, true).await {
+        Ok(e) => e.view.version_id.parse::<i64>().unwrap_or(0),
+        Err(refusal) => return refusal,
+    };
     let deleted = async {
         let mut tx = db.begin().await?;
-        let meta = sqlx::query_scalar!(
-            r#"select data #>> '{source,metadataId}' from views_current where view_id = $1"#,
+        let locked = sqlx::query_scalar!("select id from views where id = $1 for update", view)
+            .fetch_optional(&mut *tx)
+            .await?;
+        if locked.is_none() {
+            return Ok(Deleted::Gone);
+        }
+        let current = sqlx::query!(
+            r#"select id as "id!", type as "kind!", data #>> '{source,metadataId}' as meta
+               from views_current where view_id = $1"#,
             view
         )
-        .fetch_optional(&mut *tx)
-        .await?
-        .flatten();
+        .fetch_one(&mut *tx)
+        .await?;
+        if current.id != checked {
+            return Ok(Deleted::Stale);
+        }
+        // A raster or custom code view's external metadata source (legacy), locked
+        // so a save linking it meanwhile waits and then finds it gone.
+        let meta = current
+            .meta
+            .filter(|_| matches!(current.kind.as_str(), "rt" | "cc"));
+        if let Some(m) = &meta {
+            sqlx::query!("select id from sources where id = $1 for update", m)
+                .fetch_optional(&mut *tx)
+                .await?;
+        }
         sqlx::query!("delete from views where id = $1", view)
             .execute(&mut *tx)
             .await?;
-        // Its metadata source, when external, of this project, and of no other view.
         let mut source_deleted: Option<String> = None;
         if let Some(meta) = meta {
-            let gone = sqlx::query_scalar!(
+            // Of this project, external, and of no other view.
+            source_deleted = sqlx::query_scalar!(
                 r#"delete from sources s
                    where s.id = $1 and s.type = 'external'
                      and exists (select 1 from sources_current c
@@ -190,15 +219,16 @@ pub(crate) async fn delete(
             )
             .fetch_optional(&mut *tx)
             .await?;
-            source_deleted = gone;
         }
         tx.commit().await?;
-        Ok::<_, sqlx::Error>(source_deleted)
+        Ok::<_, sqlx::Error>(Deleted::Done(source_deleted))
     };
     match deleted.await {
-        Ok(source) => {
+        Ok(Deleted::Done(source)) => {
             personal(Json(json!({ "id": view, "sourceDeleted": source })).into_response())
         }
+        Ok(Deleted::Gone) => personal(Refusal::NotFound.into_response()),
+        Ok(Deleted::Stale) => refuse(StatusCode::CONFLICT, "stale"),
         Err(err) => internal(&err),
     }
 }

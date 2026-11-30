@@ -3,7 +3,7 @@
 //! every view of the legacy light dump, as the importer left it in
 //! `mapx_import_test` (`crates/importer/tests/light_dump.rs`), opened in the
 //! editor and its General part saved back unchanged, is the stored document
-//! again, byte for byte; a view without an English title is refused
+//! again (JSON-equal); a view without an English title is refused
 //! (`title_required`, as legacy), and only those. The other sections are
 //! sent only when they change, so they never touch an unchanged view.
 //!
