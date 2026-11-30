@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MapX UI Gallery (/gallery): its contact sheet (#sheet) shows every entry
-// in both theme columns, and there is no WCAG 2.x A/AA violation (colour
-// contrast included) in light and dark, with the floating components open.
+// MapX UI Gallery (/gallery): its contact sheet (#sheet) shows every entry,
+// the page is drawn in the theme its sun / moon button sets, and there is no
+// WCAG 2.x A/AA violation (colour contrast included) in light and dark, with
+// the floating components open.
 import type { Locator, Page } from '@playwright/test';
 
 import { axeBuilder } from './lib/axe';
@@ -51,8 +52,8 @@ async function axe(page: Page, label: string): Promise<void> {
   expect(lines(await violations(page)), `axe violations (${label})`).toEqual([]);
 }
 
-const column = (page: Page, theme: Theme): Locator =>
-  page.getByRole('region', { name: `Color ${theme.toLowerCase()}` });
+/** The gallery content (one theme at a time: the page's). */
+const content = (page: Page): Locator => page.locator('#gallery-main');
 
 async function openGallery(page: Page): Promise<void> {
   const response = await page.goto('/gallery#sheet');
@@ -60,13 +61,12 @@ async function openGallery(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Contact sheet' })).toBeVisible();
 }
 
-/** Switch the page theme with the theme switch (the columns keep their own). */
+/** Switch the page theme with the gallery's sun / moon button. */
 async function pageTheme(page: Page, name: Theme): Promise<void> {
   const want = name.toLowerCase();
-  // The page switch in the gallery side panel (the columns hold control samples of their own).
   const toggle = page
     .getByRole('complementary', { name: 'MapX UI Gallery' })
-    .getByRole('button', { name: 'Toggle dark theme' });
+    .getByRole('button', { name: 'Dark theme' });
   if ((await page.locator('html').getAttribute('data-theme')) !== want) await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', want);
 }
@@ -74,51 +74,47 @@ async function pageTheme(page: Page, name: Theme): Promise<void> {
 const background = (loc: Locator): Promise<string> =>
   loc.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-test('every entry and the same state samples are shown in each theme column', async ({ page }) => {
+test('every entry and the same state samples are shown in both themes', async ({ page }) => {
   await openGallery(page);
   const inventory: string[][] = [];
   for (const theme of THEMES) {
-    const col = column(page, theme);
-    await expect(col).toHaveAttribute('data-theme', theme.toLowerCase());
-    const entries = await col
+    await pageTheme(page, theme);
+    const main = content(page);
+    const entries = await main
       .locator('[data-gallery-entry]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-gallery-entry') ?? ''));
     expect(entries.length, `${theme}: entries`).toBeGreaterThan(25);
-    const ids = await col
+    const ids = await main
       .locator('[data-state-id]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-state-id') ?? ''));
     expect(new Set(ids).size, `${theme}: unique state ids`).toBe(ids.length);
     inventory.push([...entries, ...ids].sort());
   }
-  expect(inventory[1], 'both columns show the same samples').toEqual(inventory[0]);
+  expect(inventory[1], 'both themes show the same samples').toEqual(inventory[0]);
 });
 
-test('each column is drawn with its own MapX theme variables', async ({ page }) => {
+test('the page is drawn with the MapX variables of the theme the switch sets', async ({ page }) => {
   await openGallery(page);
-  for (const pageThemeName of THEMES) {
-    await pageTheme(page, pageThemeName);
-    for (const theme of THEMES) {
-      const col = column(page, theme);
-      const where = `${theme} column on a ${pageThemeName} page`;
-      expect(await background(col), where).toBe(tokens(theme).background);
-      // --mx_ui_* must resolve inside the column, not at the root.
-      const alias = await col.evaluate((el) => {
-        const probe = document.createElement('div');
-        probe.style.backgroundColor = 'var(--mx_ui_link)';
-        el.append(probe);
-        const value = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return value;
-      });
-      expect(alias, `var(--mx_ui_link), ${where}`).toBe(tokens(theme).primary);
-    }
+  for (const theme of THEMES) {
+    await pageTheme(page, theme);
+    const card = content(page).locator('[role=region]').first();
+    expect(await background(card), `${theme}: sample card`).toBe(tokens(theme).background);
+    const alias = await card.evaluate((el) => {
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--mx_ui_link)';
+      el.append(probe);
+      const value = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return value;
+    });
+    expect(alias, `var(--mx_ui_link), ${theme}`).toBe(tokens(theme).primary);
   }
 });
 
 test('forced states draw component classes inside the gallery only', async ({ page }) => {
   await openGallery(page);
   await pageTheme(page, 'Light');
-  const col = column(page, 'Light');
+  const col = content(page);
   const rest = await background(col.locator('[data-state-id="button/default/rest"]'));
   const hover = await background(col.locator('[data-state-id="button/default/hover"]'));
   expect(hover, 'forced hover differs from rest').not.toBe(rest);
@@ -150,7 +146,7 @@ test('the switch thumb stays distinct from its track in forced-colors mode', asy
     return value;
   });
   for (const state of ['off', 'on']) {
-    const track = column(page, 'Light').locator(`[data-state-id="switch/${state}"] [role=switch]`);
+    const track = content(page).locator(`[data-state-id="switch/${state}"] [role=switch]`);
     const thumb = track.locator('[data-slot=switch-thumb]');
     const [trackBg, thumbBg, border] = await Promise.all([
       background(track),
@@ -168,7 +164,7 @@ test('on a short viewport the dialog fits, its body scrolls, every control stays
 }) => {
   await page.setViewportSize({ width: 400, height: 240 });
   await openGallery(page);
-  await column(page, 'Light').getByRole('button', { name: 'Open dialog' }).click();
+  await content(page).getByRole('button', { name: 'Open dialog' }).click();
   const dialog = page.getByRole('dialog', { name: 'Share view' });
   await expect(dialog).toBeVisible();
   await settle(page);
@@ -222,14 +218,14 @@ async function hiddenByRadix(page: Page, v: Violation): Promise<boolean> {
 }
 
 for (const theme of THEMES) {
-  test(`no axe violations with floating components open, ${theme.toLowerCase()} page and column`, async ({
+  test(`no axe violations with floating components open, ${theme.toLowerCase()} page`, async ({
     page,
   }) => {
     await openGallery(page);
     await pageTheme(page, theme);
-    const col = column(page, theme);
+    const col = content(page);
 
-    // Dialog: modal, named, scrim inside the column's theme.
+    // Dialog: modal, named, scrim in the page theme.
     await col.getByRole('button', { name: 'Open dialog' }).click();
     const dialog = page.getByRole('dialog', { name: 'Share view' });
     await expect(dialog).toBeVisible();
@@ -250,7 +246,7 @@ for (const theme of THEMES) {
     // and only the nodes Radix marked data-aria-hidden may report
     // aria-hidden-focus; focus containment is checked after every key.
     await col.getByRole('combobox', { name: 'Basemap' }).click();
-    const content = page.locator('[data-slot=select-content]');
+    const selectContent = page.locator('[data-slot=select-content]');
     await expect(page.getByRole('listbox')).toBeVisible();
     const found = await violations(page);
     const known = await Promise.all(found.map((v) => hiddenByRadix(page, v)));
@@ -259,7 +255,7 @@ for (const theme of THEMES) {
     );
     for (const key of ['ArrowDown', 'ArrowUp', 'Tab', 'Shift+Tab', 'End', 'Home']) {
       await page.keyboard.press(key);
-      const inside = await content.evaluate((el) => el.contains(document.activeElement));
+      const inside = await selectContent.evaluate((el) => el.contains(document.activeElement));
       expect(inside, `focus stays in the select after ${key}`).toBe(true);
     }
     await page.keyboard.press('Escape');
@@ -272,23 +268,25 @@ for (const theme of THEMES) {
     await page.keyboard.press('Escape');
 
     // Tooltip, on keyboard focus.
-    await col.getByRole('button', { name: 'Notifications', exact: true }).focus();
+    await col.getByRole('button', { name: 'Layers', exact: true }).focus();
     await expect(page.getByRole('tooltip')).toBeVisible();
     await axe(page, `${theme}: tooltip`);
     await page.keyboard.press('Escape');
 
     // Notifications (there are no toasts): a note sent from the sample shows in its panel.
     await col.getByRole('button', { name: 'Fail an upload' }).click();
-    await expect(col.getByText('Upload failed')).toBeVisible();
+    await expect(col.getByText('Upload failed', { exact: true })).toBeVisible();
+    // Said at once: errors go to the alert region.
+    await expect(col.locator('[data-slot=notification-alert]')).toContainText('Upload failed');
     await settle(page);
     await axe(page, `${theme}: notifications`);
   });
 }
 
-test('floating content keeps the theme of the column it opens from', async ({ page }) => {
+test('floating content is drawn in the page theme', async ({ page }) => {
   await openGallery(page);
-  await pageTheme(page, 'Light');
-  await column(page, 'Dark').getByRole('button', { name: 'Open menu' }).click();
+  await pageTheme(page, 'Dark');
+  await content(page).getByRole('button', { name: 'Open menu' }).click();
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
   expect(await background(menu)).toBe(RGB.dark.popover);

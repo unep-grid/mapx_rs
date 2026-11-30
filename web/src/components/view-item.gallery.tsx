@@ -65,10 +65,7 @@ export default defineEntry({
   },
   exports: [
     'ViewKind',
-    'ViewBadge',
     'RingToggle',
-    'ViewBadgesProps',
-    'ViewBadges',
     'ViewItemProps',
     'ViewItem',
     'ViewSection',

@@ -360,7 +360,7 @@ export function CheckList({
       {/* The fieldset is the group (named by its legend); this only scrolls. */}
       <div
         className={cn(
-          'max-h-48 overflow-y-auto rounded-[5px] border border-input p-2',
+          'flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-[5px] border border-input p-2',
           error && 'border-destructive',
         )}>
         {rows.map((r, i) => (

@@ -182,6 +182,11 @@ the stories (moved up from M6) and the toolbox tools. Projections are parked
 
 ## Questions
 
+- Side panel width without dragging (WCAG 2.5.7): the narrower / wider
+  buttons shown on a tap of the splitter were never defined (user,
+  2026-11-30; gallery: "Splitter step buttons", deprecated). Default: a panel
+  width choice in the Toolbox next to "Reset default panel sizes", then the
+  tap buttons go.
 - Root "Disable" of an account uses the legacy `hidden` flag (no sign-in,
   sessions ended, memberships kept). Default: kept that way; say if legacy
   `hidden` meant something else for you (docs/auth.md, "Users").

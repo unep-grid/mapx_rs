@@ -219,9 +219,8 @@ describe('AddLocalFilesButton', () => {
   it('is unavailable with its reason, outside a project', () => {
     const { wrap } = setup(null);
     render(wrap(<AddLocalFilesButton reason="Open a project" />));
-    expect(screen.getByRole('button', { name: 'Add files to the map' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Add files to the map Open a project' }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 });

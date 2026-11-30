@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Bell } from 'lucide-react';
+import { Layers } from 'lucide-react';
 
 import { defineEntry } from '@/gallery/entry';
 import { Row, sid, Specimen } from '@/gallery/parts';
@@ -40,11 +40,11 @@ export default defineEntry({
         // #region live
         <Tooltip>
           <TooltipTrigger asChild>
-            <IconButton aria-label="Notifications" variant="outline" {...sid('tooltip/trigger')}>
-              <Bell />
+            <IconButton aria-label="Layers" variant="outline" {...sid('tooltip/trigger')}>
+              <Layers />
             </IconButton>
           </TooltipTrigger>
-          <TooltipContent>Notifications (N)</TooltipContent>
+          <TooltipContent>Layers (L)</TooltipContent>
         </Tooltip>
         // #endregion
       ),
@@ -57,7 +57,7 @@ export default defineEntry({
         <Row label="Shown">
           <Specimen>
             <div className={tooltipContentClass} {...sid('tooltip/shown')}>
-              Notifications (N)
+              Layers (L)
             </div>
           </Specimen>
         </Row>

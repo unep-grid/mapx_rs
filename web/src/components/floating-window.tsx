@@ -61,7 +61,49 @@ const BIG_STEP = 50;
 const viewport = () => ({ vw: window.innerWidth, vh: window.innerHeight });
 
 /** Free (moved and sized by hand), or laid out on the screen. */
-type Layout = 'free' | 'left' | 'right' | 'max';
+export type WindowLayout = 'free' | 'left' | 'right' | 'max';
+type Layout = WindowLayout;
+
+/** The title-bar buttons of a window (legacy mx-window), shared by every window. */
+const titleBarButton =
+  'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-faded text-foreground hover:bg-accent aria-pressed:border-ring aria-pressed:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
+/**
+ * The layout tools of a window title bar: left half, right half, maximize
+ * (the expand / compact toggle). Each is a toggle (aria-pressed); pressed
+ * again, the window goes back to its place.
+ */
+export function WindowLayoutButtons({
+  layout,
+  onToggle,
+}: {
+  layout: WindowLayout;
+  onToggle: (layout: Exclude<WindowLayout, 'free'>) => void;
+}) {
+  const { t } = useI18n();
+  const layouts = [
+    ['left', PanelLeft, 'app_window_left_half'],
+    ['right', PanelRight, 'app_window_right_half'],
+    ['max', layout === 'max' ? Minimize2 : Maximize2, 'app_window_maximize'],
+  ] as const;
+  return (
+    <>
+      {layouts.map(([key, Icon, label]) => (
+        <button
+          key={key}
+          type="button"
+          title={t(label)}
+          onClick={() => onToggle(key)}
+          aria-pressed={layout === key}
+          data-slot="window-layout-button"
+          className={titleBarButton}>
+          <Icon aria-hidden="true" className="size-4" />
+          <span className="sr-only">{t(label)}</span>
+        </button>
+      ))}
+    </>
+  );
+}
 
 /** The place of a laid-out window: halves side by side, a margin between. */
 function placed(layout: Exclude<Layout, 'free'>, vw: number, vh: number): WindowRect {
@@ -239,13 +281,7 @@ export function FloatingWindow({
     setRect(lay(next));
   };
 
-  const iconButton =
-    'inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-faded text-foreground hover:bg-accent aria-pressed:border-ring aria-pressed:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-  const layouts = [
-    ['left', PanelLeft, 'app_window_left_half'],
-    ['right', PanelRight, 'app_window_right_half'],
-    ['max', layout === 'max' ? Minimize2 : Maximize2, 'app_window_maximize'],
-  ] as const;
+  const iconButton = titleBarButton;
   return (
     <div
       ref={ref}
@@ -301,18 +337,7 @@ export function FloatingWindow({
               {aside}
             </span>
           )}
-          {layouts.map(([key, Icon, label]) => (
-            <button
-              key={key}
-              type="button"
-              title={t(label)}
-              onClick={() => toggle(key)}
-              aria-pressed={layout === key}
-              className={cn(iconButton, 'relative')}>
-              <Icon aria-hidden="true" className="size-4" />
-              <span className="sr-only">{t(label)}</span>
-            </button>
-          ))}
+          <WindowLayoutButtons layout={layout} onToggle={toggle} />
           <button
             type="button"
             title={t('btn_close')}

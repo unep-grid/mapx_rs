@@ -201,10 +201,9 @@ describe('Toolbox project tools', () => {
   it('are listed for anonymous visitors, unavailable, saying to sign in', async () => {
     await toolbox({ status: 'signed_out' }, 'guest');
     const settings = within(screen.getByRole('region', { name: 'Projects' })).getByRole('button', {
-      name: 'Project configuration',
+      name: 'Project configuration Sign in',
     });
     expect(settings).toHaveAttribute('aria-disabled', 'true');
-    expect(settings).toHaveAccessibleDescription('Sign in');
   });
 
   it('follow the role: settings for admins only', async () => {
@@ -212,12 +211,11 @@ describe('Toolbox project tools', () => {
     const group = screen.getByRole('region', { name: 'Projects' });
     // Allowed but not built yet: soon.
     expect(
-      within(group).getByRole('button', { name: 'Manage external views' }),
-    ).toHaveAccessibleDescription('Soon');
+      within(group).getByRole('button', { name: 'Manage external views Soon' }),
+    ).toHaveAttribute('aria-disabled', 'true');
     // Not allowed: the role it needs.
-    const settings = within(group).getByRole('button', { name: 'Project configuration' });
+    const settings = within(group).getByRole('button', { name: 'Project configuration Admins' });
     expect(settings).toHaveAttribute('aria-disabled', 'true');
-    expect(settings).toHaveAccessibleDescription('Admins');
     fireEvent.click(settings);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -237,8 +235,7 @@ describe('Toolbox project tools', () => {
         </SessionContext>
       </ThemeProvider>,
     );
-    const settings = screen.getByRole('button', { name: 'Project configuration' });
-    expect(settings).toHaveAccessibleDescription('Open a project');
+    const settings = screen.getByRole('button', { name: 'Project configuration Open a project' });
     fireEvent.click(settings);
     expect(screen.queryByRole('dialog')).toBeNull();
   });

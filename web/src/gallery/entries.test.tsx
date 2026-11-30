@@ -2,9 +2,14 @@
 // The gallery is complete and current: every export of the component library
 // has an entry, every example has its code region, and docs/ui-gallery.md is
 // the text the entries generate (`npm run gallery:md -w web` rewrites it).
+import { render } from '@testing-library/react';
+
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { ThemeProvider } from '@/theme/ThemeProvider';
+
 import { GALLERY_GROUPS } from './entry';
 import { moduleExports } from './exports';
-import { galleryMarkdown } from './markdown';
+import { type ExampleStates, galleryMarkdown } from './markdown';
 import { ENTRIES, exampleSource } from './registry';
 
 const library = import.meta.glob<string>(
@@ -58,7 +63,24 @@ describe('MapX UI Gallery', () => {
     }
   });
 
-  it('is written out as docs/ui-gallery.md', async () => {
-    await expect(galleryMarkdown(ENTRIES)).toMatchFileSnapshot('../../../docs/ui-gallery.md');
+  it('is written out as docs/ui-gallery.md, with the state ids each example renders', async () => {
+    // The states are listed in the text: a state a change drops shows in its diff.
+    const states = new Map<string, string[]>();
+    for (const e of ENTRIES) {
+      for (const ex of e.examples) {
+        const view = render(
+          <ThemeProvider>
+            <TooltipProvider>{ex.render()}</TooltipProvider>
+          </ThemeProvider>,
+        );
+        const ids = [...view.container.querySelectorAll('[data-state-id]')].map(
+          (el) => el.getAttribute('data-state-id') ?? '',
+        );
+        states.set(`${e.id}/${ex.id}`, ids);
+        view.unmount();
+      }
+    }
+    const all: ExampleStates = states;
+    await expect(galleryMarkdown(ENTRIES, all)).toMatchFileSnapshot('../../../docs/ui-gallery.md');
   });
 });

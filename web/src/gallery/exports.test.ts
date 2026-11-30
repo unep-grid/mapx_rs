@@ -2,28 +2,59 @@
 import { moduleExports } from './exports';
 
 describe('moduleExports', () => {
-  it('reads declarations and export lists, renamed and typed', () => {
+  it('reads declarations, destructured constants and export lists', () => {
     const src = [
       'export function A() {}',
       'export async function B() {}',
-      'export const c = 1;',
-      'export interface D {}',
-      'export type E = 1;',
-      'export enum F {}',
-      'const g = 1, h = 2;',
-      'export { g, h as H };',
+      'export const c = 1, d = 2;',
+      'export const { e, f: g, ...rest } = obj;',
+      'export const [h, , i] = arr;',
+      'export interface J {}',
+      'export type K = 1;',
+      'export enum L {}',
+      'export class M {}',
+      'const n = 1, o = 2;',
+      'export { n, o as O };',
       'export type { LucideIcon };',
-      "export { I as J } from './x';",
+      "export { P as Q } from './x';",
+      "export * as R from './r';",
       'function notExported() {}',
     ].join('\n');
-    expect(moduleExports(src).names.sort()).toEqual(
-      ['A', 'B', 'D', 'E', 'F', 'H', 'J', 'LucideIcon', 'c', 'g'].sort(),
+    const { names, refused } = moduleExports(src);
+    expect(names.sort()).toEqual(
+      [
+        'A',
+        'B',
+        'J',
+        'K',
+        'L',
+        'LucideIcon',
+        'M',
+        'O',
+        'Q',
+        'R',
+        'c',
+        'd',
+        'e',
+        'g',
+        'h',
+        'i',
+        'n',
+        'rest',
+      ].sort(),
     );
-    expect(moduleExports(src).refused).toEqual([]);
+    expect(refused).toEqual([]);
   });
 
-  it('refuses default and star exports', () => {
-    const { refused } = moduleExports("export default X;\nexport * from './y';");
-    expect(refused).toEqual(['export default', 'export * from']);
+  it('refuses default, star and typed star exports', () => {
+    const { refused } = moduleExports(
+      "export default X;\nexport default function Y() {}\nexport * from './y';\nexport type * from './t';",
+    );
+    expect(refused).toEqual([
+      'export default',
+      'export default',
+      'export * from',
+      'export type * from',
+    ]);
   });
 });

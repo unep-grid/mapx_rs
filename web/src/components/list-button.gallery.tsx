@@ -19,7 +19,7 @@ export default defineEntry({
   ],
   dontUse: ['A single action in a form or footer: Button.'],
   a11y: [
-    'A button named by its label; an unavailable one stays focusable (aria-disabled), described by its reason.',
+    'A button named by its label; an unavailable one stays focusable (aria-disabled) and is named by its label then its reason ("Manage users Admins": label in name, WCAG 2.5.3).',
     'aria-current marks the current item of a navigation list.',
   ],
   tokens: ['border-input', 'background', 'accent (hover)', 'surface-faded (group)'],

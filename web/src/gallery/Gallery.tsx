@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MapX UI Gallery at /gallery (docs/ui-gallery.md): the grammar of the
 // interface, one entry per library element, built from the library itself.
-// Side panel of entries over a quiet surface, as the app floats its panels
-// over the map; each example drawn in the light and the dark MapX theme,
-// its code below it. `#<id>` opens an entry, `#sheet` every example at once
-// (the contact sheet the e2e checks), no hash the overview.
+// A side panel of entries over the quiet ground, as the app floats its
+// panels over the map; the page in one theme at a time (the sun / moon
+// button). Each entry reads top to bottom in the same order: what it is for,
+// when to use it, examples with their code, anatomy, variants,
+// accessibility, tokens, decision. `#<id>` opens an entry, `#sheet` every
+// example at once, no hash the overview.
+import { Moon, Sun } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type * as React from 'react';
 
+import { IconButton } from '@/components/icon-button';
 import { ListGroup, ListLink } from '@/components/list-button';
 import { Panel } from '@/components/panel';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cardClass } from '@/lib/surface';
 import { cn } from '@/lib/utils';
-import { ThemeToggle } from '@/theme/ThemeToggle';
+import { useTheme } from '@/theme/useTheme';
 
-import { GALLERY_GROUPS, type GalleryStatus } from './entry';
+import { GALLERY_GROUPS, type GalleryExample, type GalleryStatus } from './entry';
 import { ENTRIES, exampleSource, type RegisteredEntry } from './registry';
-import { STAGE_THEMES, ThemeColumn, themeName } from './theme-column';
 
 const subscribe = (l: () => void) => {
   window.addEventListener('hashchange', l);
@@ -25,7 +29,6 @@ const subscribe = (l: () => void) => {
 };
 /** The entry id in the hash (ids are plain: no decoding, a bad escape cannot throw). */
 const readHash = () => window.location.hash.replace(/^#/, '');
-
 const useHash = (): string => useSyncExternalStore(subscribe, readHash, () => '');
 
 const STATUS: Record<
@@ -52,6 +55,21 @@ function EntryLabel({ entry, purpose = false }: { entry: RegisteredEntry; purpos
       </span>
       {entry.status !== 'stable' && <StatusBadge status={entry.status} />}
     </span>
+  );
+}
+
+/** The page theme: light or dark (the sun / moon of the gallery). */
+function ThemeSwitch() {
+  const { theme, toggle } = useTheme();
+  return (
+    <IconButton
+      aria-label="Dark theme"
+      aria-pressed={theme.dark}
+      variant="outline"
+      title={theme.dark ? 'Dark theme (on)' : 'Dark theme (off)'}
+      onClick={() => toggle('dark')}>
+      {theme.dark ? <Moon /> : <Sun />}
+    </IconButton>
   );
 }
 
@@ -105,28 +123,23 @@ function Nav({ current }: { current: string }) {
   );
 }
 
-function Stage({ entry, exampleId }: { entry: RegisteredEntry; exampleId: string }) {
-  const ex = entry.examples.find((x) => x.id === exampleId);
-  if (!ex) return null;
+/** One example: its title, the live sample on a card, its code below. */
+function Example({ entry, ex }: { entry: RegisteredEntry; ex: GalleryExample }) {
+  const titleId = `ex-${entry.id}-${ex.id}`;
   const code = exampleSource(entry.source, ex.id);
   return (
-    <section aria-labelledby={`ex-${entry.id}-${ex.id}`} className="flex flex-col gap-3">
+    <section aria-labelledby={titleId} className="flex flex-col gap-2">
       <div className="flex flex-col gap-0.5">
-        <h3 id={`ex-${entry.id}-${ex.id}`} className="text-body">
+        <h3 id={titleId} className="text-body">
           {ex.title}
         </h3>
         {ex.note && <p className="text-small text-muted-foreground">{ex.note}</p>}
       </div>
-      <div className="grid gap-3 xl:grid-cols-2">
-        {STAGE_THEMES.map((theme) => (
-          <ThemeColumn
-            key={theme}
-            theme={theme}
-            label={`${ex.title}, ${themeName(theme)}`}
-            className="shadow-sm">
-            {ex.render()}
-          </ThemeColumn>
-        ))}
+      <div
+        role="region"
+        aria-label={`${ex.title}, sample`}
+        className={cn(cardClass, 'relative min-w-0 p-5')}>
+        {ex.render()}
       </div>
       {code && (
         <Panel
@@ -135,7 +148,7 @@ function Stage({ entry, exampleId }: { entry: RegisteredEntry; exampleId: string
           title="Code"
           headingLevel={4}
           className="shadow-none">
-          <pre className="max-h-96 overflow-auto text-meta leading-relaxed">
+          <pre className="max-h-96 overflow-auto text-meta">
             <code>{code}</code>
           </pre>
         </Panel>
@@ -144,39 +157,42 @@ function Stage({ entry, exampleId }: { entry: RegisteredEntry; exampleId: string
   );
 }
 
-function Definitions({ title, items }: { title: string; items: readonly [string, string][] }) {
-  if (items.length === 0) return null;
+/** A titled part of an entry page (h2). */
+function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-title">{title}</h2>
-      <dl className="grid grid-cols-[minmax(8rem,max-content)_1fr] gap-x-6 gap-y-2 text-body">
-        {items.map(([term, text]) => (
-          <div key={term} className="contents">
-            <dt className="font-mono text-small">{term}</dt>
-            <dd className="text-muted-foreground">{text}</dd>
-          </div>
-        ))}
-      </dl>
+    <section className="flex flex-col gap-3">
+      <h2 className="border-b border-border pb-1 text-title">{title}</h2>
+      {children}
     </section>
   );
 }
 
-function Bullets({ title, items }: { title: string; items: readonly string[] }) {
+function Terms({ items }: { items: readonly (readonly [string, string])[] }) {
   return (
-    <section className={cn(cardClass, 'flex flex-col gap-2 p-4')}>
-      <h2 className="text-body">{title}</h2>
-      <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-muted-foreground">
-        {items.map((i) => (
-          <li key={i}>{i}</li>
-        ))}
-      </ul>
-    </section>
+    <dl className="grid grid-cols-[minmax(8rem,max-content)_1fr] gap-x-6 gap-y-2 text-body">
+      {items.map(([term, text]) => (
+        <div key={term} className="contents">
+          <dt className="font-mono text-small">{term}</dt>
+          <dd className="text-muted-foreground">{text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Bullets({ items }: { items: readonly string[] }) {
+  return (
+    <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-muted-foreground">
+      {items.map((i) => (
+        <li key={i}>{i}</li>
+      ))}
+    </ul>
   );
 }
 
 function EntryPage({ entry }: { entry: RegisteredEntry }) {
   return (
-    <article aria-labelledby="entry-title" className="flex flex-col gap-8">
+    <article aria-labelledby="entry-title" className="flex max-w-[64rem] flex-col gap-10">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 id="entry-title" tabIndex={-1} className="text-title outline-hidden">
@@ -184,85 +200,92 @@ function EntryPage({ entry }: { entry: RegisteredEntry }) {
           </h1>
           <StatusBadge status={entry.status} />
         </div>
-        <p className="max-w-[70ch] text-body text-muted-foreground">{entry.purpose}</p>
+        <p className="max-w-[70ch] text-body">{entry.purpose}</p>
         <p className="text-small text-muted-foreground">
           <code className="font-mono">web/src/{entry.file}</code>
           {entry.board && <> — board {entry.board}</>}
         </p>
       </header>
-      <section
-        aria-label="Decision"
-        className="flex max-w-[80ch] flex-col gap-1 border-s-4 border-ring ps-4">
-        <p className="text-body">{entry.decision.choice}</p>
-        <p className="text-small text-muted-foreground">Why: {entry.decision.why}</p>
-      </section>
-      <div className="grid gap-3 md:grid-cols-2">
-        <Bullets title="Use for" items={entry.use} />
-        <Bullets title="Do not use for" items={entry.dontUse} />
-      </div>
-      <section aria-label="Examples" className="flex flex-col gap-8">
-        {entry.examples.map((ex) => (
-          <Stage key={ex.id} entry={entry} exampleId={ex.id} />
-        ))}
-      </section>
-      <Definitions title="Variants" items={(entry.variants ?? []).map((v) => [v.name, v.when])} />
-      <Definitions title="Anatomy" items={(entry.anatomy ?? []).map((a) => [a.part, a.role])} />
-      <section className="flex flex-col gap-2">
-        <h2 className="text-title">Accessibility</h2>
-        <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-muted-foreground">
-          {entry.a11y.map((a) => (
-            <li key={a}>{a}</li>
+      <Part title="Usage">
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-body">Use for</h3>
+            <Bullets items={entry.use} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-body">Do not use for</h3>
+            <Bullets items={entry.dontUse} />
+          </div>
+        </div>
+      </Part>
+      <Part title="Examples">
+        <div className="flex flex-col gap-8">
+          {entry.examples.map((ex) => (
+            <Example key={ex.id} entry={entry} ex={ex} />
           ))}
-        </ul>
-      </section>
-      {entry.tokens?.length ? (
-        <p className="text-small text-muted-foreground">
-          Tokens:{' '}
-          {entry.tokens.map((t, i) => (
-            <span key={t}>
-              {i > 0 && ', '}
-              <code className="font-mono">{t}</code>
-            </span>
-          ))}
-        </p>
+        </div>
+      </Part>
+      {entry.anatomy?.length ? (
+        <Part title="Anatomy">
+          <Terms items={entry.anatomy.map((a) => [a.part, a.role] as const)} />
+        </Part>
       ) : null}
+      {entry.variants?.length ? (
+        <Part title="Variants">
+          <Terms items={entry.variants.map((v) => [v.name, v.when] as const)} />
+        </Part>
+      ) : null}
+      <Part title="Accessibility">
+        <Bullets items={entry.a11y} />
+      </Part>
+      {entry.tokens?.length ? (
+        <Part title="Tokens">
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            {entry.tokens.map((t) => (
+              <code key={t} className="font-mono text-small text-muted-foreground">
+                {t}
+              </code>
+            ))}
+          </p>
+        </Part>
+      ) : null}
+      <Part title="Decision">
+        <div className="flex max-w-[80ch] flex-col gap-1 border-s-4 border-ring ps-4">
+          <p className="text-body">{entry.decision.choice}</p>
+          <p className="text-small text-muted-foreground">Why: {entry.decision.why}</p>
+        </div>
+      </Part>
     </article>
   );
 }
 
 function Overview() {
   return (
-    <article aria-labelledby="entry-title" className="flex max-w-[80ch] flex-col gap-6">
+    <article aria-labelledby="entry-title" className="flex max-w-[64rem] flex-col gap-8">
       <header className="flex flex-col gap-2">
         <h1 id="entry-title" tabIndex={-1} className="text-title outline-hidden">
           MapX UI Gallery
         </h1>
-        <p className="text-body text-muted-foreground">
-          Every element the MapX interface is built from: what it is for, when not to use it, and
-          how it looks in the light and the dark theme.
+        <p className="max-w-[70ch] text-body text-muted-foreground">
+          Every element the MapX interface is built from: what it is for, when not to use it, how it
+          looks and behaves. Switch the theme with the sun / moon button.
         </p>
       </header>
-      <ul className="flex list-disc flex-col gap-1 ps-5 text-body">
-        <li>Screens use only these elements. A missing one is added here first, then used.</li>
-        <li>
-          No element is restyled or copied in a feature: one window, one action button, one header
-          button.
-        </li>
-        <li>
-          Migrating elements name their target in the decision; deprecated ones stay out of new
-          code.
-        </li>
-        <li>
-          The same entries generate <code className="font-mono">docs/ui-gallery.md</code>, the text
-          agents read before any UI work.
-        </li>
-      </ul>
+      <Part title="Rules">
+        <Bullets
+          items={[
+            'Screens use only these elements. A missing one is added here first, then used.',
+            'No element is restyled or copied in a feature: one window, one action button, one header button.',
+            'Migrating elements name their target in the decision; deprecated ones stay out of new code.',
+            'The same entries generate docs/ui-gallery.md, the text agents read before any UI work.',
+          ]}
+        />
+      </Part>
       {GALLERY_GROUPS.map((group) => {
         const inGroup = ENTRIES.filter((e) => e.group === group);
         if (inGroup.length === 0) return null;
         return (
-          <section key={group} className="flex flex-col gap-2">
-            <h2 className="text-title">{group}</h2>
+          <Part key={group} title={group}>
             <ListGroup title={`${group} elements`} className="[&>h3]:sr-only">
               {inGroup.map((e) => (
                 <ListLink key={e.id} href={`#${e.id}`}>
@@ -270,50 +293,62 @@ function Overview() {
                 </ListLink>
               ))}
             </ListGroup>
-          </section>
+          </Part>
         );
       })}
     </article>
   );
 }
 
-/** Every example of every entry, in a light and a dark column. */
+/** Every example of every entry on one page. */
 function Sheet() {
   return (
-    <article aria-labelledby="entry-title" className="flex flex-col gap-4">
+    <article aria-labelledby="entry-title" className="flex max-w-[64rem] flex-col gap-10">
       <h1 id="entry-title" tabIndex={-1} className="text-title outline-hidden">
         Contact sheet
       </h1>
-      <div className="grid gap-4 xl:grid-cols-2">
-        {STAGE_THEMES.map((theme) => (
-          <ThemeColumn key={theme} theme={theme} className="flex flex-col gap-6 shadow-sm">
-            {ENTRIES.map((e) => (
-              <section
-                key={e.id}
-                data-gallery-entry={e.id}
-                className="flex flex-col gap-3 border-t pt-4">
-                <h2 className="text-body">{e.name}</h2>
-                {e.examples.map((ex) => (
-                  <div key={ex.id} className="flex flex-col gap-2">
-                    <p className="text-meta text-muted-foreground">{ex.title}</p>
-                    {ex.render()}
-                  </div>
-                ))}
-              </section>
-            ))}
-          </ThemeColumn>
-        ))}
-      </div>
+      {GALLERY_GROUPS.map((group) => {
+        const inGroup = ENTRIES.filter((e) => e.group === group);
+        if (inGroup.length === 0) return null;
+        return (
+          <Part key={group} title={group}>
+            <div className="flex flex-col gap-8">
+              {inGroup.map((e) => (
+                <section key={e.id} data-gallery-entry={e.id} className="flex flex-col gap-3">
+                  <h3 className="text-body">
+                    <a href={`#${e.id}`} className="text-link">
+                      {e.name}
+                    </a>
+                  </h3>
+                  {e.examples.map((ex) => (
+                    <div
+                      key={ex.id}
+                      role="region"
+                      aria-label={`${e.name}: ${ex.title}`}
+                      className={cn(cardClass, 'relative flex min-w-0 flex-col gap-2 p-5')}>
+                      <p className="text-meta text-muted-foreground">{ex.title}</p>
+                      {ex.render()}
+                    </div>
+                  ))}
+                </section>
+              ))}
+            </div>
+          </Part>
+        );
+      })}
     </article>
   );
 }
+
+const pageName = (entry: RegisteredEntry | undefined, hash: string) =>
+  entry?.name ?? (hash === 'sheet' ? 'Contact sheet' : 'Overview');
 
 export function Gallery() {
   const hash = useHash();
   const entry = useMemo(() => ENTRIES.find((e) => e.id === hash), [hash]);
   const first = useRef(true);
   useEffect(() => {
-    document.title = `${entry?.name ?? (hash === 'sheet' ? 'Contact sheet' : 'Overview')} — MapX UI Gallery`;
+    document.title = `${pageName(entry, hash)} — MapX UI Gallery`;
     const main = document.getElementById('gallery-main');
     if (main) main.scrollTop = 0;
     // Navigated (not the first load): the reader goes on at the new page's title.
@@ -327,14 +362,14 @@ export function Gallery() {
       <aside
         className={cn(cardClass, 'flex shrink-0 flex-col gap-3 p-3 md:w-72 max-md:max-h-[50svh]')}
         aria-label="MapX UI Gallery">
-        <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-title">MapX UI Gallery</p>
-          <ThemeToggle className="self-start" />
+          <ThemeSwitch />
         </div>
         <Nav current={entry ? entry.id : hash === 'sheet' ? 'sheet' : ''} />
       </aside>
       <main id="gallery-main" className="min-w-0 flex-1 overflow-y-auto px-2 pb-16">
-        <div className="mx-auto max-w-[110rem] py-4">
+        <div className="py-4">
           {entry ? <EntryPage entry={entry} /> : hash === 'sheet' ? <Sheet /> : <Overview />}
         </div>
       </main>

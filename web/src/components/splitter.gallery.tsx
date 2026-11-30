@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { defineEntry } from '@/gallery/entry';
 import { forced, Row, sid } from '@/gallery/parts';
 
-import { Splitter, SplitterButtons } from './splitter';
+import { Splitter } from './splitter';
 
 type State = 'rest' | 'hover' | 'active' | 'focus' | 'min' | 'max';
 
@@ -44,35 +44,6 @@ function SplitterSample({ state }: { state: State }) {
   );
 }
 
-function ButtonsSample({ atMax }: { atMax: boolean }) {
-  // #region buttons
-  const pane = useId();
-  const [width, setWidth] = useState(atMax ? 192 : 144);
-  return (
-    <div
-      className="flex items-center gap-2 rounded-lg border bg-muted p-1"
-      {...sid(atMax ? 'splitter/buttons-at-max' : 'splitter/buttons')}>
-      <div
-        id={pane}
-        style={{ width }}
-        className="rounded-md border bg-card p-2 text-meta text-muted-foreground">
-        {width} px
-      </div>
-      <SplitterButtons
-        controls={pane}
-        value={width}
-        min={96}
-        max={192}
-        step={24}
-        onValueChange={setWidth}
-        narrowerLabel={atMax ? 'Make maximum pane narrower' : 'Make pane narrower'}
-        widerLabel={atMax ? 'Make maximum pane wider' : 'Make pane wider'}
-      />
-    </div>
-  );
-  // #endregion
-}
-
 export default defineEntry({
   id: 'splitter',
   name: 'Splitter',
@@ -85,14 +56,14 @@ export default defineEntry({
   dontUse: ['Resizing a floating window: its corner grip.'],
   a11y: [
     'WAI-ARIA window splitter: role separator with aria-valuenow; arrows, Home/End; follows RTL.',
-    'SplitterButtons: the single-pointer alternative to dragging (WCAG 2.5.7).',
+    'The step buttons shown on a tap (steps) are deprecated: see Splitter step buttons.',
   ],
   tokens: ['border', 'ring (focus)'],
   decision: {
     choice: 'Every resizable pane uses Splitter and offers its buttons.',
     why: 'Dragging alone excludes some users.',
   },
-  exports: ['SplitterProps', 'Splitter', 'SplitterButtonsProps', 'SplitterButtons'],
+  exports: ['SplitterProps', 'Splitter'],
   examples: [
     {
       id: 'states',
@@ -105,16 +76,6 @@ export default defineEntry({
           ))}
         </Row>
         // #endregion
-      ),
-    },
-    {
-      id: 'buttons',
-      title: 'Narrower and wider buttons; wider disabled at maximum',
-      render: () => (
-        <Row label="Buttons">
-          <ButtonsSample atMax={false} />
-          <ButtonsSample atMax />
-        </Row>
       ),
     },
   ],

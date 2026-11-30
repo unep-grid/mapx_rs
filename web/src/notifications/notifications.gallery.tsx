@@ -6,7 +6,7 @@ import { defineEntry } from '@/gallery/entry';
 
 import { createCenter } from './center';
 import { memoryNotes } from './db';
-import { NotificationPanel } from './NotificationPanel';
+import { NotificationAnnouncer, NotificationPanel } from './NotificationPanel';
 
 function PanelExample() {
   // #region panel
@@ -41,6 +41,7 @@ function PanelExample() {
       </div>
       <div className="relative h-80 max-w-sm">
         <NotificationPanel center={center} id={id} open={open} onOpenChange={setOpen} />
+        <NotificationAnnouncer center={center} />
       </div>
     </div>
   );
@@ -67,7 +68,10 @@ export default defineEntry({
   ],
   anatomy: [
     { part: 'bell handle', role: 'The panel handle with the unread count, bottom start corner.' },
-    { part: 'panel', role: 'Newest first, per project; running jobs on top; "New" until seen.' },
+    {
+      part: 'panel',
+      role: 'Newest first, per project; "New" until seen; running jobs show their progress.',
+    },
     { part: 'announcer', role: 'Says each note aloud: polite, errors at once (role alert).' },
   ],
   a11y: [

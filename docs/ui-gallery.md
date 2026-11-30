@@ -1,11 +1,11 @@
-<!-- Generated from web/src/**/*.gallery.tsx by web/src/gallery/entries.test.ts:
-     do not edit; change the entries and run `npm run gallery:md`. -->
+<!-- Generated from web/src/**/*.gallery.tsx by web/src/gallery/entries.test.tsx:
+     do not edit; change the entries and run `npm run gallery:md -w web`. -->
 
 # MapX UI Gallery
 
 The grammar of the MapX interface: every element the app may use, what it is
-for, when not to use it, and how it looks and behaves. Live, in both themes, at
-`/gallery` (`npm run dev -w web`). Rules:
+for, when not to use it, and how it looks and behaves. Live at `/gallery`
+(`npm run gallery -w web`; the sun / moon button switches the theme). Rules:
 
 - Build screens only from these elements. A missing element is added to the
   library (`web/src/components/`) with its gallery entry first, then used.
@@ -18,7 +18,7 @@ for, when not to use it, and how it looks and behaves. Live, in both themes, at
 
 ### Colour
 
-`index.css` · status: **stable** · board 01, 06 · gallery: `/gallery#colour`
+File `index.css`, status **stable**, board 01, 06, live at `/gallery#colour`.
 
 The MapX theme colours, by role: never a hex value in a component.
 
@@ -60,7 +60,7 @@ The MapX theme colours, by role: never a hex value in a component.
 
 ### Icons
 
-`components/icons.ts` · status: **stable** · board 03 · gallery: `/gallery#icons`
+File `components/icons.ts`, status **stable**, board 03, live at `/gallery#icons`.
 
 lucide icons, named by their MapX role in components/icons.ts.
 
@@ -105,7 +105,7 @@ lucide icons, named by their MapX role in components/icons.ts.
 
 ### Typography
 
-`index.css` · status: **stable** · board 02 · gallery: `/gallery#typography`
+File `index.css`, status **stable**, board 02, live at `/gallery#typography`.
 
 Noto Sans in one weight; hierarchy from size, case and the faded colour only.
 
@@ -132,6 +132,8 @@ Noto Sans in one weight; hierarchy from size, case and the faded colour only.
 **Exports**: 
 
 **Example: The scale**
+
+States: `type/title`, `type/body`, `type/control`, `type/small`, `type/attribution`, `type/meta`, `type/faded`, `type/link`, `type/scripts`
 
 ```tsx
 <Row label="Size, case and faded colour" className="flex-col items-start gap-2">
@@ -176,7 +178,7 @@ Noto Sans in one weight; hierarchy from size, case and the faded colour only.
 
 ### Feature popup
 
-`components/feature-popup.tsx` · status: **stable** · board 04, 05 · gallery: `/gallery#feature-popup`
+File `components/feature-popup.tsx`, status **stable**, board 04, 05, live at `/gallery#feature-popup`.
 
 After a map click: one block per active view with the attributes of the features under it.
 
@@ -199,6 +201,8 @@ After a map click: one block per active view with the attributes of the features
 **Exports**: `PopupBlock`, `FeaturePopupProps`, `FeaturePopup`
 
 **Example: One block per active view**
+
+States: `feature-popup/values`
 
 ```tsx
 <div {...sid('feature-popup/values')}>
@@ -223,7 +227,7 @@ After a map click: one block per active view with the attributes of the features
 
 ### List button
 
-`components/list-button.tsx` · status: **stable** · board 04 (Toolbox) · gallery: `/gallery#list-button`
+File `components/list-button.tsx`, status **stable**, board 04 (Toolbox), live at `/gallery#list-button`.
 
 A full-width row, label first and icon last, in a titled group: the Toolbox grammar.
 
@@ -238,7 +242,7 @@ A full-width row, label first and icon last, in a titled group: the Toolbox gram
 
 **Accessibility**
 
-- A button named by its label; an unavailable one stays focusable (aria-disabled), described by its reason.
+- A button named by its label; an unavailable one stays focusable (aria-disabled) and is named by its label then its reason ("Manage users Admins": label in name, WCAG 2.5.3).
 - aria-current marks the current item of a navigation list.
 
 **Tokens**: `border-input`, `background`, `accent (hover)`, `surface-faded (group)`
@@ -248,6 +252,8 @@ A full-width row, label first and icon last, in a titled group: the Toolbox gram
 **Exports**: `ListButtonProps`, `ListButton`, `ListLinkProps`, `ListLink`, `ListGroup`
 
 **Example: Rest, hover, focus, disabled, unavailable with a reason, group**
+
+States: `list-button/rest`, `list-button/hover`, `list-button/focus`, `list-button/disabled`, `list-button/group`
 
 ```tsx
 <Row label="States" className="max-w-md flex-col items-stretch">
@@ -283,7 +289,7 @@ A full-width row, label first and icon last, in a titled group: the Toolbox gram
 
 ### Map control
 
-`components/map-control.tsx` · status: **stable** · board 03, 05 · gallery: `/gallery#map-control`
+File `components/map-control.tsx`, status **stable**, board 03, 05, live at `/gallery#map-control`.
 
 The 40 px round buttons over the map, in the two-column controls panel.
 
@@ -311,6 +317,8 @@ The 40 px round buttons over the map, in the two-column controls panel.
 **Exports**: `MapControlButtonProps`, `MapControlButton`, `ControlGroupProps`, `ControlGroup`
 
 **Example: 40 px circle; filled = active toggle**
+
+States: `map-control/rest`, `map-control/hover`, `map-control/focus`, `map-control/pressed`, `map-control/disabled`
 
 ```tsx
 <Row label="Rest, hover, focus, pressed, disabled">
@@ -348,6 +356,8 @@ The 40 px round buttons over the map, in the two-column controls panel.
 
 **Example: Control group: 2 columns, 120 px, padding 10, gap 5**
 
+States: `map-control/group`
+
 ```tsx
 <ControlGroup label="Map controls" {...sid('map-control/group')}>
   <MapControlButton label="Zoom in" icon={controlIcons.zoomIn} />
@@ -371,7 +381,7 @@ The 40 px round buttons over the map, in the two-column controls panel.
 
 ### Panel handle
 
-`components/panel-handle.tsx` · status: **stable** · board 05 · gallery: `/gallery#panel-handle`
+File `components/panel-handle.tsx`, status **stable**, board 05, live at `/gallery#panel-handle`.
 
 The 40 × 40 square that shows or hides one floating panel; attached, it merges with its open panel.
 
@@ -394,6 +404,8 @@ The 40 × 40 square that shows or hides one floating panel; attached, it merges 
 **Exports**: `PanelHandleProps`, `PanelHandle`
 
 **Example: Closed, open, hover, focus, with a counter (static: the live ones are in the shell)**
+
+States: `panel-handle/closed`, `panel-handle/open`, `panel-handle/hover`, `panel-handle/focus`, `panel-handle/count`
 
 ```tsx
 <Specimen>
@@ -440,6 +452,8 @@ The 40 × 40 square that shows or hides one floating panel; attached, it merges 
 
 **Example: Attached: the handle and its open panel are one surface**
 
+States: `panel-handle/attached`, `panel-handle/attached-above`
+
 ```tsx
 <Specimen>
   <Row label="Attached (below), attached above">
@@ -475,9 +489,91 @@ The 40 × 40 square that shows or hides one floating panel; attached, it merges 
 </Specimen>
 ```
 
+### View badges
+
+File `components/view-item.tsx`, status **stable**, board 03, 04, live at `/gallery#view-badges`.
+
+The small status icons of a view, after its title: public, shared, metadata, issue, editable, restricted, stats…
+
+**Use for**
+
+- The view item title row, in this order of meaning; a badge with an action (metadata issues) is a button.
+
+**Do not use for**
+
+- A status in text elsewhere: use Badge.
+- Decoration: every badge says a fact about the view.
+
+**Variants**
+
+- `public`: Public
+- `shared`: Shared
+- `temporary`: Temporary
+- `local`: Local
+- `metadata`: Metadata
+- `issue`: Metadata issue
+- `editable`: Editable
+- `restricted`: Restricted
+- `stats`: Stats
+
+**Anatomy**
+
+- icon: lucide, by role (badgeIcons in components/icons.ts), 14 px.
+- colour: By meaning (success, warning, link, destructive, view type colours).
+- row: Muted (40 % opacity, desaturated) until the item is hovered or focused.
+
+**Accessibility**
+
+- Each badge is named (labels, translated); the row can describe its item (id).
+- A badge with an action is a button with its name as title.
+
+**Tokens**: `success`, `warning`, `link`, `destructive`, `view-rt, view-gj, view-cc, view-sm`
+
+**Decision**: Badges are icons with names, muted at rest, in colour on hover: one row, one order. _Why:_ Legacy view cards showed the same icons (board 04); muted at rest, they do not compete with the title.
+
+**Exports**: `ViewBadge`, `ViewBadgesProps`, `ViewBadges`
+
+**Example: Every badge, with its name**
+
+```tsx
+<ul className="grid gap-2 sm:grid-cols-3">
+  {ALL.map((b) => {
+    const Icon = badgeIcons[b];
+    return (
+      <li key={b} className="flex items-center gap-2 text-small">
+        <Icon aria-hidden="true" className="size-4" />
+        <span className="font-mono">{b}</span>
+        <span className="text-muted-foreground">{LABELS[b]}</span>
+      </li>
+    );
+  })}
+</ul>
+```
+
+**Example: A row, at rest and in a hovered item**
+
+States: `view-badges/rest`, `view-badges/hover`
+
+```tsx
+<Row label="At rest (muted), hovered (in colour)">
+  <span {...sid('view-badges/rest')}>
+    <ViewBadges
+      badges={['public', 'issue', 'restricted', 'metadata', 'stats']}
+      labels={LABELS}
+    />
+  </span>
+  <span className="group/view" data-force-state="hover" {...sid('view-badges/hover')}>
+    <ViewBadges
+      badges={['public', 'issue', 'restricted', 'metadata', 'stats']}
+      labels={LABELS}
+    />
+  </span>
+</Row>
+```
+
 ### View item
 
-`components/view-item.tsx` · status: **stable** · board 03, 04 · gallery: `/gallery#view-item`
+File `components/view-item.tsx`, status **stable**, board 03, 04, live at `/gallery#view-item`.
 
 A view in the list: ring toggle, title, badges; open, its legend, description and action bar.
 
@@ -504,9 +600,11 @@ A view in the list: ring toggle, title, badges; open, its legend, description an
 
 **Decision**: Everything to read about a view is in its card; editing opens a window. _Why:_ User, 2026-11-29: editors never inline in the list.
 
-**Exports**: `ViewKind`, `ViewBadge`, `RingToggle`, `ViewBadgesProps`, `ViewBadges`, `ViewItemProps`, `ViewItem`, `ViewSection`, `LegendRule`, `ViewLegend`, `ViewDescription`, `ViewAction`, `ViewActionBar`, `LegendEntry`
+**Exports**: `ViewKind`, `RingToggle`, `ViewItemProps`, `ViewItem`, `ViewSection`, `LegendRule`, `ViewLegend`, `ViewDescription`, `ViewAction`, `ViewActionBar`, `LegendEntry`
 
 **Example: Closed: ring toggle in the view type colour, title, badges**
+
+States: `view-item/vt/off`, `view-item/vt/on`, `view-item/rt/off`, `view-item/gj/off`, `view-item/sm/off`, `view-item/cc/off`, `view-item/hover`
 
 ```tsx
 <Row label="Each view type, off and on, hovered" className="flex-col items-stretch">
@@ -535,6 +633,8 @@ A view in the list: ring toggle, title, badges; open, its legend, description an
 ```
 
 **Example: Open: legend, description, action bar**
+
+States: `view-item/open`
 
 ```tsx
 <ViewItem
@@ -577,7 +677,7 @@ A view in the list: ring toggle, title, badges; open, its legend, description an
 
 ### Button
 
-`components/ui/button.tsx` · status: **migrating** · board 04 · gallery: `/gallery#button`
+File `components/ui/button.tsx`, status **migrating**, board 04, live at `/gallery#button`.
 
 The one action button: a quiet bordered rectangle with a text label.
 
@@ -628,6 +728,8 @@ The one action button: a quiet bordered rectangle with a text label.
 
 **Example: Every variant in every state** Hover, active and focus are drawn at rest from the component’s own classes.
 
+States: `button/default/rest`, `button/default/hover`, `button/default/active`, `button/default/focus`, `button/default/disabled`, `button/secondary/rest`, `button/secondary/hover`, `button/secondary/active`, `button/secondary/focus`, `button/secondary/disabled`, `button/destructive/rest`, `button/destructive/hover`, `button/destructive/active`, `button/destructive/focus`, `button/destructive/disabled`, `button/outline/rest`, `button/outline/hover`, `button/outline/active`, `button/outline/focus`, `button/outline/disabled`, `button/ghost/rest`, `button/ghost/hover`, `button/ghost/active`, `button/ghost/focus`, `button/ghost/disabled`, `button/link/rest`, `button/link/hover`, `button/link/active`, `button/link/focus`, `button/link/disabled`, `button/size/sm`, `button/size/default`, `button/size/lg`
+
 ```tsx
 <div className="flex flex-col gap-3">
   {VARIANTS.map((variant) => (
@@ -658,7 +760,7 @@ The one action button: a quiet bordered rectangle with a text label.
 
 ### Icon button
 
-`components/icon-button.tsx` · status: **migrating** · board 03, 04 · gallery: `/gallery#icon-button`
+File `components/icon-button.tsx`, status **migrating**, board 03, 04, live at `/gallery#icon-button`.
 
 The action button with an icon and no label: the same button, round.
 
@@ -716,6 +818,8 @@ The action button with an icon and no label: the same button, round.
 
 **Example: Every variant in every state**
 
+States: `icon-button/default/rest`, `icon-button/default/hover`, `icon-button/default/active`, `icon-button/default/focus`, `icon-button/default/disabled`, `icon-button/secondary/rest`, `icon-button/secondary/hover`, `icon-button/secondary/active`, `icon-button/secondary/focus`, `icon-button/secondary/disabled`, `icon-button/destructive/rest`, `icon-button/destructive/hover`, `icon-button/destructive/active`, `icon-button/destructive/focus`, `icon-button/destructive/disabled`, `icon-button/outline/rest`, `icon-button/outline/hover`, `icon-button/outline/active`, `icon-button/outline/focus`, `icon-button/outline/disabled`, `icon-button/ghost/rest`, `icon-button/ghost/hover`, `icon-button/ghost/active`, `icon-button/ghost/focus`, `icon-button/ghost/disabled`, `icon-button/link/rest`, `icon-button/link/hover`, `icon-button/link/active`, `icon-button/link/focus`, `icon-button/link/disabled`, `icon-button/size/sm`, `icon-button/size/default`, `icon-button/size/lg`
+
 ```tsx
 <div className="flex flex-col gap-3">
   {VARIANTS.map((variant) => (
@@ -752,7 +856,7 @@ The action button with an icon and no label: the same button, round.
 
 ### Dialog (modal window)
 
-`components/ui/dialog.tsx` · status: **migrating** · board 04 · gallery: `/gallery#dialog`
+File `components/ui/dialog.tsx`, status **migrating**, board 04, live at `/gallery#dialog`.
 
 A short modal decision: the rest of the app waits until it is answered.
 
@@ -785,6 +889,8 @@ A short modal decision: the rest of the app waits until it is answered.
 **Exports**: `Dialog`, `DialogTrigger`, `DialogPortal`, `DialogClose`, `dialogOverlayClass`, `DialogOverlay`, `dialogContentClass`, `dialogCloseClass`, `DialogContent`, `DialogHeader`, `DialogFooter`, `DialogTitle`, `DialogBody`, `DialogDescription`
 
 **Example: Open on demand**
+
+States: `dialog/trigger`
 
 ```tsx
 <Dialog>
@@ -824,6 +930,8 @@ A short modal decision: the rest of the app waits until it is answered.
 
 **Example: Open (static preview, without scrim; close focused in the second)**
 
+States: `dialog/open`, `dialog/close-focus`
+
 ```tsx
 <Row label="Open, close focused">
   <Specimen>
@@ -856,7 +964,7 @@ A short modal decision: the rest of the app waits until it is answered.
 
 ### Floating window
 
-`components/floating-window.tsx` · status: **migrating** · board 04 (modal grammar), legacy mx-window · gallery: `/gallery#floating-window`
+File `components/floating-window.tsx`, status **migrating**, board 04 (modal grammar), legacy mx-window, live at `/gallery#floating-window`.
 
 The window every editor and large reading opens in: over the map, not modal, moved, sized, laid out.
 
@@ -953,9 +1061,72 @@ return (
 </Specimen>
 ```
 
+### Window layout tools
+
+File `components/floating-window.tsx`, status **stable**, board legacy mx-window (snap left, snap right), live at `/gallery#window-layout`.
+
+The title-bar tools that place a window: left half, right half, maximize (expand / compact).
+
+**Use for**
+
+- In the title bar of every floating window, before close (FloatingWindow draws them).
+- Side by side work: an editor on one half, a table on the other, the map between them hidden.
+
+**Do not use for**
+
+- In a modal window: it is centred and short, it has no layout.
+- Anywhere else: they act on their window only.
+
+**Anatomy**
+
+- left half: The left half of the screen, full height, 15 px margins.
+- right half: The right half; the two halves never overlap.
+- maximize: The whole screen (expand); its icon turns to compact when on.
+
+**Accessibility**
+
+- Three toggles (aria-pressed), named; one at most is pressed.
+- They are the single-pointer way to place and size a window (WCAG 2.5.7).
+- Moved or sized by hand, the window is free again: no button pressed.
+
+**Tokens**: `border-faded`, `ring (pressed)`, `accent (hover, pressed)`
+
+**Decision**: Three toggles in every window title bar; pressed again, the window goes back to the place it had before any layout. A laid-out window keeps its half when the screen is resized. _Why:_ Legacy mx-window had snap left and right; editors (style, code, story) need half or full screen next to the map.
+
+**Exports**: `WindowLayout`, `WindowLayoutButtons`
+
+**Example: The three tools on a small screen**
+
+```tsx
+const [layout, setLayout] = useState<WindowLayout>('free');
+return (
+  <div className="flex flex-col gap-4">
+    <div className="flex items-center gap-1.5">
+      <WindowLayoutButtons
+        layout={layout}
+        onToggle={(next) => setLayout((l) => (l === next ? 'free' : next))}
+      />
+    </div>
+    <div
+      aria-hidden="true"
+      className="relative aspect-[16/9] w-full max-w-md rounded-md border border-input bg-muted">
+      <div
+        className={cn(
+          'absolute rounded-md border border-ring bg-background transition-all',
+          PLACE[layout],
+        )}
+      />
+    </div>
+    <p role="status" className="text-small text-muted-foreground">
+      Layout: {layout}
+    </p>
+  </div>
+);
+```
+
 ### Window stack
 
-`components/window-stack.ts` · status: **stable** · gallery: `/gallery#window-stack`
+File `components/window-stack.ts`, status **stable**, live at `/gallery#window-stack`.
 
 The order of the open floating windows: the one used comes to the front, new ones cascade.
 
@@ -1011,7 +1182,7 @@ return (
 
 ### Checkbox
 
-`components/ui/checkbox.tsx` · status: **stable** · board 04 · gallery: `/gallery#checkbox`
+File `components/ui/checkbox.tsx`, status **stable**, board 04, live at `/gallery#checkbox`.
 
 An on/off choice that takes effect when the form is saved, or one of several in a list.
 
@@ -1038,6 +1209,8 @@ An on/off choice that takes effect when the form is saved, or one of several in 
 
 **Example: States**
 
+States: `checkbox/unchecked`, `checkbox/checked`, `checkbox/mixed`, `checkbox/focus`, `checkbox/disabled`, `checkbox/disabled-checked`, `checkbox/disabled-mixed`, `checkbox/invalid`, `checkbox/invalid-checked`
+
 ```tsx
 <Row label="States">
   {SAMPLES.map(({ label, state, props }) => (
@@ -1050,7 +1223,7 @@ An on/off choice that takes effect when the form is saved, or one of several in 
 
 ### Chip picker
 
-`components/chip-picker.tsx` · status: **stable** · gallery: `/gallery#chip-picker`
+File `components/chip-picker.tsx`, status **stable**, live at `/gallery#chip-picker`.
 
 Choose among many items: type to search the server, the chosen ones as removable chips.
 
@@ -1128,7 +1301,7 @@ return (
 
 ### Code editor
 
-`components/code-editor.tsx` · status: **stable** · gallery: `/gallery#code-editor`
+File `components/code-editor.tsx`, status **stable**, live at `/gallery#code-editor`.
 
 Edit code or JSON: CodeMirror 6, themed by the MapX tokens.
 
@@ -1164,7 +1337,7 @@ return (
 
 ### Facets
 
-`components/facets.tsx` · status: **stable** · board 04 (advanced filter) · gallery: `/gallery#facets`
+File `components/facets.tsx`, status **stable**, board 04 (advanced filter), live at `/gallery#facets`.
 
 Filters with their counts: checkboxes in labelled groups, two columns.
 
@@ -1218,7 +1391,7 @@ return (
 
 ### Form fields
 
-`components/form-fields.tsx` · status: **stable** · board 08 · gallery: `/gallery#form-fields`
+File `components/form-fields.tsx`, status **stable**, board 08, live at `/gallery#form-fields`.
 
 Long forms as one column of labelled fields, each tied to its hint and its error.
 
@@ -1312,7 +1485,7 @@ return (
 
 ### Input
 
-`components/ui/input.tsx` · status: **stable** · board 04 · gallery: `/gallery#input`
+File `components/ui/input.tsx`, status **stable**, board 04, live at `/gallery#input`.
 
 The bare text box: compact, bordered, focus ring.
 
@@ -1338,6 +1511,8 @@ The bare text box: compact, bordered, focus ring.
 **Exports**: `inputClass`, `Input`
 
 **Example: States**
+
+States: `input/empty`, `input/filled`, `input/focus`, `input/disabled`, `input/invalid`, `input/invalid-focus`, `input/file`
 
 ```tsx
 <Row label="Placeholder, filled, focus, disabled, invalid, invalid with focus, file">
@@ -1377,7 +1552,7 @@ The bare text box: compact, bordered, focus ring.
 
 ### Select
 
-`components/ui/select.tsx` · status: **stable** · board 04 · gallery: `/gallery#select`
+File `components/ui/select.tsx`, status **stable**, board 04, live at `/gallery#select`.
 
 One choice among a short fixed list, in a styled list box.
 
@@ -1404,6 +1579,8 @@ One choice among a short fixed list, in a styled list box.
 
 **Example: States (open any live one)**
 
+States: `select/placeholder`, `select/value`, `select/small`, `select/focus`, `select/disabled`, `select/invalid`
+
 ```tsx
 <Row label="Placeholder, value, small, focus, disabled, invalid">
   <BasemapSelect label="Basemap" state="select/placeholder" />
@@ -1421,6 +1598,8 @@ One choice among a short fixed list, in a styled list box.
 ```
 
 **Example: Open (static preview)**
+
+States: `select/open/label`, `select/open/selected`, `select/open/highlighted`, `select/open/separator`, `select/open/disabled`
 
 ```tsx
 <Specimen>
@@ -1450,7 +1629,7 @@ One choice among a short fixed list, in a styled list box.
 
 ### Slider
 
-`components/ui/slider.tsx` · status: **stable** · board 04 · gallery: `/gallery#slider`
+File `components/ui/slider.tsx`, status **stable**, board 04, live at `/gallery#slider`.
 
 A value or a range picked along a scale.
 
@@ -1473,6 +1652,8 @@ A value or a range picked along a scale.
 **Exports**: `SliderProps`, `Slider`
 
 **Example: Single, range, disabled, states, vertical**
+
+States: `slider/single`, `slider/range`, `slider/disabled`, `slider/thumb-hover`, `slider/thumb-focus`, `slider/vertical`
 
 ```tsx
 const [value, setValue] = useState([40]);
@@ -1517,7 +1698,7 @@ return (
 
 ### Switch
 
-`components/ui/switch.tsx` · status: **stable** · board 04 · gallery: `/gallery#switch`
+File `components/ui/switch.tsx`, status **stable**, board 04, live at `/gallery#switch`.
 
 A setting that applies at once, on or off.
 
@@ -1543,6 +1724,8 @@ A setting that applies at once, on or off.
 
 **Example: States**
 
+States: `switch/off`, `switch/on`, `switch/focus`, `switch/disabled-off`, `switch/disabled-on`, `switch/invalid`
+
 ```tsx
 <Row label="States">
   {SAMPLES.map(({ label, state, props }) => (
@@ -1557,7 +1740,7 @@ A setting that applies at once, on or off.
 
 ### Badge
 
-`components/ui/badge.tsx` · status: **stable** · gallery: `/gallery#badge`
+File `components/ui/badge.tsx`, status **stable**, live at `/gallery#badge`.
 
 A small tag with a state or a count: Draft, Public, Deprecated.
 
@@ -1588,6 +1771,8 @@ A small tag with a state or a count: Draft, Public, Deprecated.
 **Exports**: `badgeVariants`, `BadgeProps`, `Badge`
 
 **Example: Variants, with icon, as a link**
+
+States: `badge/default`, `badge/secondary`, `badge/destructive`, `badge/outline`, `badge/with-icon`, `badge/link`, `badge/link-hover`, `badge/link-focus`
 
 ```tsx
 <Row label="Variants, with icon, as a link (rest, hover, focus)">
@@ -1620,7 +1805,7 @@ A small tag with a state or a count: Draft, Public, Deprecated.
 
 ### Discard bar
 
-`components/discard-bar.tsx` · status: **stable** · gallery: `/gallery#discard-bar`
+File `components/discard-bar.tsx`, status **stable**, live at `/gallery#discard-bar`.
 
 Asks before an editor window with unsaved changes closes: keep editing or close without saving.
 
@@ -1653,7 +1838,7 @@ Asks before an editor window with unsaved changes closes: keep editing or close 
 
 ### Notifications
 
-`notifications/NotificationPanel.tsx` · status: **stable** · gallery: `/gallery#notifications`
+File `notifications/NotificationPanel.tsx`, status **stable**, live at `/gallery#notifications`.
 
 What happened and what is running, in the bell panel: the one place messages show (there are no toasts).
 
@@ -1672,7 +1857,7 @@ What happened and what is running, in the bell panel: the one place messages sho
 **Anatomy**
 
 - bell handle: The panel handle with the unread count, bottom start corner.
-- panel: Newest first, per project; running jobs on top; "New" until seen.
+- panel: Newest first, per project; "New" until seen; running jobs show their progress.
 - announcer: Says each note aloud: polite, errors at once (role alert).
 
 **Accessibility**
@@ -1720,6 +1905,7 @@ return (
     </div>
     <div className="relative h-80 max-w-sm">
       <NotificationPanel center={center} id={id} open={open} onOpenChange={setOpen} />
+      <NotificationAnnouncer center={center} />
     </div>
   </div>
 );
@@ -1729,7 +1915,7 @@ return (
 
 ### Context menu
 
-`components/ui/context-menu.tsx` · status: **stable** · gallery: `/gallery#context-menu`
+File `components/ui/context-menu.tsx`, status **stable**, live at `/gallery#context-menu`.
 
 Actions on a right click (or long press), the same items as a dropdown menu.
 
@@ -1770,7 +1956,7 @@ Actions on a right click (or long press), the same items as a dropdown menu.
 
 ### Dropdown menu
 
-`components/ui/dropdown-menu.tsx` · status: **stable** · gallery: `/gallery#dropdown-menu`
+File `components/ui/dropdown-menu.tsx`, status **stable**, live at `/gallery#dropdown-menu`.
 
 A list of actions or options behind a button.
 
@@ -1794,6 +1980,8 @@ A list of actions or options behind a button.
 **Exports**: `DropdownMenu`, `DropdownMenuPortal`, `DropdownMenuTrigger`, `menuContentClass`, `DropdownMenuContent`, `DropdownMenuGroup`, `menuItemClass`, `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuShortcut`, `DropdownMenuSub`, `DropdownMenuSubTrigger`, `DropdownMenuSubContent`
 
 **Example: Open on demand**
+
+States: `menu/trigger`
 
 ```tsx
 const [legend, setLegend] = useState(true);
@@ -1838,6 +2026,8 @@ return (
 ```
 
 **Example: Open (static preview): every item kind and state**
+
+States: `menu/open/label`, `menu/open/item`, `menu/open/highlighted`, `menu/open/disabled`, `menu/open/shortcut`, `menu/open/checkbox-checked`, `menu/open/radio-selected`, `menu/open/sub-trigger`, `menu/open/separator`, `menu/open/destructive`
 
 ```tsx
 <Specimen>
@@ -1888,7 +2078,7 @@ return (
 
 ### Popover
 
-`components/ui/popover.tsx` · status: **stable** · gallery: `/gallery#popover`
+File `components/ui/popover.tsx`, status **stable**, live at `/gallery#popover`.
 
 A small panel anchored to its trigger: details or a few controls, closed by a click outside.
 
@@ -1914,6 +2104,8 @@ A small panel anchored to its trigger: details or a few controls, closed by a cl
 
 **Example: Open on demand**
 
+States: `popover/trigger`
+
 ```tsx
 <Popover>
   <PopoverTrigger asChild>
@@ -1934,6 +2126,8 @@ A small panel anchored to its trigger: details or a few controls, closed by a cl
 
 **Example: Open (static preview)**
 
+States: `popover/open`
+
 ```tsx
 <Row label="Open">
   <Specimen>
@@ -1949,7 +2143,7 @@ A small panel anchored to its trigger: details or a few controls, closed by a cl
 
 ### Tooltip
 
-`components/ui/tooltip.tsx` · status: **stable** · gallery: `/gallery#tooltip`
+File `components/ui/tooltip.tsx`, status **stable**, live at `/gallery#tooltip`.
 
 A short hint on hover or keyboard focus: the name of an icon button and its shortcut.
 
@@ -1974,24 +2168,28 @@ A short hint on hover or keyboard focus: the name of an icon button and its shor
 
 **Example: Shown on hover or keyboard focus**
 
+States: `tooltip/trigger`
+
 ```tsx
 <Tooltip>
   <TooltipTrigger asChild>
-    <IconButton aria-label="Notifications" variant="outline" {...sid('tooltip/trigger')}>
-      <Bell />
+    <IconButton aria-label="Layers" variant="outline" {...sid('tooltip/trigger')}>
+      <Layers />
     </IconButton>
   </TooltipTrigger>
-  <TooltipContent>Notifications (N)</TooltipContent>
+  <TooltipContent>Layers (L)</TooltipContent>
 </Tooltip>
 ```
 
 **Example: Shown (static preview)**
 
+States: `tooltip/shown`
+
 ```tsx
 <Row label="Shown">
   <Specimen>
     <div className={tooltipContentClass} {...sid('tooltip/shown')}>
-      Notifications (N)
+      Layers (L)
     </div>
   </Specimen>
 </Row>
@@ -2001,7 +2199,7 @@ A short hint on hover or keyboard focus: the name of an icon button and its shor
 
 ### Panel
 
-`components/panel.tsx` · status: **stable** · board 05 · gallery: `/gallery#panel`
+File `components/panel.tsx`, status **stable**, board 05, live at `/gallery#panel`.
 
 A titled card section, static or collapsible, named as a region.
 
@@ -2025,6 +2223,8 @@ A titled card section, static or collapsible, named as a region.
 **Exports**: `PanelProps`, `Panel`
 
 **Example: Static, with action, collapsible open and closed, toggle focused**
+
+States: `panel/static`, `panel/actions`, `panel/collapsible-open`, `panel/collapsible-closed`, `panel/toggle-focus`
 
 ```tsx
 <div className="grid gap-3 sm:grid-cols-2">
@@ -2063,7 +2263,7 @@ A titled card section, static or collapsible, named as a region.
 
 ### Splitter
 
-`components/splitter.tsx` · status: **stable** · board 04 (panel 470 px, resizable) · gallery: `/gallery#splitter`
+File `components/splitter.tsx`, status **stable**, board 04 (panel 470 px, resizable), live at `/gallery#splitter`.
 
 Resize a pane: drag, arrow keys, or the narrower and wider buttons.
 
@@ -2078,15 +2278,17 @@ Resize a pane: drag, arrow keys, or the narrower and wider buttons.
 **Accessibility**
 
 - WAI-ARIA window splitter: role separator with aria-valuenow; arrows, Home/End; follows RTL.
-- SplitterButtons: the single-pointer alternative to dragging (WCAG 2.5.7).
+- The step buttons shown on a tap (steps) are deprecated: see Splitter step buttons.
 
 **Tokens**: `border`, `ring (focus)`
 
 **Decision**: Every resizable pane uses Splitter and offers its buttons. _Why:_ Dragging alone excludes some users.
 
-**Exports**: `SplitterProps`, `Splitter`, `SplitterButtonsProps`, `SplitterButtons`
+**Exports**: `SplitterProps`, `Splitter`
 
 **Example: Rest, hover, active, focus, at minimum, at maximum**
+
+States: `splitter/rest`, `splitter/hover`, `splitter/active`, `splitter/focus`, `splitter/min`, `splitter/max`
 
 ```tsx
 <Row label="States">
@@ -2096,7 +2298,31 @@ Resize a pane: drag, arrow keys, or the narrower and wider buttons.
 </Row>
 ```
 
+### Splitter step buttons
+
+File `components/splitter.tsx`, status **deprecated**, live at `/gallery#splitter-buttons`.
+
+Narrower and wider buttons shown when the panel splitter is tapped.
+
+**Use for**
+
+- Nothing new: only the main panel splitter shows them today (steps).
+
+**Do not use for**
+
+- Any new screen: no board defines them.
+
+**Accessibility**
+
+- They were the single-pointer alternative to dragging the panel width (WCAG 2.5.7).
+
+**Decision**: Deprecated: not in the boards, they appear on a tap and surprise (as the window step arrows did). Open question in TODO.md: the single-pointer way to size the side panel; default: a panel width choice in the Toolbox next to "Reset default panel sizes", then these buttons go. _Why:_ User, 2026-11-30: the narrower and wider buttons were never defined.
+
+**Exports**: `SplitterButtonsProps`, `SplitterButtons`
+
 **Example: Narrower and wider buttons; wider disabled at maximum**
+
+States: `splitter/buttons`, `splitter/buttons-at-max`
 
 ```tsx
 const pane = useId();
@@ -2127,7 +2353,7 @@ return (
 
 ### Tabs
 
-`components/ui/tabs.tsx` · status: **stable** · board 04, 05 · gallery: `/gallery#tabs`
+File `components/ui/tabs.tsx`, status **stable**, board 04, 05, live at `/gallery#tabs`.
 
 Switch between panels of the same place: Project’s views, Toolbox, Catalog.
 
@@ -2152,6 +2378,8 @@ Switch between panels of the same place: Project’s views, Toolbox, Catalog.
 
 **Example: Selected, rest, disabled (arrow keys move), panel**
 
+States: `tabs/selected`, `tabs/rest`, `tabs/disabled`, `tabs/panel`
+
 ```tsx
 <Tabs defaultValue="layers" className="w-full max-w-sm">
   <TabsList aria-label="Panels">
@@ -2175,6 +2403,8 @@ Switch between panels of the same place: Project’s views, Toolbox, Catalog.
 ```
 
 **Example: Hover, focus (static)**
+
+States: `tabs/hover`, `tabs/focus`
 
 ```tsx
 <Row label="Hover, focus">

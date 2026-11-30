@@ -44,9 +44,8 @@ export function ListButton({
       type={type}
       data-slot="list-button"
       aria-disabled={reason ? true : undefined}
-      // Named by its label; the reason describes it.
-      aria-labelledby={reason ? `${id}-label` : undefined}
-      aria-describedby={reason ? `${id}-reason` : undefined}
+      // Named by what it shows, label then reason (WCAG 2.5.3, label in name).
+      aria-labelledby={reason ? `${id}-label ${id}-reason` : undefined}
       // Unavailable: no action, not even a form submit or a parent's handler.
       onClick={
         reason
@@ -61,6 +60,8 @@ export function ListButton({
       <span id={`${id}-label`} className="min-w-0 flex-1 truncate">
         {children}
       </span>
+      {/* A space: the label and the reason read as two words. */}
+      {reason && ' '}
       {reason && (
         <span
           id={`${id}-reason`}
