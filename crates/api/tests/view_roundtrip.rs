@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The round trip of the fixture views (docs/views.md, "Editing a view"):
 //! every view of the legacy light dump, as the importer left it in
-//! `mapx_import_test` (crates/importer/tests/light_dump.rs), opened in the
+//! `mapx_import_test` (`crates/importer/tests/light_dump.rs`), opened in the
 //! editor and its General part saved back unchanged, is the stored document
 //! again, byte for byte; a view without an English title is refused
 //! (`title_required`, as legacy), and only those. The other sections are
