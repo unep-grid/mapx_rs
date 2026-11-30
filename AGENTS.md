@@ -23,6 +23,11 @@ move to the next item.
 
 ## Rules
 
+- UI library only: before any UI work read `docs/ui-catalog.md` (live: `/catalog`). Screens
+  are built only from its elements; never restyle, copy or re-implement one in a feature (a
+  window, a button, a header button, a notice). A missing element goes into the library first,
+  with its `*.catalog.tsx` entry, then into the feature. After formatting, regenerate the text
+  with `npm run catalog:md -w web`.
 - Design refresh: at the start of a session, after a context compaction, and
   every few UI items, re-read `docs/design.md` and the boards in `_design_ref/`
   (03, 04, 05 above all) and compare the live app with them before more UI

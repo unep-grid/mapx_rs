@@ -24,6 +24,7 @@ export interface ListButtonProps extends React.ComponentProps<'button'> {
 const listButtonClass = cn(
   'flex h-7 w-full items-center justify-between gap-2 rounded-sm border border-input bg-background px-2 text-start text-small text-foreground transition-colors',
   'hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+  'aria-[current=page]:border-ring aria-[current=page]:bg-accent',
   'aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-background',
   focusRing,
 );

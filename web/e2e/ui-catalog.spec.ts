@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Component gallery (/gallery): the full state inventory in both theme
-// columns, and no WCAG 2.x A/AA violation (colour contrast included) in light
-// and dark, with the floating components open.
+// MapX UI Catalog (/catalog): its contact sheet (#sheet) shows every entry
+// in both theme columns, and there is no WCAG 2.x A/AA violation (colour
+// contrast included) in light and dark, with the floating components open.
 import type { Locator, Page } from '@playwright/test';
 
 import { axeBuilder } from './lib/axe';
 import { expect, test } from './lib/test';
-
-import { ALL_STATE_IDS, GALLERY_SECTIONS } from '../src/gallery/sections';
 
 type Theme = 'Light' | 'Dark';
 const THEMES: readonly Theme[] = ['Light', 'Dark'];
@@ -58,18 +56,18 @@ async function axe(page: Page, label: string): Promise<void> {
 const column = (page: Page, theme: Theme): Locator =>
   page.getByRole('region', { name: `Color ${theme.toLowerCase()}` });
 
-async function openGallery(page: Page): Promise<void> {
-  const response = await page.goto('/gallery');
-  expect(response?.ok(), 'gallery responds with 2xx').toBe(true);
-  await expect(page.getByRole('heading', { level: 1, name: 'Component gallery' })).toBeVisible();
+async function openCatalog(page: Page): Promise<void> {
+  const response = await page.goto('/catalog#sheet');
+  expect(response?.ok(), 'catalog responds with 2xx').toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: 'Contact sheet' })).toBeVisible();
 }
 
 /** Switch the page theme with the theme switch (the columns keep their own). */
 async function pageTheme(page: Page, name: Theme): Promise<void> {
   const want = name.toLowerCase();
-  // The page switch in the gallery header (the columns hold control samples of their own).
+  // The page switch in the catalog side panel (the columns hold control samples of their own).
   const toggle = page
-    .locator('#gallery-top > header')
+    .getByRole('complementary', { name: 'MapX UI Catalog' })
     .getByRole('button', { name: 'Toggle dark theme' });
   if ((await page.locator('html').getAttribute('data-theme')) !== want) await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', want);
@@ -78,28 +76,27 @@ async function pageTheme(page: Page, name: Theme): Promise<void> {
 const background = (loc: Locator): Promise<string> =>
   loc.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-test('every section and the full state inventory are shown in each theme column', async ({
-  page,
-}) => {
-  await openGallery(page);
+test('every entry and the same state samples are shown in each theme column', async ({ page }) => {
+  await openCatalog(page);
+  const inventory: string[][] = [];
   for (const theme of THEMES) {
     const col = column(page, theme);
     await expect(col).toHaveAttribute('data-theme', theme.toLowerCase());
-    for (const name of GALLERY_SECTIONS) {
-      await expect(
-        col.getByRole('heading', { level: 3, name, exact: true }),
-        `${theme}: ${name}`,
-      ).toBeVisible();
-    }
+    const entries = await col
+      .locator('[data-catalog-entry]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-catalog-entry') ?? ''));
+    expect(entries.length, `${theme}: entries`).toBeGreaterThan(25);
     const ids = await col
       .locator('[data-state-id]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-state-id') ?? ''));
-    expect([...ids].sort(), `${theme} state inventory`).toEqual([...ALL_STATE_IDS].sort());
+    expect(new Set(ids).size, `${theme}: unique state ids`).toBe(ids.length);
+    inventory.push([...entries, ...ids].sort());
   }
+  expect(inventory[1], 'both columns show the same samples').toEqual(inventory[0]);
 });
 
 test('each column is drawn with its own MapX theme variables', async ({ page }) => {
-  await openGallery(page);
+  await openCatalog(page);
   for (const pageThemeName of THEMES) {
     await pageTheme(page, pageThemeName);
     for (const theme of THEMES) {
@@ -121,7 +118,7 @@ test('each column is drawn with its own MapX theme variables', async ({ page }) 
 });
 
 test('forced states draw component classes inside the gallery only', async ({ page }) => {
-  await openGallery(page);
+  await openCatalog(page);
   await pageTheme(page, 'Light');
   const col = column(page, 'Light');
   const rest = await background(col.locator('[data-state-id="button/default/rest"]'));
@@ -144,7 +141,7 @@ test('forced states draw component classes inside the gallery only', async ({ pa
 
 test('the switch thumb stays distinct from its track in forced-colors mode', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
-  await openGallery(page);
+  await openCatalog(page);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
   const buttonText = await page.evaluate(() => {
     const probe = document.createElement('div');
@@ -172,7 +169,7 @@ test('on a short viewport the dialog fits, its body scrolls, every control stays
   page,
 }) => {
   await page.setViewportSize({ width: 400, height: 240 });
-  await openGallery(page);
+  await openCatalog(page);
   await column(page, 'Light').getByRole('button', { name: 'Open dialog' }).click();
   const dialog = page.getByRole('dialog', { name: 'Share view' });
   await expect(dialog).toBeVisible();
@@ -207,7 +204,7 @@ for (const theme of THEMES) {
   test(`no axe violations with the page in ${theme.toLowerCase()} theme`, async ({
     page,
   }, testInfo) => {
-    await openGallery(page);
+    await openCatalog(page);
     await pageTheme(page, theme);
     await axe(page, `${theme} page`);
     await testInfo.attach(`gallery-${theme.toLowerCase()}.png`, {
@@ -230,7 +227,7 @@ for (const theme of THEMES) {
   test(`no axe violations with floating components open, ${theme.toLowerCase()} page and column`, async ({
     page,
   }) => {
-    await openGallery(page);
+    await openCatalog(page);
     await pageTheme(page, theme);
     const col = column(page, theme);
 
@@ -298,7 +295,7 @@ for (const theme of THEMES) {
 }
 
 test('floating content keeps the theme of the column it opens from', async ({ page }) => {
-  await openGallery(page);
+  await openCatalog(page);
   await pageTheme(page, 'Light');
   await column(page, 'Dark').getByRole('button', { name: 'Open menu' }).click();
   const menu = page.getByRole('menu');

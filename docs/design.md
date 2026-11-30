@@ -75,6 +75,14 @@ deferred (TODO.md); until then e2e axe runs without `color-contrast`
 
 ## Components
 
+The MapX UI Catalog (`/catalog`, `npm run catalog -w web`) is the reference of
+every element: one entry per library component in a `*.catalog.tsx` next to it
+(purpose, use / do not use, anatomy, variants, accessibility, tokens, the
+decision and live examples in both themes), and `docs/ui-catalog.md`, generated
+from the same entries (`npm run catalog:md -w web`; the web tests fail when a
+library export has no entry or the text is stale). This section keeps the
+foundations; the catalog is the inventory.
+
 Components follow the MapX boards (02 typography, 03 iconography, 04
 components): Noto Sans in one weight (400) with the measured size scale
 (`text-title`, `text-body`, `text-control`, `text-small`, `text-attribution`,

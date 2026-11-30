@@ -13,7 +13,10 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium",
-    "tokens": "MAPX_WRITE_TOKENS=1 vitest run src/theme/theme-css.test.ts"
+    "tokens": "MAPX_WRITE_TOKENS=1 vitest run src/theme/theme-css.test.ts",
+    "catalog": "vite --open /catalog",
+    "catalog:build": "tsc -b && vite build && vite preview --open /catalog",
+    "catalog:md": "vitest run src/catalog/catalog.test.ts -u"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "6.2.5",

@@ -7,15 +7,15 @@ import { Shell } from '@/shell/Shell';
 import { AppProviders } from './app-providers';
 import { routeFor } from './routes';
 
-// Developer page, its own chunk: never loaded by the app itself.
-const Gallery = lazy(() => import('./gallery/Gallery').then((m) => ({ default: m.Gallery })));
+// The MapX UI Catalog, its own chunk: never loaded by the app itself.
+const Catalog = lazy(() => import('./catalog/Catalog').then((m) => ({ default: m.Catalog })));
 
 export function App({ pathname = window.location.pathname }: { pathname?: string }) {
   return (
     <AppProviders>
-      {routeFor(pathname) === 'gallery' ? (
+      {routeFor(pathname) === 'catalog' ? (
         <Suspense fallback={null}>
-          <Gallery />
+          <Catalog />
         </Suspense>
       ) : (
         <Shell />
