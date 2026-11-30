@@ -21,13 +21,21 @@ import {
   type ColumnDef,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, Crosshair, Lock, Pencil, RefreshCw, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, Crosshair, Lock, Pencil, Users } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow } from '@/components/floating-window';
 import { IconButton } from '@/components/icon-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n/context';
 import { cn } from '@/lib/utils';
@@ -796,15 +804,6 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
               onChange={(e) => setSearchInput(e.target.value)}
               className="w-56"
             />
-            <IconButton
-              aria-label="Reload table"
-              onClick={() => {
-                nextAfterGidRef.current = null;
-                loadedCountRef.current = 0;
-                void fetchPage(true);
-              }}>
-              <RefreshCw className="size-4" />
-            </IconButton>
 
             <div className="ms-auto flex flex-wrap items-center gap-2">
               <Badge
@@ -846,15 +845,6 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
               role="alert"
               className="rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-small text-destructive">
               Editing disabled: source table has missing or duplicate <code>gid</code> values.
-            </div>
-          )}
-
-          {/* Load error */}
-          {loadError && (
-            <div
-              role="alert"
-              className="rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-small text-destructive">
-              {loadError}
             </div>
           )}
 
@@ -945,6 +935,35 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
           onCancel={handleCancelGeomEdit}
         />
       )}
+
+      <Dialog open={loadError !== null} onOpenChange={(next) => !next && setLoadError(null)}>
+        <DialogContent className="max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>An error occurred</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <p role="alert" className="text-small text-destructive">
+              {loadError}
+            </p>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" onClick={onClose}>
+              Close
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setLoadError(null);
+                nextAfterGidRef.current = null;
+                loadedCountRef.current = 0;
+                void fetchPage(true);
+              }}>
+              Retry
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={discardConfirmOpen}
