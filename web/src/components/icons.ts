@@ -64,6 +64,7 @@ import {
   Paintbrush,
   Pencil,
   PenTool,
+  PieChart,
   Pin,
   Plane,
   Play,
@@ -206,6 +207,8 @@ export const panelIcons = {
   /** Map controls handle: a menu. */
   controlsHandle: Menu,
   notifications: Bell,
+  /** Dashboard panel handle (bottom-right attached panel). */
+  dashboard: PieChart,
   /** Projects tools of the toolbox (legacy `title_tools_admin_project`). */
   addProject: FolderPlus,
   externalViews: Share2,
