@@ -176,79 +176,81 @@ function ItemCard({
           {t(`app_up_send_${item.error}` as MessageKey)}
         </p>
       )}
-      <details className="group/settings">
-        <summary className="cursor-pointer text-small text-muted-foreground">
-          {t('up_settings')}
-        </summary>
-        <fieldset disabled={busy || item.state === 'sent'} className="mt-2 flex flex-col gap-3">
-          {item.source.spatial && (
-            <OptionRow
-              label={t('up_check_create_view_label')}
-              description={t('up_check_create_view_desc')}
-              checked={o.createView}
-              onChange={(createView) => set({ createView })}
-            />
-          )}
-          {item.source.spatial && o.createView && (
-            <div className="ps-6">
-              {item.attributes ? (
-                <SearchSelect
-                  id={`${id}-attr`}
-                  label={t('app_up_attribute')}
-                  value={o.attribute ?? ''}
-                  onChange={(v) => set({ attribute: v || null })}
-                  options={item.attributes.map((a) => ({ value: a, label: a }))}
-                  placeholder={t('app_up_attribute_auto')}
-                  hint={t('app_up_attribute_hint')}
-                />
-              ) : (
-                <div className="flex flex-col gap-1">
-                  <label htmlFor={`${id}-attr`} className="text-small text-muted-foreground">
-                    {t('app_up_attribute')}
-                  </label>
-                  <Input
-                    id={`${id}-attr`}
-                    value={o.attribute ?? ''}
-                    placeholder={t('app_up_attribute_auto')}
-                    onChange={(e) => set({ attribute: e.target.value || null })}
-                    aria-describedby={`${id}-attr-hint`}
-                  />
-                  <p id={`${id}-attr-hint`} className="text-small text-muted-foreground">
-                    {t('app_up_attribute_hint')}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-          <OptionRow
-            label={t('up_check_enable_wms_label')}
-            description={t('up_check_enable_wms_desc')}
-            checked={o.enableWms}
-            onChange={(enableWms) => set({ enableWms })}
-          />
-          <OptionRow
-            label={t('up_check_allow_download_label')}
-            description={t('up_check_allow_download_desc')}
-            checked={o.enableDownload}
-            onChange={(enableDownload) => set({ enableDownload })}
-          />
-          {item.source.spatial && !item.localView && (
-            <>
+      {!item.source.hosted && (
+        <details className="group/settings">
+          <summary className="cursor-pointer text-small text-muted-foreground">
+            {t('up_settings')}
+          </summary>
+          <fieldset disabled={busy || item.state === 'sent'} className="mt-2 flex flex-col gap-3">
+            {item.source.spatial && (
               <OptionRow
-                label={t('up_check_assign_epsg_label')}
-                description={t('up_check_assign_epsg_desc')}
-                checked={o.sourceSrs !== null}
-                onChange={(on) => set({ sourceSrs: on ? 4326 : null })}
+                label={t('up_check_create_view_label')}
+                description={t('up_check_create_view_desc')}
+                checked={o.createView}
+                onChange={(createView) => set({ createView })}
               />
-              {o.sourceSrs !== null && (
-                <div className="ps-6">
-                  <EpsgPicker value={o.sourceSrs} onChange={(sourceSrs) => set({ sourceSrs })} />
-                </div>
-              )}
-            </>
-          )}
-        </fieldset>
-      </details>
+            )}
+            {item.source.spatial && o.createView && (
+              <div className="ps-6">
+                {item.attributes ? (
+                  <SearchSelect
+                    id={`${id}-attr`}
+                    label={t('app_up_attribute')}
+                    value={o.attribute ?? ''}
+                    onChange={(v) => set({ attribute: v || null })}
+                    options={item.attributes.map((a) => ({ value: a, label: a }))}
+                    placeholder={t('app_up_attribute_auto')}
+                    hint={t('app_up_attribute_hint')}
+                  />
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor={`${id}-attr`} className="text-small text-muted-foreground">
+                      {t('app_up_attribute')}
+                    </label>
+                    <Input
+                      id={`${id}-attr`}
+                      value={o.attribute ?? ''}
+                      placeholder={t('app_up_attribute_auto')}
+                      onChange={(e) => set({ attribute: e.target.value || null })}
+                      aria-describedby={`${id}-attr-hint`}
+                    />
+                    <p id={`${id}-attr-hint`} className="text-small text-muted-foreground">
+                      {t('app_up_attribute_hint')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+            <OptionRow
+              label={t('up_check_enable_wms_label')}
+              description={t('up_check_enable_wms_desc')}
+              checked={o.enableWms}
+              onChange={(enableWms) => set({ enableWms })}
+            />
+            <OptionRow
+              label={t('up_check_allow_download_label')}
+              description={t('up_check_allow_download_desc')}
+              checked={o.enableDownload}
+              onChange={(enableDownload) => set({ enableDownload })}
+            />
+            {item.source.spatial && !item.localView && (
+              <>
+                <OptionRow
+                  label={t('up_check_assign_epsg_label')}
+                  description={t('up_check_assign_epsg_desc')}
+                  checked={o.sourceSrs !== null}
+                  onChange={(on) => set({ sourceSrs: on ? 4326 : null })}
+                />
+                {o.sourceSrs !== null && (
+                  <div className="ps-6">
+                    <EpsgPicker value={o.sourceSrs} onChange={(sourceSrs) => set({ sourceSrs })} />
+                  </div>
+                )}
+              </>
+            )}
+          </fieldset>
+        </details>
+      )}
     </li>
   );
 }

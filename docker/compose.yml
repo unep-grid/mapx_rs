@@ -132,6 +132,10 @@ services:
       MAPX_SEARCH_PUBLIC_URL: ${MAPX_SEARCH_PUBLIC_URL:-http://search.mapx.rs}
       # Uploaded files while they are received and imported (docs/uploads.md).
       MAPX_UPLOAD_DIR: /data/uploads
+      # Hosted files (PMTiles, docs/hosted.md): the stack object store.
+      MAPX_S3_ENDPOINT: http://s3:8333
+      MAPX_S3_ACCESS_KEY: ${MAPX_S3_ACCESS_KEY:-mapx_dev_only}
+      MAPX_S3_SECRET_KEY: ${MAPX_S3_SECRET_KEY:-mapx_dev_only_secret}
     volumes:
       - uploads:/data/uploads
     depends_on:
@@ -140,6 +144,8 @@ services:
       mail:
         condition: service_started
       search:
+        condition: service_healthy
+      s3:
         condition: service_healthy
     healthcheck:
       # The runtime image has no HTTP client; bash /dev/tcp is enough.

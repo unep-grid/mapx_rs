@@ -4,6 +4,7 @@
 //! own uploads; the same routes serve the app and scripted imports.
 
 mod gdal;
+mod hosted;
 pub(crate) mod ids;
 mod job;
 mod store;
@@ -46,6 +47,8 @@ pub const DEFAULT_MAX_TABLE_BYTES: i64 = 5 * 1024 * 1024 * 1024;
 pub const DEFAULT_ACTIVE_PER_USER: i64 = 10;
 /// Bytes of all active uploads by default (the upload volume).
 pub const DEFAULT_DISK_BYTES: i64 = 20 * 1024 * 1024 * 1024;
+/// Largest hosted file (`PMTiles`, COG) by default: they go to the object store, not the database.
+pub const DEFAULT_MAX_HOSTED_BYTES: u64 = 10 * 1024 * 1024 * 1024;
 /// Imports at once.
 const IMPORTS_AT_ONCE: usize = 2;
 /// Time to send one chunk (within its ten-minute lease).
@@ -62,6 +65,9 @@ pub struct Uploads {
     quotas: store::Quotas,
     timeout: Duration,
     imports: Arc<Semaphore>,
+    /// Where hosted files go; None: they are refused (`unsupported_format`).
+    objects: Option<crate::hosted::Objects>,
+    max_hosted_bytes: u64,
 }
 
 impl Uploads {
@@ -82,6 +88,8 @@ impl Uploads {
             },
             timeout: DEFAULT_TIMEOUT,
             imports: Arc::new(Semaphore::new(IMPORTS_AT_ONCE)),
+            objects: None,
+            max_hosted_bytes: DEFAULT_MAX_HOSTED_BYTES,
         })
     }
 
@@ -116,6 +124,29 @@ impl Uploads {
         self
     }
 
+    /// Hosted files (`PMTiles`) accepted, kept in `objects`, at most `max_bytes` each.
+    #[must_use]
+    pub fn with_objects(mut self, objects: crate::hosted::Objects, max_bytes: u64) -> Self {
+        self.objects = Some(objects);
+        self.max_hosted_bytes = max_bytes;
+        self
+    }
+
+    /// The extension of a file this service takes: a GDAL format, or a hosted one when a store is set.
+    fn extension(&self, filename: &str) -> Option<String> {
+        gdal::extension(filename)
+            .or_else(|| hosted::extension(filename).filter(|_| self.objects.is_some()))
+    }
+
+    /// Largest file for this name: hosted files have their own limit.
+    fn max_bytes_of(&self, filename: &str) -> u64 {
+        if hosted::extension(filename).is_some() {
+            self.max_hosted_bytes
+        } else {
+            self.max_bytes
+        }
+    }
+
     /// GDAL time limit.
     #[must_use]
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
@@ -147,7 +178,10 @@ impl Uploads {
     }
 
     fn file_path(&self, id: &str, filename: &str) -> PathBuf {
-        let ext = gdal::extension(filename).unwrap_or_default();
+        // Whatever the store: a file keeps its path across a restart without one.
+        let ext = gdal::extension(filename)
+            .or_else(|| hosted::extension(filename))
+            .unwrap_or_default();
         self.dir.join(format!("{id}.{ext}"))
     }
 
@@ -248,12 +282,15 @@ struct CreateInput {
 }
 
 /// Field errors, or the options to store.
-fn check(input: &CreateInput) -> Result<Value, BTreeMap<&'static str, &'static str>> {
+fn check(
+    input: &CreateInput,
+    readable: impl Fn(&str) -> bool,
+) -> Result<Value, BTreeMap<&'static str, &'static str>> {
     let mut fields = BTreeMap::new();
     let name = input.filename.trim();
     if name.is_empty() || name.len() > 255 || name.contains(['/', '\\', '\0']) {
         fields.insert("filename", "invalid");
-    } else if gdal::extension(name).is_none() {
+    } else if !readable(name) {
         fields.insert("filename", "unsupported_format");
     }
     if input.size <= 0 {
@@ -316,7 +353,7 @@ async fn create(
     let Ok(Json(input)) = body else {
         return error(StatusCode::BAD_REQUEST, "bad_request");
     };
-    let options = match check(&input) {
+    let options = match check(&input, |name| uploads.extension(name).is_some()) {
         Ok(o) => o,
         Err(fields) => {
             return personal(
@@ -328,11 +365,12 @@ async fn create(
             );
         }
     };
-    if u64::try_from(input.size).unwrap_or(u64::MAX) > uploads.max_bytes {
+    let max = uploads.max_bytes_of(input.filename.trim());
+    if u64::try_from(input.size).unwrap_or(u64::MAX) > max {
         return personal(
             (
                 StatusCode::PAYLOAD_TOO_LARGE,
-                Json(json!({ "error": "too_large", "max": uploads.max_bytes })),
+                Json(json!({ "error": "too_large", "max": max })),
             )
                 .into_response(),
         );
@@ -640,24 +678,34 @@ mod tests {
         serde_json::from_value(v).expect("input")
     }
 
+    fn gdal(name: &str) -> bool {
+        gdal::extension(name).is_some()
+    }
+
     #[test]
     fn checks_the_upload_fields() {
-        let ok = check(&input(
-            json!({ "filename": " a.gpkg ", "size": 10, "title": " Rivers ", "sourceSrs": 2056 }),
-        ))
+        let ok = check(
+            &input(json!({ "filename": " a.gpkg ", "size": 10, "title": " Rivers ", "sourceSrs": 2056 })),
+            gdal,
+        )
         .expect("valid");
         assert_eq!(ok["title"], "Rivers");
         assert_eq!(ok["language"], "en");
         assert_eq!(ok["sourceSrs"], 2056);
         assert_eq!(ok["enableDownload"], false);
-        let bad = check(&input(json!({ "filename": "../a.gpkg", "size": 0, "title": " ", "language": "xx", "sourceSrs": 0 })))
+        let bad = check(&input(json!({ "filename": "../a.gpkg", "size": 0, "title": " ", "language": "xx", "sourceSrs": 0 })), gdal)
             .expect_err("invalid");
         assert_eq!(bad.get("filename"), Some(&"invalid"));
         assert_eq!(bad.get("size"), Some(&"invalid"));
         assert_eq!(bad.get("title"), Some(&"invalid"));
         assert_eq!(bad.get("language"), Some(&"invalid"));
         assert_eq!(bad.get("sourceSrs"), Some(&"invalid"));
-        let fmt = check(&input(json!({ "filename": "a.shp", "size": 1 }))).expect_err("format");
+        let fmt =
+            check(&input(json!({ "filename": "a.shp", "size": 1 })), gdal).expect_err("format");
+        // A hosted file: only when a store takes it.
+        let pm = json!({ "filename": "a.pmtiles", "size": 1 });
+        assert!(check(&input(pm.clone()), gdal).is_err());
+        assert!(check(&input(pm), |n| hosted::extension(n).is_some()).is_ok());
         assert_eq!(fmt.get("filename"), Some(&"unsupported_format"));
         assert!(
             serde_json::from_value::<CreateInput>(

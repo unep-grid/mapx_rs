@@ -231,7 +231,7 @@ export function createManager(
           type: 'application/geo+json',
         });
         const item = make(
-          { files: [file], filename: file.name, spatial: true, issues: [] },
+          { files: [file], filename: file.name, spatial: true, hosted: false, issues: [] },
           { title: view.title, attributes: view.attributes, localView: view.id },
         );
         if (item) all = [...all, item];

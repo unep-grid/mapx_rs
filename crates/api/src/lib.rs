@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 pub mod auth;
 pub mod authz;
+pub mod hosted;
 mod invitations;
 mod members;
 mod metadata_check;

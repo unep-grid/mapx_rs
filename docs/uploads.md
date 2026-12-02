@@ -87,6 +87,9 @@ view), and a `.zip` holding any of them (a shapefile goes zipped: `.shp`
 with its `.dbf`, `.shx`, `.prj`). A layer without geometry, zipped or not,
 is a tabular source.
 
+A PMTiles archive (`.pmtiles`) is a hosted file: kept as it is in the object
+store, not converted, with its own size limit ([hosted.md](hosted.md)).
+
 The input boundary (GDAL security guidance): GDAL opens a file with the
 drivers of its extension only (`-if`), never one that reads other files or
 the network on the file's behalf (VRT, LIBKML network links, WFS…), and

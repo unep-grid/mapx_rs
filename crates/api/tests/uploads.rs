@@ -791,3 +791,95 @@ async fn epsg_codes_are_found_by_code_or_name(db: PgPool) {
             .all(|c| c["name"].as_str().is_some_and(|n| n.contains('%')))
     );
 }
+
+/// A `PMTiles` v3 archive of `size` bytes: a valid header, zeros after (docs/hosted.md).
+fn pmtiles(size: usize) -> Vec<u8> {
+    let mut b = vec![0u8; size];
+    b[0..7].copy_from_slice(b"PMTiles");
+    b[7] = 3;
+    let mut put = |at: usize, v: u64| b[at..at + 8].copy_from_slice(&v.to_le_bytes());
+    put(8, 127);
+    put(16, 10);
+    put(24, 137);
+    put(32, 10);
+    put(40, 147);
+    put(48, 0);
+    put(56, 147);
+    put(64, (size - 147) as u64);
+    b[99] = 1;
+    b[101] = 14;
+    for (at, deg) in [(102, 6_i32), (106, 46), (110, 7), (114, 47)] {
+        b[at..at + 4].copy_from_slice(&(deg * 10_000_000).to_le_bytes());
+    }
+    b
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_pmtiles_file_goes_to_the_object_store_as_a_source(db: PgPool) {
+    let objects = mapx_api::hosted::Objects::memory();
+    let store = objects.clone();
+    let w = world_with(db, |u| {
+        u.with_max_bytes(100).with_objects(objects, 1_000_000)
+    })
+    .await;
+    // Past the vector limit (100 bytes), within the hosted one.
+    let bytes = pmtiles(5_000);
+    let path = upload(&w, "Lakes.pmtiles", &bytes, json!({ "title": "Lakes" })).await;
+    let up = ended(&w, &path).await;
+    assert_eq!(up["state"], "done", "{up}");
+    assert!(up["viewId"].is_null());
+    let source = up["sourceId"].as_str().expect("source");
+    let row = sqlx::query!(
+        r#"select type as "type!", data as "data!" from sources_current where source_id = $1"#,
+        source
+    )
+    .fetch_one(&w.db)
+    .await
+    .expect("source");
+    assert_eq!(row.r#type, "pmtiles");
+    assert_eq!(row.data["meta"]["text"]["title"], json!({ "en": "Lakes" }));
+    assert_eq!(row.data["pmtiles"]["tileType"], "mvt");
+    assert_eq!(row.data["file"]["size"], 5_000);
+    let key = row.data["file"]["key"].as_str().expect("key");
+    assert!(key.starts_with(&format!("sources/{source}/")) && key.ends_with(".pmtiles"));
+    assert_eq!(store.memory_keys(), [key.to_owned()]);
+    assert_eq!(
+        store.read(key, 0, 6).await.expect("read").as_deref(),
+        Some(&b"PMTiles"[..])
+    );
+    let _ = std::fs::remove_dir_all(&w.dir);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_file_that_is_not_pmtiles_fails_and_leaves_nothing(db: PgPool) {
+    let objects = mapx_api::hosted::Objects::memory();
+    let store = objects.clone();
+    let w = world_with(db, |u| u.with_objects(objects, 1_000_000)).await;
+    let path = upload(&w, "fake.pmtiles", &[7u8; 500], json!({})).await;
+    let up = ended(&w, &path).await;
+    assert_eq!(up["state"], "failed");
+    assert_eq!(up["error"]["code"], "not_pmtiles");
+    assert!(store.memory_keys().is_empty());
+    let sources = sqlx::query_scalar!(r#"select count(*) as "n!" from sources"#)
+        .fetch_one(&w.db)
+        .await
+        .expect("count");
+    assert_eq!(sources, 0);
+    let _ = std::fs::remove_dir_all(&w.dir);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn without_an_object_store_pmtiles_are_refused(db: PgPool) {
+    let w = world(db, 1_000_000).await;
+    let (status, body) = send(
+        &w.app,
+        "POST",
+        "/projects/P/uploads",
+        Some(&w.publisher),
+        &json!({ "filename": "a.pmtiles", "size": 10 }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["fields"]["filename"], "unsupported_format");
+    let _ = std::fs::remove_dir_all(&w.dir);
+}

@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import { zipEntries, zipRead } from '@/local-views/zip';
 
-import { addParts, groupFiles, payloadOf, titleOf, UPLOAD_MAX_BYTES } from './items';
+import {
+  addParts,
+  groupFiles,
+  HOSTED_MAX_BYTES,
+  payloadOf,
+  titleOf,
+  UPLOAD_MAX_BYTES,
+} from './items';
 
 const f = (name: string, body = 'x') => new File([body], name);
 
@@ -46,6 +53,15 @@ describe('upload datasets', () => {
   it('flags files too large for the server', () => {
     const big = { name: 'big.gpkg', size: UPLOAD_MAX_BYTES + 1 } as File;
     expect(groupFiles([big])[0]?.issues).toEqual([{ code: 'too_large' }]);
+  });
+
+  it('takes a PMTiles archive as a hosted file, with its own size limit and no settings', () => {
+    const pm = { name: 'World.pmtiles', size: UPLOAD_MAX_BYTES + 1 } as File;
+    const [item] = groupFiles([pm]);
+    expect(item).toMatchObject({ hosted: true, spatial: false, issues: [] });
+    const huge = { name: 'huge.pmtiles', size: HOSTED_MAX_BYTES + 1 } as File;
+    expect(groupFiles([huge])[0]?.issues).toEqual([{ code: 'too_large' }]);
+    expect(groupFiles([f('a.gpkg')])[0]?.hosted).toBe(false);
   });
 
   it('zips the parts of a shapefile into an archive the server reads', async () => {

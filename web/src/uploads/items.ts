@@ -21,9 +21,13 @@ export const UPLOAD_EXTENSIONS = [
   'csv',
   'zip',
 ] as const;
+/** Hosted files (docs/hosted.md): kept in the object store, read by the map in byte ranges. */
+export const HOSTED_EXTENSIONS = ['pmtiles'] as const;
 const SHAPEFILE_PARTS = ['shp', 'dbf', 'shx', 'prj', 'cpg'] as const;
 /** The largest file (MAPX_UPLOAD_MAX_BYTES by default, as legacy). */
 export const UPLOAD_MAX_BYTES = 200 * 1024 * 1024;
+/** The largest hosted file (MAPX_UPLOAD_MAX_HOSTED_BYTES by default). */
+export const HOSTED_MAX_BYTES = 10 * 1024 * 1024 * 1024;
 
 export type Issue =
   { code: 'unsupported_format' } | { code: 'too_large' } | { code: 'missing_part'; ext: string };
@@ -35,6 +39,8 @@ export interface ItemSource {
   filename: string;
   /** Whether the server reads it with coordinates (CSV: a table). */
   spatial: boolean;
+  /** A hosted file (PMTiles): stored as it is, no conversion settings. */
+  hosted: boolean;
   issues: Issue[];
 }
 
@@ -61,10 +67,11 @@ export function groupFiles(files: readonly File[]): ItemSource[] {
       continue;
     }
     const issues: Issue[] = [];
-    if (!(UPLOAD_EXTENSIONS as readonly string[]).includes(ext))
+    const hosted = (HOSTED_EXTENSIONS as readonly string[]).includes(ext);
+    if (!hosted && !(UPLOAD_EXTENSIONS as readonly string[]).includes(ext))
       issues.push({ code: 'unsupported_format' });
-    if (f.size > UPLOAD_MAX_BYTES) issues.push({ code: 'too_large' });
-    out.push({ files: [f], filename: f.name, spatial: ext !== 'csv', issues });
+    if (f.size > (hosted ? HOSTED_MAX_BYTES : UPLOAD_MAX_BYTES)) issues.push({ code: 'too_large' });
+    out.push({ files: [f], filename: f.name, spatial: !hosted && ext !== 'csv', hosted, issues });
   }
   for (const parts of shapefiles.values()) {
     const first = parts[0];
@@ -75,7 +82,13 @@ export function groupFiles(files: readonly File[]): ItemSource[] {
       .map((ext) => ({ code: 'missing_part' as const, ext }));
     const size = parts.reduce((n, p) => n + p.size, 0);
     if (size > UPLOAD_MAX_BYTES) issues.push({ code: 'too_large' });
-    out.push({ files: parts, filename: `${baseOf(first.name)}.zip`, spatial: true, issues });
+    out.push({
+      files: parts,
+      filename: `${baseOf(first.name)}.zip`,
+      spatial: true,
+      hosted: false,
+      issues,
+    });
   }
   return out;
 }

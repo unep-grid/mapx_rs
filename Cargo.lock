@@ -1143,6 +1143,7 @@ dependencies = [
  "mapx-core",
  "percent-encoding",
  "reqwest",
+ "rust-s3",
  "serde",
  "serde_json",
  "sha2",

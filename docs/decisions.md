@@ -331,3 +331,34 @@ Authoring, stories and tools come first.
   static Equal Earth world map (export, static pages) meets the UN ask
   without a fork. The vision holds: one Earth, any lens, polar and Zarr
   fields (zartigl) included.
+
+## D-20 — Hosted files: object store, immutable keys, byte ranges through the API
+
+Accepted 2026-12-02.
+
+**Context.** The go/no-go block (TODO items 3–8) needs hosted data: PMTiles
+and COG uploaded per user or project, as vector sources are, without an OGC
+server. Legacy had no hosted rasters or PMTiles (only labels in its source
+picker), so no legacy data shape binds us.
+
+**Decision.** Hosted files are sources (`pmtiles`, `cog` types) with the
+readers, editors and project of vector sources. The file lives in the
+object store (D-10, `rust-s3` as D-12) under `sources/<source id>/<sha256>.<ext>`,
+never rewritten. The upload pipeline stays one: a hosted extension skips
+GDAL, its header is checked in Rust, it is stored, then one transaction
+makes the source. The map reads a hosted file only through the API, view by
+view (the access rule of tiles), one byte range of at most 16 MiB per
+request; no store URL or presigned link is exposed. Rendering is done by the
+browser (pmtiles, geotiff in a worker).
+
+**Consequences.** Access stays the one of views and sources; a CDN or
+presigned URLs can come later for public views. Byte ranges are held in
+memory by the API (bounded). Each read costs one store request: cached by
+`ETag` in the browser. Unused objects (a source deleted, or a store write
+whose answer was lost before a crash) are removed with source management
+(TODO item 12), by key prefixes without a source. A long hash or store keeps
+its import alive (a heartbeat) and is bounded by the upload timeout.
+
+**Alternatives.** Presigned store URLs (no per-request access check, the
+store exposed); serving tiles from the API (server CPU, a cache to run);
+GDAL for PMTiles (not needed to read a header).

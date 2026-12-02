@@ -78,7 +78,11 @@ fn search_from_env() -> std::io::Result<Option<mapx_api::search::Search>> {
 /// `MAPX_UPLOAD_MAX_FEATURES` (5 000 000), `MAPX_UPLOAD_MAX_TABLE_BYTES` (5 GiB
 /// in the database), `MAPX_UPLOAD_ACTIVE_PER_USER` (10) and
 /// `MAPX_UPLOAD_DISK_MAX_BYTES` (20 GiB of active uploads together).
-fn upload_from_env() -> std::io::Result<Option<mapx_api::upload::Uploads>> {
+/// Hosted files (`PMTiles`) with an object store, at most
+/// `MAPX_UPLOAD_MAX_HOSTED_BYTES` each (10 GiB).
+fn upload_from_env(
+    objects: Option<mapx_api::hosted::Objects>,
+) -> std::io::Result<Option<mapx_api::upload::Uploads>> {
     let (Some(dir), Some(db_url)) = (var("MAPX_UPLOAD_DIR"), var("MAPX_DATABASE_URL")) else {
         tracing::warn!("MAPX_UPLOAD_DIR or MAPX_DATABASE_URL unset: uploads answer 503");
         return Ok(None);
@@ -117,7 +121,39 @@ fn upload_from_env() -> std::io::Result<Option<mapx_api::upload::Uploads>> {
         i64::try_from(per_user).unwrap_or(i64::MAX),
         i64::try_from(disk).unwrap_or(i64::MAX),
     );
+    if let Some(objects) = objects {
+        let max = number("MAPX_UPLOAD_MAX_HOSTED_BYTES")?
+            .unwrap_or(mapx_api::upload::DEFAULT_MAX_HOSTED_BYTES);
+        uploads = uploads.with_objects(objects, max);
+    }
     Ok(Some(uploads))
+}
+
+/// The object store of hosted files (docs/hosted.md): `MAPX_S3_ENDPOINT`,
+/// `MAPX_S3_ACCESS_KEY`, `MAPX_S3_SECRET_KEY`, `MAPX_S3_BUCKET` (`mapx`),
+/// `MAPX_S3_REGION` (`us-east-1`). Unset: hosted files are refused. The bucket
+/// is created when missing; a store that cannot be reached is said, not fatal.
+async fn objects_from_env() -> std::io::Result<Option<mapx_api::hosted::Objects>> {
+    let (Some(endpoint), Some(access_key), Some(secret_key)) = (
+        var("MAPX_S3_ENDPOINT"),
+        var("MAPX_S3_ACCESS_KEY"),
+        var("MAPX_S3_SECRET_KEY"),
+    ) else {
+        tracing::warn!("MAPX_S3_ENDPOINT or its keys unset: hosted files are refused");
+        return Ok(None);
+    };
+    let objects = mapx_api::hosted::Objects::s3(&mapx_api::hosted::S3Config {
+        endpoint,
+        region: var("MAPX_S3_REGION").unwrap_or_else(|| "us-east-1".into()),
+        bucket: var("MAPX_S3_BUCKET").unwrap_or_else(|| "mapx".into()),
+        access_key,
+        secret_key,
+    })
+    .map_err(invalid)?;
+    if let Err(e) = objects.ensure_bucket().await {
+        tracing::warn!(error = %e, "object store: bucket not ready");
+    }
+    Ok(Some(objects))
 }
 
 /// A non-empty, trimmed environment variable.
@@ -208,7 +244,7 @@ async fn main() -> std::io::Result<()> {
     let mut config = config(std::env::var("MAPX_S3_PROXY_BASE_URL"))?;
     config.auth = auth_from_env().await?;
     config.search = search_from_env()?;
-    config.upload = upload_from_env()?;
+    config.upload = upload_from_env(objects_from_env().await?)?;
     if let (Some(auth), Some(upload)) = (&config.auth, &config.upload) {
         // Before serving: a resumed upload must not race the recovery.
         upload

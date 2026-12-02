@@ -30,6 +30,10 @@ const ACTIVE = new Set(['receiving', 'queued', 'importing']);
 export const POLL_MS = 2000;
 
 const ERRORS = new Set([
+  'not_pmtiles',
+  'invalid_pmtiles',
+  'unsupported_tile_type',
+  'storage',
   'no_layer',
   'no_crs',
   'no_rows',

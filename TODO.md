@@ -46,6 +46,7 @@ History is in `git log`; summary of what is already live on `main`:
 
 ## Key follow-ups
 
+- **Hosted objects sweep** (D-20): remove store keys `sources/<id>/` with no source (deleted sources, a store write lost before a crash), with source management (item 12).
 - **Source table editor races** (`_tmp/revue-modularisation-2026-12-02.md`, reproduce first): a sort/search change during `fetchPage` is dropped while a request is in flight; `handleUndo`/`handleRedo` move history stacks before the server confirms.
 - **Palette contrast (WCAG AA)**: fix faded text (`--mx_ui_text_faded`) and MapX blue link contrast in themes, then re-enable `color-contrast` in `web/e2e/lib/axe.ts`.
 - **Main-thread startup**: profile and split the ~550 ms startup long task.

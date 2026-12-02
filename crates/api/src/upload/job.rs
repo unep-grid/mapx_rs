@@ -2,13 +2,14 @@
 //! The import of a received upload (docs/uploads.md, "Pipeline"): GDAL into
 //! the staging schema, then one transaction publishes the layer, the source
 //! and its view. Any failure drops the staged table; the file is removed
-//! when the upload ends.
+//! when the upload ends. A hosted file (`PMTiles`) goes to the object store
+//! instead (hosted.rs).
 
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::gdal::{self, RunError};
-use super::{Uploads, ids, store};
+use super::{Uploads, hosted, ids, store};
 
 /// Why an import failed: a code and GDAL's text when it has one.
 #[derive(Debug)]
@@ -72,6 +73,13 @@ pub(super) async fn run(db: PgPool, uploads: Uploads, id: String) {
     let mut messages: Vec<Value> = Vec::new();
     let source_id = ids::source_id();
     let result = match source_id {
+        // A hosted file goes to the object store, not GDAL.
+        Ok(ref sid) if hosted::extension(&upload.filename).is_some() => {
+            let named = title(&upload.options, &upload.filename);
+            hosted::import(&db, &uploads, &upload, sid, named)
+                .await
+                .map_err(Failure::code)
+        }
         Ok(ref sid) => import(&db, &uploads, &upload, sid, &mut messages).await,
         Err(_) => Err(Failure::code("internal")),
     };
