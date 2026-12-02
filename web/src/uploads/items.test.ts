@@ -58,7 +58,7 @@ describe('upload datasets', () => {
   it('takes a PMTiles archive as a hosted file, with its own size limit and no settings', () => {
     const pm = { name: 'World.pmtiles', size: UPLOAD_MAX_BYTES + 1 } as File;
     const [item] = groupFiles([pm]);
-    expect(item).toMatchObject({ hosted: true, spatial: false, issues: [] });
+    expect(item).toMatchObject({ hosted: true, spatial: true, issues: [] });
     const huge = { name: 'huge.pmtiles', size: HOSTED_MAX_BYTES + 1 } as File;
     expect(groupFiles([huge])[0]?.issues).toEqual([{ code: 'too_large' }]);
     expect(groupFiles([f('a.gpkg')])[0]?.hosted).toBe(false);

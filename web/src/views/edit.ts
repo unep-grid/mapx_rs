@@ -59,6 +59,21 @@ export interface EditForm {
   code: CodeDraft | null;
   /** The caller writes code (a developer). */
   writeCode: boolean;
+  /** The archive of a `PMTiles` view (null for the other types). */
+  hosted: HostedForm | null;
+}
+
+/** A vector layer of a `PMTiles` archive: its fields by name, typed as `vector_layers` (`Number`, `String`, `Boolean`). */
+export interface HostedLayer {
+  id: string;
+  geometry: string | null;
+  fields: Record<string, string>;
+}
+
+/** The layers of the archive of a `PMTiles` view, and the one drawn. */
+export interface HostedForm {
+  layer: string | null;
+  layers: HostedLayer[];
 }
 
 /** A source as its picker shows it. */
@@ -153,7 +168,40 @@ export function decodeForm(body: unknown): EditForm | null {
           }
         : null,
     writeCode: body.writeCode === true,
+    hosted: type === 'vp' ? decodeHosted(data, body.layers) : null,
   };
+}
+
+function decodeHosted(data: Record<string, unknown>, layers: unknown): HostedForm {
+  const source = isObject(data.source) ? data.source : {};
+  return {
+    layer: typeof source.layer === 'string' && source.layer ? source.layer : null,
+    layers: (Array.isArray(layers) ? layers : []).flatMap((l) =>
+      isObject(l) && typeof l.id === 'string'
+        ? [
+            {
+              id: l.id,
+              geometry: typeof l.geometry === 'string' ? l.geometry : null,
+              fields: isObject(l.fields) ? texts(l.fields) : {},
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
+/** The fields of a layer of the archive, as the attribute picker lists columns. */
+export function hostedColumns(hosted: HostedForm | null, layer: string): SourceInfo['attributes'] {
+  const fields = hosted?.layers.find((l) => l.id === layer)?.fields ?? {};
+  return Object.entries(fields).map(([name, kind]) => ({
+    name,
+    type: kind === 'Number' ? 'number' : 'string',
+  }));
+}
+
+/** The API body of the layer and attribute of a `PMTiles` view (null: one style for all). */
+export function hostedBody(layer: string, attribute: string): Record<string, unknown> {
+  return { hosted: { layer, attribute: attribute || null } };
 }
 
 /** The layer and mask with the titles the answer gives. */

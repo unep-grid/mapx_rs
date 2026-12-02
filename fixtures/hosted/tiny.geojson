@@ -1,0 +1,48 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "alpha", "value": 1 },
+      "geometry": { "type": "Point", "coordinates": [6.1, 46.2] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "beta", "value": 5 },
+      "geometry": { "type": "Point", "coordinates": [6.6, 46.5] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "gamma", "value": 9 },
+      "geometry": { "type": "Point", "coordinates": [7.4, 46.9] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "river", "value": 3 },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [6.0, 46.0],
+          [6.8, 46.6],
+          [7.6, 47.0]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "lake", "value": 7 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.2, 46.3],
+            [6.9, 46.3],
+            [6.9, 46.6],
+            [6.2, 46.6],
+            [6.2, 46.3]
+          ]
+        ]
+      }
+    }
+  ]
+}

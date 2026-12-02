@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createViewEditApi,
   decodeForm,
+  hostedColumns,
   generalBody,
   decodeSource,
   decodeSourceInfo,
@@ -376,5 +377,49 @@ describe('changedGeneral', () => {
       versionId: '12',
       abstract: { en: 'New' },
     });
+  });
+});
+
+describe('the archive of a PMTiles view', () => {
+  const vp = {
+    view: {
+      id: 'V',
+      versionId: '3',
+      type: 'vp',
+      data: { source: { type: 'pmtiles', id: 'mx_s', layer: 'tiny', tileType: 'mvt' } },
+    },
+    layers: [
+      { id: 'tiny', geometry: 'point', fields: { name: 'String', value: 'Number', ok: 'Boolean' } },
+      { id: 'roads', geometry: null, fields: {} },
+      { id: 3 },
+      'junk',
+    ],
+  };
+
+  it('lists the layers of the archive for vp views only', () => {
+    const form = decodeForm(vp);
+    expect(form?.hosted).toEqual({
+      layer: 'tiny',
+      layers: [
+        {
+          id: 'tiny',
+          geometry: 'point',
+          fields: { name: 'String', value: 'Number', ok: 'Boolean' },
+        },
+        { id: 'roads', geometry: null, fields: {} },
+      ],
+    });
+    expect(decodeForm({ ...vp, view: { ...vp.view, type: 'vt' } })?.hosted).toBeNull();
+  });
+
+  it('offers the fields of a layer as columns, numbers or texts', () => {
+    const form = decodeForm(vp);
+    expect(hostedColumns(form?.hosted ?? null, 'tiny')).toEqual([
+      { name: 'name', type: 'string' },
+      { name: 'value', type: 'number' },
+      { name: 'ok', type: 'string' },
+    ]);
+    expect(hostedColumns(form?.hosted ?? null, 'nope')).toEqual([]);
+    expect(hostedColumns(null, 'tiny')).toEqual([]);
   });
 });

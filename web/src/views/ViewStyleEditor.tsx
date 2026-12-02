@@ -50,6 +50,8 @@ import { type Classes, type LoadClasses, loadClasses as defaultLoadClasses } fro
 import {
   createViewEditApi,
   type EditForm,
+  hostedBody,
+  hostedColumns,
   sourceBody,
   type SourceInfo,
   styleBody,
@@ -151,6 +153,8 @@ export function StyleWindow({
   const [baseline, setBaseline] = useState('');
   const [version, setVersion] = useState<string | null>(null);
   const [attribute, setAttribute] = useState('');
+  // The layer of the archive of a PMTiles view.
+  const [archiveLayer, setArchiveLayer] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [refusal, setRefusal] = useState<MessageKey | null>(null);
@@ -183,6 +187,7 @@ export function StyleWindow({
       setBaseline(JSON.stringify(encodeStyleDraft(next, baseSpec.numeric)));
       setVersion(form.versionId);
       setAttribute(baseSpec.attribute ?? '');
+      setArchiveLayer(form.hosted?.layer ?? '');
       setRefusal(null);
     });
     return () => abort.abort();
@@ -191,7 +196,13 @@ export function StyleWindow({
   const form = load.state === 'ready' ? load.form : null;
   const baseSpec = load.state === 'ready' ? load.baseSpec : null;
   const layer = form?.source?.layer?.id ?? null;
-  const canPick = Boolean(form?.pickSources && layer);
+  // A PMTiles view: its layers and their fields come with the form.
+  const hosted = form?.hosted ?? null;
+  const canPick = Boolean(form?.pickSources && layer) || hosted !== null;
+  const pickColumns = useMemo(
+    () => (hosted ? hostedColumns(hosted, archiveLayer) : columns),
+    [hosted, archiveLayer, columns],
+  );
 
   // Columns of the source, for the attribute picker (publishers).
   useEffect(() => {
@@ -203,9 +214,10 @@ export function StyleWindow({
     return () => abort.abort();
   }, [api, project, viewId, layer, canPick]);
 
-  // Values of the attribute: categories offered while typing, range in the header.
+  // Values of the attribute: categories offered while typing, range in the header
+  // (counted in the table of a vector view; an archive has none).
   useEffect(() => {
-    if (!attribute) return;
+    if (!attribute || !form || hosted) return;
     const abort = new AbortController();
     void loadClasses(
       project,
@@ -216,7 +228,7 @@ export function StyleWindow({
       if (!abort.signal.aborted) setValues(c);
     });
     return () => abort.abort();
-  }, [loadClasses, project, viewId, attribute]);
+  }, [loadClasses, project, viewId, attribute, form, hosted]);
 
   useEffect(() => {
     let alive = true;
@@ -230,8 +242,9 @@ export function StyleWindow({
 
   const geometry: GeometryKind = baseSpec?.geometry ?? 'point';
   const storedAttribute = baseSpec?.attribute ?? '';
-  const attributeChanged = Boolean(baseSpec) && attribute !== storedAttribute;
-  const chosenType = columns.find((c) => c.name === attribute)?.type;
+  const layerChanged = hosted !== null && archiveLayer !== (hosted.layer ?? '');
+  const attributeChanged = Boolean(baseSpec) && (attribute !== storedAttribute || layerChanged);
+  const chosenType = pickColumns.find((c) => c.name === attribute)?.type;
   const numeric = attributeChanged ? chosenType === 'number' : (baseSpec?.numeric ?? false);
 
   const encoded = useMemo(
@@ -270,7 +283,7 @@ export function StyleWindow({
     const snapshot = JSON.stringify(styleObj);
     // The former attribute stays among the columns of the tiles (popups, tables).
     const source =
-      attributeChanged && form.source
+      attributeChanged && form.source && !hosted
         ? sourceBody({
             ...form.source,
             attribute,
@@ -282,6 +295,7 @@ export function StyleWindow({
     const res = await api.save(project, viewId, {
       ...styleBody(version, styleObj),
       ...(source ? { source } : {}),
+      ...(hosted && attributeChanged ? hostedBody(archiveLayer, attribute) : {}),
     });
     setSaving(false);
     if (res.ok) {
@@ -291,7 +305,7 @@ export function StyleWindow({
       notify({ title: t('app_view_edit_saved', { title }), level: 'success', reveal: false });
       reload();
       // Another attribute: read the view again (its tiles and type changed).
-      if (source) readAgain();
+      if (source || (hosted && attributeChanged)) readAgain();
       return;
     }
     setRefusal(SAVE_ERRORS[res.error] ?? 'app_view_edit_issues');
@@ -325,7 +339,7 @@ export function StyleWindow({
         label: t('app_style_tab_rules'),
         aside: draft.rules.length,
         actions: (
-          <Button disabled={!attribute} onClick={() => setAutoOpen(true)}>
+          <Button disabled={!attribute || hosted !== null} onClick={() => setAutoOpen(true)}>
             <Wand2 aria-hidden="true" className="size-3.5" />
             {t('app_style_auto_open')}
           </Button>
@@ -663,7 +677,28 @@ export function StyleWindow({
                   <span className="text-small text-muted-foreground">
                     {t('app_style_styled_by')}
                   </span>
-                  {canPick && columns.length > 0 ? (
+                  {hosted && hosted.layers.length > 1 && (
+                    <Select
+                      value={archiveLayer}
+                      onValueChange={(next) => {
+                        setArchiveLayer(next);
+                        setAttribute('');
+                      }}>
+                      <SelectTrigger
+                        aria-label={t('app_style_archive_layer')}
+                        className="h-8 w-auto min-w-36">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {hosted.layers.map((l) => (
+                          <SelectItem key={l.id} value={l.id}>
+                            {l.id}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {canPick && pickColumns.length > 0 ? (
                     <Select value={attribute} onValueChange={setAttribute}>
                       <SelectTrigger
                         aria-label={t('app_style_styled_by')}
@@ -671,7 +706,7 @@ export function StyleWindow({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {columns.map((c) => (
+                        {pickColumns.map((c) => (
                           <SelectItem key={c.name} value={c.name}>
                             {c.name}
                             <span className="text-meta text-muted-foreground">

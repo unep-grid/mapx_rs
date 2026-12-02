@@ -158,6 +158,7 @@ async fn api_with_limit(limit: usize, deadline: Duration) -> (Router, Store, Sto
             app_url: None,
             search: None,
             upload: None,
+            objects: None,
         }),
         main,
         other,

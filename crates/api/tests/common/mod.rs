@@ -60,6 +60,7 @@ pub fn app_and_outbox(
         app_url: Some("http://app.test".to_owned()),
         search: None,
         upload: None,
+        objects: None,
     });
     (app, outbox)
 }
@@ -79,6 +80,15 @@ pub fn database_url(db: &PgPool) -> String {
 
 /// The router with uploads into `dir` (files) and the test database (GDAL).
 pub fn app_with_uploads(db: PgPool, uploads: mapx_api::upload::Uploads) -> Router {
+    app_with_hosted(db, uploads, None)
+}
+
+/// [`app_with_uploads`] with an object store for hosted files (docs/hosted.md).
+pub fn app_with_hosted(
+    db: PgPool,
+    uploads: mapx_api::upload::Uploads,
+    objects: Option<mapx_api::hosted::Objects>,
+) -> Router {
     let (mailer, _) = Mailer::outbox();
     let auth = Auth::new(db, &[7u8; 32], mailer, Limits::default(), false)
         .expect("auth")
@@ -90,6 +100,7 @@ pub fn app_with_uploads(db: PgPool, uploads: mapx_api::upload::Uploads) -> Route
         app_url: None,
         search: None,
         upload: Some(uploads),
+        objects,
     })
 }
 

@@ -6,12 +6,20 @@ import type { Capability, ViewTypeModule } from './contract';
 import { gj } from './gj';
 import { rt } from './rt';
 import { sm } from './sm';
+import { vp } from './vp';
 import { vt } from './vt';
 
 export type { Capability, ViewTypeModule } from './contract';
 
 /** Every listed type has its module (checked by the compiler). */
-export const VIEW_TYPE_MODULES: Readonly<Record<ItemType, ViewTypeModule>> = { vt, rt, sm, cc, gj };
+export const VIEW_TYPE_MODULES: Readonly<Record<ItemType, ViewTypeModule>> = {
+  vt,
+  rt,
+  sm,
+  cc,
+  vp,
+  gj,
+};
 
 /** The module of a type. */
 export const viewType = (type: ItemType): ViewTypeModule => VIEW_TYPE_MODULES[type];

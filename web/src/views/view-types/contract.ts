@@ -36,7 +36,7 @@ export type Capability =
   | 'serverExtent';
 
 /** The payload a stored document decodes to (decode.ts): what the map draws. */
-export type ViewPayload = Pick<ViewItem, 'vector' | 'raster'>;
+export type ViewPayload = Pick<ViewItem, 'vector' | 'raster' | 'hosted'>;
 
 /** A sprite image of the map and its display width, or null when missing. */
 export type SpriteLookup = (name: string) => { image: string; width: number } | null;

@@ -71,7 +71,7 @@ export function groupFiles(files: readonly File[]): ItemSource[] {
     if (!hosted && !(UPLOAD_EXTENSIONS as readonly string[]).includes(ext))
       issues.push({ code: 'unsupported_format' });
     if (f.size > (hosted ? HOSTED_MAX_BYTES : UPLOAD_MAX_BYTES)) issues.push({ code: 'too_large' });
-    out.push({ files: [f], filename: f.name, spatial: !hosted && ext !== 'csv', hosted, issues });
+    out.push({ files: [f], filename: f.name, spatial: ext !== 'csv', hosted, issues });
   }
   for (const parts of shapefiles.values()) {
     const first = parts[0];

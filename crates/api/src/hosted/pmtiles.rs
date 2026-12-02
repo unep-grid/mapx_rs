@@ -21,6 +21,8 @@ pub struct Header {
     /// Longitude, latitude, zoom.
     pub center: [f64; 3],
     pub addressed_tiles: u64,
+    /// The metadata JSON: offset, length, compression (1 none, 2 gzip, 3 brotli, 4 zstd).
+    pub metadata: (u64, u64, u8),
 }
 
 /// Why a file is not a `PMTiles` v3 archive MapX serves.
@@ -108,6 +110,7 @@ pub fn parse(bytes: &[u8], size: u64) -> Result<Header, Invalid> {
         bounds,
         center,
         addressed_tiles: u64_at(bytes, 72),
+        metadata: (u64_at(bytes, 24), u64_at(bytes, 32), bytes[97]),
     })
 }
 
@@ -130,6 +133,77 @@ impl Header {
     pub fn is_vector(&self) -> bool {
         self.tile_type == "mvt"
     }
+}
+
+/// Most metadata bytes read, compressed and not.
+pub const METADATA_MAX: u64 = 1024 * 1024;
+const METADATA_JSON_MAX: u64 = 8 * 1024 * 1024;
+
+/// The metadata JSON from its stored bytes (`compression` of the header):
+/// none or gzip, at most [`METADATA_JSON_MAX`] once inflated; None otherwise.
+#[must_use]
+pub fn metadata(bytes: &[u8], compression: u8) -> Option<Value> {
+    use std::io::Read as _;
+    let mut text = Vec::new();
+    match compression {
+        1 => text.extend_from_slice(bytes),
+        2 => {
+            flate2::read::GzDecoder::new(bytes)
+                .take(METADATA_JSON_MAX + 1)
+                .read_to_end(&mut text)
+                .ok()?;
+        }
+        _ => return None,
+    }
+    if u64::try_from(text.len()).ok()? > METADATA_JSON_MAX {
+        return None;
+    }
+    serde_json::from_slice::<Value>(&text)
+        .ok()
+        .filter(Value::is_object)
+}
+
+/// The vector layers of the metadata, as stored on the source: `[{id,
+/// geometry, fields: {name: type}}]` (`vector_layers`, the geometry from
+/// tippecanoe `tilestats`: `point`, `line`, `polygon` or null). At most 100
+/// layers of 500 fields; names up to 255 characters.
+#[must_use]
+pub fn layers(meta: &Value) -> Vec<Value> {
+    let short = |s: &str| !s.is_empty() && s.chars().count() <= 255;
+    let geometry = |id: &str| {
+        meta["tilestats"]["layers"]
+            .as_array()?
+            .iter()
+            .find(|l| l["layer"] == id)?["geometry"]
+            .as_str()
+            .map(|g| match g {
+                "Point" | "MultiPoint" => "point",
+                "LineString" | "MultiLineString" => "line",
+                _ => "polygon",
+            })
+    };
+    meta["vector_layers"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|l| {
+                    let id = l["id"].as_str().filter(|s| short(s))?;
+                    let fields: serde_json::Map<String, Value> = l["fields"]
+                        .as_object()
+                        .map(|f| {
+                            f.iter()
+                                .filter(|(k, v)| short(k) && v.is_string())
+                                .take(500)
+                                .map(|(k, v)| (k.clone(), v.clone()))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    Some(json!({ "id": id, "geometry": geometry(id), "fields": fields }))
+                })
+                .take(100)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -202,6 +276,31 @@ pub(crate) mod tests {
         let mut west = header();
         west[102..106].copy_from_slice(&(700_000_000_i32).to_le_bytes());
         assert_eq!(parse(&west, 10_000), Err(Invalid::Inconsistent));
+    }
+
+    #[test]
+    fn reads_gzip_metadata_and_its_layers() {
+        use std::io::Write as _;
+        let meta = json!({
+            "vector_layers": [
+                { "id": "lakes", "fields": { "name": "String", "depth": "Number", "": "String" } },
+                { "id": "", "fields": {} }
+            ],
+            "tilestats": { "layers": [{ "layer": "lakes", "geometry": "Polygon" }] }
+        });
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        gz.write_all(meta.to_string().as_bytes()).expect("gzip");
+        let bytes = gz.finish().expect("gzip");
+        let read = metadata(&bytes, 2).expect("metadata");
+        assert_eq!(
+            layers(&read),
+            [json!({ "id": "lakes", "geometry": "polygon",
+                     "fields": { "name": "String", "depth": "Number" } })]
+        );
+        assert_eq!(metadata(meta.to_string().as_bytes(), 1), Some(meta));
+        assert_eq!(metadata(&bytes, 3), None, "brotli is not read");
+        assert_eq!(metadata(b"not gzip", 2), None);
+        assert!(layers(&json!({})).is_empty());
     }
 
     #[test]

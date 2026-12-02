@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into view_versions (view_id, type, project_id, editor_id, modified_at,\n                                            readers, editor_groups, data)\n                 values ($1, 'vp', $2, $3, now(), '{self}', '{self}', $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c744897e5701a8b6bb4a0d2e2dd666f5874d8b36e1924352430c23848e3ba8c2"
+}

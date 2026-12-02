@@ -12,8 +12,8 @@ import type { LocalSummary } from '../local-views/types';
 import type { RasterSpec } from '../map/raster';
 import type { VectorSpec } from '../map/vector-style';
 
-export const VIEW_TYPES = ['vt', 'rt', 'sm', 'cc'] as const;
-/** Vector tiles, raster, story map, custom code (`views.type` check). */
+export const VIEW_TYPES = ['vt', 'rt', 'sm', 'cc', 'vp'] as const;
+/** Vector tiles, raster, story map, custom code, PMTiles (`views.type` check). */
 export type ViewType = (typeof VIEW_TYPES)[number];
 
 /** What the list shows: the stored types, and local GeoJSON views (legacy `gj`, in this browser only). */
@@ -103,10 +103,18 @@ export interface ViewItem {
   vector: VectorSpec | null;
   /** Raster views: tiles and legend (map/raster.ts); null for the others or without tiles. */
   raster: RasterSpec | null;
+  /** PMTiles views: the tiles of the archive and the layer drawn (view-types/vp.ts). */
+  hosted?: HostedSpec | null;
   /** Added from the catalog for the session (legacy temporary view): not in the project, not in its list state. */
   temporary?: boolean;
   /** A file dropped on the map (type `gj`): kept in this browser for the project, not in its list state. */
   local?: LocalView;
+}
+
+/** A hosted archive (`vp`): its tile type (`mvt`, `png`, `webp`…) and, vector, the layer drawn. */
+export interface HostedSpec {
+  tileType: string;
+  layer: string | null;
 }
 
 /** The data of a local view (local-views/). */

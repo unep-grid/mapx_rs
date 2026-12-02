@@ -237,12 +237,12 @@ pub(super) async fn code_choice(
     }))
 }
 
-/// The style of a vector view as sent: vector views only.
+/// The style of a vector view as sent: vector and `PMTiles` views only.
 pub(super) fn style_choice(current: &ViewRow, sent: &Value) -> Result<Option<Value>, &'static str> {
     let Some(style) = crate::view_style::parse_style(sent)? else {
         return Ok(None);
     };
-    if current.kind != "vt" {
+    if current.kind != "vt" && current.kind != "vp" {
         return Err("bad_style");
     }
     Ok(Some(style))

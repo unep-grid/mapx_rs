@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import type { LucideIcon } from './icons';
 import { type ViewBadge, ViewBadges } from './view-badge';
 
-export type ViewKind = 'vt' | 'rt' | 'gj' | 'sm' | 'cc';
+export type ViewKind = 'vt' | 'rt' | 'gj' | 'sm' | 'cc' | 'vp';
 
 const RING: Record<ViewKind, { off: string; on: string }> = {
   vt: { off: 'border-view-vt', on: 'border-view-vt-on' },
@@ -26,6 +26,8 @@ const RING: Record<ViewKind, { off: string; on: string }> = {
   gj: { off: 'border-view-gj', on: 'border-view-gj-on' },
   sm: { off: 'border-view-sm', on: 'border-view-sm-on' },
   cc: { off: 'border-view-cc', on: 'border-view-cc-on' },
+  // PMTiles: vector tiles too; the themes have no colour of their own for it.
+  vp: { off: 'border-view-vt', on: 'border-view-vt-on' },
 };
 
 /** The ring toggle: 30 px circle, 3 px border, 5 px when on (or hovered). */

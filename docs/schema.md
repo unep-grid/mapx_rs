@@ -88,7 +88,7 @@ below and fails when the type and this list differ (docs/views.md).
 | --------------- | --------------------------- | -------------- |
 | `view_id`       | text                        | `id`           |
 | `id`            | bigint (version id), decimal string | `versionId` |
-| `type`          | `vt`, `rt`, `sm` or `cc`    | `type`         |
+| `type`          | `vt`, `rt`, `sm`, `cc` or `vp` | `type`      |
 | `project_id`    | text, nullable              | `projectId`    |
 | `editor_id`     | bigint, nullable, decimal string | `editorId` |
 | `modified_at`   | timestamptz, nullable       | `modifiedAt`   |

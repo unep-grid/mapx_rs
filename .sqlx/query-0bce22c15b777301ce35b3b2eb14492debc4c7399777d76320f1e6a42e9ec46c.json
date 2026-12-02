@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update view_versions set readers = '{members}' where view_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0bce22c15b777301ce35b3b2eb14492debc4c7399777d76320f1e6a42e9ec46c"
+}

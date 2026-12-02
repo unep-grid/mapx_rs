@@ -24,6 +24,7 @@
 
 mod form;
 mod general;
+mod hosted;
 mod sections;
 mod write;
 
@@ -57,7 +58,7 @@ const GENERAL_KEYS: [&str; 6] = [
     "editors",
 ];
 /// The other sections, saved alone or with it.
-const SECTION_KEYS: [&str; 4] = ["source", "raster", "code", "style"];
+const SECTION_KEYS: [&str; 5] = ["source", "raster", "code", "style", "hosted"];
 
 fn refuse(status: StatusCode, code: &str) -> Response {
     personal((status, Json(json!({ "error": code }))).into_response())
@@ -178,6 +179,11 @@ pub(crate) async fn save(
         Err(Checked::Refused(code)) => return refuse(StatusCode::BAD_REQUEST, code),
         Err(Checked::Failed(e)) => return internal(&e),
     };
+    let hosted = match hosted::hosted_choice(db, &current, &body["hosted"]).await {
+        Ok(h) => h,
+        Err(Checked::Refused(code)) => return refuse(StatusCode::BAD_REQUEST, code),
+        Err(Checked::Failed(e)) => return internal(&e),
+    };
     let style = match style_choice(&current, &body["style"]) {
         Ok(s) => s,
         Err(code) => return refuse(StatusCode::BAD_REQUEST, code),
@@ -189,6 +195,7 @@ pub(crate) async fn save(
         raster: raster.as_ref(),
         code: code.as_ref(),
         style: style.as_ref(),
+        hosted: hosted.as_ref(),
     };
     match write(db, &view, &user, &changes).await {
         Ok(Written::Saved(id)) => {
@@ -253,6 +260,7 @@ pub fn general_round_trip(
         raster: None,
         code: None,
         style: None,
+        hosted: None,
     };
     let mut out = data.as_object().cloned().unwrap_or_default();
     out.extend(data_patch(data, &changes));

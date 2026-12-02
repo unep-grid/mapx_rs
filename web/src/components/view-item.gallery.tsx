@@ -95,6 +95,7 @@ export default defineEntry({
           {item('gj', false, 'two_squares.geojson', [], 'view-item/gj/off')}
           {item('sm', false, 'Drought in the Sahel', ['shared'], 'view-item/sm/off')}
           {item('cc', false, 'Live wildfire hotspots', ['issue'], 'view-item/cc/off')}
+          {item('vp', false, 'Heat map (PMTiles)', ['metadata'], 'view-item/vp/off')}
           <div {...forced('hover')} {...sid('view-item/hover')}>
             <ViewItem
               kind="vt"

@@ -53,6 +53,7 @@ fn config(s3_base: Result<String, VarError>) -> std::io::Result<mapx_api::Config
         app_url: var("MAPX_APP_URL"),
         search: None,
         upload: None,
+        objects: None,
     })
 }
 
@@ -244,7 +245,8 @@ async fn main() -> std::io::Result<()> {
     let mut config = config(std::env::var("MAPX_S3_PROXY_BASE_URL"))?;
     config.auth = auth_from_env().await?;
     config.search = search_from_env()?;
-    config.upload = upload_from_env(objects_from_env().await?)?;
+    config.objects = objects_from_env().await?;
+    config.upload = upload_from_env(config.objects.clone())?;
     if let (Some(auth), Some(upload)) = (&config.auth, &config.upload) {
         // Before serving: a resumed upload must not race the recovery.
         upload

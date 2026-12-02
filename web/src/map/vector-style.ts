@@ -34,7 +34,7 @@ export interface CustomStyle {
 }
 
 export interface VectorSpec {
-  /** Source table (`data.source.layerInfo.name`). */
+  /** Source table (`data.source.layerInfo.name`); a `PMTiles` view: the layer of its archive (`data.source.layer`). */
   source: string;
   /** Styled attribute; null: one style for all. */
   attribute: string | null;
@@ -138,8 +138,14 @@ const CUSTOM_TYPES = new Set(['circle', 'line', 'fill', 'symbol', 'fill-extrusio
 
 /** The vector style of a view document; null when it is not a drawable vector view. */
 export function decodeVector(data: Record<string, unknown>): VectorSpec | null {
-  const source =
-    isObject(data.source) && isObject(data.source.layerInfo) ? data.source.layerInfo.name : null;
+  // A PMTiles view (`vp`) names the layer of its archive.
+  const source = !isObject(data.source)
+    ? null
+    : data.source.type === 'pmtiles'
+      ? data.source.layer
+      : isObject(data.source.layerInfo)
+        ? data.source.layerInfo.name
+        : null;
   if (typeof source !== 'string' || !source.trim()) return null;
   const attribute =
     isObject(data.attribute) &&

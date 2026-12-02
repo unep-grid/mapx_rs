@@ -58,9 +58,13 @@ const NUMBER_CLASSES: Classes = {
   ],
 };
 
-function setup(save: (body: Record<string, unknown>) => Promise<SaveResult>, onClose = vi.fn()) {
+function setup(
+  save: (body: Record<string, unknown>) => Promise<SaveResult>,
+  onClose = vi.fn(),
+  form: unknown = VT_FORM,
+) {
   const api = {
-    load: vi.fn(async () => decodeForm(VT_FORM)),
+    load: vi.fn(async () => decodeForm(form)),
     save: vi.fn(async (_p: string, _v: string, b: Record<string, unknown>) => save(b)),
     searchSources: vi.fn(async () => []),
     sourceInfo: vi.fn(async () => ({
@@ -261,6 +265,44 @@ describe('StyleWindow', () => {
       'pond',
     ]);
     // The view is read again (another attribute: other tiles).
+    await waitFor(() => expect(api.load).toHaveBeenCalledTimes(2));
+  });
+
+  it('styles a PMTiles view by a field of a layer of its archive', async () => {
+    const save = ok();
+    const vp = {
+      ...VT_FORM,
+      view: {
+        ...VT_FORM.view,
+        type: 'vp',
+        data: {
+          title: { en: 'Lakes' },
+          source: { type: 'pmtiles', id: 'mx_s', layer: 'lakes', tileType: 'mvt' },
+          geometry: { type: 'point' },
+          style: { rules: [] },
+        },
+      },
+      sources: [],
+      pickSources: false,
+      layers: [
+        { id: 'lakes', geometry: 'point', fields: { depth: 'Number', name: 'String' } },
+        { id: 'rivers', geometry: 'line', fields: { flow: 'Number' } },
+      ],
+    };
+    const { api, loadClasses } = setup(save, vi.fn(), vp);
+    fireEvent.click(await within(win()).findByRole('combobox', { name: 'Layer of the archive' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'rivers' }));
+    fireEvent.click(within(win()).getByRole('combobox', { name: 'Styled by' }));
+    fireEvent.click(await screen.findByRole('option', { name: /^flow/ }));
+    // Auto style counts the values of a table: not for an archive.
+    expect(within(win()).getByRole('button', { name: /Auto style/ })).toBeDisabled();
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const body = save.mock.calls[0]?.[0] ?? {};
+    expect(body.hosted).toEqual({ layer: 'rivers', attribute: 'flow' });
+    expect(body.source).toBeUndefined();
+    expect(api.sourceInfo).not.toHaveBeenCalled();
+    expect(loadClasses).not.toHaveBeenCalled();
     await waitFor(() => expect(api.load).toHaveBeenCalledTimes(2));
   });
 

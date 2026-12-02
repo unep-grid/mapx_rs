@@ -68,22 +68,30 @@ pub(crate) async fn form(
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
-    match form_lists(auth.db(), &e).await {
-        Ok((editors, projects, sources)) => personal(
-            Json(json!({
-                "view": form_view(&e.view),
-                "editors": editors,
-                "projects": projects,
-                "sources": sources,
-                // Choosing sources (layer, mask, metadata) is for publishers.
-                "pickSources": e.role >= Role::Publisher,
-                // Writing custom code is for developers (legacy developer role).
-                "writeCode": e.user.is_developer,
-            }))
-            .into_response(),
-        ),
-        Err(err) => internal(&err),
-    }
+    let lists = match form_lists(auth.db(), &e).await {
+        Ok(l) => l,
+        Err(err) => return internal(&err),
+    };
+    // The vector layers of the archive of a `PMTiles` view (its layer and attribute pickers).
+    let layers = match super::hosted::layers_of(auth.db(), &e.view).await {
+        Ok(l) => l,
+        Err(err) => return internal(&err),
+    };
+    let (editors, projects, sources) = lists;
+    personal(
+        Json(json!({
+            "view": form_view(&e.view),
+            "editors": editors,
+            "projects": projects,
+            "sources": sources,
+            // Choosing sources (layer, mask, metadata) is for publishers.
+            "pickSources": e.role >= Role::Publisher,
+            // Writing custom code is for developers (legacy developer role).
+            "writeCode": e.user.is_developer,
+            "layers": layers,
+        }))
+        .into_response(),
+    )
 }
 
 /// The caller publishes in the view's own project (sees its members).

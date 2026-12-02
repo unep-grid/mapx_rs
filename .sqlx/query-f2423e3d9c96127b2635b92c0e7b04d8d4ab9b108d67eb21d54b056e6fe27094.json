@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select data -> 'pmtiles' -> 'layers' as \"layers\" from sources_current\n           where source_id = $1 and type = 'pmtiles'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "layers",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f2423e3d9c96127b2635b92c0e7b04d8d4ab9b108d67eb21d54b056e6fe27094"
+}

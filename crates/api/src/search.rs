@@ -24,7 +24,7 @@ use sqlx::PgPool;
 /// Interface languages (web/src/i18n/languages.ts): one index each.
 pub const LANGUAGES: [&str; 10] = ["en", "fr", "es", "ru", "zh", "ar", "de", "bn", "fa", "ps"];
 /// View types a search may filter on.
-const TYPES: [&str; 5] = ["vt", "rt", "cc", "sm", "gj"];
+const TYPES: [&str; 6] = ["vt", "rt", "cc", "sm", "gj", "vp"];
 const MAX_LIMIT: usize = 50;
 /// Name of the search-only key given to aggregators.
 const PUBLIC_KEY_NAME: &str = "mapx-public-search";

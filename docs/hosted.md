@@ -51,10 +51,39 @@ The source document:
                "bounds": [6, 46, 7, 47], "center": [6.5, 46.5, 10], "tiles": 42 } }
 ```
 
-The metadata JSON (vector layers and their fields) and the directories are
+The vector layers of the metadata (`vector_layers`, with the geometry of
+tippecanoe `tilestats`) are kept on the source as `pmtiles.layers`: `[{id,
+geometry, fields: {name: Number|String|Boolean}}]`; the directories are
 read by the browser with the `pmtiles` library.
 
-## Reading (with the PMTiles views, TODO item 4)
+## Views (`vp`)
+
+An upload makes a `vp` view (unless `createView` is false), its own
+(`self`) as any uploaded view:
+
+```json
+{ "source": { "type": "pmtiles", "id": "mx_…", "layer": "lakes", "tileType": "mvt" },
+  "geometry": { "type": "polygon", "extent": { "lng1": 6, "lat1": 46, "lng2": 7, "lat2": 47 } },
+  "attribute": { "name": "depth", "type": "number" },
+  "style": { "rules": […] } }
+```
+
+- `layer`: the first vector layer (null for raster tiles); `tileType` as
+  the header says.
+- The map (`web/src/views/view-types/vp.ts`) reads
+  `pmtiles://…/api/projects/{p}/views/{v}/file`: a vector archive draws
+  `layer` with the style of vector views (rules, nulls, zoom, custom
+  layer), a raster archive its tiles (256 px).
+- The style window of vector views styles it: the layer and the attribute
+  are chosen among the layers and fields of the archive (the form answers
+  them as `layers`), saved as `hosted: {layer, attribute}`; another layer or
+  attribute starts from an empty style, under the rules sent with it (the window
+  keeps them and says they were made for the former attribute, as for
+  vector views). A layer whose geometry the metadata does not give is drawn
+  as points and not styled, as a vector view of unknown geometry. No auto classes, attribute table,
+  download or value summary: they read a PostGIS table.
+
+## Reading
 
 `GET|HEAD /projects/{p}/views/{v}/file`: the view readable in `p` (the rule
 of its tiles), then one byte range of its source's file

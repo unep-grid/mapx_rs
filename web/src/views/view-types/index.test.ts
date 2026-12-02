@@ -46,8 +46,8 @@ describe('view type registry', () => {
     expect(viewType('vt').notDrawn).toBeUndefined();
   });
 
-  it('vector style: vt only, any string accepted', () => {
-    expect(ITEM_TYPES.filter((t) => vectorStyled(t))).toEqual(['vt']);
+  it('vector style: vt and vp, any string accepted', () => {
+    expect(ITEM_TYPES.filter((t) => vectorStyled(t))).toEqual(['vt', 'vp']);
     expect(vectorStyled('toString')).toBe(false);
     expect(vectorStyled('xx')).toBe(false);
   });

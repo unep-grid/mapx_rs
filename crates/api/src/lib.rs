@@ -48,6 +48,8 @@ pub struct Config {
     pub search: Option<search::Search>,
     /// Uploads (`MAPX_UPLOAD_DIR`); `None` answers 503 on `/projects/{p}/uploads`.
     pub upload: Option<upload::Uploads>,
+    /// Object store of hosted files (`MAPX_S3_ENDPOINT`); `None` answers 503 on their reads.
+    pub objects: Option<hosted::Objects>,
 }
 
 /// Build the API router.
@@ -65,6 +67,7 @@ pub fn router(config: Config) -> Router {
             config.auth.as_ref().map(|a| a.db().clone()),
         ))
         .merge(upload::routes(config.auth.clone(), config.upload))
+        .merge(hosted::routes(config.auth.clone(), config.objects))
         .merge(auth::routes(config.auth))
 }
 

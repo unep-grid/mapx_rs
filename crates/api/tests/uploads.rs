@@ -824,7 +824,13 @@ async fn a_pmtiles_file_goes_to_the_object_store_as_a_source(db: PgPool) {
     .await;
     // Past the vector limit (100 bytes), within the hosted one.
     let bytes = pmtiles(5_000);
-    let path = upload(&w, "Lakes.pmtiles", &bytes, json!({ "title": "Lakes" })).await;
+    let path = upload(
+        &w,
+        "Lakes.pmtiles",
+        &bytes,
+        json!({ "title": "Lakes", "createView": false }),
+    )
+    .await;
     let up = ended(&w, &path).await;
     assert_eq!(up["state"], "done", "{up}");
     assert!(up["viewId"].is_null());

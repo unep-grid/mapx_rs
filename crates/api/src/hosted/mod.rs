@@ -6,8 +6,10 @@
 
 pub mod pmtiles;
 pub mod range;
+mod route;
 pub mod store;
 
+pub use route::routes;
 pub use store::{Objects, S3Config, StoreError, sha256_file};
 
 /// The key of a hosted file: one per content, under its source.

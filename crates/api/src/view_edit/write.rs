@@ -26,6 +26,7 @@ pub(super) struct Changes<'a> {
     pub(super) raster: Option<&'a RasterChoice>,
     pub(super) code: Option<&'a CodeChoice>,
     pub(super) style: Option<&'a Value>,
+    pub(super) hosted: Option<&'a super::hosted::HostedChoice>,
 }
 
 /// Texts by language as sent, over the stored entries that are not texts
@@ -73,6 +74,9 @@ pub(super) fn data_patch(base: &Value, c: &Changes<'_>) -> Map<String, Value> {
             source.remove("meta");
             set.insert("source".into(), Value::Object(source));
         }
+    }
+    if let Some(h) = c.hosted {
+        set.extend(super::hosted::hosted_patch(base, h));
     }
     if let Some(style) = c.style {
         // Over the style a source change reset (another layer or attribute).
