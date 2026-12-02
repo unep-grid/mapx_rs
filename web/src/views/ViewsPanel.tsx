@@ -27,6 +27,7 @@ import type { ViewBadge } from '@/components/view-badge';
 import type { LegendEntry } from '@/components/view-item';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
+import { drawsRamp } from '@/map/cog-style';
 import { cogGradient, useZartigl } from '@/map/raster-palettes';
 import { notificationCenter, notify } from '@/notifications';
 import { uploadManager } from '@/uploads/manager';
@@ -628,7 +629,7 @@ export function ViewsPanel() {
     const checked = on.has(view.id);
     const cog = checked && zartigl && view.type === 'vr' ? view.cog : null;
     const rampLegend =
-      cog && cog.mode === 'band' && zartigl
+      cog && drawsRamp(cog) && zartigl
         ? {
             gradient: cogGradient(zartigl, cog),
             low: rampNumber.format(cog.min),

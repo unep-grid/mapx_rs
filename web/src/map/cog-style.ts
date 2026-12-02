@@ -4,14 +4,40 @@
 // and how a window of its values becomes pixels (in the worker,
 // cog.worker.ts). Pure functions: no map, no DOM.
 
+/** How a raster is drawn: one band through a ramp, three bands as an image, or relief. */
+export type CogMode = 'continuous' | 'rgb' | 'hillshade';
+
+export const COG_MODES: readonly CogMode[] = ['continuous', 'rgb', 'hillshade'];
+
+/** Three bands as an image, over one stretch (bytes: 0–255, as they are). */
+export interface RgbPart {
+  /** Red, green, blue: 1-based bands. */
+  bands: readonly [number, number, number];
+  min: number;
+  max: number;
+}
+
+/** The relief of the ramp's band (an elevation in metres). */
+export interface HillshadePart {
+  /** Of the sun, degrees clockwise from north. */
+  azimuth: number;
+  /** Of the sun above the horizon, degrees. */
+  altitude: number;
+  /** Vertical exaggeration. */
+  z: number;
+  /** Lit from four directions (225°, 270°, 315°, 360°), averaged. */
+  multi: boolean;
+  /** The ramp's colours, shaded; else grey relief. */
+  blend: boolean;
+}
+
 export interface CogStyle {
-  /** One band through a palette, or an image (red, green, blue bands) as it is. */
-  mode: 'band' | 'rgb';
-  /** 1-based. */
+  mode: CogMode;
+  /** The band of the ramp and of the relief, 1-based. */
   band: number;
   min: number;
   max: number;
-  /** A palette id of `@fxi/zartigl` (palettes.ts). */
+  /** A palette id of `@fxi/zartigl` (raster-palettes.ts). */
   palette: string;
   reverse: boolean;
   /** Log scale (min above zero). */
@@ -22,10 +48,15 @@ export interface CogStyle {
   fade: { low: number; high: number } | null;
   /** Values not drawn, over the file's own nodata. */
   nodata: number | null;
+  rgb: RgbPart;
+  hillshade: HillshadePart;
 }
 
+/** Bounds of the vertical exaggeration (as view_edit/raster_style.rs). */
+export const Z_RANGE = [0.0001, 1_000_000] as const;
+
 export const DEFAULT_COG_STYLE: CogStyle = {
-  mode: 'band',
+  mode: 'continuous',
   band: 1,
   min: 0,
   max: 1,
@@ -35,28 +66,64 @@ export const DEFAULT_COG_STYLE: CogStyle = {
   opacity: 1,
   fade: null,
   nodata: null,
+  rgb: { bands: [1, 2, 3], min: 0, max: 255 },
+  hillshade: { azimuth: 315, altitude: 45, z: 1, multi: false, blend: false },
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const within = (v: unknown, low: number, high: number, fallback: number): number => {
+  const n = num(v);
+  return n !== null && n >= low && n <= high ? n : fallback;
+};
 const unit = (v: unknown, fallback: number): number => {
   const n = num(v);
   return n === null ? fallback : Math.min(1, Math.max(0, n));
 };
+const bandOf = (v: unknown, fallback: number): number => {
+  const n = num(v);
+  return n !== null && Number.isInteger(n) && n >= 1 && n <= 16 ? n : fallback;
+};
 
-/** The style of a stored `vr` document (`data.style`); defaults where missing or broken. */
+function decodeRgb(v: unknown): RgbPart {
+  const d = DEFAULT_COG_STYLE.rgb;
+  if (!isObject(v) || !Array.isArray(v.bands) || v.bands.length !== 3) return d;
+  const [r, g, b] = v.bands.map((x, i) => bandOf(x, d.bands[i] ?? 1));
+  const min = num(v.min);
+  const max = num(v.max);
+  return {
+    bands: [r ?? 1, g ?? 2, b ?? 3],
+    ...(min !== null && max !== null && max > min ? { min, max } : { min: d.min, max: d.max }),
+  };
+}
+
+function decodeHillshade(v: unknown): HillshadePart {
+  const d = DEFAULT_COG_STYLE.hillshade;
+  if (!isObject(v)) return d;
+  return {
+    azimuth: within(v.azimuth, 0, 360, d.azimuth),
+    altitude: within(v.altitude, 0, 90, d.altitude),
+    z: within(v.z, Z_RANGE[0], Z_RANGE[1], d.z),
+    multi: v.multi === true,
+    blend: v.blend === true,
+  };
+}
+
+/**
+ * The style of a stored `vr` document (`data.style`); defaults where missing
+ * or broken. A style stored before the modes (`band`) reads as `continuous`.
+ */
 export function decodeCogStyle(data: Record<string, unknown>): CogStyle {
   const s = isObject(data.style) ? data.style : {};
   const d = DEFAULT_COG_STYLE;
   let min = num(s.min) ?? d.min;
   let max = num(s.max) ?? d.max;
   if (!(max > min)) [min, max] = [d.min, d.max];
-  const band = num(s.band);
   const fade = isObject(s.fade) ? { low: unit(s.fade.low, 0), high: unit(s.fade.high, 0) } : null;
   return {
-    mode: s.mode === 'rgb' ? 'rgb' : 'band',
-    band: band !== null && Number.isInteger(band) && band >= 1 && band <= 16 ? band : d.band,
+    mode: s.mode === 'rgb' || s.mode === 'hillshade' ? s.mode : 'continuous',
+    band: bandOf(s.band, d.band),
     min,
     max,
     palette: typeof s.palette === 'string' && s.palette ? s.palette : d.palette,
@@ -65,22 +132,42 @@ export function decodeCogStyle(data: Record<string, unknown>): CogStyle {
     opacity: unit(s.opacity, 1),
     fade,
     nodata: num(s.nodata),
+    rgb: decodeRgb(s.rgb),
+    hillshade: decodeHillshade(s.hillshade),
   };
 }
 
-/** The API body of the style (view_edit/raster_style.rs). */
+/** The style colours its band through the ramp (its legend is the ramp). */
+export const drawsRamp = (s: CogStyle): boolean =>
+  s.mode === 'continuous' || (s.mode === 'hillshade' && s.hillshade.blend);
+
+/** The API body of the style (view_edit/raster_style.rs): every part, whatever the mode. */
 export function encodeCogStyle(s: CogStyle): Record<string, unknown> {
-  if (s.mode === 'rgb') return { mode: 'rgb', opacity: s.opacity };
   return { ...s };
 }
 
-/** The colouring part of a style, in tile URLs (no opacity: a paint property). */
-const KEYS = ['mode', 'band', 'min', 'max', 'palette', 'reverse', 'log', 'fade', 'nodata'] as const;
+const RAMP = ['band', 'min', 'max', 'palette', 'reverse', 'log', 'fade', 'nodata'] as const;
 
-/** Tile URL template of a COG file with a style: `cog://<file>/{z}/{x}/{y}?<style>`. */
+/** What the tiles of a style draw: its mode and the parts that mode reads (no opacity). */
+function colouring(s: CogStyle): Record<string, unknown> {
+  const pick = (keys: readonly (keyof CogStyle)[]) =>
+    Object.fromEntries(keys.map((k) => [k, s[k]]));
+  switch (s.mode) {
+    case 'rgb':
+      return { mode: s.mode, rgb: s.rgb, nodata: s.nodata };
+    case 'hillshade':
+      return s.hillshade.blend
+        ? { mode: s.mode, ...pick(RAMP), hillshade: s.hillshade }
+        : { mode: s.mode, ...pick(['band', 'nodata']), hillshade: s.hillshade };
+    default:
+      return { mode: s.mode, ...pick(RAMP) };
+  }
+}
+
+/** Tile URL template of a COG file with a style: `cog://<file>/{z}/{x}/{y}?<colouring>`. */
 export function cogTileUrl(file: string, s: CogStyle): string {
   const q = new URLSearchParams();
-  for (const k of KEYS) q.set(k, JSON.stringify(s[k]));
+  for (const [k, v] of Object.entries(colouring(s))) q.set(k, JSON.stringify(v));
   return `cog://${encodeURIComponent(file)}/{z}/{x}/{y}?${q.toString()}`;
 }
 
@@ -92,16 +179,13 @@ export interface CogTile {
   style: CogStyle;
 }
 
-/** A tile URL of `cogTileUrl`, or null. */
+/** A tile URL of `cogTileUrl`, or null; parts not in it are the defaults. */
 export function parseCogTile(url: string): CogTile | null {
   const m = /^cog:\/\/([^/]+)\/(\d+)\/(\d+)\/(\d+)\?(.*)$/.exec(url);
   if (!m) return null;
   const [, file, z, x, y, query] = m;
-  const q = new URLSearchParams(query);
   const raw: Record<string, unknown> = {};
-  for (const k of KEYS) {
-    const v = q.get(k);
-    if (v === null) continue;
+  for (const [k, v] of new URLSearchParams(query)) {
     try {
       raw[k] = JSON.parse(v);
     } catch {
@@ -129,12 +213,75 @@ export function tileBbox(z: number, x: number, y: number): [number, number, numb
 
 type Samples = ArrayLike<number>;
 
+const RAD = Math.PI / 180;
+const SUNS = [225, 270, 315, 360];
+
+/**
+ * The light (0–1) of each pixel of a `width` × `height` window, from
+ * `values` read with a border of one pixel around it (`width + 2` columns,
+ * rows from north to south), `cell` metres apart on the ground. Horn's
+ * gradients; a missing neighbour counts as the centre; NaN where the centre
+ * is missing.
+ */
+export function shade(
+  values: Samples,
+  width: number,
+  height: number,
+  cell: number,
+  nodata: number | null,
+  sun: Pick<HillshadePart, 'azimuth' | 'altitude' | 'z' | 'multi'>,
+): Float32Array {
+  const out = new Float32Array(width * height);
+  const stride = width + 2;
+  const alt = sun.altitude * RAD;
+  const lights = (sun.multi ? SUNS : [sun.azimuth]).map((az) => [
+    Math.sin(az * RAD) * Math.cos(alt),
+    Math.cos(az * RAD) * Math.cos(alt),
+  ]);
+  const up = Math.sin(alt);
+  const missing = (v: number) => !Number.isFinite(v) || v === nodata;
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      const at = (row + 1) * stride + col + 1;
+      const e = values[at] ?? Number.NaN;
+      const i = row * width + col;
+      if (missing(e)) {
+        out[i] = Number.NaN;
+        continue;
+      }
+      const v = (dr: number, dc: number) => {
+        const x = values[at + dr * stride + dc] ?? Number.NaN;
+        return missing(x) ? e : x;
+      };
+      const [a, b, c, d, f, g, h, k] = [
+        v(-1, -1),
+        v(-1, 0),
+        v(-1, 1),
+        v(0, -1),
+        v(0, 1),
+        v(1, -1),
+        v(1, 0),
+        v(1, 1),
+      ];
+      // Rising to the east, and to the south (rows go south), per metre.
+      const east = (sun.z * (c + 2 * f + k - (a + 2 * d + g))) / (8 * cell);
+      const south = (sun.z * (g + 2 * h + k - (a + 2 * b + c))) / (8 * cell);
+      const norm = Math.sqrt(1 + east * east + south * south);
+      let light = 0;
+      for (const [sunEast = 0, sunNorth = 0] of lights)
+        light += Math.max(0, (-east * sunEast + south * sunNorth + up) / norm);
+      out[i] = light / lights.length;
+    }
+  }
+  return out;
+}
+
 export interface ColorizeInput {
-  /** The band drawn (band mode). */
+  /** The band drawn (continuous, hillshade: with a border of one pixel). */
   values: Samples;
   /** Red, green, blue (rgb mode). */
   rgb?: readonly [Samples, Samples, Samples];
-  /** Alpha band of the file: 0 is not drawn. */
+  /** Alpha band of the file, as `values`: 0 is not drawn. */
   mask?: Samples;
   /** The file's nodata (the style's own wins). */
   nodata: number | null;
@@ -143,6 +290,8 @@ export interface ColorizeInput {
   lut: Uint8Array;
   width: number;
   height: number;
+  /** Ground metres per pixel (hillshade). */
+  cell?: number;
 }
 
 /** The RGBA pixels of a window. */
@@ -152,30 +301,52 @@ export function colorize(input: ColorizeInput): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(n * 4);
   const nodata = style.nodata ?? input.nodata;
   if (style.mode === 'rgb' && rgb) {
+    const { min, max } = style.rgb;
+    const span = max - min;
+    const byte = (v: number) => ((v - min) / span) * 255;
     for (let i = 0; i < n; i++) {
       if (mask && mask[i] === 0) continue;
+      const [r = 0, g = 0, b = 0] = [rgb[0][i], rgb[1][i], rgb[2][i]];
       // GDAL's rule for images: a pixel is nodata when all its bands are.
-      if (nodata !== null && rgb[0][i] === nodata && rgb[1][i] === nodata && rgb[2][i] === nodata)
-        continue;
-      out[i * 4] = rgb[0][i] ?? 0;
-      out[i * 4 + 1] = rgb[1][i] ?? 0;
-      out[i * 4 + 2] = rgb[2][i] ?? 0;
+      if (nodata !== null && r === nodata && g === nodata && b === nodata) continue;
+      out[i * 4] = byte(r);
+      out[i * 4 + 1] = byte(g);
+      out[i * 4 + 2] = byte(b);
       out[i * 4 + 3] = mask ? (mask[i] ?? 0) : 255;
     }
     return out;
   }
+  const relief = style.mode === 'hillshade';
+  const light = relief
+    ? shade(values, width, height, input.cell ?? 1, nodata, style.hillshade)
+    : null;
+  const ramp = !relief || style.hillshade.blend;
   const entries = lut.length / 4;
-  if (entries === 0) return out;
+  if (ramp && entries === 0) return out;
   const log = style.log && style.min > 0;
   const lo = log ? Math.log10(style.min) : style.min;
   const span = (log ? Math.log10(style.max) : style.max) - lo;
+  // A relief window has a border: its pixel `i` is at `at(i)` in the values.
+  const at = relief
+    ? (i: number) => (Math.floor(i / width) + 1) * (width + 2) + (i % width) + 1
+    : (i: number) => i;
   for (let i = 0; i < n; i++) {
-    const v = values[i] ?? Number.NaN;
-    if (!Number.isFinite(v) || v === nodata || (mask && mask[i] === 0)) continue;
+    const j = at(i);
+    const v = values[j] ?? Number.NaN;
+    if (!Number.isFinite(v) || v === nodata || (mask && mask[j] === 0)) continue;
+    const s = light ? (light[i] ?? 0) : 1;
+    if (!ramp) {
+      const g = s * 255;
+      out.set([g, g, g, 255], i * 4);
+      continue;
+    }
     if (log && v <= 0) continue;
     const t = Math.min(1, Math.max(0, ((log ? Math.log10(v) : v) - lo) / span));
-    const at = Math.round(t * (entries - 1)) * 4;
-    out.set(lut.subarray(at, at + 4), i * 4);
+    const k = Math.round(t * (entries - 1)) * 4;
+    out[i * 4] = (lut[k] ?? 0) * s;
+    out[i * 4 + 1] = (lut[k + 1] ?? 0) * s;
+    out[i * 4 + 2] = (lut[k + 2] ?? 0) * s;
+    out[i * 4 + 3] = lut[k + 3] ?? 0;
   }
   return out;
 }

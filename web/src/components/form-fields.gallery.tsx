@@ -9,6 +9,7 @@ import {
   FormSection,
   I18nField,
   SelectField,
+  SliderField,
   SwitchRow,
   TextField,
 } from './form-fields';
@@ -20,6 +21,7 @@ function FormExample() {
   const [type, setType] = useState('vt');
   const [publicView, setPublicView] = useState(false);
   const [live, setLive] = useState(true);
+  const [azimuth, setAzimuth] = useState(315);
   return (
     <form noValidate className="flex max-w-lg flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
       <I18nField
@@ -52,6 +54,16 @@ function FormExample() {
         hint="Changes show on the map at once."
         checked={live}
         onChange={setLive}
+      />
+      <SliderField
+        label="Light from"
+        value={azimuth}
+        onChange={setAzimuth}
+        min={0}
+        max={360}
+        step={5}
+        format={(v) => `${v}°`}
+        hint="Degrees clockwise from north."
       />
     </form>
   );
@@ -108,6 +120,7 @@ export default defineEntry({
     'SelectField',
     'CheckRow',
     'SwitchRow',
+    'SliderField',
     'I18nField',
   ],
   examples: [

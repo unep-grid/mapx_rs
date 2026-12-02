@@ -539,6 +539,7 @@ mod tests {
                     mean: 5.0,
                     std: 1.0,
                 }),
+                hist: None,
             }],
             extent: [6.0, 46.0, 7.0, 47.0],
             zoom: Some(8),

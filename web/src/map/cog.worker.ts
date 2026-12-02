@@ -18,6 +18,8 @@ import {
 } from './cog-style';
 
 const SIZE = 256;
+/** Of the Web Mercator sphere, metres. */
+const EARTH_RADIUS = 6378137;
 /** Open files kept (their headers and directories). */
 const FILES = 8;
 
@@ -110,33 +112,46 @@ async function tile(url: string, signal: AbortSignal): Promise<ArrayBuffer | nul
     SIZE,
   );
   if (!at) return null;
-  const rgb = t.style.mode === 'rgb' && file.samples >= 3;
-  const wanted = rgb ? [0, 1, 2] : [Math.min(t.style.band, file.samples) - 1];
+  const style = t.style;
+  const rgb = style.mode === 'rgb';
+  const relief = style.mode === 'hillshade';
+  const sample = (band: number) => Math.min(band, file.samples) - 1;
+  const wanted = rgb ? style.rgb.bands.map(sample) : [sample(style.band)];
   if (file.alpha !== null) wanted.push(file.alpha);
+  // Relief reads one more pixel around the window: the slopes of its edges.
+  const res = (at.bbox[2] - at.bbox[0]) / at.width;
+  const [w, s, e, n] = at.bbox;
+  const read = relief
+    ? { bbox: [w - res, s - res, e + res, n + res], width: at.width + 2, height: at.height + 2 }
+    : { bbox: at.bbox, width: at.width, height: at.height };
   const fill = file.nodata ?? Number.NaN;
+  const smooth = file.nodata === null && style.nodata === null && file.alpha === null;
   const data = await file.tiff.readRasters({
-    bbox: at.bbox,
-    width: at.width,
-    height: at.height,
+    ...read,
     samples: wanted,
     interleave: false,
-    resampleMethod: 'nearest',
+    // Relief from nearest samples shows the pixels as steps when zoomed in;
+    // bilinear would blend a nodata value into the elevations (false cliffs).
+    resampleMethod: relief && smooth ? 'bilinear' : 'nearest',
     // Outside the file within the window (its edge pixels): not drawn.
-    fillValue: wanted.map((sample) => (sample === file.alpha ? 0 : fill)),
+    fillValue: wanted.map((_, i) => (file.alpha !== null && i === wanted.length - 1 ? 0 : fill)),
     signal,
   });
   const bands = data as unknown as ArrayLike<number>[];
   const mask = file.alpha !== null ? bands[bands.length - 1] : undefined;
   const [first = [], second = [], third = []] = bands;
+  // Ground metres per pixel: Web Mercator stretches them by 1 / cos(latitude).
+  const lat = 2 * Math.atan(Math.exp((s + n) / 2 / EARTH_RADIUS)) - Math.PI / 2;
   const pixels = colorize({
     values: first,
     rgb: rgb ? [first, second, third] : undefined,
     mask,
     nodata: file.nodata,
-    style: t.style,
-    lut: rgb ? new Uint8Array(0) : rampOf(t.style),
+    style,
+    lut: rgb || (relief && !style.hillshade.blend) ? new Uint8Array(0) : rampOf(style),
     width: at.width,
     height: at.height,
+    cell: res * Math.cos(lat),
   });
   return png(pixels, at);
 }

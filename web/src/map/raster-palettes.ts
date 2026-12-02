@@ -63,3 +63,31 @@ export function cogGradient(engine: Engine, s: CogStyle): string {
     ...(s.fade ? { alphaFade: { low: s.fade.low, high: s.fade.high } } : {}),
   });
 }
+
+/** At most this many stops: enough for a smooth gradient of any palette. */
+const STOPS = 16;
+
+/**
+ * The colours of a style's ramp by value (the histogram's stops): the
+ * palette over the domain, reversed as drawn, spaced by decades on a log scale.
+ */
+export function rampStops(
+  colors: readonly string[],
+  s: Pick<CogStyle, 'min' | 'max' | 'log' | 'reverse'>,
+): { value: number; color: string }[] {
+  if (colors.length === 0) return [];
+  const n = Math.min(STOPS, colors.length);
+  const log = s.log && s.min > 0;
+  const lo = log ? Math.log10(s.min) : s.min;
+  const hi = log ? Math.log10(s.max) : s.max;
+  return Array.from({ length: n }, (_, i) => {
+    const t = n === 1 ? 0 : i / (n - 1);
+    const at = Math.round((s.reverse ? 1 - t : t) * (colors.length - 1));
+    const v = lo + t * (hi - lo);
+    return { value: log ? 10 ** v : v, color: colors[at] ?? '#000000' };
+  });
+}
+
+/** The colours of a palette id (deprecated ones too: a stored style may name one). */
+export const paletteColors = (engine: Engine, id: string): readonly string[] =>
+  engine.getPalettes({ includeDeprecated: true }).find((p) => p.id === id)?.colors ?? [];

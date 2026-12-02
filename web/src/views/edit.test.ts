@@ -435,7 +435,16 @@ describe('the bands of a hosted raster view', () => {
     cog: {
       zoom: 9,
       bands: [
-        { type: 'Float32', interp: 'Gray', nodata: -9999, min: 1, max: 9, mean: 5, std: 2 },
+        {
+          type: 'Float32',
+          interp: 'Gray',
+          nodata: -9999,
+          min: 1,
+          max: 9,
+          mean: 5,
+          std: 2,
+          hist: { min: 1, max: 9, counts: [3, 0, 7] },
+        },
         { type: 'Byte', interp: 'Alpha', nodata: null },
         'junk',
       ],
@@ -450,8 +459,9 @@ describe('the bands of a hosted raster view', () => {
           interp: 'Gray',
           nodata: -9999,
           stats: { min: 1, max: 9, mean: 5, std: 2 },
+          hist: { min: 1, max: 9, counts: [3, 0, 7] },
         },
-        { type: 'Byte', interp: 'Alpha', nodata: null, stats: null },
+        { type: 'Byte', interp: 'Alpha', nodata: null, stats: null, hist: null },
       ],
     });
     expect(decodeForm({ ...vr, cog: null })?.cog).toEqual({ bands: [] });

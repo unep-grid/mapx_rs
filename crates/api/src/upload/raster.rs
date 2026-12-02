@@ -31,13 +31,25 @@ pub struct Stats {
     pub std: f64,
 }
 
-/// One band: its sample type, colour interpretation, nodata, statistics.
+/// The histogram of a band: counts of equal bins from `min` to `max`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Histogram {
+    pub min: f64,
+    pub max: f64,
+    pub counts: Vec<u64>,
+}
+
+/// Bins kept of a histogram (GDAL counts 256): enough to draw under a domain.
+pub const HISTOGRAM_BINS: usize = 64;
+
+/// One band: its sample type, colour interpretation, nodata, statistics, histogram.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Band {
     pub kind: String,
     pub interp: String,
     pub nodata: Option<f64>,
     pub stats: Option<Stats>,
+    pub hist: Option<Histogram>,
 }
 
 /// What `gdalinfo -json` says of a raster MapX hosts.
@@ -52,6 +64,25 @@ pub struct Raster {
 
 fn finite(v: &Value) -> Option<f64> {
     v.as_f64().filter(|f| f.is_finite())
+}
+
+/// The histogram of `gdalinfo -hist`, its bins summed down to [`HISTOGRAM_BINS`].
+fn histogram(h: &Value) -> Option<Histogram> {
+    let (min, max) = (finite(&h["min"])?, finite(&h["max"])?);
+    let buckets: Vec<u64> = h["buckets"]
+        .as_array()?
+        .iter()
+        .map(|c| c.as_u64().unwrap_or(0))
+        .collect();
+    if buckets.is_empty() || max <= min {
+        return None;
+    }
+    let bins = buckets.len().min(HISTOGRAM_BINS);
+    let mut counts = vec![0u64; bins];
+    for (i, c) in buckets.iter().enumerate() {
+        counts[i * bins / buckets.len()] += c;
+    }
+    Some(Histogram { min, max, counts })
 }
 
 /// The raster `info` describes, or why MapX does not host it (an error code
@@ -96,6 +127,7 @@ pub fn read(info: &Value) -> Result<Raster, &'static str> {
                 .to_owned(),
             nodata: finite(&b["noDataValue"]),
             stats,
+            hist: histogram(&b["histogram"]),
         });
     }
     let georeferenced = info["coordinateSystem"]["wkt"]
@@ -147,6 +179,9 @@ pub fn to_json(r: &Raster) -> Value {
                 v["mean"] = json!(s.mean);
                 v["std"] = json!(s.std);
             }
+            if let Some(h) = &b.hist {
+                v["hist"] = json!({ "min": h.min, "max": h.max, "counts": h.counts });
+            }
             v
         })
         .collect();
@@ -162,14 +197,10 @@ fn is_rgb(r: &Raster) -> bool {
         && r.bands.iter().take(3).all(|b| b.kind == "Byte")
 }
 
-/// The first style of a view: an image as it is; else its first band over
-/// the mean ± 2 standard deviations (within its range), `viridis`.
-#[must_use]
-pub fn default_style(r: &Raster) -> Value {
-    if is_rgb(r) {
-        return json!({ "mode": "rgb", "opacity": 1 });
-    }
-    let (min, max) = r.bands[0].stats.map_or((0.0, 1.0), |s| {
+/// The domain of a band: the mean ± 2 standard deviations within its
+/// range; without statistics, `fallback`.
+fn stretch(b: &Band, fallback: (f64, f64)) -> (f64, f64) {
+    b.stats.map_or(fallback, |s| {
         let lo = (s.mean - 2.0 * s.std).max(s.min);
         let hi = (s.mean + 2.0 * s.std).min(s.max);
         if hi > lo {
@@ -177,16 +208,38 @@ pub fn default_style(r: &Raster) -> Value {
         } else {
             (s.min, s.max.max(s.min + 1.0))
         }
-    });
+    })
+}
+
+/// The first style of a view (`view_edit/raster_style.rs`, every part): red,
+/// green and blue bytes as an image; else its first band over its
+/// stretch, `viridis`. The image part takes the first three bands (bytes
+/// as they are, others over the stretch of the first), the relief the
+/// first band.
+#[must_use]
+pub fn default_style(r: &Raster) -> Value {
+    let first = &r.bands[0];
+    let (min, max) = stretch(first, (0.0, 1.0));
+    let (rgb_min, rgb_max) = if first.kind == "Byte" {
+        (0.0, 255.0)
+    } else {
+        (min, max)
+    };
+    let three = |i: usize| (i + 1).min(r.bands.len());
     json!({
-        "mode": "band",
+        "mode": if is_rgb(r) { "rgb" } else { "continuous" },
         "band": 1,
         "min": min,
         "max": max,
         "palette": "viridis",
         "reverse": false,
         "log": false,
+        "fade": null,
+        "nodata": null,
         "opacity": 1,
+        "rgb": { "bands": [three(0), three(1), three(2)], "min": rgb_min, "max": rgb_max },
+        "hillshade": { "azimuth": 315, "altitude": 45, "z": 1,
+                       "multi": false, "blend": false },
     })
 }
 
@@ -224,7 +277,7 @@ pub fn cog_args(input: &Path, output: &Path) -> Vec<String> {
     .collect()
 }
 
-/// `gdalinfo -json` of a `GeoTIFF` (`stats`: approximate band statistics);
+/// `gdalinfo -json` of a `GeoTIFF` (`stats`: approximate band statistics and histograms);
 /// no side file written.
 ///
 /// # Errors
@@ -233,7 +286,7 @@ pub async fn info(path: &Path, stats: bool, timeout: Duration) -> Result<Value, 
     let mut cmd = Command::new("gdalinfo");
     cmd.args(["-json", "-if", "GTiff", "-nofl"]);
     if stats {
-        cmd.arg("-approx_stats");
+        cmd.args(["-approx_stats", "-hist"]);
     }
     cmd.envs(SAFE_CONFIG)
         .env("GDAL_PAM_ENABLED", "NO")
@@ -277,7 +330,8 @@ mod tests {
     fn grey() -> Value {
         json!([{ "band": 1, "type": "Float32", "colorInterpretation": "Gray",
                  "minimum": 0.0, "maximum": 100.0, "mean": 50.0, "stdDev": 20.0,
-                 "noDataValue": -9999.0 }])
+                 "noDataValue": -9999.0,
+                 "histogram": { "count": 4, "min": 0.0, "max": 100.0, "buckets": [1, 2, 3, 4] } }])
     }
 
     #[test]
@@ -297,11 +351,26 @@ mod tests {
                     mean: 50.0,
                     std: 20.0
                 }),
+                hist: Some(Histogram {
+                    min: 0.0,
+                    max: 100.0,
+                    counts: vec![1, 2, 3, 4],
+                }),
             }
         );
         let j = to_json(&r);
         assert_eq!(j["bands"][0]["nodata"], json!(-9999.0));
         assert_eq!(j["zoom"], 6);
+        assert_eq!(j["bands"][0]["hist"]["counts"], json!([1, 2, 3, 4]));
+    }
+
+    #[test]
+    fn sums_a_histogram_down_to_its_bins() {
+        let buckets: Vec<u64> = (0..256).map(|i| i % 2).collect();
+        let h = histogram(&json!({ "min": 0, "max": 1, "buckets": buckets })).expect("hist");
+        assert_eq!(h.counts.len(), HISTOGRAM_BINS);
+        assert!(h.counts.iter().all(|c| *c == 2));
+        assert!(histogram(&json!({ "min": 1, "max": 1, "buckets": [1] })).is_none());
     }
 
     #[test]
@@ -322,7 +391,8 @@ mod tests {
     #[test]
     fn styles_a_band_around_its_mean_or_an_image_as_it_is() {
         let s = default_style(&read(&info(&grey())).expect("raster"));
-        assert_eq!(s["mode"], "band");
+        assert_eq!(s["mode"], "continuous");
+        assert_eq!(s["hillshade"]["azimuth"], 315);
         assert_eq!(s["palette"], "viridis");
         assert_eq!(
             (s["min"].as_f64(), s["max"].as_f64()),
@@ -335,6 +405,10 @@ mod tests {
         ]);
         let s = default_style(&read(&info(&rgb)).expect("raster"));
         assert_eq!(s["mode"], "rgb");
+        assert_eq!(
+            s["rgb"],
+            json!({ "bands": [1, 2, 3], "min": 0.0, "max": 255.0 })
+        );
         // No statistics: a unit domain.
         let bare = json!([{ "type": "Int16", "colorInterpretation": "Gray" }]);
         let s = default_style(&read(&info(&bare)).expect("raster"));

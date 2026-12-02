@@ -5,9 +5,12 @@ import {
   type CogStyle,
   colorize,
   cogTileUrl,
+  DEFAULT_COG_STYLE,
   decodeCogStyle,
+  drawsRamp,
   encodeCogStyle,
   parseCogTile,
+  shade,
   tileBbox,
   tileWindow,
 } from './cog-style';
@@ -17,48 +20,69 @@ const grey = () =>
   Uint8Array.from({ length: 256 * 4 }, (_, i) => (i % 4 === 3 ? 255 : Math.floor(i / 4)));
 
 const band: CogStyle = {
-  mode: 'band',
-  band: 1,
+  ...DEFAULT_COG_STYLE,
+  mode: 'continuous',
   min: 0,
   max: 100,
-  palette: 'viridis',
-  reverse: false,
-  log: false,
   opacity: 0.8,
-  fade: null,
-  nodata: null,
 };
 
+const tileOf = (url: string) =>
+  parseCogTile(url.replace('{z}', '3').replace('{x}', '4').replace('{y}', '2'));
+
 describe('raster style (vr)', () => {
-  it('decodes the stored style, an image or a band', () => {
+  it('decodes the stored style; a style before the modes still reads', () => {
     expect(decodeCogStyle({ style: { ...band, extra: 1 } })).toEqual(band);
+    expect(decodeCogStyle({ style: { mode: 'band', min: 1, max: 9 } })).toMatchObject({
+      mode: 'continuous',
+      min: 1,
+      max: 9,
+    });
     expect(decodeCogStyle({ style: { mode: 'rgb', opacity: 1, band: null } })).toMatchObject({
       mode: 'rgb',
-      opacity: 1,
       band: 1,
+      rgb: { bands: [1, 2, 3], min: 0, max: 255 },
     });
     // Missing or broken: the defaults, never a crash.
-    expect(decodeCogStyle({})?.mode).toBe('band');
+    expect(decodeCogStyle({}).mode).toBe('continuous');
     expect(decodeCogStyle({ style: { min: 5, max: 1 } })).toMatchObject({ min: 0, max: 1 });
+    expect(
+      decodeCogStyle({ style: { hillshade: { azimuth: 400, altitude: 30, z: -1 } } }).hillshade,
+    ).toEqual({ ...DEFAULT_COG_STYLE.hillshade, altitude: 30 });
+    expect(decodeCogStyle({ style: { hillshade: { z: 2e6 } } }).hillshade.z).toBe(1);
+    expect(decodeCogStyle({ style: { rgb: { bands: [4, 3], min: 0, max: 9 } } }).rgb).toEqual(
+      DEFAULT_COG_STYLE.rgb,
+    );
   });
 
-  it('encodes what the API checks (every key, optional ones null)', () => {
+  it('has a ramp legend when its band goes through the ramp', () => {
+    expect(drawsRamp(band)).toBe(true);
+    expect(drawsRamp({ ...band, mode: 'rgb' })).toBe(false);
+    const relief = { ...band, mode: 'hillshade' as const };
+    expect(drawsRamp(relief)).toBe(false);
+    expect(drawsRamp({ ...relief, hillshade: { ...relief.hillshade, blend: true } })).toBe(true);
+  });
+
+  it('encodes every part, whatever the mode (the API keeps them all)', () => {
     expect(encodeCogStyle(band)).toEqual({ ...band });
-    expect(encodeCogStyle({ ...band, mode: 'rgb' })).toEqual({ mode: 'rgb', opacity: 0.8 });
+    expect(encodeCogStyle({ ...band, mode: 'rgb' })).toMatchObject({ mode: 'rgb', band: 1 });
   });
 
-  it('puts the file and the colouring in the tile URL, never the opacity', () => {
-    const url = cogTileUrl('https://app.test/api/projects/P/views/V/file', band);
+  it('names a tile by its file and what its mode draws, never the opacity', () => {
+    const file = 'https://app.test/api/projects/P/views/V/file';
+    const url = cogTileUrl(file, band);
     expect(url.startsWith('cog://')).toBe(true);
-    expect(url).not.toContain('opacity');
-    const tile = parseCogTile(url.replace('{z}', '3').replace('{x}', '4').replace('{y}', '2'));
-    expect(tile).toEqual({
-      file: 'https://app.test/api/projects/P/views/V/file',
-      z: 3,
-      x: 4,
-      y: 2,
-      style: { ...band, opacity: 1 },
-    });
+    expect(url).not.toMatch(/opacity|hillshade|rgb/);
+    expect(tileOf(url)).toEqual({ file, z: 3, x: 4, y: 2, style: { ...band, opacity: 1 } });
+    // A part the mode does not draw: the same tiles.
+    const sun = { ...band, hillshade: { ...band.hillshade, azimuth: 90 } };
+    expect(cogTileUrl(file, sun)).toBe(url);
+    const relief = { ...sun, mode: 'hillshade' as const };
+    expect(tileOf(cogTileUrl(file, relief))?.style.hillshade.azimuth).toBe(90);
+    // Without the blend, the ramp is not drawn.
+    expect(cogTileUrl(file, { ...relief, palette: 'magma' })).toBe(cogTileUrl(file, relief));
+    const blend = { ...relief, hillshade: { ...relief.hillshade, blend: true } };
+    expect(cogTileUrl(file, { ...blend, palette: 'magma' })).not.toBe(cogTileUrl(file, blend));
     expect(parseCogTile('cog://nothing')).toBeNull();
   });
 
@@ -97,17 +121,15 @@ describe('raster style (vr)', () => {
     expect([out[0], out[4], out[8]]).toEqual([0, 128, 255]);
   });
 
-  it('draws an image from its three bands', () => {
-    const out = colorize({
-      rgb: [new Uint8Array([10]), new Uint8Array([20]), new Uint8Array([30])],
-      values: new Uint8Array([0]),
-      nodata: null,
-      style: { ...band, mode: 'rgb' },
-      lut: new Uint8Array(0),
-      width: 1,
-      height: 1,
-    });
-    expect(Array.from(out)).toEqual([10, 20, 30, 255]);
+  it('draws an image from three bands over one stretch', () => {
+    const image = { ...band, mode: 'rgb' as const };
+    const one = (v: number) => new Uint16Array([v]);
+    const input = { values: one(0), nodata: null, lut: new Uint8Array(0), width: 1, height: 1 };
+    const bytes = colorize({ ...input, rgb: [one(10), one(20), one(30)], style: image });
+    expect(Array.from(bytes)).toEqual([10, 20, 30, 255]);
+    const wide = { ...image, rgb: { bands: [1, 2, 3] as const, min: 0, max: 1000 } };
+    const out = colorize({ ...input, rgb: [one(0), one(500), one(2000)], style: wide });
+    expect(Array.from(out)).toEqual([0, 128, 255, 255]);
   });
 
   it('leaves out image pixels whose three bands are the nodata', () => {
@@ -121,6 +143,52 @@ describe('raster style (vr)', () => {
       height: 1,
     });
     expect(Array.from(out)).toEqual([0, 0, 0, 0, 0, 5, 0, 255]);
+  });
+});
+
+describe('hillshade', () => {
+  const sun = DEFAULT_COG_STYLE.hillshade; // 315°, 45°
+  /** A 3 × 3 window (one pixel and its border) rising along x by `dx` per cell. */
+  const ramp = (dx: number, dy = 0) =>
+    Float32Array.from({ length: 9 }, (_, i) => (i % 3) * dx + Math.floor(i / 3) * dy);
+
+  it('lights flat ground by the height of the sun', () => {
+    const [s = 0] = shade(new Float32Array(9), 1, 1, 10, null, sun);
+    expect(s).toBeCloseTo(Math.SQRT1_2, 6);
+  });
+
+  it('lights slopes facing the sun (north-west), shades the others', () => {
+    // Rising to the east: faces west, toward the sun; rising to the west: away.
+    const [west = 0] = shade(ramp(10), 1, 1, 10, null, sun);
+    const [east = 0] = shade(ramp(-10), 1, 1, 10, null, sun);
+    expect(west).toBeGreaterThan(Math.SQRT1_2);
+    expect(east).toBeLessThan(Math.SQRT1_2);
+    // Rising to the south (rows go down): faces north, toward the sun too.
+    const [north = 0] = shade(ramp(0, 10), 1, 1, 10, null, sun);
+    expect(north).toBeGreaterThan(Math.SQRT1_2);
+    // Exaggerated, the slope away from the sun gets darker.
+    const [steep = 0] = shade(ramp(-10), 1, 1, 10, null, { ...sun, z: 3 });
+    expect(steep).toBeLessThan(east);
+  });
+
+  it('leaves nodata clear; a missing neighbour counts as the centre', () => {
+    const values = ramp(10);
+    values[4] = -9999;
+    expect(shade(values, 1, 1, 10, -9999, sun)[0]).toBeNaN();
+    const edge = new Float32Array(9);
+    edge[0] = -9999;
+    expect(shade(edge, 1, 1, 10, -9999, sun)[0]).toBeCloseTo(Math.SQRT1_2, 6);
+  });
+
+  it('draws grey relief, or the ramp shaded', () => {
+    const relief = { ...band, mode: 'hillshade' as const };
+    const flat = new Float32Array(9).fill(50);
+    const input = { values: flat, nodata: null, lut: grey(), width: 1, height: 1, cell: 10 };
+    const g = Math.round(Math.SQRT1_2 * 255);
+    expect(Array.from(colorize({ ...input, style: relief }))).toEqual([g, g, g, 255]);
+    const blend = { ...relief, hillshade: { ...relief.hillshade, blend: true } };
+    const c = Math.round(128 * Math.SQRT1_2);
+    expect(Array.from(colorize({ ...input, style: blend }))).toEqual([c, c, c, 255]);
   });
 });
 

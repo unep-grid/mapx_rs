@@ -305,12 +305,17 @@ async fn a_geotiff_becomes_a_cog_and_a_raster_view(db: PgPool) {
     let data = &form["view"]["data"];
     assert_eq!(form["view"]["type"], "vr");
     assert_eq!(data["source"]["type"], "cog");
-    assert_eq!(data["style"]["mode"], "band");
+    assert_eq!(data["style"]["mode"], "continuous");
     assert_eq!(data["style"]["palette"], "viridis");
     // The bands of the COG come with the form (band picker, domain).
     assert_eq!(form["cog"]["bands"][0]["type"], "Float32");
     assert_eq!(form["cog"]["bands"][0]["nodata"], -9999.0);
     assert!(form["cog"]["bands"][0]["max"].as_f64().is_some());
+    let counts = form["cog"]["bands"][0]["hist"]["counts"].as_array();
+    assert!(
+        counts.is_some_and(|c| !c.is_empty() && c.len() <= 64),
+        "histogram"
+    );
     let extent = &data["geometry"]["extent"];
     assert!(
         (extent["lng1"].as_f64().expect("lng1") - 6.0).abs() < 1e-6,
@@ -329,9 +334,12 @@ async fn a_geotiff_becomes_a_cog_and_a_raster_view(db: PgPool) {
     let vector = json!({ "versionId": version, "style": { "rules": [] } });
     let (status, _) = send(&app, "PUT", &path, Some(&publisher), &vector).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let style = json!({ "mode": "band", "band": 1, "min": 10, "max": 60, "palette": "magma",
-                        "reverse": true, "log": false, "opacity": 0.7,
-                        "fade": { "low": 0.1, "high": 0 } });
+    // The stored default is a whole style: the window sends it back changed.
+    let mut style = data["style"].clone();
+    style["mode"] = json!("hillshade");
+    style["palette"] = json!("magma");
+    style["fade"] = json!({ "low": 0.1, "high": 0 });
+    style["hillshade"]["blend"] = json!(true);
     let save = json!({ "versionId": version, "style": style });
     let (status, body) = send(&app, "PUT", &path, Some(&publisher), &save).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -342,6 +350,8 @@ async fn a_geotiff_becomes_a_cog_and_a_raster_view(db: PgPool) {
     )
     .await;
     let stored = &form["view"]["data"]["style"];
+    assert_eq!(stored["mode"], "hillshade");
+    assert_eq!(stored["hillshade"]["blend"], true);
     assert_eq!(stored["palette"], "magma");
     assert_eq!(stored["fade"]["low"], 0.1);
     assert!(stored["nodata"].is_null());

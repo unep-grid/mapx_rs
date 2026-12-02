@@ -97,37 +97,61 @@ limit. The import (`crates/api/src/upload/hosted.rs`, `raster.rs`):
    predictor, bilinear overviews): every overview is a zoom of the map, so
    a tile reads few blocks. Progress (5–75 %) comes from GDAL's output.
    Failure: `conversion`.
-3. Band statistics of the COG (`-approx_stats`), then the store and the
+3. Band statistics and histograms of the COG (`-approx_stats -hist`), then the store and the
    source as for PMTiles; the local COG is removed.
 
 The source keeps `cog: {bands: [{type, interp, nodata, min, max, mean,
-std}], zoom}` and the extent; its view `vr` has the source `{type: "cog",
-id}`, the extent and a style:
+std, hist: {min, max, counts}}], zoom}` (`hist`: the 256 bins of
+`gdalinfo -hist` summed down to 64) and the extent; its view `vr` has the
+source `{type: "cog", id}`, the extent and a style. A mode says how it is
+drawn; every part is kept whatever the mode (switching back finds it):
 
 ```json
-{ "mode": "band", "band": 1, "min": 7.4, "max": 92.8, "palette": "viridis",
-  "reverse": false, "log": false, "opacity": 1, "fade": null, "nodata": null }
+{ "mode": "continuous", "band": 1, "min": 7.4, "max": 92.8, "palette": "viridis",
+  "reverse": false, "log": false, "fade": null, "nodata": null, "opacity": 1,
+  "rgb": { "bands": [1, 2, 3], "min": 0, "max": 255 },
+  "hillshade": { "azimuth": 315, "altitude": 45, "z": 1, "multi": false, "blend": false } }
 ```
 
+| Mode | Draws |
+|---|---|
+| `continuous` | `band` through the ramp (`palette`, `min`–`max`, `reverse`, `log`, `fade`) |
+| `rgb` | three bands as red, green, blue over one stretch (`rgb.min`–`rgb.max`, bytes 0–255 as they are) |
+| `hillshade` | the relief of `band`, an elevation in metres: grey, or the ramp's colours shaded (`blend`) |
+
 - First style: red, green and blue bytes are drawn as an image
-  (`mode: "rgb"`); else band 1 over the mean ± 2 standard deviations
-  (within its range), `viridis`.
+  (`rgb`); else band 1 over the mean ± 2 standard deviations (within its
+  range), `viridis`. A style stored before the modes (`mode: "band"`)
+  reads as `continuous`.
 - Palettes are those of `@fxi/zartigl` (one source for rasters and zartigl
   views); `fade` makes the ends of the ramp transparent; `log` needs a
-  minimum above zero; `nodata` adds a value not drawn to the file's own.
-  The API checks every key (`view_edit/raster_style.rs`, `bad_style`).
+  minimum above zero; `nodata` adds a value not drawn to the file's own
+  (an image: a pixel whose three bands are it). The API checks every key
+  (`view_edit/raster_style.rs`, `bad_style`).
+- Relief: Horn's gradients over the window read one pixel wider, metres
+  on the ground (Web Mercator pixels shrunk by the cosine of the
+  latitude), times `z`; the sun at `azimuth` (clockwise from north) and
+  `altitude`, or (`multi`) averaged from 225°, 270°, 315° and 360°.
+  Values are read bilinear (no steps when zoomed in), or nearest when the
+  file or the style has a nodata (a gap would blend into the terrain).
 - The map (`web/src/views/view-types/vr.ts`) draws a raster source of
-  `cog://<file URL>/{z}/{x}/{y}?<style>` tiles. The protocol
-  (`map/cog-protocol.ts`) sends each tile to one of two workers
-  (`map/cog.worker.ts`): `geotiff` reads the window of the tile from the
-  overview of its zoom in byte ranges of the file route below, the band is
-  coloured through the palette (`rampBytes`) and encoded as a PNG; nothing
-  of it runs on the page. The opacity is a paint property: changing it
-  keeps the tiles.
-- The card shows the ramp and the ends of the domain; the style window
-  (`views/RasterStyleWindow.tsx`) edits band, domain (from the statistics:
-  mean ± 2σ or full range), log scale, nodata, palette, reverse, fades and
-  opacity, live on the map before saving.
+  `cog://<file URL>/{z}/{x}/{y}?<what the mode draws>` tiles: a part the
+  mode does not read keeps the tiles. The protocol (`map/cog-protocol.ts`)
+  sends each tile to one of two workers (`map/cog.worker.ts`): `geotiff`
+  reads the part of the tile the file covers from the overview of its zoom
+  in byte ranges of the file route below, it is coloured (`rampBytes`) or
+  shaded and encoded as a PNG; nothing of it runs on the page. The opacity
+  is a paint property: changing it keeps the tiles.
+- The card shows the ramp and the ends of the domain when the band goes
+  through the ramp. The style window (`views/RasterStyleWindow.tsx`) has
+  the frame of the vector one: the mode (Colours, Image with three bands
+  or more, Relief), then its sections — Values (the band's histogram
+  painted in the colours its values get, the domain marked; mean ± 2σ or
+  full range), Colours, Bands and Stretch (true or false colour from the
+  bands' interpretations), Light — and Display and Advanced (the style as
+  JSON), live on the map before saving.
+- Later modes, in the same style: a single colour or mask, classes
+  (with the auto style of vector views), categories of values.
 
 ## Reading
 

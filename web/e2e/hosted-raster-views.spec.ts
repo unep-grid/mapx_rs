@@ -117,7 +117,7 @@ test('a publisher uploads a GeoTIFF; its raster view draws and restyles', async 
     .not.toBe(basemap);
   const drawn = JSON.stringify(await centre(page));
 
-  // Restyle: reversed palette, live on the map, then saved.
+  // Restyle: reversed palette, then relief over the ramp, live on the map, then saved.
   await card.getByRole('button', { name: 'Set the style of this view' }).click();
   const win = page.getByRole('dialog', { name: /^Set the style of this view : / });
   await win.getByRole('switch', { name: /Reverse the palette/ }).click();
@@ -125,11 +125,19 @@ test('a publisher uploads a GeoTIFF; its raster view draws and restyles', async 
   await expect
     .poll(async () => JSON.stringify(await centre(page)), { timeout: 30_000 })
     .not.toBe(drawn);
+  const reversed = JSON.stringify(await centre(page));
+  await win.getByRole('radio', { name: 'Relief' }).click();
+  await win.getByRole('switch', { name: /Colours of the ramp/ }).click();
+  await expect.poll(() => tilesOf(page), { timeout: 10_000 }).toContain('hillshade');
+  await expect
+    .poll(async () => JSON.stringify(await centre(page)), { timeout: 30_000 })
+    .not.toBe(reversed);
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(win.getByRole('status')).toContainText(/Saved/, { timeout: 15_000 });
   await win.getByRole('button', { name: 'Close', exact: true }).last().click();
   await expect(win).toBeHidden();
-  // Saved: the stored style keeps the reversed palette.
-  await expect.poll(() => tilesOf(page), { timeout: 10_000 }).toContain('reverse=true');
+  // Saved: the stored style keeps the relief and the reversed palette.
+  await expect.poll(() => tilesOf(page), { timeout: 10_000 }).toContain('hillshade');
+  expect(await tilesOf(page)).toContain('reverse=true');
   expect(errors).toEqual([]);
 });

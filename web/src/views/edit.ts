@@ -73,6 +73,8 @@ export interface CogBand {
   interp: string;
   nodata: number | null;
   stats: { min: number; max: number; mean: number; std: number } | null;
+  /** Counts of equal bins from `min` to `max`. */
+  hist: { min: number; max: number; counts: number[] } | null;
 }
 
 export interface CogForm {
@@ -205,11 +207,18 @@ function decodeCog(cog: unknown): CogForm {
                 finite(b.min) && finite(b.max) && finite(b.mean) && finite(b.std)
                   ? { min: b.min, max: b.max, mean: b.mean, std: b.std }
                   : null,
+              hist: decodeHist(b.hist),
             },
           ]
         : [],
     ),
   };
+}
+
+function decodeHist(h: unknown): CogBand['hist'] {
+  if (!isObject(h) || !finite(h.min) || !finite(h.max) || !(h.max > h.min)) return null;
+  const counts = Array.isArray(h.counts) ? h.counts.filter(finite) : [];
+  return counts.length > 0 ? { min: h.min, max: h.max, counts } : null;
 }
 
 function decodeHosted(data: Record<string, unknown>, layers: unknown): HostedForm {

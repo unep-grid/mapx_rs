@@ -60,7 +60,7 @@ function context() {
 describe('hosted raster views (vr)', () => {
   it('decodes its style; no vector payload', () => {
     const v = view();
-    expect(v.cog).toMatchObject({ mode: 'band', palette: 'viridis', opacity: 0.5 });
+    expect(v.cog).toMatchObject({ mode: 'continuous', palette: 'viridis', opacity: 0.5 });
     expect([v.vector, v.raster]).toEqual([null, null]);
     expect(vectorStyled('vr')).toBe(false);
     expect(viewType('vr').rasterStyle).toBe(true);

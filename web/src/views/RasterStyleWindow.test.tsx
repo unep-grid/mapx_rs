@@ -30,7 +30,16 @@ const VR_FORM = {
   cog: {
     zoom: 9,
     bands: [
-      { type: 'Float32', interp: 'Gray', nodata: -9999, min: 0, max: 100, mean: 40, std: 10 },
+      {
+        type: 'Float32',
+        interp: 'Gray',
+        nodata: -9999,
+        min: 0,
+        max: 100,
+        mean: 40,
+        std: 10,
+        hist: { min: 0, max: 100, counts: [1, 4, 9, 4, 1] },
+      },
     ],
   },
   editors: [],
@@ -139,5 +148,45 @@ describe('RasterStyleWindow, numbers as shown', () => {
     expect(min).toHaveValue('7.399');
     expect(within(win()).getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(stylePreviews.getSnapshot().has('V2')).toBe(false);
+  });
+});
+
+describe('RasterStyleWindow, modes', () => {
+  const ok = () =>
+    vi.fn<(body: Record<string, unknown>) => Promise<SaveResult>>(async () => ({
+      ok: true,
+      versionId: '5',
+    }));
+
+  it('shows the band histogram; Relief previews and saves the light', async () => {
+    const save = ok();
+    const { stylePreviews } = setup(save);
+    expect(await within(win()).findByRole('img', { name: 'Values of band 1' })).toBeVisible();
+    // One band: no Image mode.
+    expect(within(win()).queryByRole('radio', { name: 'Image' })).toBeNull();
+    fireEvent.click(within(win()).getByRole('radio', { name: 'Relief' }));
+    expect(await within(win()).findByRole('slider', { name: 'Light from' })).toBeVisible();
+    // Grey relief: the ramp's sections go.
+    expect(within(win()).queryByRole('img', { name: 'Values of band 1' })).toBeNull();
+    await waitFor(() =>
+      expect(stylePreviews.getSnapshot().get('V2')).toMatchObject({ mode: 'hillshade' }),
+    );
+    fireEvent.change(within(win()).getByRole('textbox', { name: 'Vertical exaggeration' }), {
+      target: { value: '0' },
+    });
+    expect(await within(win()).findByText('Above zero.')).toBeInTheDocument();
+    fireEvent.change(within(win()).getByRole('textbox', { name: 'Vertical exaggeration' }), {
+      target: { value: '2' },
+    });
+    fireEvent.click(within(win()).getByRole('switch', { name: /Colours of the ramp/ }));
+    expect(await within(win()).findByRole('img', { name: 'Values of band 1' })).toBeVisible();
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0]?.[0].style).toMatchObject({
+      mode: 'hillshade',
+      min: 10,
+      hillshade: { azimuth: 315, z: 2, blend: true },
+      rgb: { bands: [1, 2, 3] },
+    });
   });
 });

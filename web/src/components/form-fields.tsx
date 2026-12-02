@@ -8,6 +8,7 @@ import type * as React from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import {
   Select,
@@ -343,6 +344,54 @@ export function I18nField({
           </summary>
           <div className="mt-3 flex flex-col gap-3">{other.map(one)}</div>
         </details>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A number chosen on a slider: the label on the start side, the value as
+ * read (`format`) on the end side, the slider below. Applies as it moves.
+ */
+export function SliderField({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  format = String,
+  hint,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min: number;
+  max: number;
+  step?: number;
+  /** The value as shown (a unit: 45°, 70 %). */
+  format?: (value: number) => string;
+  hint?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="flex max-w-sm flex-col gap-1.5">
+      <div className="flex items-center justify-between text-small">
+        <span id={id}>{label}</span>
+        <span className="text-muted-foreground tabular-nums">{format(value)}</span>
+      </div>
+      <Slider
+        aria-labelledby={id}
+        min={min}
+        max={max}
+        step={step}
+        value={[value]}
+        onValueChange={([v = min]) => onChange(v)}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-meta text-muted-foreground">
+          {hint}
+        </p>
       )}
     </div>
   );
