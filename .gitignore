@@ -1,8 +1,10 @@
 _mapx
 _legacy_data
 _mapx_doc
+_data
 _design_ref
 _tmp
+_bugs
 /target
 node_modules/
 dist/
