@@ -8,6 +8,7 @@ import type * as React from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -234,6 +235,48 @@ export function CheckRow({
         </p>
       )}
       <FieldError id={`${id}-error`} message={error} />
+    </div>
+  );
+}
+
+/**
+ * A setting that applies at once (a live preview, a map option): the label
+ * and its hint on the start side, the switch on the end side.
+ */
+export function SwitchRow({
+  label,
+  checked,
+  onChange,
+  hint,
+  disabled,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  hint?: string;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <label htmlFor={id} className="text-body">
+          {label}
+        </label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-meta text-muted-foreground">
+            {hint}
+          </p>
+        )}
+      </div>
+      <Switch
+        id={id}
+        className="mt-0.5"
+        checked={checked}
+        disabled={disabled}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onCheckedChange={onChange}
+      />
     </div>
   );
 }

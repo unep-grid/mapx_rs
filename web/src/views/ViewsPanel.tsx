@@ -105,6 +105,8 @@ export function ViewsPanel() {
     local,
     editors,
     codeEditors,
+    styleEditors,
+    stylePreviews,
     reload,
   } = useViews();
   const { canPublish } = useCanPublish();
@@ -644,6 +646,9 @@ export function ViewsPanel() {
           badges={viewBadges(view, project)}
           badgeLabels={badgeLabels}
           legend={legends.get(view.id) ?? null}
+          legendTitle={
+            view.vector ? resolveText(view.vector.titleLegend, language).text : undefined
+          }
           onLegendClass={(i) => onLegendClass(view.id, i)}
           rasterLegend={rasterLegend}
           onRasterLegendFail={() => setBrokenLegends((b) => new Set(b).add(raster?.legend ?? ''))}
@@ -659,6 +664,11 @@ export function ViewsPanel() {
           onEditCode={
             view.type === 'cc' && project
               ? () => codeEditors.open(metaKey(project, view.id))
+              : undefined
+          }
+          onEditStyle={
+            view.type === 'vt' && project && !view.local && !view.temporary
+              ? () => styleEditors.open(metaKey(project, view.id))
               : undefined
           }
           onToggle={() => {
@@ -830,6 +840,8 @@ export function ViewsPanel() {
             metadata.close(metaKey(project, id));
             editors.close(metaKey(project, id));
             codeEditors.close(metaKey(project, id));
+            styleEditors.close(metaKey(project, id));
+            stylePreviews.clear(id);
             setDeleting(null);
             reload();
           }}

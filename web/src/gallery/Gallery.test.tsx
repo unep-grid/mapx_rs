@@ -22,6 +22,7 @@ const renderGallery = () =>
   );
 
 describe('Gallery', () => {
+  // Grows with the gallery: every entry rendered, then one axe pass over the page.
   it('renders every entry on one page with unique state ids and no axe violations', async () => {
     renderGallery();
     const main = screen.getByRole('main');
@@ -37,7 +38,7 @@ describe('Gallery', () => {
     );
     expect(new Set(ids).size, 'duplicate state ids').toBe(ids.length);
     expect(await axeViolations()).toEqual([]);
-  });
+  }, 20_000);
 
   it('switches across all 8 MapX themes and updates the 3 theme flags', () => {
     renderGallery();

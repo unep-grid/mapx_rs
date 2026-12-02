@@ -232,3 +232,65 @@ test('a publisher creates a view from the Toolbox and deletes it, confirmed', as
   await expect(freshCard).toHaveCount(0);
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
+
+test('an editor edits a vector view style with live preview and persists across reload', async ({
+  page,
+}) => {
+  const errors = appErrors(page);
+  await page.goto('/');
+  await signIn(page, EDITOR);
+  await page.goto(`/?project=${PROJECT}`);
+  await expect(card(page)).toBeVisible();
+
+  const toggle = card(page).locator('[aria-pressed]').first();
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+
+  await card(page).getByRole('button', { name: 'Set the style of this view' }).click();
+  const win = page.getByRole('dialog', { name: /^Set the style of this view : / });
+  await expect(win).toBeVisible();
+
+  // Accessibility check on the style editor window.
+  expect(
+    (await axeBuilder(page).include('[data-slot="view-style-editor"]').analyze()).violations.map(
+      (v) => v.id,
+    ),
+  ).toEqual([]);
+
+  const ruleRows = win.locator('[data-slot="sortable-row"]');
+  if ((await ruleRows.count()) < 2) {
+    for (const value of ['all', '1']) {
+      await win.getByRole('button', { name: 'Add rule' }).click();
+      await win
+        .getByLabel(/^(From|Value), rule \d+$/)
+        .last()
+        .fill(value);
+    }
+  }
+  await win.getByLabel('Label, rule 1').fill('Live preview label');
+  await win.getByLabel('Label, rule 2').fill('Second rule');
+
+  // Drag the second rule above the first by its handle.
+  const second = win.getByRole('button', { name: /^Move rule 2/ });
+  const first = win.getByRole('button', { name: /^Move rule 1/ });
+  const to = await first.boundingBox();
+  await second.hover();
+  await page.mouse.down();
+  if (to) await page.mouse.move(to.x + to.width / 2, to.y + 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(win.getByLabel('Label, rule 1')).toHaveValue('Second rule');
+
+  // Live preview immediately reflects the unsaved label in the view card legend.
+  await expect(card(page).getByText('Live preview label')).toBeVisible();
+
+  // Save and verify persistence across reload.
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win.getByText(/^Saved at /)).toBeVisible();
+
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  const toggleAfter = card(page).locator('[aria-pressed]').first();
+  if ((await toggleAfter.getAttribute('aria-pressed')) !== 'true') await toggleAfter.click();
+  await expect(card(page).getByText('Live preview label')).toBeVisible();
+
+  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
+});

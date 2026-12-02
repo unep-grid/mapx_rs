@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_view_quantiles($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_view_quantiles",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e45080fdc44f4a845a22358fa8f22d9d2e6b73dd14497a355b8b7255a63667cc"
+}

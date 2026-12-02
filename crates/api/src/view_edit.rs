@@ -173,7 +173,7 @@ const GENERAL_KEYS: [&str; 6] = [
     "editors",
 ];
 /// The other sections, saved alone or with it.
-const SECTION_KEYS: [&str; 3] = ["source", "raster", "code"];
+const SECTION_KEYS: [&str; 4] = ["source", "raster", "code", "style"];
 
 fn refuse(status: StatusCode, code: &str) -> Response {
     personal((status, Json(json!({ "error": code }))).into_response())
@@ -226,13 +226,15 @@ pub(crate) async fn editing(
 /// Keys of `data` the editor's sections read; the rest stays on the server
 /// (a story or a style can be large, and the save merges into the stored
 /// document).
-const FORM_KEYS: [&str; 7] = [
+const FORM_KEYS: [&str; 8] = [
     "title",
     "abstract",
     "projects",
     "source",
     "attribute",
     "geometry",
+    // The style of a vector view (its style window).
+    "style",
     // The code of a custom code view (its code window).
     "methods",
 ];
@@ -659,12 +661,17 @@ pub(crate) async fn save(
         Err(Checked::Refused(code)) => return refuse(StatusCode::BAD_REQUEST, code),
         Err(Checked::Failed(e)) => return internal(&e),
     };
+    let style = match style_choice(&current, &body["style"]) {
+        Ok(s) => s,
+        Err(code) => return refuse(StatusCode::BAD_REQUEST, code),
+    };
     let changes = Changes {
         version_id,
         general: general.as_ref(),
         vector: vector.as_ref(),
         raster: raster.as_ref(),
         code: code.as_ref(),
+        style: style.as_ref(),
     };
     match write(db, &view, &user, &changes).await {
         Ok(Written::Saved(id)) => {
@@ -910,6 +917,17 @@ async fn code_choice(
     }))
 }
 
+/// The style of a vector view as sent: vector views only.
+fn style_choice(current: &ViewRow, sent: &Value) -> Result<Option<Value>, &'static str> {
+    let Some(style) = crate::view_style::parse_style(sent)? else {
+        return Ok(None);
+    };
+    if current.kind != "vt" {
+        return Err("bad_style");
+    }
+    Ok(Some(style))
+}
+
 /// What a save writes: the version it was made from and the parts sent.
 struct Changes<'a> {
     version_id: i64,
@@ -917,6 +935,7 @@ struct Changes<'a> {
     vector: Option<&'a VectorSet>,
     raster: Option<&'a RasterChoice>,
     code: Option<&'a CodeChoice>,
+    style: Option<&'a Value>,
 }
 
 /// Texts by language as sent, over the stored entries that are not texts
@@ -964,6 +983,14 @@ fn data_patch(base: &Value, c: &Changes<'_>) -> Map<String, Value> {
             source.remove("meta");
             set.insert("source".into(), Value::Object(source));
         }
+    }
+    if let Some(style) = c.style {
+        // Over the style a source change reset (another layer or attribute).
+        let stored = set
+            .get("style")
+            .cloned()
+            .unwrap_or_else(|| base["style"].clone());
+        set.extend(crate::view_style::style_patch(&stored, style));
     }
     set
 }
@@ -1145,6 +1172,7 @@ pub fn general_round_trip(
         vector: None,
         raster: None,
         code: None,
+        style: None,
     };
     let mut out = data.as_object().cloned().unwrap_or_default();
     out.extend(data_patch(data, &changes));

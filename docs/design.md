@@ -108,7 +108,19 @@ UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
 | Feature popup | `web/src/components/feature-popup.tsx` | 04, 05: one block per view, `[ No value ]` |
 | Theme toggles | `web/src/theme/ThemeToggle.tsx` | 06: dark / vegetation / water as map controls |
 | Chip picker | `web/src/components/chip-picker.tsx` | legacy selectize with remove buttons: a multiple choice that scales; the chosen as removable chips in the field, then a search box; fixed options (groups) and server results (projects, users: never a full list), ARIA 1.2 combobox, the list in the flow (a window never clips it), Backspace removes the last chip, Escape closes the list only |
-| Form fields | `web/src/components/form-fields.tsx` | 08: long forms as one column of labelled fields: `FormSection`, `TextField`, `SelectField`, `CheckRow`, `I18nField` (English and the interface language, the others folded), `CheckList` (a short fixed list of checkboxes, checked first; for long lists use the chip picker); hints and errors tied by `aria-describedby`. Used by the project settings and the view editor |
+| Form fields | `web/src/components/form-fields.tsx` | 08: long forms as one column of labelled fields: `FormSection`, `TextField`, `SelectField`, `CheckRow`, `SwitchRow` (a setting applied at once: live preview, map option), `I18nField` (English and the interface language, the others folded), `CheckList` (a short fixed list of checkboxes, checked first; for long lists use the chip picker); hints and errors tied by `aria-describedby`. Used by the project settings and the view editor |
+| Segmented control | `web/src/components/segmented-control.tsx` | one choice among two to five, all shown (mode, method): muted track, chosen segment raised; Radix toggle group, always one chosen |
+| Colour field | `web/src/components/colour-field.tsx` | a map data colour and its opacity: swatch (half at the opacity) → popover with palette swatches, hex, system picker, opacity slider; `swatch` for dense rows, `field` for forms |
+| Symbol picker | `web/src/components/symbol-picker.tsx` | a MapX sprite or none: square trigger showing the symbol → searchable grid, one tab stop, arrow keys |
+| Palette picker | `web/src/components/palette-picker.tsx` | ColorBrewer and Viridis ramps (`web/src/map/palettes.ts`, d3-scale-chromatic) as a scrolling radio group |
+| Sortable list | `web/src/components/sortable-list.tsx` | ordered editable rows: grip handle (drag, Arrow up / down), row menu (Move up / down, then the row's actions), moves announced; no button strip |
+| Sectioned body | `web/src/components/section-nav.tsx` | a long editor as one scroll of titled sections with a rail (scroll spy, jump); links above in narrow windows. Separation by space and titles, not boxes. Side panel keeps its soft Tabs |
+
+The style window (`web/src/views/ViewStyleEditor.tsx`, `views/style/`) is
+built from these: header (attribute styled, geometry, range, Live preview
+switch), sectioned body (rules, missing values, legend, outline, zoom,
+custom layer), Auto style in its own window (classes from
+`GET …/views/{v}/classes`: Jenks, quantile, equal, head/tail).
 
 #### Windows
 

@@ -43,6 +43,8 @@ export interface ViewCardProps {
   badgeLabels: Readonly<Record<ViewBadge, string>>;
   /** Vector legend, with the classes left out by the legend filter. */
   legend: readonly LegendEntry[] | null;
+  /** Title of the legend (legacy `titleLegend`); empty: the default title. */
+  legendTitle?: string;
   onLegendClass: (index: number) => void;
   /** Raster legend image, or null (none, or it failed). */
   rasterLegend: { src: string; title: string } | null;
@@ -53,6 +55,8 @@ export interface ViewCardProps {
   onEdit?: () => void;
   /** Opens the code window of a custom code view (developers). */
   onEditCode?: () => void;
+  /** Opens the style window of a vector view (editors, in its own project). */
+  onEditStyle?: () => void;
   /** Asks to delete the view (its editors, in its own project). */
   onDelete?: () => void;
   onToggle: () => void;
@@ -134,7 +138,9 @@ export function ViewCard(p: ViewCardProps) {
       </div>
       {on && (
         <div className="flex flex-col gap-2.5 px-2.5 pt-1">
-          {p.legend && <LegendFilter entries={p.legend} onClass={p.onLegendClass} />}
+          {p.legend && (
+            <LegendFilter entries={p.legend} title={p.legendTitle} onClass={p.onLegendClass} />
+          )}
           {p.rasterLegend && (
             <ViewSection label={t('fold_view_legend')}>
               <button
@@ -191,16 +197,18 @@ export function ViewCard(p: ViewCardProps) {
  */
 function LegendFilter({
   entries,
+  title,
   onClass,
 }: {
   entries: readonly LegendEntry[];
+  title?: string;
   onClass: (index: number) => void;
 }) {
   const { t } = useI18n();
   const [ref, overflows] = useOverflows<HTMLUListElement>();
   const any = entries.some((e) => e.off);
   return (
-    <ViewSection label={t('fold_view_legend')}>
+    <ViewSection label={title || t('fold_view_legend')}>
       <ul
         ref={ref}
         data-slot="view-legend"

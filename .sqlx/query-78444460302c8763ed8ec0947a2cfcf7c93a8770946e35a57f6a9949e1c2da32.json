@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_view_class_counts($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_view_class_counts",
+        "type_info": "Int8Array"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Float8Array"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "78444460302c8763ed8ec0947a2cfcf7c93a8770946e35a57f6a9949e1c2da32"
+}

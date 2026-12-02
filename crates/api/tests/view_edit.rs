@@ -391,7 +391,7 @@ async fn the_editor_reads_the_selection_only(db: PgPool) {
         .expect("data")
         .keys()
         .collect();
-    assert_eq!(keys, ["projects", "title"]);
+    assert_eq!(keys, ["projects", "style", "title"]);
     assert_eq!(
         get(&app, path, Some(&w.member)).await.0,
         StatusCode::FORBIDDEN

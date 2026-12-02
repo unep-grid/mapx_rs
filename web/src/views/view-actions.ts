@@ -18,6 +18,8 @@ export interface ActionsInput {
   onEdit?: () => void;
   /** Opens the code window of a custom code view (developers). */
   onEditCode?: () => void;
+  /** Opens the style window of a vector view (editors, in its own project). */
+  onEditStyle?: () => void;
   /** Asks to delete the view (its editors, in its own project). */
   onDelete?: () => void;
   onReset: () => void;
@@ -137,7 +139,17 @@ export function actionsOf(
       label: t('btn_opt_edit_custom_code'),
       onSelect: p.onEditCode,
     });
-  if (edit && vtGeom) out.push(soon('style', I.style, t('btn_opt_edit_style')));
+  if (edit && vtGeom)
+    out.push(
+      p.onEditStyle
+        ? {
+            id: 'style',
+            icon: I.style,
+            label: t('btn_opt_edit_style'),
+            onSelect: p.onEditStyle,
+          }
+        : soon('style', I.style, t('btn_opt_edit_style')),
+    );
   if (edit && p.onDelete)
     out.push({ id: 'delete', icon: I.remove, label: t('btn_opt_delete'), onSelect: p.onDelete });
   if (signedIn) out.push(soon('share', I.share, t('btn_opt_share_to_project')));

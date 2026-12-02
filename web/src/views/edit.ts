@@ -491,6 +491,14 @@ export function codeBody(versionId: string, d: CodeDraft): Record<string, unknow
   return { versionId, code: { methods: d.methods, metadataId: d.metadata?.id ?? null } };
 }
 
+/** The API body of a vector style save: the style alone (the other fields stay as stored). */
+export function styleBody(
+  versionId: string,
+  style: Record<string, unknown>,
+): Record<string, unknown> {
+  return { versionId, style };
+}
+
 export type CreateResult = { ok: true; id: string } | { ok: false; error: SaveError };
 
 /** Creates a view of a type with a title in one language (publishers; custom code: developers). */

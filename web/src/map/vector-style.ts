@@ -56,6 +56,8 @@ export interface VectorSpec {
   showSymbolLabel: boolean;
   zoom: { min: number; max: number; factorMin: number; factorMax: number; exponent: number };
   border: { enable: boolean; color: string | null; opacity: number; auto: boolean };
+  /** Legend title by language (legacy `titleLegend`); empty: the default title. */
+  titleLegend: I18nText;
   /** A custom MapLibre layer that replaces the rules, when enabled. */
   custom: CustomStyle | null;
 }
@@ -187,8 +189,19 @@ export function decodeVector(data: Record<string, unknown>): VectorSpec | null {
       opacity: Math.min(1, Math.max(0, num(border.opacity, 0.5))),
       auto: bool(border.enableAutoColor),
     },
+    titleLegend: textsOf(style.titleLegend),
     custom: decodeCustom(style.custom),
   };
+}
+
+/** Non-empty texts by language of a legacy `{ en: …, fr: … }` object. */
+function textsOf(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!isObject(raw)) return out;
+  for (const [lang, text] of Object.entries(raw)) {
+    if (typeof text === 'string' && text.trim()) out[lang] = text.trim();
+  }
+  return out;
 }
 
 /** The legacy null rule may have an empty value (no value: missing attribute). */
@@ -252,6 +265,10 @@ const luminance = ([r, g, b]: [number, number, number]) =>
 
 /** Fill colour of a rule with its opacity. */
 export const ruleColor = (rule: StyleRule): string => rgba(rgb(rule.color), rule.opacity);
+
+/** Text of a symbol label: the English label (the map is not re-drawn per language), else the value. */
+const symbolLabel = (rule: StyleRule): string =>
+  rule.label.en ?? Object.values(rule.label)[0] ?? String(rule.value);
 
 /** Outline of a polygon rule: none, the configured colour, or a darker or lighter shade that contrasts. */
 export function borderColor(spec: VectorSpec, rule: StyleRule): string {
@@ -452,6 +469,16 @@ function ruleLayers(
         'icon-size': size(spec, sized / Math.max(1, sprite.width)),
         'icon-allow-overlap': true,
         'icon-anchor': 'bottom',
+        // Legacy `showSymbolLabel`: the class label beside the icon.
+        ...(spec.showSymbolLabel && {
+          'text-field': symbolLabel(rule),
+          'text-font': ['Noto Sans Medium'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 1, 10, 18, 20],
+          'text-variable-anchor': ['bottom-left', 'bottom-right'],
+          'text-radial-offset': 1.2,
+          'text-justify': 'auto',
+          'icon-optional': true,
+        }),
       },
       paint: { 'icon-opacity': rule.opacity || 1, 'icon-color': color },
     });

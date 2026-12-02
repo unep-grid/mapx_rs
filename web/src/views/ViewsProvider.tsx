@@ -28,6 +28,7 @@ import {
   type ActiveViews,
   createActiveViews,
   createOpenWindows,
+  createStylePreviews,
   createTemporaryViews,
   ViewsContext,
   type ViewsState,
@@ -78,6 +79,9 @@ export function ViewsProvider({
   const [metadata] = useState(() => createOpenWindows());
   const [editors] = useState(() => createOpenWindows());
   const [codeEditors] = useState(() => createOpenWindows());
+  const [styleEditors] = useState(() => createOpenWindows());
+  const [stylePreviews] = useState(() => createStylePreviews());
+  const previewSpecs = useSyncExternalStore(stylePreviews.subscribe, stylePreviews.getSnapshot);
   const [list] = useState(() => createListStore());
   const [temporary] = useState(() => createTemporaryViews());
   const temporaryViews = useSyncExternalStore(temporary.subscribe, temporary.getSnapshot);
@@ -98,7 +102,9 @@ export function ViewsProvider({
     metadata.closeAll();
     editors.closeAll();
     codeEditors.closeAll();
-  }, [caller, table, metadata, editors, codeEditors]);
+    styleEditors.closeAll();
+    stylePreviews.clearAll();
+  }, [caller, table, metadata, editors, codeEditors, styleEditors, stylePreviews]);
   // What to show: null waits (the project store is loading), "" is no
   // project, undefined keeps what is shown (the project store failed).
   const project = load
@@ -151,6 +157,8 @@ export function ViewsProvider({
       metadata.closeAll();
       editors.closeAll();
       codeEditors.closeAll();
+      styleEditors.closeAll();
+      stylePreviews.clearAll();
       shownProject.current = project;
     }
     if (!wanted) return;
@@ -204,6 +212,8 @@ export function ViewsProvider({
     metadata,
     editors,
     codeEditors,
+    styleEditors,
+    stylePreviews,
     reloads,
   ]);
   useEffect(() => onUploadDone((p) => p === project && setReloads((n) => n + 1)), [project]);
@@ -237,16 +247,25 @@ export function ViewsProvider({
         ? listProject
         : null
       : project || null;
-  // The list with the local views first, then the temporary ones (those already in the project left out).
+  // The list with the local views first, then the temporary ones (those already in the project left out),
+  // with any unsaved live vector style previews overlaid so both map and legend update in real time.
   const views = useMemo(() => {
     // Of the project on screen only (the local store may already show the next one).
     const locals = ownList ? localViews.filter((v) => v.projectId === shownProjectId) : [];
     // A fixed list (tests, the fixture) has no caller to check.
     const temps = load || ownList ? temporaryViews : [];
-    if (!shown.views || (temps.length === 0 && locals.length === 0)) return shown.views;
+    if (!shown.views) return shown.views;
     const listed = new Set(shown.views.map((v) => v.id));
-    return [...locals, ...temps.filter((v) => !listed.has(v.id)), ...shown.views];
-  }, [shown.views, temporaryViews, localViews, ownList, load, shownProjectId]);
+    const combined =
+      temps.length === 0 && locals.length === 0
+        ? shown.views
+        : [...locals, ...temps.filter((v) => !listed.has(v.id)), ...shown.views];
+    if (previewSpecs.size === 0) return combined;
+    return combined.map((v) => {
+      const preview = previewSpecs.get(v.id);
+      return preview && v.type === 'vt' ? { ...v, vector: preview } : v;
+    });
+  }, [shown.views, temporaryViews, localViews, ownList, load, shownProjectId, previewSpecs]);
   const value = useMemo<ViewsState>(
     () => ({
       views,
@@ -257,6 +276,8 @@ export function ViewsProvider({
       metadata,
       editors,
       codeEditors,
+      styleEditors,
+      stylePreviews,
       list,
       temporary,
       local,
@@ -272,6 +293,8 @@ export function ViewsProvider({
       metadata,
       editors,
       codeEditors,
+      styleEditors,
+      stylePreviews,
       list,
       temporary,
       local,

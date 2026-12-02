@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react';
 
 import type { LocalViews } from '@/local-views/store';
+import type { VectorSpec } from '@/map/vector-style';
 
 import type { ViewFilters } from './filter-store';
 import type { ListStore } from './list-store';
@@ -138,6 +139,50 @@ export function createTemporaryViews(): TemporaryViews {
   };
 }
 
+/**
+ * Unsaved live vector style previews keyed by view id: when a style editor
+ * window is open, changes update the map and legend in real time without
+ * waiting for a save.
+ */
+export interface StylePreviews {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): ReadonlyMap<string, VectorSpec>;
+  set(viewId: string, spec: VectorSpec): void;
+  clear(viewId: string): void;
+  clearAll(): void;
+}
+
+export function createStylePreviews(): StylePreviews {
+  let map: ReadonlyMap<string, VectorSpec> = new Map();
+  const listeners = new Set<() => void>();
+  const emit = (next: Map<string, VectorSpec>) => {
+    map = next;
+    for (const l of listeners) l();
+  };
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => map,
+    set(viewId, spec) {
+      const next = new Map(map);
+      next.set(viewId, spec);
+      emit(next);
+    },
+    clear(viewId) {
+      if (!map.has(viewId)) return;
+      const next = new Map(map);
+      next.delete(viewId);
+      emit(next);
+    },
+    clearAll() {
+      if (map.size === 0) return;
+      emit(new Map());
+    },
+  };
+}
+
 export interface ViewsState {
   /** Null while the list loads. */
   views: readonly ViewItem[] | null;
@@ -162,6 +207,10 @@ export interface ViewsState {
   editors: OpenWindows;
   /** The open code windows of custom code views, as the editors. */
   codeEditors: OpenWindows;
+  /** The open style windows of vector views, as the editors. */
+  styleEditors: OpenWindows;
+  /** Unsaved live vector style previews keyed by view id. */
+  stylePreviews: StylePreviews;
   /** Reads the project's views again (after a save); the list stays on screen until the answer. */
   reload: () => void;
 }

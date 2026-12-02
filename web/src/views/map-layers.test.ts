@@ -457,6 +457,52 @@ describe('ViewLayers raster views', () => {
     layers.sync([]);
     expect(map.sources.size).toBe(0);
   });
+
+  it('re-draws a vector view in place when its style changes without dropping its tile source', () => {
+    const map = new FakeMap();
+    const [vt] = decodeViews([
+      {
+        id: 'V1',
+        type: 'vt',
+        data: {
+          source: { layerInfo: { name: 'mx_lakes' } },
+          attribute: { name: 'area', type: 'number' },
+          geometry: { type: 'polygon' },
+          style: {
+            rules: [{ value: 'all', color: '#112233', opacity: 0.7 }],
+            hideNulls: true,
+          },
+        },
+      },
+    ]);
+    if (!vt?.vector) throw new Error('vt');
+    const layers = new ViewLayers(map, VIEW_PALETTE);
+    layers.setTiles(tileUrl('P', 'http://app.test'));
+    layers.sync([vt]);
+    const sourceBefore = map.sources.get(viewSourceId('V1'));
+    expect(sourceBefore).toBeDefined();
+
+    const firstRule = vt.vector.rules[0];
+    if (!firstRule) throw new Error('rule');
+    const updated = {
+      ...vt,
+      vector: {
+        ...vt.vector,
+        rules: [{ ...firstRule, color: '#ff0000' }],
+      },
+    };
+    layers.sync([updated]);
+    // Tile source stayed in place (no re-fetch) while layer paint updated.
+    expect(map.sources.get(viewSourceId('V1'))).toBe(sourceBefore);
+    const fill = map.layers.find((l) => l.id === 'mx-view:V1:all:fill')?.spec as
+      { paint?: Record<string, unknown> } | undefined;
+    expect(fill?.paint?.['fill-color']).toBe('rgba(255,0,0,0.7)');
+
+    // Another attribute: the tiles carry other columns, so the source is made again.
+    layers.sync([{ ...updated, vector: { ...updated.vector, attribute: 'depth' } }]);
+    expect(map.sources.get(viewSourceId('V1'))).toBeDefined();
+    expect(map.sources.get(viewSourceId('V1'))).not.toBe(sourceBefore);
+  });
 });
 
 describe('ViewLayers local views', () => {

@@ -256,7 +256,14 @@ export async function routeAssets(page: Page): Promise<void> {
         body: Buffer.alloc(0),
       });
     }
-    // Sprites: an empty index and a 1×1 sheet.
+    // Sprites: an empty index, sprite catalog, and a 1×1 sheet.
+    if (key === 'style/v1/sprites/sprite-index.json') {
+      return route.fulfill({
+        status: 200,
+        headers: { ...cors, 'content-type': 'application/json' },
+        body: JSON.stringify({ version: 1, sprites: {}, count: 0, icons: [] }),
+      });
+    }
     if (/^style\/v1\/sprites\/sprite(_patterns)?(@2x)?\.json$/.test(key)) {
       return route.fulfill({
         status: 200,

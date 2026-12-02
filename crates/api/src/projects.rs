@@ -478,6 +478,10 @@ fn view_routes() -> Router<ProjectsState> {
             get(crate::tiles::summary),
         )
         .route(
+            "/projects/{id}/views/{view}/classes",
+            get(crate::view_classes::classes),
+        )
+        .route(
             "/projects/{id}/views/{view}/metadata",
             get(crate::view_meta::metadata),
         )

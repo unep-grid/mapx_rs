@@ -20,7 +20,7 @@ import type { GeometryFamily } from '../local-views/types';
 
 import { rasterLayer, rasterSource } from '../map/raster';
 import { OPACITY_PROPERTY as OPACITY } from '../map/opacity';
-import { vectorLayers } from '../map/vector-style';
+import { vectorLayers, type VectorSpec } from '../map/vector-style';
 
 /**
  * The map methods used here, narrowed to what this module calls (a fake
@@ -172,6 +172,8 @@ export class ViewLayers {
   private wanted: readonly ViewItem[] = [];
   /** Layer ids by shown view (placeholder: fill and outline). */
   private shown = new Map<string, string[]>();
+  /** Vector spec last drawn for each shown vector view (re-draws in place when changed). */
+  private shownVector = new Map<string, VectorSpec>();
   private placeholders = new Set<string>();
   private tiles: TileUrl | null = null;
   /** Filters and opacity of the views (filter-store.ts). */
@@ -288,7 +290,10 @@ export class ViewLayers {
     for (const id of this.localShown) this.onLocalHidden(id);
     this.localShown.clear();
     this.shown.clear();
+    this.shownVector.clear();
     this.placeholders.clear();
+    this.base.clear();
+    this.retried.clear();
   }
 
   private apply(): void {
@@ -299,7 +304,11 @@ export class ViewLayers {
     }
     this.missingSprites = false;
     for (const view of this.wanted) {
-      if (!this.shown.has(view.id)) this.add(view);
+      if (!this.shown.has(view.id)) {
+        this.add(view);
+      } else if (this.tiles && view.vector && this.shownVector.get(view.id) !== view.vector) {
+        this.updateVector(view, this.tiles);
+      }
     }
     if (this.missingSprites && !this.retryScheduled) {
       this.retryScheduled = true;
@@ -380,8 +389,50 @@ export class ViewLayers {
     }
   };
 
-  private addVector(view: ViewItem, tiles: TileUrl): void {
+  /** First layer id of the next shown view after `id`, or `VIEWS_ANCHOR_LAYER` (keeps z-order on live style update). */
+  private beforeLayerOf(id: string): string | undefined {
+    const idx = this.wanted.findIndex((v) => v.id === id);
+    if (idx >= 0) {
+      for (let i = idx + 1; i < this.wanted.length; i++) {
+        const nextId = this.wanted[i]?.id;
+        const firstLayer = nextId ? this.shown.get(nextId)?.[0] : undefined;
+        if (firstLayer && this.map.getLayer(firstLayer)) return firstLayer;
+      }
+    }
+    return this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
+  }
+
+  /** Re-draws a vector view's layers in place when its style changed, keeping the tile source and z-order intact. */
+  private updateVector(view: ViewItem, tiles: TileUrl): void {
+    const before = this.beforeLayerOf(view.id);
+    const prev = this.shownVector.get(view.id);
+    const next = view.vector;
+    const sameTiles =
+      prev &&
+      next &&
+      prev.source === next.source &&
+      prev.attribute === next.attribute &&
+      prev.names.join('\n') === next.names.join('\n');
+    if (!sameTiles) {
+      // Other columns or table: the tiles differ, so the source goes too.
+      this.remove(view.id);
+      this.retried.delete(view.id);
+      this.addVector(view, tiles, before);
+      if (this.filters.has(view.id)) this.applyFilters(view);
+      return;
+    }
+    for (const layer of this.shown.get(view.id) ?? []) {
+      if (this.map.getLayer(layer)) this.map.removeLayer(layer);
+      this.base.delete(layer);
+    }
+    this.retried.delete(view.id);
+    this.addVector(view, tiles, before);
+    if (this.filters.has(view.id)) this.applyFilters(view);
+  }
+
+  private addVector(view: ViewItem, tiles: TileUrl, beforeOverride?: string): void {
     if (!view.vector) return;
+    this.shownVector.set(view.id, view.vector);
     const source = viewSourceId(view.id);
     const ctx = {
       source,
@@ -391,7 +442,8 @@ export class ViewLayers {
       fallbackColor: viewColor(view.id, this.chart),
     };
     const { layers } = vectorLayers(view.vector, ctx);
-    const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
+    const before =
+      beforeOverride ?? (this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined);
     if (!this.map.getSource(source)) {
       this.map.addSource(source, {
         type: 'vector',
@@ -480,6 +532,7 @@ export class ViewLayers {
     const source = viewSourceId(id);
     if (this.map.getSource(source)) this.map.removeSource(source);
     this.shown.delete(id);
+    this.shownVector.delete(id);
     this.placeholders.delete(id);
   }
 }

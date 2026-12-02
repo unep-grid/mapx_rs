@@ -9,6 +9,7 @@ import {
   FormSection,
   I18nField,
   SelectField,
+  SwitchRow,
   TextField,
 } from './form-fields';
 
@@ -18,6 +19,7 @@ function FormExample() {
   const [abstract, setAbstract] = useState('');
   const [type, setType] = useState('vt');
   const [publicView, setPublicView] = useState(false);
+  const [live, setLive] = useState(true);
   return (
     <form noValidate className="flex max-w-lg flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
       <I18nField
@@ -45,6 +47,12 @@ function FormExample() {
         ]}
       />
       <CheckRow label="Public view" checked={publicView} onChange={setPublicView} />
+      <SwitchRow
+        label="Live preview"
+        hint="Changes show on the map at once."
+        checked={live}
+        onChange={setLive}
+      />
     </form>
   );
   // #endregion
@@ -76,6 +84,10 @@ export default defineEntry({
       part: 'CheckRow / CheckList',
       role: 'One checkbox row; a short fixed list of checkboxes, checked first.',
     },
+    {
+      part: 'SwitchRow',
+      role: 'A setting that applies at once (live preview, map option): label and hint, switch at the end.',
+    },
     { part: 'FieldError', role: 'The error line under a field, tied by aria-describedby.' },
   ],
   a11y: [
@@ -95,6 +107,7 @@ export default defineEntry({
     'SelectFieldOption',
     'SelectField',
     'CheckRow',
+    'SwitchRow',
     'I18nField',
   ],
   examples: [
