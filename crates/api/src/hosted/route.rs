@@ -2,7 +2,7 @@
 //! `GET|HEAD /projects/{project}/views/{view}/file` (docs/hosted.md,
 //! "Reading"): one byte range of the hosted file of a view. The view must be
 //! one the caller reads in that project (the rule of tiles), of a type that
-//! draws a hosted file (`vp`); its source (`data.source.id`) a hosted source.
+//! draws a hosted file (`vp`, `vr`); its source (`data.source.id`) a hosted source.
 //! The range is bounded ([`super::range::MAX_RANGE`]); the answer is
 //! personal, revalidated by its `ETag` (the file's SHA-256, immutable).
 
@@ -19,7 +19,7 @@ use crate::auth::Auth;
 use crate::projects::{internal, personal, unavailable};
 
 /// View types whose source is a hosted file.
-const HOSTED_VIEWS: [&str; 1] = ["vp"];
+const HOSTED_VIEWS: [&str; 2] = ["vp", "vr"];
 
 #[derive(Clone)]
 struct FileState {

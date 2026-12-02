@@ -26,7 +26,7 @@ History is in `git log`; summary of what is already live on `main`:
 5. [ ] **Hosted raster views (vr)** — GeoTIFF → COG conversion job (GDAL, licence checked) with band statistics; client rendering (`geotiff` in a worker, MapLibre protocol); palettes from `@fxi/zartigl/engine`; raster style editor (band, domain, palette, reverse, log, alpha fade, nodata, opacity) on library components; legend in the card.
 6. [ ] **Dashboard runtime (minimal)** — `DashboardPanel`/`WidgetCard` live: built-in typed widgets declared by a view type, mounted on view open, unmounted on close. No user JS yet. Design: the panel follows the 'attached' mode of the Map Control panel handle; update the gallery components first, then wire the runtime.
 7. [ ] **Zartigl views (vz)** — `@fxi/zartigl` custom layer; view data in the zartigl snippet shape (catalog entry, source, style override, time range, GeoVideo options); full lifecycle (init, suspend/resume on hide and theme reload, destroy, layer order); dashboard widget (time, depth, playback, legend, time series on click); editor with catalog picker and zartigl style.
-8. [ ] **Go/no-go review** — measured note in `docs/` + D-20: vp styled end to end; ~1 GB COG uploaded, converted, shown and restyled without main-thread blocking; vz GeoVideo continuous playback with widget, no leak after 20 open/close (memory, WebGL contexts); gate green; 8 themes consistent.
+8. [ ] **Go/no-go review** — measured note in `docs/` + a decision (D-22 or next): vp styled end to end; ~1 GB COG uploaded, converted, shown and restyled without main-thread blocking; vz GeoVideo continuous playback with widget, no leak after 20 open/close (memory, WebGL contexts); gate green; 8 themes consistent.
 
 ### Then
 

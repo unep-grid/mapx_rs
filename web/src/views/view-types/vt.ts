@@ -65,4 +65,5 @@ export const vt: ViewTypeModule = {
   },
   renderer,
   vectorStyle: true,
+  preview: (view, preview) => ({ ...view, vector: preview as VectorSpec }),
 };

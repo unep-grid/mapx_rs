@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select data -> 'cog' as \"cog\" from sources_current\n           where source_id = $1 and type = 'cog'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cog",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e0e3f15a2626ee394a87f0090e37149d0ecf29f66656367ea00c8d5c9e6b8fb3"
+}

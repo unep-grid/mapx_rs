@@ -22,7 +22,7 @@ export const UPLOAD_EXTENSIONS = [
   'zip',
 ] as const;
 /** Hosted files (docs/hosted.md): kept in the object store, read by the map in byte ranges. */
-export const HOSTED_EXTENSIONS = ['pmtiles'] as const;
+export const HOSTED_EXTENSIONS = ['pmtiles', 'tif', 'tiff'] as const;
 const SHAPEFILE_PARTS = ['shp', 'dbf', 'shx', 'prj', 'cpg'] as const;
 /** The largest file (MAPX_UPLOAD_MAX_BYTES by default, as legacy). */
 export const UPLOAD_MAX_BYTES = 200 * 1024 * 1024;

@@ -362,3 +362,28 @@ its import alive (a heartbeat) and is bounded by the upload timeout.
 **Alternatives.** Presigned store URLs (no per-request access check, the
 store exposed); serving tiles from the API (server CPU, a cache to run);
 GDAL for PMTiles (not needed to read a header).
+
+## D-21 — Hosted rasters: COG in Web Mercator tiles, coloured in the browser
+
+Accepted 2026-12-02.
+
+**Context.** Hosted raster views (`vr`, TODO item 5) must show uploaded
+GeoTIFFs with a style the user edits (band, domain, palette), without a
+tile server, and without blocking the page (the reason MapX left R).
+
+**Decision.** The upload converts every GeoTIFF to a COG tiled as
+`GoogleMapsCompatible` (GDAL `-of COG`): its overviews match the map's
+zooms. The browser reads it through the file route of D-20 with `geotiff`
+in two workers, behind a MapLibre `cog://` protocol whose URL carries the
+style; palettes and ramps come from `@fxi/zartigl` (`rampBytes`), shared
+with zartigl views. The style is stored on the view, checked by the API.
+
+**Consequences.** A restyle redraws tiles in the browser at no server
+cost; the opacity alone keeps them. The source is reprojected once, at
+upload (a raster in another projection is stored in Web Mercator). Tiles
+are coloured on the CPU of the workers: fine at 256 px; a GPU colouring
+(zartigl) can replace it later without changing the stored style.
+
+**Alternatives.** Server tiles (TiTiler-like: a service to run, CPU per
+restyle); keeping the uploaded file as is (no overview of the map's zooms,
+many small reads, any projection); GDAL in the browser (WASM, heavy).

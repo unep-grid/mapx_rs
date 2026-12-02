@@ -41,6 +41,24 @@ pub(super) async fn layers_of(db: &sqlx::PgPool, row: &ViewRow) -> sqlx::Result<
         .unwrap_or(json!([])))
 }
 
+/// The bands of the COG of a `vr` view (`{bands, zoom}`; null: no hosted source).
+pub(super) async fn cog_of(db: &sqlx::PgPool, row: &ViewRow) -> sqlx::Result<Value> {
+    let Some(source) = row.data["source"]["id"]
+        .as_str()
+        .filter(|_| row.kind == "vr")
+    else {
+        return Ok(Value::Null);
+    };
+    let cog = sqlx::query_scalar!(
+        r#"select data -> 'cog' as "cog" from sources_current
+           where source_id = $1 and type = 'cog'"#,
+        source
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(cog.flatten().unwrap_or(Value::Null))
+}
+
 /// The choice as sent (None: not sent), checked against the archive.
 pub(super) async fn hosted_choice(
     db: &sqlx::PgPool,

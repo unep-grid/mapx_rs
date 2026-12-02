@@ -1,8 +1,8 @@
 # Hosted files
 
 Files that MapX keeps as they are and the map reads in byte ranges, instead
-of converting them into PostGIS tables (D-20): PMTiles archives now, COG
-rasters next (TODO item 5). Not an OGC service: the map of MapX is the
+of converting them into PostGIS tables (D-20): PMTiles archives and GeoTIFF
+rasters (stored as COG, D-21). Not an OGC service: the map of MapX is the
 client.
 
 ## Storage
@@ -82,6 +82,52 @@ An upload makes a `vp` view (unless `createView` is false), its own
   vector views). A layer whose geometry the metadata does not give is drawn
   as points and not styled, as a vector view of unknown geometry. No auto classes, attribute table,
   download or value summary: they read a PostGIS table.
+
+## Rasters (`cog` sources, `vr` views)
+
+A GeoTIFF (`.tif`, `.tiff`) is a hosted file too, within the same size
+limit. The import (`crates/api/src/upload/hosted.rs`, `raster.rs`):
+
+1. `gdalinfo -json -if GTiff` (the safe configuration of vector files):
+   georeferenced, at most 16 bands, of a type the map reads (`Byte` to
+   `Float64`). Codes: `not_raster` (not read, or no coordinates),
+   `not_georeferenced`, `too_many_bands`, `unsupported_raster`.
+2. `gdal_translate -of COG` to a Web Mercator tiling
+   (`TILING_SCHEME=GoogleMapsCompatible`, 256 px blocks, DEFLATE with a
+   predictor, bilinear overviews): every overview is a zoom of the map, so
+   a tile reads few blocks. Progress (5–75 %) comes from GDAL's output.
+   Failure: `conversion`.
+3. Band statistics of the COG (`-approx_stats`), then the store and the
+   source as for PMTiles; the local COG is removed.
+
+The source keeps `cog: {bands: [{type, interp, nodata, min, max, mean,
+std}], zoom}` and the extent; its view `vr` has the source `{type: "cog",
+id}`, the extent and a style:
+
+```json
+{ "mode": "band", "band": 1, "min": 7.4, "max": 92.8, "palette": "viridis",
+  "reverse": false, "log": false, "opacity": 1, "fade": null, "nodata": null }
+```
+
+- First style: red, green and blue bytes are drawn as an image
+  (`mode: "rgb"`); else band 1 over the mean ± 2 standard deviations
+  (within its range), `viridis`.
+- Palettes are those of `@fxi/zartigl` (one source for rasters and zartigl
+  views); `fade` makes the ends of the ramp transparent; `log` needs a
+  minimum above zero; `nodata` adds a value not drawn to the file's own.
+  The API checks every key (`view_edit/raster_style.rs`, `bad_style`).
+- The map (`web/src/views/view-types/vr.ts`) draws a raster source of
+  `cog://<file URL>/{z}/{x}/{y}?<style>` tiles. The protocol
+  (`map/cog-protocol.ts`) sends each tile to one of two workers
+  (`map/cog.worker.ts`): `geotiff` reads the window of the tile from the
+  overview of its zoom in byte ranges of the file route below, the band is
+  coloured through the palette (`rampBytes`) and encoded as a PNG; nothing
+  of it runs on the page. The opacity is a paint property: changing it
+  keeps the tiles.
+- The card shows the ramp and the ends of the domain; the style window
+  (`views/RasterStyleWindow.tsx`) edits band, domain (from the statistics:
+  mean ± 2σ or full range), log scale, nodata, palette, reverse, fades and
+  opacity, live on the map before saving.
 
 ## Reading
 

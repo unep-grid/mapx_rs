@@ -16,6 +16,7 @@ import { registerPmtilesProtocol } from '@/mapx-style/protocol';
 import { ThemeContext } from '@/theme/context';
 
 import { attributionsOf } from './attribution';
+import { COG_PROTOCOL, createCogTiles } from './cog-protocol';
 import { assetBase } from './config';
 import { DEFAULT_VIEW, MAX_PITCH, MAX_ZOOM, parseMapHash, withMapHash } from './hash';
 
@@ -58,6 +59,8 @@ export default function MapView({ onMap }: MapViewProps) {
       setWorkerUrl(workerUrl);
       // Local views: vector tiles made in a worker (local-views/tiles.ts).
       addProtocol(LOCAL_PROTOCOL, localTilesProtocol);
+      // Hosted rasters: tiles coloured in workers (cog-protocol.ts).
+      addProtocol(COG_PROTOCOL, createCogTiles());
       workerSet = true;
     }
     registerPmtilesProtocol();

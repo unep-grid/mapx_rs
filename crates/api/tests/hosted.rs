@@ -64,12 +64,17 @@ async fn raw(
 
 /// Uploads the fixture as the publisher; the upload once ended.
 async fn upload(app: &Router, cookie: &str) -> Value {
+    upload_file(app, cookie, "tiny.pmtiles", TINY).await
+}
+
+/// Uploads `bytes` as `name`; the upload once ended.
+async fn upload_file(app: &Router, cookie: &str, name: &str, bytes: &[u8]) -> Value {
     let (status, up) = send(
         app,
         "POST",
         "/projects/P/uploads",
         Some(cookie),
-        &json!({ "filename": "tiny.pmtiles", "size": TINY.len() }),
+        &json!({ "filename": name, "size": bytes.len() }),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "{up}");
@@ -78,7 +83,7 @@ async fn upload(app: &Router, cookie: &str) -> Value {
         .header(header::COOKIE, cookie)
         .header("upload-offset", "0")
         .header(header::CONTENT_TYPE, "application/offset+octet-stream")
-        .body(Body::from(TINY.to_vec()))
+        .body(Body::from(bytes.to_vec()))
         .expect("request");
     assert_eq!(
         app.clone().oneshot(req).await.expect("patch").status(),
@@ -102,6 +107,7 @@ async fn a_pmtiles_view_is_read_in_byte_ranges_by_its_readers(db: PgPool) {
     member(&db, "P", p, "publisher").await;
     member(&db, "P", m, "member").await;
     let dir = std::env::temp_dir().join(format!("mapx-hosted-{p}"));
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("dir");
     let objects = Objects::memory();
     let uploads = Uploads::new(&dir, &common::database_url(&db))
@@ -192,6 +198,7 @@ async fn a_pmtiles_view_styles_a_field_of_its_layer(db: PgPool) {
     let p = user(&db, "pub@x.org").await;
     member(&db, "P", p, "publisher").await;
     let dir = std::env::temp_dir().join(format!("mapx-hosted-style-{p}"));
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("dir");
     let objects = Objects::memory();
     let uploads = Uploads::new(&dir, &common::database_url(&db))
@@ -253,5 +260,117 @@ async fn a_pmtiles_view_styles_a_field_of_its_layer(db: PgPool) {
     assert_eq!(data["geometry"]["type"], "point");
     assert_eq!(data["style"]["rules"][1]["color"], "#0000ff");
     assert_eq!(data["source"]["id"], up["sourceId"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A made-up Float32 grid with a nodata corner (`fixtures/hosted/raster.sh`).
+const TINY_TIF: &[u8] = include_bytes!("../../../fixtures/hosted/tiny.tif");
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_geotiff_becomes_a_cog_and_a_raster_view(db: PgPool) {
+    project(&db, "P", true).await;
+    let p = user(&db, "pub@x.org").await;
+    member(&db, "P", p, "publisher").await;
+    let dir = std::env::temp_dir().join(format!("mapx-hosted-cog-{p}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    let objects = Objects::memory();
+    let uploads = Uploads::new(&dir, &common::database_url(&db))
+        .expect("uploads")
+        .with_objects(objects.clone(), 1_000_000);
+    let app = app_with_hosted(db.clone(), uploads, Some(objects.clone()));
+    let publisher = session(&db, p).await;
+
+    let up = upload_file(&app, &publisher, "dem.tif", TINY_TIF).await;
+    assert_eq!(up["state"], "done", "{up}");
+    let view = up["viewId"].as_str().expect("a vr view");
+    // The COG is stored, not the upload: one object, a TIFF.
+    let keys = objects.memory_keys();
+    assert_eq!(keys.len(), 1, "{keys:?}");
+    assert_eq!(keys[0].rsplit_once('.').map(|(_, e)| e), Some("tif"));
+    // No converted copy left beside the upload.
+    let left: Vec<_> = std::fs::read_dir(&dir)
+        .expect("dir")
+        .filter_map(Result::ok)
+        .filter(|e| e.file_name().to_string_lossy().contains(".cog."))
+        .collect();
+    assert!(left.is_empty());
+
+    let (_, form) = get(
+        &app,
+        &format!("/projects/P/views/{view}/edit"),
+        Some(&publisher),
+    )
+    .await;
+    let data = &form["view"]["data"];
+    assert_eq!(form["view"]["type"], "vr");
+    assert_eq!(data["source"]["type"], "cog");
+    assert_eq!(data["style"]["mode"], "band");
+    assert_eq!(data["style"]["palette"], "viridis");
+    // The bands of the COG come with the form (band picker, domain).
+    assert_eq!(form["cog"]["bands"][0]["type"], "Float32");
+    assert_eq!(form["cog"]["bands"][0]["nodata"], -9999.0);
+    assert!(form["cog"]["bands"][0]["max"].as_f64().is_some());
+    let extent = &data["geometry"]["extent"];
+    assert!(
+        (extent["lng1"].as_f64().expect("lng1") - 6.0).abs() < 1e-6,
+        "{extent}"
+    );
+    assert!(
+        (extent["lat2"].as_f64().expect("lat2") - 47.0).abs() < 1e-6,
+        "{extent}"
+    );
+    let (min, max) = (data["style"]["min"].as_f64(), data["style"]["max"].as_f64());
+    assert!(matches!((min, max), (Some(a), Some(b)) if (0.0..b).contains(&a) && b <= 100.0));
+
+    // Restyled: the style is replaced whole, a vector style refused.
+    let version = form["view"]["versionId"].as_str().expect("version");
+    let path = format!("/projects/P/views/{view}");
+    let vector = json!({ "versionId": version, "style": { "rules": [] } });
+    let (status, _) = send(&app, "PUT", &path, Some(&publisher), &vector).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let style = json!({ "mode": "band", "band": 1, "min": 10, "max": 60, "palette": "magma",
+                        "reverse": true, "log": false, "opacity": 0.7,
+                        "fade": { "low": 0.1, "high": 0 } });
+    let save = json!({ "versionId": version, "style": style });
+    let (status, body) = send(&app, "PUT", &path, Some(&publisher), &save).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (_, form) = get(
+        &app,
+        &format!("/projects/P/views/{view}/edit"),
+        Some(&publisher),
+    )
+    .await;
+    let stored = &form["view"]["data"]["style"];
+    assert_eq!(stored["palette"], "magma");
+    assert_eq!(stored["fade"]["low"], 0.1);
+    assert!(stored["nodata"].is_null());
+
+    // Read through the route as any hosted file: a little-endian TIFF.
+    let file = format!("/projects/P/views/{view}/file");
+    let head = raw(&app, "GET", &file, &publisher, &[("range", "bytes=0-3")]).await;
+    assert_eq!(head.status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(&head.body[..2], b"II");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_tiff_without_coordinates_is_refused(db: PgPool) {
+    project(&db, "P", true).await;
+    let p = user(&db, "pub@x.org").await;
+    member(&db, "P", p, "publisher").await;
+    let dir = std::env::temp_dir().join(format!("mapx-hosted-bad-{p}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    let objects = Objects::memory();
+    let uploads = Uploads::new(&dir, &common::database_url(&db))
+        .expect("uploads")
+        .with_objects(objects.clone(), 1_000_000);
+    let app = app_with_hosted(db.clone(), uploads, Some(objects.clone()));
+    let publisher = session(&db, p).await;
+    let up = upload_file(&app, &publisher, "junk.tif", b"not a tiff at all").await;
+    assert_eq!(up["state"], "failed", "{up}");
+    assert_eq!(up["error"]["code"], "not_raster", "{up}");
+    assert!(objects.memory_keys().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }

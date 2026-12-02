@@ -91,4 +91,5 @@ export const vp: ViewTypeModule = {
   notDrawn: (view) => (isVector(view.hosted) && !view.vector ? 'app_view_hosted_no_layer' : null),
   renderer,
   vectorStyle: true,
+  preview: (view, preview) => ({ ...view, vector: preview as VectorSpec }),
 };

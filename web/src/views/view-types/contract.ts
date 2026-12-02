@@ -36,7 +36,7 @@ export type Capability =
   | 'serverExtent';
 
 /** The payload a stored document decodes to (decode.ts): what the map draws. */
-export type ViewPayload = Pick<ViewItem, 'vector' | 'raster' | 'hosted'>;
+export type ViewPayload = Pick<ViewItem, 'vector' | 'raster' | 'hosted' | 'cog'>;
 
 /** A sprite image of the map and its display width, or null when missing. */
 export type SpriteLookup = (name: string) => { image: string; width: number } | null;
@@ -100,4 +100,8 @@ export interface ViewTypeModule {
   readonly renderer: ViewRenderer | null;
   /** Styled by the vector style editor (style window, live preview, attribute summary). */
   readonly vectorStyle: boolean;
+  /** Styled by the raster style window (hosted rasters). */
+  readonly rasterStyle?: boolean;
+  /** The view with an unsaved style of its style window (live preview). */
+  preview?(view: ViewItem, preview: unknown): ViewItem;
 }

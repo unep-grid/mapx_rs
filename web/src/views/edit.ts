@@ -61,6 +61,22 @@ export interface EditForm {
   writeCode: boolean;
   /** The archive of a `PMTiles` view (null for the other types). */
   hosted: HostedForm | null;
+  /** The bands of the COG of a hosted raster view (null for the other types). */
+  cog: CogForm | null;
+}
+
+/** A band of a COG, as GDAL read it at the upload. */
+export interface CogBand {
+  /** GDAL data type (`Byte`, `Float32`…). */
+  type: string;
+  /** Colour interpretation (`Gray`, `Red`, `Alpha`…). */
+  interp: string;
+  nodata: number | null;
+  stats: { min: number; max: number; mean: number; std: number } | null;
+}
+
+export interface CogForm {
+  bands: CogBand[];
 }
 
 /** A vector layer of a `PMTiles` archive: its fields by name, typed as `vector_layers` (`Number`, `String`, `Boolean`). */
@@ -169,6 +185,30 @@ export function decodeForm(body: unknown): EditForm | null {
         : null,
     writeCode: body.writeCode === true,
     hosted: type === 'vp' ? decodeHosted(data, body.layers) : null,
+    cog: type === 'vr' ? decodeCog(body.cog) : null,
+  };
+}
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function decodeCog(cog: unknown): CogForm {
+  const bands = isObject(cog) && Array.isArray(cog.bands) ? cog.bands : [];
+  return {
+    bands: bands.flatMap((b) =>
+      isObject(b) && typeof b.type === 'string'
+        ? [
+            {
+              type: b.type,
+              interp: typeof b.interp === 'string' ? b.interp : '',
+              nodata: finite(b.nodata) ? b.nodata : null,
+              stats:
+                finite(b.min) && finite(b.max) && finite(b.mean) && finite(b.std)
+                  ? { min: b.min, max: b.max, mean: b.mean, std: b.std }
+                  : null,
+            },
+          ]
+        : [],
+    ),
   };
 }
 

@@ -26,7 +26,8 @@ using (values
     ('e2e-editor@mapx.test', 910006),
     ('e2e-table-a@mapx.test', 910007),
     ('e2e-table-b@mapx.test', 910008),
-    ('e2e-hosted@mapx.test', 910009)
+    ('e2e-hosted@mapx.test', 910009),
+    ('e2e-raster@mapx.test', 910010)
 ) as d (email, id)
 where u.email = d.email and u.id <> d.id;
 
@@ -39,7 +40,8 @@ insert into users (id, email, is_validated, validated_at) values
     (910006, 'e2e-editor@mapx.test', true, now()),
     (910007, 'e2e-table-a@mapx.test', true, now()),
     (910008, 'e2e-table-b@mapx.test', true, now()),
-    (910009, 'e2e-hosted@mapx.test', true, now())
+    (910009, 'e2e-hosted@mapx.test', true, now()),
+    (910010, 'e2e-raster@mapx.test', true, now())
 on conflict (id) do nothing;
 
 do $$
@@ -56,11 +58,12 @@ begin
             (910006, 'e2e-editor@mapx.test'),
             (910007, 'e2e-table-a@mapx.test'),
             (910008, 'e2e-table-b@mapx.test'),
-            (910009, 'e2e-hosted@mapx.test')
+            (910009, 'e2e-hosted@mapx.test'),
+            (910010, 'e2e-raster@mapx.test')
         ) as d (id, email) on u.id = d.id
         where u.email::text <> d.email
     ) then
-        raise exception 'dev seed: an id in 910001-910009 belongs to another address';
+        raise exception 'dev seed: an id in 910001-910010 belongs to another address';
     end if;
 end
 $$;
@@ -230,9 +233,11 @@ where u.email::text like '%@mapx.test' and u.email::text not like 'e2e-%' and u.
 group by u.email
 order by u.email;
 
--- MX-DEV-PUBLIC: e2e-hosted@ publishes there (the e2e PMTiles views spec, its
--- own account: login codes are limited per address).
-insert into project_members (project_id, user_id, role) values ('MX-DEV-PUBLIC', 910009, 'publisher')
+-- MX-DEV-PUBLIC: e2e-hosted@ and e2e-raster@ publish there (the e2e PMTiles and
+-- hosted raster views specs, each its own account: login codes are limited per address).
+insert into project_members (project_id, user_id, role) values
+    ('MX-DEV-PUBLIC', 910009, 'publisher'),
+    ('MX-DEV-PUBLIC', 910010, 'publisher')
 on conflict (project_id, user_id) do update set role = excluded.role;
 
 -- MX-DEV-EDIT: e2e-editor@ publishes there and edits MX-DEV-V-EDIT (the e2e

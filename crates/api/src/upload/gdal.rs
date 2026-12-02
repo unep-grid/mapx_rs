@@ -56,7 +56,7 @@ const ERRORS_TAIL: usize = 2000;
 
 /// GDAL settings of both commands: GML never fetches schemas nor resolves
 /// links (the other drivers allowed read the file only).
-const SAFE_CONFIG: [(&str, &str); 2] = [
+pub(super) const SAFE_CONFIG: [(&str, &str); 2] = [
     ("GML_DOWNLOAD_SCHEMA", "NO"),
     ("GML_SKIP_RESOLVE_ELEMS", "ALL"),
 ];
@@ -339,9 +339,16 @@ pub async fn ogrinfo(source: &str, drivers: &[&str], timeout: Duration) -> Resul
     for d in drivers {
         cmd.args(["-if", d]);
     }
-    cmd.envs(SAFE_CONFIG)
-        .arg(source)
-        .stdin(Stdio::null())
+    cmd.envs(SAFE_CONFIG).arg(source);
+    run_json(cmd, timeout).await
+}
+
+/// Runs `cmd` (a GDAL info command), its JSON answer at most `INFO_MAX` bytes.
+///
+/// # Errors
+/// A failed run, an answer too large or not JSON, or the timeout.
+pub(super) async fn run_json(mut cmd: Command, timeout: Duration) -> Result<Value, RunError> {
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
@@ -365,7 +372,7 @@ pub async fn ogrinfo(source: &str, drivers: &[&str], timeout: Duration) -> Resul
         if !status.success() {
             return Err(RunError::Failed(errors));
         }
-        let out = out.ok_or_else(|| RunError::Failed("layer list too large".into()))?;
+        let out = out.ok_or_else(|| RunError::Failed("answer too large".into()))?;
         serde_json::from_slice(&out).map_err(|e| RunError::Failed(e.to_string()))
     };
     tokio::time::timeout(timeout, run)
@@ -382,21 +389,35 @@ pub async fn ogr2ogr(
     target: &Target,
     args: &[String],
     timeout: Duration,
-    mut progress: impl FnMut(u8),
+    progress: impl FnMut(u8),
     stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), RunError> {
     let mut cmd = Command::new("ogr2ogr");
     cmd.args(args)
         .envs(SAFE_CONFIG)
-        .env("PGAPPNAME", "mapx-upload")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+        .env("PGAPPNAME", "mapx-upload");
     match &target.password {
         Some(p) => cmd.env("PGPASSWORD", p),
         None => cmd.env_remove("PGPASSWORD"),
     };
+    run_progress(cmd, timeout, progress, stop).await
+}
+
+/// Runs `cmd` (a GDAL command with `-progress` output on stdout), calling
+/// `progress` with each new percentage; killed when `stop` ends first.
+///
+/// # Errors
+/// A failed run (the end of its error output), the timeout, or stopped.
+pub(super) async fn run_progress(
+    mut cmd: Command,
+    timeout: Duration,
+    mut progress: impl FnMut(u8),
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), RunError> {
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
     let run = async {
         let mut child = cmd.spawn().map_err(|e| RunError::Failed(e.to_string()))?;
         let mut stdout = child

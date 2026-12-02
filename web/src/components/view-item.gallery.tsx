@@ -96,6 +96,7 @@ export default defineEntry({
           {item('sm', false, 'Drought in the Sahel', ['shared'], 'view-item/sm/off')}
           {item('cc', false, 'Live wildfire hotspots', ['issue'], 'view-item/cc/off')}
           {item('vp', false, 'Heat map (PMTiles)', ['metadata'], 'view-item/vp/off')}
+          {item('vr', false, 'Elevation (COG)', [], 'view-item/vr/off')}
           <div {...forced('hover')} {...sid('view-item/hover')}>
             <ViewItem
               kind="vt"

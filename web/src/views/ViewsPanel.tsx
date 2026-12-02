@@ -27,6 +27,7 @@ import type { ViewBadge } from '@/components/view-badge';
 import type { LegendEntry } from '@/components/view-item';
 import { useI18n } from '@/i18n/context';
 import { isRtl } from '@/i18n/languages';
+import { cogGradient, useZartigl } from '@/map/raster-palettes';
 import { notificationCenter, notify } from '@/notifications';
 import { uploadManager } from '@/uploads/manager';
 import { useCanPublish } from '@/uploads/UploadManagerHost';
@@ -235,6 +236,12 @@ export function ViewsPanel() {
     }
     return out;
   }, [views, on, language, filterStates]);
+  // Ramps of the hosted rasters on the map: the zartigl palettes, loaded once one is on.
+  const zartigl = useZartigl((views ?? []).some((v) => v.type === 'vr' && on.has(v.id)));
+  const rampNumber = useMemo(
+    () => new Intl.NumberFormat(language, { maximumSignificantDigits: 4 }),
+    [language],
+  );
 
   // eslint-disable-next-line react-hooks/incompatible-library -- the virtualiser keeps its own state; nothing memoises its results.
   const virtualizer = useVirtualizer({
@@ -619,6 +626,16 @@ export function ViewsPanel() {
   const renderView = (row: ViewRow, item: VirtualItem) => {
     const view = row.entry.view;
     const checked = on.has(view.id);
+    const cog = checked && zartigl && view.type === 'vr' ? view.cog : null;
+    const rampLegend =
+      cog && cog.mode === 'band' && zartigl
+        ? {
+            gradient: cogGradient(zartigl, cog),
+            low: rampNumber.format(cog.min),
+            high: rampNumber.format(cog.max),
+            ...(cog.log ? { note: t('app_view_legend_log') } : {}),
+          }
+        : null;
     const raster = checked && !view.raster?.mirror ? view.raster : null;
     const rasterLegend =
       raster?.legend && !brokenLegends.has(raster.legend)
@@ -647,6 +664,7 @@ export function ViewsPanel() {
           }
           onLegendClass={(i) => onLegendClass(view.id, i)}
           rasterLegend={rasterLegend}
+          rampLegend={rampLegend}
           onRasterLegendFail={() => setBrokenLegends((b) => new Set(b).add(raster?.legend ?? ''))}
           settingsOpen={settingsOpen.has(view.id)}
           onSettings={() =>
@@ -663,7 +681,10 @@ export function ViewsPanel() {
               : undefined
           }
           onEditStyle={
-            viewType(view.type).vectorStyle && project && !view.local && !view.temporary
+            (viewType(view.type).vectorStyle || viewType(view.type).rasterStyle) &&
+            project &&
+            !view.local &&
+            !view.temporary
               ? () => styleEditors.open(metaKey(project, view.id))
               : undefined
           }

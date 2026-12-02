@@ -11,6 +11,7 @@
 import { useContext, useId, useRef, useSyncExternalStore } from 'react';
 import type * as React from 'react';
 
+import { RampLegend } from '@/components/ramp-legend';
 import { type ViewBadge, ViewBadges } from '@/components/view-badge';
 import {
   RingToggle,
@@ -49,13 +50,15 @@ export interface ViewCardProps {
   /** Raster legend image, or null (none, or it failed). */
   rasterLegend: { src: string; title: string } | null;
   onRasterLegendFail: () => void;
+  /** Colour ramp of a hosted raster (`vr`), its ends formatted; null: none. */
+  rampLegend?: { gradient: string; low: string; high: string; note?: string } | null;
   settingsOpen: boolean;
   onSettings: () => void;
   /** Opens the editor window of the view (its editors, in its own project). */
   onEdit?: () => void;
   /** Opens the code window of a custom code view (developers). */
   onEditCode?: () => void;
-  /** Opens the style window of a vector view (editors, in its own project). */
+  /** Opens the style window of a vector or raster view (editors, in its own project). */
   onEditStyle?: () => void;
   /** Asks to delete the view (its editors, in its own project). */
   onDelete?: () => void;
@@ -172,6 +175,11 @@ export function ViewCard(p: ViewCardProps) {
                   }}
                 />
               </button>
+            </ViewSection>
+          )}
+          {p.rampLegend && (
+            <ViewSection label={t('fold_view_legend')}>
+              <RampLegend label={t('fold_view_legend')} {...p.rampLegend} />
             </ViewSection>
           )}
           {abstract?.text && (

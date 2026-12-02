@@ -17,6 +17,9 @@ export default defineConfig({
       '@codemirror/lang-javascript',
       '@codemirror/state',
       '@codemirror/view',
+      // Hosted raster tiles (map/cog.worker.ts).
+      'geotiff',
+      '@fxi/zartigl/engine',
     ],
   },
   resolve: {

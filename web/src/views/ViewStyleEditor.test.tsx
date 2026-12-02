@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { VectorSpec } from '@/map/vector-style';
 import { axeViolations } from '@/test/axe';
 
 import type { Classes, ClassesQuery } from './classes';
@@ -143,7 +144,7 @@ describe('StyleWindow', () => {
     fireEvent.change(within(win()).getByRole('textbox', { name: 'Label, rule 1' }), {
       target: { value: 'Medium' },
     });
-    const preview = stylePreviews.getSnapshot().get('V1');
+    const preview = stylePreviews.getSnapshot().get('V1') as VectorSpec | undefined;
     expect(preview?.rules[0]?.value).toBe(10);
     expect(preview?.rules[0]?.label.en).toBe('Medium');
 
@@ -172,10 +173,9 @@ describe('StyleWindow', () => {
     const handle = await within(win()).findByRole('button', { name: 'Move rule 1, Small' });
     fireEvent.keyDown(handle, { key: 'ArrowDown' });
     expect(
-      stylePreviews
-        .getSnapshot()
-        .get('V1')
-        ?.rules.map((r) => r.label.en),
+      (stylePreviews.getSnapshot().get('V1') as VectorSpec | undefined)?.rules.map(
+        (r) => r.label.en,
+      ),
     ).toEqual(['Large', 'Small']);
     expect(screen.getByText('rule 2, Small: position 2 of 2')).toBeInTheDocument();
     // The handle follows its row on the next frame: then open a menu.
@@ -188,7 +188,9 @@ describe('StyleWindow', () => {
       ctrlKey: false,
     });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
-    expect(stylePreviews.getSnapshot().get('V1')?.rules).toHaveLength(3);
+    expect((stylePreviews.getSnapshot().get('V1') as VectorSpec | undefined)?.rules).toHaveLength(
+      3,
+    );
 
     fireEvent.pointerDown(within(win()).getByRole('button', { name: 'Actions of rule 3, Small' }), {
       button: 0,
@@ -196,10 +198,9 @@ describe('StyleWindow', () => {
     });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     expect(
-      stylePreviews
-        .getSnapshot()
-        .get('V1')
-        ?.rules.map((r) => r.label.en),
+      (stylePreviews.getSnapshot().get('V1') as VectorSpec | undefined)?.rules.map(
+        (r) => r.label.en,
+      ),
     ).toEqual(['Large', 'Large']);
 
     // The missing-value row: its labels in every language from its own menu.
@@ -232,7 +233,7 @@ describe('StyleWindow', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: /^Auto style/ })).not.toBeInTheDocument(),
     );
-    const rules = stylePreviews.getSnapshot().get('V1')?.rules ?? [];
+    const rules = (stylePreviews.getSnapshot().get('V1') as VectorSpec | undefined)?.rules ?? [];
     expect(rules.map((r) => [r.value, r.valueTo])).toEqual([
       [0, 30],
       [30, 60],

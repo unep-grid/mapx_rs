@@ -59,8 +59,10 @@ import {
 } from './edit';
 import { resolveText } from './model';
 import { parseMetaKey, useViews } from './store';
-import { vectorStyled } from './view-types';
+import { vectorStyled, viewType } from './view-types';
+import { RasterStyleWindow } from './RasterStyleWindow';
 import { AutoStyleWindow } from './style/AutoStyleWindow';
+import { OpacityRow } from './style/OpacityRow';
 import { hasSize, RuleHeader, RuleRow } from './style/RuleRow';
 
 const CodeEditor = lazy(() =>
@@ -76,7 +78,7 @@ const SAVE_ERRORS: Record<string, MessageKey> = {
   bad_custom_json: 'app_style_bad_custom_json',
 };
 
-/** All open vector style windows (one per view). */
+/** All open style windows (one per view): vector, or raster for hosted rasters. */
 export function ViewStyleEditorWindows({ api = defaultApi }: { api?: ViewEditApi }) {
   const { views, styleEditors } = useViews();
   const { language } = useI18n();
@@ -84,8 +86,21 @@ export function ViewStyleEditorWindows({ api = defaultApi }: { api?: ViewEditApi
   return open.map(({ key, request }) => {
     const at = parseMetaKey(key);
     if (!at) return null;
-    const known = views?.find((v) => v.id === at.view)?.title;
+    const view = views?.find((v) => v.id === at.view);
+    const known = view?.title;
     const title = known ? resolveText(known, language).text || at.view : at.view;
+    if (view && viewType(view.type).rasterStyle)
+      return (
+        <RasterStyleWindow
+          key={key}
+          project={at.project}
+          viewId={at.view}
+          title={title}
+          focusRequest={request}
+          onClose={() => styleEditors.close(key)}
+          api={api}
+        />
+      );
     return (
       <StyleWindow
         key={key}
@@ -799,28 +814,6 @@ function ValuesMeta({ values, attribute }: { values: Classes | null; attribute: 
                 : `${values.classes.length}${values.truncated ? '+' : ''}`,
           })}
     </span>
-  );
-}
-
-function OpacityRow({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const { t } = useI18n();
-  const id = useId();
-  const percent = Math.round(value * 100);
-  return (
-    <div className="flex max-w-sm flex-col gap-1.5">
-      <div className="flex items-center justify-between text-small">
-        <span id={id}>{t('app_style_opacity')}</span>
-        <span className="text-muted-foreground tabular-nums">{percent} %</span>
-      </div>
-      <Slider
-        aria-labelledby={id}
-        min={0}
-        max={100}
-        step={5}
-        value={[percent]}
-        onValueChange={([v = 0]) => onChange(v / 100)}
-      />
-    </div>
   );
 }
 

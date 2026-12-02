@@ -237,8 +237,16 @@ pub(super) async fn code_choice(
     }))
 }
 
-/// The style of a vector view as sent: vector and `PMTiles` views only.
+/// The style as sent: a vector style for vector and `PMTiles` views, a raster
+/// style (`raster_style.rs`) for hosted raster views; the others have none.
 pub(super) fn style_choice(current: &ViewRow, sent: &Value) -> Result<Option<Value>, &'static str> {
+    if current.kind == "vr" {
+        return if sent.is_null() {
+            Ok(None)
+        } else {
+            super::raster_style::parse(sent).map(Some)
+        };
+    }
     let Some(style) = crate::view_style::parse_style(sent)? else {
         return Ok(None);
     };

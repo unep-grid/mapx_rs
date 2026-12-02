@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react';
 
 import type { LocalViews } from '@/local-views/store';
+import type { CogStyle } from '@/map/cog-style';
 import type { VectorSpec } from '@/map/vector-style';
 
 import type { ViewFilters } from './filter-store';
@@ -140,22 +141,25 @@ export function createTemporaryViews(): TemporaryViews {
 }
 
 /**
- * Unsaved live vector style previews keyed by view id: when a style editor
+ * Unsaved live style previews (a vector style, a raster style) keyed by view id: when a style editor
  * window is open, changes update the map and legend in real time without
  * waiting for a save.
  */
+/** What a style window previews: its view type applies it (view-types, `preview`). */
+export type StylePreview = VectorSpec | CogStyle;
+
 export interface StylePreviews {
   subscribe(listener: () => void): () => void;
-  getSnapshot(): ReadonlyMap<string, VectorSpec>;
-  set(viewId: string, spec: VectorSpec): void;
+  getSnapshot(): ReadonlyMap<string, StylePreview>;
+  set(viewId: string, spec: StylePreview): void;
   clear(viewId: string): void;
   clearAll(): void;
 }
 
 export function createStylePreviews(): StylePreviews {
-  let map: ReadonlyMap<string, VectorSpec> = new Map();
+  let map: ReadonlyMap<string, StylePreview> = new Map();
   const listeners = new Set<() => void>();
-  const emit = (next: Map<string, VectorSpec>) => {
+  const emit = (next: Map<string, StylePreview>) => {
     map = next;
     for (const l of listeners) l();
   };

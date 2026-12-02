@@ -7,6 +7,7 @@ import { gj } from './gj';
 import { rt } from './rt';
 import { sm } from './sm';
 import { vp } from './vp';
+import { vr } from './vr';
 import { vt } from './vt';
 
 export type { Capability, ViewTypeModule } from './contract';
@@ -18,6 +19,7 @@ export const VIEW_TYPE_MODULES: Readonly<Record<ItemType, ViewTypeModule>> = {
   sm,
   cc,
   vp,
+  vr,
   gj,
 };
 

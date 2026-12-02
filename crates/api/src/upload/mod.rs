@@ -7,6 +7,7 @@ mod gdal;
 mod hosted;
 pub(crate) mod ids;
 mod job;
+mod raster;
 mod store;
 
 use std::collections::BTreeMap;

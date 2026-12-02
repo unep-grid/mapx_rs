@@ -25,6 +25,7 @@
 mod form;
 mod general;
 mod hosted;
+mod raster_style;
 mod sections;
 mod write;
 

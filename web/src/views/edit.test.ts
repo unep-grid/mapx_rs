@@ -423,3 +423,38 @@ describe('the archive of a PMTiles view', () => {
     expect(hostedColumns(null, 'tiny')).toEqual([]);
   });
 });
+
+describe('the bands of a hosted raster view', () => {
+  const vr = {
+    view: {
+      id: 'V',
+      versionId: '2',
+      type: 'vr',
+      data: { source: { type: 'cog', id: 'mx_c' }, style: { mode: 'band', palette: 'viridis' } },
+    },
+    cog: {
+      zoom: 9,
+      bands: [
+        { type: 'Float32', interp: 'Gray', nodata: -9999, min: 1, max: 9, mean: 5, std: 2 },
+        { type: 'Byte', interp: 'Alpha', nodata: null },
+        'junk',
+      ],
+    },
+  };
+
+  it('reads the bands and their statistics, for vr views only', () => {
+    expect(decodeForm(vr)?.cog).toEqual({
+      bands: [
+        {
+          type: 'Float32',
+          interp: 'Gray',
+          nodata: -9999,
+          stats: { min: 1, max: 9, mean: 5, std: 2 },
+        },
+        { type: 'Byte', interp: 'Alpha', nodata: null, stats: null },
+      ],
+    });
+    expect(decodeForm({ ...vr, cog: null })?.cog).toEqual({ bands: [] });
+    expect(decodeForm({ ...vr, view: { ...vr.view, type: 'vp' } })?.cog).toBeNull();
+  });
+});

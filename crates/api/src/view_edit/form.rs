@@ -77,6 +77,11 @@ pub(crate) async fn form(
         Ok(l) => l,
         Err(err) => return internal(&err),
     };
+    // The bands of the COG of a hosted raster view (its style window).
+    let cog = match super::hosted::cog_of(auth.db(), &e.view).await {
+        Ok(c) => c,
+        Err(err) => return internal(&err),
+    };
     let (editors, projects, sources) = lists;
     personal(
         Json(json!({
@@ -89,6 +94,7 @@ pub(crate) async fn form(
             // Writing custom code is for developers (legacy developer role).
             "writeCode": e.user.is_developer,
             "layers": layers,
+            "cog": cog,
         }))
         .into_response(),
     )
