@@ -17,7 +17,7 @@ History is in `git log`; summary of what is already live on `main`:
 
 ## Open — M5 Authoring (in order)
 
-1. [ ] **Vector style editor** — `vt` style section in its own window: rules, classes, missing values, symbols, live map preview.
+1. [x] **Vector style editor** — style window on library components (colour, symbol, palette pickers, sortable rules, section rail), attribute selector, live preview switch, server auto style classes (jenks/quantile/equal/heads-tails) (b6d5d1a).
 2. [ ] **Story player** — modern clean rewrite reading legacy story documents as-is; fixture stories as tests.
 3. [ ] **Story editor** — structure (steps, slides) and visual editing (map state, media) in-place inside the player.
 4. [ ] **Toolbox tools** — remaining "Soon" entries, one item each in toolbox order (spotlight, overlap, mirror, etc.).
@@ -43,6 +43,7 @@ History is in `git log`; summary of what is already live on `main`:
 - **Read attribute table convergence**: migrate read-only `AttributeTable.tsx` from Tabulator to the shared `@tanstack/react-table` + `@tanstack/react-virtual` grid (D-8) with keyset paging.
 - **Project theme (`theme_ref`)**: apply project default theme once the theme manager lands.
 - **Auth hardening**: per-client rate limits behind trusted proxy, durable mail queue, origin check.
+- **Style classes edge cases**: boolean categories typed (not strings) in auto style; keep a terminal single-value class (0/1 columns); class counts follow `includeUpperBoundInInterval` at interior breaks; Codex #3/#8/#15 of the style review (lighter general form, server check of custom JSON, ViewsProvider id set).
 
 ## Open questions
 
