@@ -2,7 +2,8 @@
 // What the feature popup shows at a map point: one block per active view.
 import type { PopupBlock } from '@/components/feature-popup';
 import type { MaplibreMap } from '@/map/context';
-import { localLayerIds, viewLayerIds } from '@/views/map-layers';
+import { viewLayerIds } from '@/views/map-layers';
+import { localLayerIds } from '@/views/view-types/gj';
 
 export type Point = readonly [x: number, y: number];
 

@@ -11,8 +11,7 @@ import {
   type ViewItem,
   type ViewType,
 } from './types';
-import { decodeRaster } from '../map/raster';
-import { decodeVector } from '../map/vector-style';
+import { viewType } from './view-types';
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -95,8 +94,7 @@ export function decodeView(raw: unknown): ViewItem | null {
     projectId: typeof raw.projectId === 'string' && raw.projectId ? raw.projectId : null,
     editable: raw.editable === true,
     metadataCheck: decodeMetadataCheck(raw.metadataCheck),
-    vector: type === 'vt' ? decodeVector(data) : null,
-    raster: type === 'rt' ? decodeRaster(data) : null,
+    ...viewType(type as ViewType).decode(data),
   };
 }
 

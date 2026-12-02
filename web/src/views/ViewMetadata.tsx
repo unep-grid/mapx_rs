@@ -18,6 +18,7 @@ import { resolveText } from './model';
 import { parseMetaKey, useViews } from './store';
 import { viewSummary, type ViewSummary } from './summary';
 import type { I18nText } from './types';
+import { vectorStyled } from './view-types';
 
 /** The open metadata windows: one per view, several at once (docs/design.md, "Windows"). */
 export function ViewMetadataWindow() {
@@ -63,7 +64,7 @@ function MetaWindow({
       if (abort.signal.aborted) return;
       setMeta(m);
       // A vector view: the values of its styled attribute.
-      if (m?.view.type === 'vt')
+      if (m && vectorStyled(m.view.type))
         void viewSummary(project, view, abort.signal).then(
           (s) => !abort.signal.aborted && setSummary(s),
         );

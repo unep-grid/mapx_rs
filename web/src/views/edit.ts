@@ -7,7 +7,7 @@
 // API is the authority.
 import type { MessageKey } from '@/i18n/translate';
 
-import type { ItemType } from './types';
+import { type ItemType, VIEW_TYPES } from './types';
 
 /** Legacy `validation.json`. */
 export const TITLE_MAX = 300;
@@ -90,7 +90,8 @@ export interface SourceDraft {
   geometry: string;
 }
 
-const TYPES: readonly ItemType[] = ['vt', 'rt', 'sm', 'cc'];
+/** Stored types: a local view (`gj`) is not edited here. */
+const TYPES: readonly ItemType[] = VIEW_TYPES;
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

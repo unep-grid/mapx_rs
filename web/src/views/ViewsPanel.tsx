@@ -59,6 +59,7 @@ import {
   type ViewRow,
 } from './model';
 import { metaKey, useViews } from './store';
+import { can, viewType } from './view-types';
 import { useViewTools } from './useViewTools';
 import { ViewCard } from './ViewCard';
 import { ViewsFilterBar } from './ViewsFilterBar';
@@ -448,15 +449,10 @@ export function ViewsPanel() {
   const toggleView = (id: string) => {
     const wasOn = on.has(id);
     const leaving = activeOnly && wasOn;
-    // Story maps and custom code views read in a later version (M6): said, not drawn.
+    // Types (or views) read in a later version: said, not drawn.
     const view = allEntries.find((e) => e.view.id === id)?.view;
-    if (!wasOn && (view?.type === 'sm' || view?.type === 'cc'))
-      notify({
-        title: t(view.type === 'sm' ? 'app_view_story_later' : 'app_view_code_later'),
-        history: false,
-      });
-    if (!wasOn && view?.raster?.mirror)
-      notify({ title: t('app_view_mirror_later'), history: false });
+    const notDrawn = !wasOn && view ? viewType(view.type).notDrawn?.(view) : null;
+    if (notDrawn) notify({ title: t(notDrawn), history: false });
     if (wasOn) setSettingsOpen((s) => withOut(s, id));
     active.toggle(id);
     if (leaving) focusAfterLeaving(id);
@@ -662,12 +658,12 @@ export function ViewsPanel() {
               : () => editors.open(metaKey(project, view.id))
           }
           onEditCode={
-            view.type === 'cc' && project
+            can(view, 'editCode') && project
               ? () => codeEditors.open(metaKey(project, view.id))
               : undefined
           }
           onEditStyle={
-            view.type === 'vt' && project && !view.local && !view.temporary
+            viewType(view.type).vectorStyle && project && !view.local && !view.temporary
               ? () => styleEditors.open(metaKey(project, view.id))
               : undefined
           }

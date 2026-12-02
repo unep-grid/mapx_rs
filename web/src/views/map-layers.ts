@@ -1,26 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Map layers of active views (docs/views.md): in a project, a vector view
-// draws its tiles with its legacy style (map/vector-style.ts) and a raster
-// view its raster tiles (map/raster.ts); a local view (a dropped file) its
-// own GeoJSON; the other types draw nothing yet.
-// Without a project (the dev fixture) every view draws a placeholder, one GeoJSON source
-// and a fill plus outline layer from the view extent in a MapX view colour
-// (a view without a valid extent draws nothing), recoloured in place on a
-// theme switch, like the basemap.
-import type { Map as MaplibreMap } from 'maplibre-gl';
+// Map layers of active views (docs/views.md): in a project, each view is
+// drawn by the renderer of its type (view-types/): a vector view its tiles
+// with its legacy style, a raster view its raster tiles, a local view (a
+// dropped file) its own data; types without a renderer draw nothing yet.
+// Without a project (the dev fixture) every view but a local one draws a
+// placeholder, one GeoJSON source and a fill plus outline layer from the
+// view extent in a MapX view colour (a view without a valid extent draws
+// nothing), recoloured in place on a theme switch, like the basemap.
+import type { FilterSpecification, LayerSpecification, Map as MaplibreMap } from 'maplibre-gl';
 
 import { VIEW_COLORS } from '../theme/view-colors';
-
-import { filterExpressions, NO_FILTER, type ViewFilterState } from './filters';
-import type { ViewItem } from './types';
-import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
-
-import { LOCAL_TILE_LAYER, LOCAL_TILE_MAXZOOM, localTileUrl } from '../local-views/tiles';
-import type { GeometryFamily } from '../local-views/types';
-
-import { rasterLayer, rasterSource } from '../map/raster';
 import { OPACITY_PROPERTY as OPACITY } from '../map/opacity';
-import { vectorLayers, type VectorSpec } from '../map/vector-style';
+
+import { NO_FILTER, type ViewFilterState } from './filters';
+import type { ViewItem } from './types';
+import type { DrawContext, Drawn, ViewTypeModule } from './view-types/contract';
+import { VIEW_TYPE_MODULES } from './view-types';
 
 /**
  * The map methods used here, narrowed to what this module calls (a fake
@@ -97,64 +92,6 @@ export function placeholderFeature(view: ViewItem): PlaceholderFeature | null {
     },
   };
 }
-
-/** Layer ids a local view may draw (the feature popup reads them). */
-export const localLayerIds = (id: string): string[] =>
-  ['point', 'line', 'fill', 'outline'].map((k) => `mx-view:${id}:${k}`);
-
-/** Layers of a local view: its geometry family in one colour (legacy dropped files drew one colour too). */
-export function localLayers(
-  id: string,
-  geometry: GeometryFamily,
-  source: string,
-  color: string,
-): LayerSpecification[] {
-  const p = `mx-view:${id}:`;
-  const tiles = { source, 'source-layer': LOCAL_TILE_LAYER };
-  switch (geometry) {
-    case 'point':
-      return [
-        {
-          id: `${p}point`,
-          type: 'circle',
-          ...tiles,
-          paint: {
-            'circle-color': color,
-            'circle-radius': 5,
-            'circle-stroke-width': 1,
-            'circle-stroke-color': color,
-            'circle-opacity': 0.8,
-          },
-        },
-      ];
-    case 'line':
-      return [
-        {
-          id: `${p}line`,
-          type: 'line',
-          ...tiles,
-          paint: { 'line-color': color, 'line-width': 2, 'line-opacity': 1 },
-          layout: { 'line-join': 'round', 'line-cap': 'round' },
-        },
-      ];
-    case 'polygon':
-      return [
-        {
-          id: `${p}fill`,
-          type: 'fill',
-          ...tiles,
-          paint: { 'fill-color': color, 'fill-opacity': 0.5 },
-        },
-        {
-          id: `${p}outline`,
-          type: 'line',
-          ...tiles,
-          paint: { 'line-color': color, 'line-width': 1, 'line-opacity': 1 },
-        },
-      ];
-  }
-}
-
 /** Chart colour of a view: stable per id, the same slot in every theme. */
 export function viewColor(id: string, chart: Palette): string {
   let h = 0;
@@ -162,19 +99,25 @@ export function viewColor(id: string, chart: Palette): string {
   return chart[h % chart.length] ?? VIEW_COLORS.vt;
 }
 
+/** A view on the map: what its renderer drew, or its placeholder. */
+interface Shown extends Drawn {
+  readonly placeholder: boolean;
+}
+
+/** Modules by type: the registry, or a test double. */
+export type ViewTypeModules = Readonly<Record<ViewItem['type'], ViewTypeModule>>;
+
 /**
- * Keeps the placeholder layers of the map equal to a list of active views.
- * Calls before the style is in are applied once it is (`style.load`).
+ * Keeps the layers of the map equal to a list of active views, each drawn by
+ * the renderer of its type. Calls before the style is in are applied once
+ * it is (`style.load`).
  */
 export class ViewLayers {
   private readonly map: ViewLayerMap;
   private chart: Palette;
   private wanted: readonly ViewItem[] = [];
-  /** Layer ids by shown view (placeholder: fill and outline). */
-  private shown = new Map<string, string[]>();
-  /** Vector spec last drawn for each shown vector view (re-draws in place when changed). */
-  private shownVector = new Map<string, VectorSpec>();
-  private placeholders = new Set<string>();
+  /** Views on the map, by id. */
+  private shown = new Map<string, Shown>();
   private tiles: TileUrl | null = null;
   /** Filters and opacity of the views (filter-store.ts). */
   private filters: ReadonlyMap<string, ViewFilterState> = new Map();
@@ -187,13 +130,18 @@ export class ViewLayers {
 
   /** A local view left the map: its tiles' index is freed (local-views/tiles.ts). */
   private readonly onLocalHidden: (id: string) => void;
-  /** Local views on the map now. */
-  private readonly localShown = new Set<string>();
+  private readonly modules: ViewTypeModules;
 
-  constructor(map: ViewLayerMap, chart: Palette, onLocalHidden: (id: string) => void = () => {}) {
+  constructor(
+    map: ViewLayerMap,
+    chart: Palette,
+    onLocalHidden: (id: string) => void = () => {},
+    modules: ViewTypeModules = VIEW_TYPE_MODULES,
+  ) {
     this.map = map;
     this.chart = chart;
     this.onLocalHidden = onLocalHidden;
+    this.modules = modules;
   }
 
   private readonly onStyle = () => {
@@ -208,6 +156,10 @@ export class ViewLayers {
       this.map.once('style.load', this.onStyle);
     }
     return false;
+  }
+
+  private renderer(view: ViewItem) {
+    return this.modules[view.type]?.renderer ?? null;
   }
 
   /** Show exactly `views`, in this order of addition. */
@@ -240,11 +192,13 @@ export class ViewLayers {
   /** Adds the filters of a view to the own filter of its layers, and scales their opacity. */
   private applyFilters(view: ViewItem): void {
     const state = this.filters.get(view.id) ?? NO_FILTER;
-    const extra = view.vector ? filterExpressions(view.vector, state) : [];
-    for (const id of this.shown.get(view.id) ?? []) {
+    const shown = this.shown.get(view.id);
+    const renderer = shown?.placeholder ? null : this.renderer(view);
+    const extra = renderer?.filters?.(view, state) ?? [];
+    for (const id of shown?.layers ?? []) {
       const base = this.base.get(id);
       if (!base || !this.map.getLayer(id)) continue;
-      if (view.vector) {
+      if (renderer?.filters) {
         const own = base.filter ? [base.filter] : [];
         this.map.setFilter(
           id,
@@ -266,7 +220,8 @@ export class ViewLayers {
   recolour(chart: Palette): void {
     this.chart = chart;
     if (!this.ready()) return;
-    for (const id of this.placeholders) {
+    for (const [id, shown] of this.shown) {
+      if (!shown.placeholder) continue;
       const color = viewColor(id, chart);
       const [fill, outline] = viewLayerIds(id);
       this.map.setPaintProperty(fill, 'fill-color', color);
@@ -274,7 +229,7 @@ export class ViewLayers {
     }
   }
 
-  /** Remove every placeholder; safe when the map is already gone. */
+  /** Remove every view; safe when the map is already gone. */
   dispose(): void {
     if (this.waiting) this.map.off('style.load', this.onStyle);
     if (this.retryScheduled) this.map.off('idle', this.retrySprites);
@@ -286,12 +241,9 @@ export class ViewLayers {
     } catch {
       // The map was removed first: its layers went with it.
     }
-    // Their tiles' indexes are freed even when the map went first.
-    for (const id of this.localShown) this.onLocalHidden(id);
-    this.localShown.clear();
+    // What the views hold outside the map (a local view's tiles' index) is freed even when the map went first.
+    for (const shown of this.shown.values()) shown.dispose?.(false);
     this.shown.clear();
-    this.shownVector.clear();
-    this.placeholders.clear();
     this.base.clear();
     this.retried.clear();
   }
@@ -304,11 +256,19 @@ export class ViewLayers {
     }
     this.missingSprites = false;
     for (const view of this.wanted) {
-      if (!this.shown.has(view.id)) {
+      const shown = this.shown.get(view.id);
+      if (!shown) {
         this.add(view);
-      } else if (this.tiles && view.vector && this.shownVector.get(view.id) !== view.vector) {
-        this.updateVector(view, this.tiles);
+        continue;
       }
+      const renderer = this.renderer(view);
+      if (
+        !shown.placeholder &&
+        this.tiles &&
+        renderer?.update &&
+        renderer.specOf(view) !== shown.spec
+      )
+        this.update(view, shown);
     }
     if (this.missingSprites && !this.retryScheduled) {
       this.retryScheduled = true;
@@ -316,19 +276,16 @@ export class ViewLayers {
     }
   }
 
+  private anchor(): string | undefined {
+    return this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
+  }
+
   private add(view: ViewItem): void {
-    // A local view (a dropped file) draws its own data, with or without a project.
-    if (view.local) {
-      this.addLocal(view);
-      if (this.filters.has(view.id)) this.applyFilters(view);
-      return;
-    }
-    if (this.tiles) {
-      // A project: vector and raster views draw their data; the other types
-      // (story maps, custom code) and views without data draw nothing.
-      if (view.vector) this.addVector(view, this.tiles);
-      // A view needing the mirror proxy is not drawn (map/raster.ts).
-      else if (view.raster && !view.raster.mirror) this.addRaster(view);
+    const renderer = this.renderer(view);
+    // In a project every type draws through its renderer; a local view (a dropped file) also without one.
+    if (renderer?.local || this.tiles) {
+      if (!renderer) return;
+      this.draw(view, this.anchor());
       if (this.filters.has(view.id)) this.applyFilters(view);
       return;
     }
@@ -337,7 +294,7 @@ export class ViewLayers {
     const source = viewSourceId(view.id);
     const [fill, outline] = viewLayerIds(view.id);
     const color = viewColor(view.id, this.chart);
-    const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
+    const before = this.anchor();
     if (!this.map.getSource(source)) this.map.addSource(source, { type: 'geojson', data: feature });
     if (!this.map.getLayer(fill)) {
       this.map.addLayer(
@@ -351,8 +308,24 @@ export class ViewLayers {
         before,
       );
     }
-    this.shown.set(view.id, viewLayerIds(view.id));
-    this.placeholders.add(view.id);
+    this.shown.set(view.id, { layers: viewLayerIds(view.id), spec: null, placeholder: true });
+  }
+
+  /** Draws a view with the renderer of its type, its layers under `before`. */
+  private draw(view: ViewItem, before: string | undefined): void {
+    const renderer = this.renderer(view);
+    if (!renderer) return;
+    const ctx: DrawContext = {
+      map: this.map,
+      source: viewSourceId(view.id),
+      tiles: this.tiles,
+      color: viewColor(view.id, this.chart),
+      sprite: this.sprite,
+      addLayers: (layers) => this.addLayers(layers, before),
+      onLocalHidden: this.onLocalHidden,
+    };
+    const drawn = renderer.add(view, ctx);
+    if (drawn) this.shown.set(view.id, { ...drawn, placeholder: false });
   }
 
   /** A sprite image of the map: the default sprite, then the patterns sprite (MapX style). */
@@ -381,7 +354,7 @@ export class ViewLayers {
     this.retryScheduled = false;
     if (!this.ready()) return;
     for (const view of this.wanted) {
-      const usesSprites = view.vector?.rules.some((r) => r.sprite) ?? false;
+      const usesSprites = this.renderer(view)?.usesSprites?.(view) ?? false;
       if (!usesSprites || this.retried.has(view.id) || !this.shown.has(view.id)) continue;
       this.retried.add(view.id);
       this.remove(view.id);
@@ -395,72 +368,33 @@ export class ViewLayers {
     if (idx >= 0) {
       for (let i = idx + 1; i < this.wanted.length; i++) {
         const nextId = this.wanted[i]?.id;
-        const firstLayer = nextId ? this.shown.get(nextId)?.[0] : undefined;
+        const firstLayer = nextId ? this.shown.get(nextId)?.layers[0] : undefined;
         if (firstLayer && this.map.getLayer(firstLayer)) return firstLayer;
       }
     }
-    return this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
+    return this.anchor();
   }
 
-  /** Re-draws a vector view's layers in place when its style changed, keeping the tile source and z-order intact. */
-  private updateVector(view: ViewItem, tiles: TileUrl): void {
+  /** Draws a shown view again after its payload changed, at its place in the order. */
+  private update(view: ViewItem, shown: Shown): void {
+    const renderer = this.renderer(view);
+    if (!renderer?.update) return;
+    const how = renderer.update(shown.spec, view);
+    if (how === 'keep') return;
     const before = this.beforeLayerOf(view.id);
-    const prev = this.shownVector.get(view.id);
-    const next = view.vector;
-    const sameTiles =
-      prev &&
-      next &&
-      prev.source === next.source &&
-      prev.attribute === next.attribute &&
-      prev.names.join('\n') === next.names.join('\n');
-    if (!sameTiles) {
-      // Other columns or table: the tiles differ, so the source goes too.
+    if (how === 'all') {
       this.remove(view.id);
-      this.retried.delete(view.id);
-      this.addVector(view, tiles, before);
-      if (this.filters.has(view.id)) this.applyFilters(view);
-      return;
-    }
-    for (const layer of this.shown.get(view.id) ?? []) {
-      if (this.map.getLayer(layer)) this.map.removeLayer(layer);
-      this.base.delete(layer);
+    } else {
+      // Its layers only: the source (and what it holds) stays.
+      for (const layer of shown.layers) {
+        if (this.map.getLayer(layer)) this.map.removeLayer(layer);
+        this.base.delete(layer);
+      }
+      this.shown.delete(view.id);
     }
     this.retried.delete(view.id);
-    this.addVector(view, tiles, before);
+    this.draw(view, before);
     if (this.filters.has(view.id)) this.applyFilters(view);
-  }
-
-  private addVector(view: ViewItem, tiles: TileUrl, beforeOverride?: string): void {
-    if (!view.vector) return;
-    this.shownVector.set(view.id, view.vector);
-    const source = viewSourceId(view.id);
-    const ctx = {
-      source,
-      sourceLayer: view.id,
-      prefix: `mx-view:${view.id}:`,
-      sprite: this.sprite,
-      fallbackColor: viewColor(view.id, this.chart),
-    };
-    const { layers } = vectorLayers(view.vector, ctx);
-    const before =
-      beforeOverride ?? (this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined);
-    if (!this.map.getSource(source)) {
-      this.map.addSource(source, {
-        type: 'vector',
-        tiles: [tiles(view.id)],
-        minzoom: 0,
-        maxzoom: 22,
-      });
-    }
-    const added = this.addLayers(layers, before);
-    // A custom style MapLibre refuses (imported data): the rules instead.
-    if (view.vector.custom && added.length < layers.length) {
-      for (const id of added) this.map.removeLayer(id);
-      const fallback = vectorLayers({ ...view.vector, custom: null }, ctx).layers;
-      this.shown.set(view.id, this.addLayers(fallback, before));
-      return;
-    }
-    this.shown.set(view.id, added);
   }
 
   /** Adds the layers MapLibre accepts (it reports and skips an invalid one); their ids. */
@@ -489,50 +423,16 @@ export class ViewLayers {
     return added;
   }
 
-  private addLocal(view: ViewItem): void {
-    if (!view.local) return;
-    const source = viewSourceId(view.id);
-    const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
-    this.localShown.add(view.id);
-    // Vector tiles made in a worker: never the features on the main thread.
-    if (!this.map.getSource(source))
-      this.map.addSource(source, {
-        type: 'vector',
-        tiles: [localTileUrl(view.id)],
-        minzoom: 0,
-        maxzoom: LOCAL_TILE_MAXZOOM,
-      });
-    this.shown.set(
-      view.id,
-      this.addLayers(
-        localLayers(view.id, view.local.geometry, source, viewColor(view.id, this.chart)),
-        before,
-      ),
-    );
-  }
-
-  private addRaster(view: ViewItem): void {
-    if (!view.raster) return;
-    const source = viewSourceId(view.id);
-    const before = this.map.getLayer(VIEWS_ANCHOR_LAYER) ? VIEWS_ANCHOR_LAYER : undefined;
-    if (!this.map.getSource(source)) this.map.addSource(source, rasterSource(view.raster));
-    this.shown.set(
-      view.id,
-      this.addLayers([rasterLayer(`mx-view:${view.id}:raster`, source)], before),
-    );
-  }
-
-  /** Removes a view from the map; `keepIndex`: a local view shown again at once keeps its tiles' index. */
-  private remove(id: string, keepIndex = false): void {
-    if (this.localShown.delete(id) && !keepIndex) this.onLocalHidden(id);
-    for (const layer of this.shown.get(id) ?? viewLayerIds(id)) {
+  /** Removes a view from the map; `keep`: it is drawn again at once (a local view keeps its tiles' index). */
+  private remove(id: string, keep = false): void {
+    const shown = this.shown.get(id);
+    this.shown.delete(id);
+    shown?.dispose?.(keep);
+    for (const layer of shown?.layers ?? viewLayerIds(id)) {
       if (this.map.getLayer(layer)) this.map.removeLayer(layer);
       this.base.delete(layer);
     }
     const source = viewSourceId(id);
     if (this.map.getSource(source)) this.map.removeSource(source);
-    this.shown.delete(id);
-    this.shownVector.delete(id);
-    this.placeholders.delete(id);
   }
 }

@@ -34,6 +34,7 @@ import {
   type ViewsState,
 } from './store';
 import type { ViewItem } from './types';
+import { vectorStyled } from './view-types';
 
 export interface ViewsProviderProps {
   children: React.ReactNode;
@@ -263,7 +264,7 @@ export function ViewsProvider({
     if (previewSpecs.size === 0) return combined;
     return combined.map((v) => {
       const preview = previewSpecs.get(v.id);
-      return preview && v.type === 'vt' ? { ...v, vector: preview } : v;
+      return preview && vectorStyled(v.type) ? { ...v, vector: preview } : v;
     });
   }, [shown.views, temporaryViews, localViews, ownList, load, shownProjectId, previewSpecs]);
   const value = useMemo<ViewsState>(

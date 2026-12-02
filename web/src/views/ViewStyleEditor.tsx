@@ -57,6 +57,7 @@ import {
 } from './edit';
 import { resolveText } from './model';
 import { parseMetaKey, useViews } from './store';
+import { vectorStyled } from './view-types';
 import { AutoStyleWindow } from './style/AutoStyleWindow';
 import { hasSize, RuleHeader, RuleRow } from './style/RuleRow';
 
@@ -169,7 +170,7 @@ export function StyleWindow({
     const abort = new AbortController();
     void api.load(project, viewId, abort.signal).then((form) => {
       if (abort.signal.aborted) return;
-      const baseSpec = form && form.type === 'vt' ? decodeVector(form.data) : null;
+      const baseSpec = form && vectorStyled(form.type) ? decodeVector(form.data) : null;
       if (!form || !baseSpec) {
         setLoad({ state: 'failed' });
         setDraft(null);

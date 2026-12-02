@@ -3,6 +3,7 @@
 // (its stored extent, the bounds of a raster source, else the API, which
 // reads the source table), and moving the map there.
 import type { ViewItem } from './types';
+import { can } from './view-types';
 
 /** [west, south, east, north], degrees. */
 export type Extent = [number, number, number, number];
@@ -16,7 +17,7 @@ export async function viewExtent(
   if (view.extent) return [view.extent.lng1, view.extent.lat1, view.extent.lng2, view.extent.lat2];
   if (view.raster?.bounds) return view.raster.bounds;
   // The API: the metadata box of the source, or (vector) the extent of its features.
-  if (!project || (view.type !== 'vt' && view.type !== 'rt')) return null;
+  if (!project || !can(view, 'serverExtent')) return null;
   try {
     const res = await fetchFn(
       `/api/projects/${encodeURIComponent(project)}/views/${encodeURIComponent(view.id)}/extent`,

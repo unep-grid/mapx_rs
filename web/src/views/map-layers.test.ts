@@ -2,7 +2,6 @@
 
 import { HAND_WRITTEN } from './fixture';
 import {
-  localLayers,
   placeholderFeature,
   tileUrl,
   VIEW_PALETTE,
@@ -16,6 +15,9 @@ import { decodeViews } from './decode';
 import { NO_FILTER } from './filters';
 import type { ViewItem } from './types';
 import { localViewItem } from '../local-views/store';
+import { localLayers } from './view-types/gj';
+import { VIEW_TYPE_MODULES } from './view-types';
+import type { ViewRenderer } from './view-types/contract';
 
 type Handler = () => void;
 
@@ -502,6 +504,11 @@ describe('ViewLayers raster views', () => {
     layers.sync([{ ...updated, vector: { ...updated.vector, attribute: 'depth' } }]);
     expect(map.sources.get(viewSourceId('V1'))).toBeDefined();
     expect(map.sources.get(viewSourceId('V1'))).not.toBe(sourceBefore);
+
+    // Its source became unusable: what is drawn stays.
+    const drawn = map.ids();
+    layers.sync([{ ...updated, vector: null }]);
+    expect(map.ids()).toEqual(drawn);
   });
 });
 
@@ -553,5 +560,75 @@ describe('ViewLayers local views', () => {
     expect(hidden).toEqual(['MX-GJ-POLY']);
     expect(localLayers('x', 'point', 's', 'c').map((l) => l.type)).toEqual(['circle']);
     expect(localLayers('x', 'line', 's', 'c').map((l) => l.type)).toEqual(['line']);
+  });
+});
+
+describe('ViewLayers with a custom renderer (view-types/contract.ts)', () => {
+  /** A type whose renderer holds something outside the map (as a zartigl layer will). */
+  const lifecycle = () => {
+    const log: string[] = [];
+    const renderer: ViewRenderer = {
+      specOf: (view) => view.raster,
+      add(view, ctx) {
+        log.push(`add ${view.id}`);
+        if (!ctx.map.getSource(ctx.source))
+          ctx.map.addSource(ctx.source, {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+          });
+        const layers = ctx.addLayers([
+          { id: `mx-view:${view.id}:custom`, type: 'fill', source: ctx.source },
+        ]);
+        return {
+          layers,
+          spec: view.raster,
+          dispose: (keep) => log.push(`dispose ${view.id} ${keep}`),
+        };
+      },
+      update: () => 'all',
+    };
+    const modules = { ...VIEW_TYPE_MODULES, rt: { ...VIEW_TYPE_MODULES.rt, renderer } };
+    return { log, modules };
+  };
+  const view = (raster: ViewItem['raster']): ViewItem => ({ ...a, type: 'rt', raster });
+  const spec = (tile: string): ViewItem['raster'] =>
+    ({
+      tiles: [tile],
+      tileSize: 256,
+      legend: null,
+      legendTitle: {},
+      bounds: null,
+      mirror: false,
+    }) as never;
+
+  it('draws through the registry, disposes on removal, keeps on a project switch, and draws a changed payload again', () => {
+    const map = new FakeMap();
+    const { log, modules } = lifecycle();
+    const layers = new ViewLayers(map, light, undefined, modules);
+    layers.setTiles(tileUrl('P', 'https://app'));
+    const v1 = view(spec('a'));
+    layers.sync([v1]);
+    expect(map.ids()).toEqual(['background', `mx-view:${a.id}:custom`, 'mxlayers']);
+    layers.sync([v1]);
+    expect(log).toEqual([`add ${a.id}`]);
+    layers.sync([view(spec('b'))]);
+    expect(log).toEqual([`add ${a.id}`, `dispose ${a.id} false`, `add ${a.id}`]);
+    layers.setTiles(tileUrl('Q', 'https://app'));
+    expect(log.slice(3)).toEqual([`dispose ${a.id} true`, `add ${a.id}`]);
+    layers.sync([]);
+    expect(log.slice(5)).toEqual([`dispose ${a.id} false`]);
+    expect(map.ids()).toEqual(['background', 'mxlayers']);
+    expect(map.sources.size).toBe(0);
+  });
+
+  it('disposes what views hold even when the map went first', () => {
+    const map = new FakeMap();
+    const { log, modules } = lifecycle();
+    const layers = new ViewLayers(map, light, undefined, modules);
+    layers.setTiles(tileUrl('P', 'https://app'));
+    layers.sync([view(spec('a'))]);
+    map.removed = true;
+    expect(() => layers.dispose()).not.toThrow();
+    expect(log).toEqual([`add ${a.id}`, `dispose ${a.id} false`]);
   });
 });
