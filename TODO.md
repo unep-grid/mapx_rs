@@ -18,23 +18,35 @@ History is in `git log`; summary of what is already live on `main`:
 ## Open — M5 Authoring (in order)
 
 1. [x] **Vector style editor** — style window on library components (colour, symbol, palette pickers, sortable rules, section rail), attribute selector, live preview switch, server auto style classes (jenks/quantile/equal/heads-tails) (b6d5d1a).
-2. [ ] **Story player** — modern clean rewrite reading legacy story documents as-is; fixture stories as tests.
-3. [ ] **Story editor** — structure (steps, slides) and visual editing (map state, media) in-place inside the player.
-4. [ ] **Toolbox tools** — remaining "Soon" entries, one item each in toolbox order (spotlight, overlap, mirror, etc.).
-5. [ ] **Hosted rasters & PMTiles** — S3 storage with range requests, GeoTIFF → COG converter, dedicated raster/PMTiles source & view types with basic statistics and palettes.
-6. [ ] **Source management & metadata editor** — source settings, services, edit ACL, delete with dependency check, legacy metadata form (GEMET/keywords lookup + validation).
-7. [ ] **Cross-project views & table joins** — share/import external views across projects; tabular-to-vector table join by key.
+### Go/no-go block — new view types (before stories)
+
+2. [ ] **View type registry** — one front module per view type (`web/src/views/types/<type>.ts`: add/remove layers, legend, card and editor sections) replacing scattered `type === …` checks and `ViewsPanel.renderView`; `view_edit.rs` split into form reads, per-type validation and versioned write. No visible change; existing tests green.
+3. [ ] **Hosted sources on S3** — `pmtiles` and `cog` source kinds in the sources table (owner project, edit ACL, mine / project / shared, as vector sources); upload through the resumable pipeline to `sources/<id>/…`; `GET /sources/{id}/data` with access check and `Range` passthrough (206, ETag); search picker with chips, rename, delete with dependency check.
+4. [ ] **PMTiles views (vp)** — `pmtiles` protocol on the hosted endpoint; vector: `source-layer` choice then the vector style editor (attributes from header metadata); raster: opacity.
+5. [ ] **Hosted raster views (vr)** — GeoTIFF → COG conversion job (GDAL, licence checked) with band statistics; client rendering (`geotiff` in a worker, MapLibre protocol); palettes from `@fxi/zartigl/engine`; raster style editor (band, domain, palette, reverse, log, alpha fade, nodata, opacity) on library components; legend in the card.
+6. [ ] **Dashboard runtime (minimal)** — `DashboardPanel`/`WidgetCard` live: built-in typed widgets declared by a view type, mounted on view open, unmounted on close. No user JS yet.
+7. [ ] **Zartigl views (vz)** — `@fxi/zartigl` custom layer; view data in the zartigl snippet shape (catalog entry, source, style override, time range, GeoVideo options); full lifecycle (init, suspend/resume on hide and theme reload, destroy, layer order); dashboard widget (time, depth, playback, legend, time series on click); editor with catalog picker and zartigl style.
+8. [ ] **Go/no-go review** — measured note in `docs/` + D-20: vp styled end to end; ~1 GB COG uploaded, converted, shown and restyled without main-thread blocking; vz GeoVideo continuous playback with widget, no leak after 20 open/close (memory, WebGL contexts); gate green; 8 themes consistent.
+
+### Then
+
+9. [ ] **Story player** — modern clean rewrite reading legacy story documents as-is; fixture stories as tests.
+10. [ ] **Story editor** — structure (steps, slides) and visual editing (map state, media) in-place inside the player.
+11. [ ] **Toolbox tools** — remaining "Soon" entries, one item each in toolbox order (spotlight, overlap, mirror, etc.).
+12. [ ] **Source management & metadata editor** — source settings, services, edit ACL, delete with dependency check, legacy metadata form (GEMET/keywords lookup + validation).
+13. [ ] **Cross-project views & table joins** — share/import external views across projects; tabular-to-vector table join by key.
 
 ## Open — M6 & M7
 
-8. [ ] **Map Draw tool** — plug interactive map Draw into the table editor's `GeometryEditorProps` (replacing `GeometryMockDialog`).
-9. [ ] **Dashboards & widgets** — widget runtime (ECharts, D3, tables) inside `DashboardPanel`/`WidgetCard`, developer-only dashboard editor, legacy dashboard compatibility.
-10. [ ] **Production rehearsal (M7)** — prod-scale dump/tile/edit load test, read-only legacy import role (D-13), CSP hash for theme boot script, Rust crate notices.
+14. [ ] **Map Draw tool** — plug interactive map Draw into the table editor's `GeometryEditorProps` (replacing `GeometryMockDialog`).
+15. [ ] **Dashboards (full)** — on the minimal runtime (item 6): ECharts/D3/table widgets, developer-only dashboard editor, sandboxed user widgets, legacy dashboard compatibility.
+16. [ ] **Production rehearsal (M7)** — prod-scale dump/tile/edit load test, read-only legacy import role (D-13), CSP hash for theme boot script, Rust crate notices.
 
 ---
 
 ## Key follow-ups
 
+- **Source table editor races** (`_tmp/revue-modularisation-2026-12-02.md`, reproduce first): a sort/search change during `fetchPage` is dropped while a request is in flight; `handleUndo`/`handleRedo` move history stacks before the server confirms.
 - **Palette contrast (WCAG AA)**: fix faded text (`--mx_ui_text_faded`) and MapX blue link contrast in themes, then re-enable `color-contrast` in `web/e2e/lib/axe.ts`.
 - **Main-thread startup**: profile and split the ~550 ms startup long task.
 - **Views list payload**: serve a lighter list shape and load full view documents on demand.
