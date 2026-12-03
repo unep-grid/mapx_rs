@@ -7,7 +7,7 @@
  * accent colour, so the chart and its controls read together. A table of
  * the values is there for screen readers.
  */
-import { scaleLinear } from 'd3-scale';
+import { scaleLinear, scaleUtc } from 'd3-scale';
 import { line } from 'd3-shape';
 import { useLayoutEffect, useRef, useState } from 'react';
 
@@ -85,10 +85,16 @@ export function LineChart({
   const across: [number, number] = [PAD.s, Math.max(PAD.s + 1, w - PAD.e)];
   const upDown: [number, number] = [Math.max(PAD.t + 1, h - PAD.b), PAD.t];
   // Time: axis across, value up. Depth: value across, axis down from the surface (0 at the top).
-  const axisScale = scaleLinear()
-    .domain(down ? [Math.max(...axisDomain), Math.min(...axisDomain)] : axisDomain)
-    .range(down ? upDown.slice().reverse() : across)
-    .nice(TICKS);
+  // Time on calendar ticks within the data; depth from the surface, rounded.
+  const axisScale = down
+    ? scaleLinear()
+        .domain([Math.max(...axisDomain), Math.min(...axisDomain)])
+        .range(upDown.slice().reverse())
+        .nice(TICKS)
+    : scaleLinear().domain(axisDomain).range(across);
+  const axisTicks = down
+    ? axisScale.ticks(TICKS)
+    : scaleUtc().domain(axisDomain).ticks(TICKS).map(Number);
   const valueScale = scaleLinear()
     .domain(valueDomain)
     .range(down ? across : upDown)
@@ -102,6 +108,8 @@ export function LineChart({
       .y((p) => xy(p)[1])(points.slice()) ?? '';
   const xScale = down ? valueScale : axisScale;
   const yScale = down ? axisScale : valueScale;
+  const xTicks = down ? valueScale.ticks(TICKS) : axisTicks;
+  const yTicks = down ? axisTicks : valueScale.ticks(TICKS);
   const formatX = down ? formatValue : formatAxis;
   const formatY = down ? formatAxis : formatValue;
   const markAt = mark !== null && mark !== undefined ? axisScale(mark) : null;
@@ -119,7 +127,7 @@ export function LineChart({
           height={h}
           className="absolute inset-0 overflow-visible text-meta forced-color-adjust-none">
           <g className="text-muted-foreground" fill="currentColor">
-            {yScale.ticks(TICKS).map((t) => (
+            {yTicks.map((t) => (
               <g key={`y${t}`}>
                 <line
                   x1={PAD.s}
@@ -133,7 +141,7 @@ export function LineChart({
                 </text>
               </g>
             ))}
-            {xScale.ticks(TICKS).map((t) => (
+            {xTicks.map((t) => (
               <text key={`x${t}`} x={xScale(t)} y={h - 4} textAnchor="middle">
                 {formatX(t)}
               </text>
