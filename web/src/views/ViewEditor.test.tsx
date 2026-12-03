@@ -83,8 +83,8 @@ describe('ViewEditor', () => {
     expect(await screen.findByLabelText('View title (English)')).toHaveValue('Lakes');
     expect(screen.getByLabelText('View abstract (English)')).toHaveValue('About');
     expect(chips('Other projects where the view is visible')).toEqual(['Quiet']);
-    expect(chips('Read access groups')).toEqual(['Myself', 'Public']);
-    expect(chips('Edit access groups')).toEqual(['Myself', 'bob@mapx.test']);
+    expect(chips('Read access groups')).toEqual(['Author', 'Public']);
+    expect(chips('Edit access groups')).toEqual(['Author', 'bob@mapx.test']);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
@@ -362,6 +362,24 @@ describe('ViewEditor for a member who edits', () => {
     expect(screen.getByLabelText('Source attribute')).toBeDisabled();
     // The other fields stay open.
     expect(screen.getByLabelText('View title (English)')).toBeEnabled();
+  });
+
+  it("names the author's group by its e-mail when the form gives it", async () => {
+    const api = fakeApi(async () => ({ ok: true, versionId: '13' }));
+    api.load = vi.fn(async () => decodeForm({ ...FORM, author: ' ann@mapx.test ' }));
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      editors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
+      </ViewsContext>,
+    );
+    await screen.findByLabelText('View title (English)');
+    expect(chips('Read access groups')).toEqual(['ann@mapx.test', 'Public']);
+    expect(chips('Edit access groups')).toEqual(['ann@mapx.test', 'bob@mapx.test']);
   });
 });
 

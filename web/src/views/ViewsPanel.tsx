@@ -153,12 +153,13 @@ export function ViewsPanel() {
       facetCounts(
         searched.map((e) => e.view),
         facets,
+        { project },
       ),
-    [searched, facets],
+    [searched, facets, project],
   );
   const filtered = useMemo(
-    () => searched.filter((e) => matchesFacets(e.view, facets)),
-    [searched, facets],
+    () => searched.filter((e) => matchesFacets(e.view, facets, undefined, { project })),
+    [searched, facets, project],
   );
   const listState = useSyncExternalStore(listStore.subscribe, listStore.getSnapshot);
   const tree = useMemo(

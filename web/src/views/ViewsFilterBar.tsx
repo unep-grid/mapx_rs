@@ -21,9 +21,15 @@ import {
   ACCESS,
   type Access,
   activeFacetCount,
+  EDIT,
+  type Edit,
   type FacetCounts,
   type Facets,
+  type Feature,
+  FEATURES,
   NO_FACETS,
+  ORIGIN,
+  type Origin,
   toggleFacet,
 } from './facets';
 import { ITEM_TYPES, type ItemType } from './types';
@@ -54,6 +60,19 @@ const barButton = cn(
   focusRing,
 );
 
+const FEATURE_LABEL: Record<Feature, MessageKey> = {
+  dashboard: 'app_filter_dashboard',
+  time: 'app_filter_time',
+  custom: 'app_filter_custom',
+};
+const ORIGIN_LABEL: Record<Origin, MessageKey> = {
+  project: 'app_filter_project',
+  external: 'app_filter_external',
+};
+const EDIT_LABEL: Record<Edit, MessageKey> = {
+  editable: 'app_filter_editable',
+  readonly: 'app_filter_readonly',
+};
 const ACCESS_LABEL: Record<Access, MessageKey> = {
   public: 'public',
   restricted: 'app_filter_restricted',
@@ -152,7 +171,7 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
         <PopoverContent
           align="end"
           aria-label={t('app_filters')}
-          className="flex max-h-(--radix-popover-content-available-height) w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg p-3">
+          className="flex max-h-(--radix-popover-content-available-height) w-[min(32rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg p-3">
           <div ref={facetsRef} className="flex flex-col gap-3">
             <FacetGroup legend={t('search_view_type')}>
               {ITEM_TYPES.map((type: ItemType) => (
@@ -165,7 +184,37 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
                 />
               ))}
             </FacetGroup>
-            <FacetGroup legend={t('vf_group_rights')}>
+            <FacetGroup legend={t('vf_group_features')}>
+              {FEATURES.map((feature) => (
+                <FacetOption
+                  key={feature}
+                  label={t(FEATURE_LABEL[feature])}
+                  count={counts.feature[feature]}
+                  checked={facets.feature.has(feature)}
+                  onToggle={() => onFacetsChange(toggleFacet(facets, 'feature', feature))}
+                />
+              ))}
+            </FacetGroup>
+            {/* A value and its opposite on each row: origin, editing, access. */}
+            <FacetGroup legend={t('vf_group_rights')} pairs>
+              {ORIGIN.map((origin) => (
+                <FacetOption
+                  key={origin}
+                  label={t(ORIGIN_LABEL[origin])}
+                  count={counts.origin[origin]}
+                  checked={facets.origin.has(origin)}
+                  onToggle={() => onFacetsChange(toggleFacet(facets, 'origin', origin))}
+                />
+              ))}
+              {EDIT.map((edit) => (
+                <FacetOption
+                  key={edit}
+                  label={t(EDIT_LABEL[edit])}
+                  count={counts.edit[edit]}
+                  checked={facets.edit.has(edit)}
+                  onToggle={() => onFacetsChange(toggleFacet(facets, 'edit', edit))}
+                />
+              ))}
               {ACCESS.map((access) => (
                 <FacetOption
                   key={access}

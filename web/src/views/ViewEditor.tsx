@@ -70,7 +70,9 @@ const SAVE_ERRORS: Record<string, MessageKey> = {
 };
 
 const GROUP_LABEL: Record<string, MessageKey> = {
-  self: 'self',
+  // The view's author, whoever edits it (legacy "Myself" misled anyone else):
+  // its e-mail when the form gives it.
+  self: 'app_group_author',
   public: 'public',
   members: 'members',
   publishers: 'publishers',
@@ -307,9 +309,9 @@ function GeneralForm({
   const group = useCallback(
     (g: string): SearchSelectOption => ({
       value: g,
-      label: GROUP_LABEL[g] ? t(GROUP_LABEL[g]) : g,
+      label: g === 'self' && form.author ? form.author : GROUP_LABEL[g] ? t(GROUP_LABEL[g]) : g,
     }),
-    [t],
+    [t, form.author],
   );
   const searchProjects = useCallback(
     async (text: string, signal: AbortSignal) =>

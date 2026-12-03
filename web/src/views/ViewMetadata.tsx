@@ -197,7 +197,9 @@ function ViewSection({ meta }: { meta: Meta }) {
   const text = useText();
   const date = useDate();
   const v = meta.view;
-  const label = (k: string) => (isMessageKey(k) ? t(k) : k);
+  // `self` is the view's author: their e-mail when given, never "myself" (it is not the reader).
+  const label = (k: string) =>
+    k === 'self' ? (v.author ?? t('app_group_author')) : isMessageKey(k) ? t(k) : k;
   const own = v.projects.find((p) => p.id === v.project);
   return (
     <Rows

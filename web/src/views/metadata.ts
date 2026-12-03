@@ -16,6 +16,8 @@ export interface ViewRecord {
   projects: { id: string; title: I18nText }[];
   readers: string[];
   editorGroups: string[];
+  /** E-mail of its author (group `self`), for them and members of its project; else null. */
+  author: string | null;
   metadataUrl: string | null;
 }
 
@@ -182,6 +184,7 @@ export function decodeMetadata(body: unknown): ViewMetadata | null {
         : [],
       readers: strs(v.readers),
       editorGroups: strs(v.editorGroups),
+      author: typeof v.author === 'string' && v.author.trim() ? v.author.trim() : null,
       metadataUrl: safeUrl(v.metadataUrl),
     },
     sources: Array.isArray(b.sources) ? b.sources.flatMap((s) => decodeSource(s) ?? []) : [],

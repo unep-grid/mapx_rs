@@ -12,6 +12,7 @@ describe('decodeMetadata', () => {
         title: { en: 'Lakes' },
         projects: [{ id: 'P', title: { en: 'Project' } }, { title: 'x' }],
         readers: ['public', 3],
+        author: 'author@mapx.test',
         metadataUrl: 'javascript:alert(1)',
       },
       sources: [
@@ -49,8 +50,10 @@ describe('decodeMetadata', () => {
       id: 'V',
       projects: [{ id: 'P', title: { en: 'Project' } }],
       readers: ['public', '3'],
+      author: 'author@mapx.test',
       metadataUrl: null,
     });
+    expect(decodeMetadata({ view: { id: 'V', author: 7 } })?.view.author).toBeNull();
     expect(m?.sources).toHaveLength(1);
     expect(m?.sources[0]).toMatchObject({
       part: 0,

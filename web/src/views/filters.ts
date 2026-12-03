@@ -42,6 +42,10 @@ const SEARCH_TYPES = new Set(['string', 'array', 'ARRAY', 'character varying', '
 const NUMERIC_TYPES = new Set(['number', 'double precision', 'integer', 'bigint']);
 
 /** The filter tools a vector view offers (legacy `elViewListFilters`). */
+/** Whether the time filter applies: a styled attribute and `mx_t0` in the tiles. */
+export const hasTime = (spec: VectorSpec | null): boolean =>
+  Boolean(spec?.attribute) && (spec?.names.includes('mx_t0') ?? false);
+
 export function filterTools(spec: VectorSpec | null): {
   legend: boolean;
   values: boolean;
@@ -54,7 +58,7 @@ export function filterTools(spec: VectorSpec | null): {
     legend: spec !== null && vectorLegend(spec).length > 0,
     values: attribute && SEARCH_TYPES.has(type),
     numeric: attribute && NUMERIC_TYPES.has(type),
-    time: attribute && (spec?.names.includes('mx_t0') ?? false),
+    time: hasTime(spec),
   };
 }
 

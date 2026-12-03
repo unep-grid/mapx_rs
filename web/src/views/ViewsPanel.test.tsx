@@ -554,6 +554,24 @@ describe('ViewsPanel with "Filter activated views"', () => {
     expect(filters).not.toHaveAttribute('data-active');
   });
 
+  it('shows only the views the user edits with the Editable filter', async () => {
+    const view = (id: string, title: string, editable: boolean) => ({
+      id,
+      type: 'vt',
+      versionId: '1',
+      readers: ['public'],
+      editable,
+      data: { title: { en: title } },
+    });
+    await renderPanel([view('V1', 'Lakes', true), view('V2', 'Rivers', false)]);
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filters' });
+    within(panel).getByRole('group', { name: 'Features' });
+    within(panel).getByRole('checkbox', { name: /^Read only 1$/ });
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /^Editable 1$/ }));
+    expect(toggles().map(viewId)).toEqual(['V1']);
+  });
+
   it('has no axe violations with the Filters panel open and a facet picked', async () => {
     const { container } = await renderPanel();
     fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));

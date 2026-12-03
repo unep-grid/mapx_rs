@@ -632,14 +632,20 @@ The fixture is its own chunk, loaded with a dynamic import.
   "shown / total", with the accent border and a dot (and "Filters on" for
   screen readers) when facets are picked. It opens a popover (dialog
   "Filters") of facets with counts (`facets.ts`):
-  - **View type**: vector, raster, story map, custom code;
-  - **Rights**: public (readers hold `public`), restricted.
+  - **View type**: every type of the registry;
+  - **Features**: dashboard (widgets of its type or stored), time slider (`mx_t0` with a
+    styled attribute), custom style; a view may have several or none, and
+    passes with any one picked;
+  - **Rights**, one pair per row: this project / other projects (a view
+    without a project belongs to the map in use), editable / read only (the
+    API `editable`, in its own project only: shown elsewhere it reads only), public (readers hold `public`) /
+    restricted.
 
   Values of one facet are alternatives (OR), facets combine (AND). A count is
   faceted: the views that would show with that value alone in its facet,
   given the other facets, the search and the activated toggle. "Clear all"
-  drops the facets. Features (custom style, time slider) come with the M4
-  view data. On a panel of 469 px or less (as the MapX tabs) the button keeps
+  drops the facets. The groups take up to three columns as the popover
+  width allows (two for the paired rights). On a panel of 469 px or less (as the MapX tabs) the button keeps
   its icon and count, and the tabs stack their icon over the label.
 - **Virtualised** with `@tanstack/react-virtual` (MIT): rows measured as
   they render (estimated at 70 px for a closed card, 36 px for a group

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update view_versions set editor_id = $1, editor_groups = '{self}' where view_id = 'V_AUTH'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7324d8136fe093c8a8450c1ad2cfcda6d4788c4714b95121e0284a577b1d295d"
+}

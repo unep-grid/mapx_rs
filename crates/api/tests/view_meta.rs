@@ -161,3 +161,72 @@ async fn a_metadata_source_must_be_external_and_one_project_id_counts(db: PgPool
     let (_, vec) = get(&app, "/projects/P/views/V_VEC/metadata", None).await;
     assert_eq!(vec["sources"], json!([]));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_author_is_named_to_project_members_only(db: PgPool) {
+    project(&db, "P", true).await;
+    let author = user(&db, "author@mapx.test").await;
+    let colleague = user(&db, "colleague@mapx.test").await;
+    let stranger = user(&db, "stranger@mapx.test").await;
+    let other = user(&db, "other@mapx.test").await;
+    project(&db, "Q", true).await;
+    member(&db, "Q", other, "publisher").await;
+    member(&db, "P", author, "publisher").await;
+    member(&db, "P", colleague, "member").await;
+    view(
+        &db,
+        "V_AUTH",
+        "P",
+        &["public", "self"],
+        json!({ "title": { "en": "Mine" } }),
+    )
+    .await;
+    sqlx::query!(
+        "update view_versions set editor_id = $1, editor_groups = '{self}' where view_id = 'V_AUTH'",
+        author
+    )
+    .execute(&db)
+    .await
+    .expect("author");
+    view(
+        &db,
+        "V_ANON",
+        "P",
+        &["public"],
+        json!({ "title": { "en": "Nobody's" } }),
+    )
+    .await;
+    let (a, c, s, o) = (
+        session(&db, author).await,
+        session(&db, colleague).await,
+        session(&db, stranger).await,
+        session(&db, other).await,
+    );
+    let app = app(db.clone());
+    let author_of = |body: &Value| body["view"]["author"].clone();
+    let url = "/projects/P/views/V_AUTH/metadata";
+
+    // Themself and a member of the project read who wrote it.
+    for cookie in [&a, &c] {
+        let (_, body) = get(&app, url, Some(cookie)).await;
+        assert_eq!(author_of(&body), "author@mapx.test");
+    }
+    // A guest, a signed-in stranger, a member of another project: not their
+    // e-mail (personal data).
+    for cookie in [None, Some(&s), Some(&o)] {
+        let (status, body) = get(&app, url, cookie.map(String::as_str)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(author_of(&body), Value::Null);
+    }
+    // The author who left the project still reads their own address.
+    sqlx::query!("delete from project_members where user_id = $1", author)
+        .execute(&db)
+        .await
+        .expect("leave");
+    let (status, body) = get(&app, url, Some(&a)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(author_of(&body), "author@mapx.test");
+    // No author recorded.
+    let (_, body) = get(&app, "/projects/P/views/V_ANON/metadata", Some(&c)).await;
+    assert_eq!(author_of(&body), Value::Null);
+}

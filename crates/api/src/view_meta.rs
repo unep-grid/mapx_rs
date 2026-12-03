@@ -8,7 +8,8 @@
 //! documents of its source (`mapx_view_source_docs`: a join adds its base and
 //! joined sources). Projects are named only when the caller may see them:
 //! a private project's title is not given away by a view shown elsewhere.
-//! Legacy also listed editors and their e-mails; not here (personal data).
+//! The e-mail of its author (`author`) for the members of its project only
+//! (legacy listed every editor's e-mail to anyone).
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -87,6 +88,10 @@ pub(crate) async fn metadata(
         };
         projects.push(json!({ "id": id, "title": title }));
     }
+    let author = match author_email(auth.db(), user.as_ref(), &row).await {
+        Ok(a) => a,
+        Err(e) => return internal(&e),
+    };
     let own = row.project_id.as_deref();
     let body = json!({
         "view": {
@@ -101,9 +106,43 @@ pub(crate) async fn metadata(
             "projects": projects,
             "readers": row.readers,
             "editorGroups": row.editor_groups,
+            "author": author,
             "metadataUrl": row.data["source"]["urlMetadata"].as_str(),
         },
         "sources": found.sources,
     });
     personal(Json(body).into_response())
+}
+
+/// The e-mail of a view's author (legacy group `self`), for themself and the
+/// members of its project only (personal data: not to guests or strangers).
+pub(crate) async fn author_email(
+    db: &sqlx::PgPool,
+    user: Option<&crate::auth::store::User>,
+    row: &crate::views::ViewRow,
+) -> sqlx::Result<Option<String>> {
+    let Some(editor) = row
+        .editor_id
+        .as_deref()
+        .and_then(|id| id.parse::<i64>().ok())
+    else {
+        return Ok(None);
+    };
+    let me = user.is_some_and(|u| u.id == editor);
+    let member = match (me, row.project_id.as_deref()) {
+        (true, _) => true,
+        (false, Some(p)) => authz::project_role(db, user, p)
+            .await?
+            .is_some_and(|r| r >= authz::Role::Member),
+        (false, None) => false,
+    };
+    if !member {
+        return Ok(None);
+    }
+    sqlx::query_scalar!(
+        r#"select email::text as "email!" from users where id = $1"#,
+        editor
+    )
+    .fetch_optional(db)
+    .await
 }

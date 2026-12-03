@@ -47,13 +47,14 @@ fn form_view(row: &ViewRow) -> Value {
 }
 
 /// `GET /projects/{project}/views/{view}/edit`: what the editor needs:
-/// `{view, editors, projects, sources}`. `view`: the stored view with the keys of
+/// `{view, editors, author, projects, sources}`. `view`: the stored view with the keys of
 /// `data` the sections read. `editors`: `{id, email}` granted edit on the
 /// current version, `email` null unless the caller publishes in the view's
 /// project (legacy listed members to its editors; members who edit see ids).
 /// `projects`: `{id, title}` of the projects the view lists, `title` empty
 /// for those the caller does not see. `sources`: `{id, title}` of the layer
-/// and mask a vector view uses. `pickSources`: the caller may choose
+/// and mask a vector view uses. `author`: the e-mail of the view's author
+/// (group `self`) as the metadata gives it, or null. `pickSources`: the caller may choose
 /// sources (publishers; legacy source picker). Other choices come from the searches
 /// below: the lists can be long (hundreds of projects, thousands of users).
 pub(crate) async fn form(
@@ -82,11 +83,17 @@ pub(crate) async fn form(
         Ok(c) => c,
         Err(err) => return internal(&err),
     };
+    // The view's author (group `self`), named as in its metadata.
+    let author = match crate::view_meta::author_email(auth.db(), Some(&e.user), &e.view).await {
+        Ok(a) => a,
+        Err(err) => return internal(&err),
+    };
     let (editors, projects, sources) = lists;
     personal(
         Json(json!({
             "view": form_view(&e.view),
             "editors": editors,
+            "author": author,
             "projects": projects,
             "sources": sources,
             // Choosing sources (layer, mask, metadata) is for publishers.

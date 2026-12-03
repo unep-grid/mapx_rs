@@ -545,3 +545,11 @@ async fn listed_projects_the_caller_does_not_see_keep_no_title(db: PgPool) {
     .await;
     assert_eq!(body["projects"], json!([]));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_form_names_the_author(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db.clone());
+    let (_, form) = get(&app, "/projects/P/views/V/edit", Some(&w.publisher)).await;
+    assert_eq!(form["author"], json!("publisher@mapx.test"));
+}

@@ -53,6 +53,8 @@ export interface EditForm {
   source: SourceDraft | null;
   /** The source of a raster view (null for the other types). */
   raster: RasterDraft | null;
+  /** E-mail of the view's author (group `self`), when the caller may see it. */
+  author: string | null;
   /** The caller may choose sources (publishers); else they are shown, not changed. */
   pickSources: boolean;
   /** The code of a custom code view (null for the other types). */
@@ -177,6 +179,7 @@ export function decodeForm(body: unknown): EditForm | null {
     },
     source: type === 'vt' ? withTitles(decodeSource(data), decodeSources(body.sources)) : null,
     raster: type === 'rt' ? decodeRaster(data, decodeSources(body.sources)) : null,
+    author: typeof body.author === 'string' && body.author.trim() ? body.author.trim() : null,
     pickSources: body.pickSources === true,
     code:
       type === 'cc'
