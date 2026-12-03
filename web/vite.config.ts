@@ -20,6 +20,11 @@ export default defineConfig({
       // Hosted raster tiles (map/cog.worker.ts).
       'geotiff',
       '@fxi/zartigl/engine',
+      // 4D cube views and their widgets, loaded lazily (zartigl/runtime.ts, components/line-chart.tsx).
+      '@fxi/zartigl',
+      '@fxi/zartigl/catalog',
+      'd3-scale',
+      'd3-shape',
     ],
   },
   resolve: {
