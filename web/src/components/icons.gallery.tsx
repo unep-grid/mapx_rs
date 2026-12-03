@@ -54,6 +54,7 @@ export default defineEntry({
     'controlIcons',
     'uploadIcons',
     'noteIcons',
+    'playbackIcons',
     'badgeIcons',
     'projectIcons',
     'filterIcons',
