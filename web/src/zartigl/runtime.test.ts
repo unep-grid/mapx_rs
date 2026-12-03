@@ -83,6 +83,7 @@ function fakeEngine() {
       stepsPerSecond: 4,
       speeds: [1, 2, 4],
     }),
+    getSource: (): { id: string; type: 'geovideo' | 'zarr' } => ({ id: 'video', type: 'geovideo' }),
     getCapabilities: () => ({ time: true, depth: true, playback: true, pointQuery: true }),
     queryTimeSeries: vi.fn(async () => ({ longitude: 1, latitude: 2, points: [] })),
     queryDepthProfile: vi.fn(async () => ({ longitude: 1, latitude: 2, points: [] })),
@@ -146,6 +147,17 @@ describe('zartigl runtime', () => {
     engine.update.mockRejectedValueOnce(new Error('boom'));
     await expect(h.update({ depth: -10 })).resolves.toBeUndefined();
     expect(h.getSnapshot().message).toBe('boom');
+    closeZartigl(h);
+  });
+
+  it('offers playback on a GeoVideo source only (a Zarr cube is stepped, never streamed)', async () => {
+    const { engine } = fakeEngine();
+    engine.getSource = () => ({ id: 'cube', type: 'zarr' });
+    setEngineFactory(async () => ({ engine: engine as ZartiglEngine, title: null }));
+    const h = openZartigl('V1', { map: MAP, before: undefined, spec: SPEC });
+    await flush();
+    expect(h.getSnapshot().time?.values).toHaveLength(4);
+    expect(h.getSnapshot().playback).toBeNull();
     closeZartigl(h);
   });
 

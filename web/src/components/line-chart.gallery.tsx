@@ -82,6 +82,6 @@ export default defineEntry({
     choice: 'd3 scales in SVG at pixel size; depth runs down; the step shown marked in the accent.',
     why: 'Theme tokens apply as they are, text stays crisp, and the mark ties the chart to the timeline and the depth scale.',
   },
-  exports: ['LinePoint', 'LineChartProps', 'LineChart'],
+  exports: ['LinePoint', 'LineChartProps', 'CHART_INSET', 'LineChart'],
   examples: [{ id: 'series', title: 'Along time and depth', render: () => <Example /> }],
 });

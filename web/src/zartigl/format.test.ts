@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { dateFormat, numberFormat, tickDateFormat } from './format';
+import { dateFormat, numberFormat } from './format';
 
 describe('zartigl formats', () => {
   it('reads dates at the granularity of the axis, in UTC', () => {
@@ -14,12 +14,5 @@ describe('zartigl formats', () => {
     expect(numberFormat('en', 'm')(-0.494)).toBe('-0.494 m');
     expect(numberFormat('en', 'm')(-5727.92)).toBe('-5,728 m');
     expect(numberFormat('en')(26.4567)).toBe('26.46');
-  });
-
-  it('labels axis ticks with what changes along the axis', () => {
-    const t = Date.UTC(2026, 10, 15);
-    expect(tickDateFormat('en', 30 * 86_400_000)(t)).toBe('Nov 15');
-    expect(tickDateFormat('en', 4 * 365 * 86_400_000)(t)).toBe('Nov 26');
-    expect(tickDateFormat('en', 40 * 365 * 86_400_000)(t)).toBe('2026');
   });
 });

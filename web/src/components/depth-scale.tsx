@@ -2,20 +2,21 @@
 /**
  * Depth scale: a vertical slider over the levels of a depth axis, the
  * surface at the top. Levels are evenly spaced (they thicken with depth: a
- * metric scale would crush the surface ones), each named beside the track;
- * past twelve levels, every few are named, and the chosen one always. The
+ * metric scale would crush the surface ones), each named beside the track
+ * as room allows (every few when short), the chosen one always. The
  * arrow keys move one level, Page Up / Page Down a tenth, Home / End to the
  * ends. Its value reads as the depth with its unit.
  */
 import type * as React from 'react';
 
 import { Slider } from '@/components/ui/slider';
+import { useSize } from '@/lib/use-size';
 import { cn } from '@/lib/utils';
 
 import { steppedIndex } from './timeline';
 
-/** Levels named at most. */
-const NAMED_MAX = 12;
+/** Height of a level name, with room around it (px). */
+const NAME_ROOM = 18;
 
 export interface DepthScaleProps {
   /** Levels from the surface down. */
@@ -40,7 +41,10 @@ export function DepthScale({
   className,
 }: DepthScaleProps) {
   const n = values.length;
-  const every = Math.max(1, Math.ceil(n / NAMED_MAX));
+  const [names, { h }] = useSize<HTMLOListElement>();
+  // As many names as fit (before measuring: twelve).
+  const room = h > 0 ? Math.max(2, Math.floor(h / NAME_ROOM)) : 12;
+  const every = Math.max(1, Math.ceil(n / room));
   const onKeyDown = (e: React.KeyboardEvent) => {
     // Down the column is deeper: the next level.
     const key = e.key === 'ArrowDown' ? 'ArrowUp' : e.key === 'ArrowUp' ? 'ArrowDown' : e.key;
@@ -52,6 +56,8 @@ export function DepthScale({
   return (
     <div data-slot="depth-scale" className={cn('flex min-h-44 gap-3', className)}>
       <Slider
+        // The scale follows the height it is given (a card row), not the slider's own minimum.
+        className="data-[orientation=vertical]:min-h-16"
         aria-label={label}
         orientation="vertical"
         inverted
@@ -67,9 +73,9 @@ export function DepthScale({
         }}
       />
       {/* Inset by half a thumb, as the slider places it. */}
-      <ol aria-hidden="true" className="relative my-2 min-w-0 flex-1">
+      <ol ref={names} aria-hidden="true" className="relative my-2 min-w-0 flex-1">
         {values.map((v, i) =>
-          i % every === 0 || i === index || i === n - 1 ? (
+          ((i % every === 0 || i === n - 1) && Math.abs(i - index) * room >= n) || i === index ? (
             <li
               key={i}
               className={cn(

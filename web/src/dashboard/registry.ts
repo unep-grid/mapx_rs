@@ -8,7 +8,5 @@ import { ZARTIGL_WIDGETS } from '../views/view-types/vz';
 import type { WidgetRegistry } from './widgets';
 
 export const WIDGETS: WidgetRegistry = {
-  [ZARTIGL_WIDGETS.time]: lazy(() => import('./zartigl/TimeWidget')),
-  [ZARTIGL_WIDGETS.depth]: lazy(() => import('./zartigl/DepthWidget')),
-  [ZARTIGL_WIDGETS.series]: lazy(() => import('./zartigl/SeriesWidget')),
+  [ZARTIGL_WIDGETS.cube]: lazy(() => import('./zartigl/CubeWidget')),
 };

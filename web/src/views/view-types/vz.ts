@@ -3,22 +3,17 @@
 // zartigl catalog (Zarr fields, GeoVideo archives) drawn by `@fxi/zartigl`
 // as a custom WebGL layer under the next view. The engine lives in a handle
 // (zartigl/runtime.ts) opened with the view and closed when it goes; the
-// widgets (time, depth, series) act through it. A new style (its window's
+// widget (time, depth, a point's values) acts through it. A new style (its window's
 // preview, a save) goes to the engine drawn; other settings open a new one.
 import type { ZartiglUpdate } from '@fxi/zartigl';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
-import type { WidgetSpec } from '../../dashboard/widgets';
 import { closeZartigl, layerIdOf, openZartigl, zartiglRegistry } from '../../zartigl/runtime';
 import { decodeZartigl, type ZartiglSpec } from '../../zartigl/spec';
 import type { Capability, ViewRenderer, ViewTypeModule } from './contract';
 
-/** Widget kinds of the zartigl views (dashboard/registry.ts). */
-export const ZARTIGL_WIDGETS = {
-  time: 'zartigl-time',
-  depth: 'zartigl-depth',
-  series: 'zartigl-series',
-} as const;
+/** Widget kind of the zartigl views (dashboard/registry.ts): one card per view. */
+export const ZARTIGL_WIDGETS = { cube: 'zartigl-cube' } as const;
 
 /** A spec without its style, to compare. */
 const sansStyle = (s: ZartiglSpec) => JSON.stringify({ ...s, style: null });
@@ -64,16 +59,8 @@ export const vz: ViewTypeModule = {
   vectorStyle: false,
   zartiglStyle: true,
   preview: (view, preview) => ({ ...view, zartigl: preview as ZartiglSpec }),
-  widgets(view) {
-    if (!view.zartigl) return [];
-    const s = zartiglRegistry.get(view.id)?.getSnapshot();
-    const out: WidgetSpec[] = [
-      { key: 'time', kind: ZARTIGL_WIDGETS.time, width: 'lg', height: 'auto', opens: true },
-    ];
-    if (s?.depth)
-      out.push({ key: 'depth', kind: ZARTIGL_WIDGETS.depth, width: 'sm', height: 'lg' });
-    if (s?.pointQuery)
-      out.push({ key: 'series', kind: ZARTIGL_WIDGETS.series, width: 'md', height: 'lg' });
-    return out;
-  },
+  widgets: (view) =>
+    view.zartigl
+      ? [{ key: 'cube', kind: ZARTIGL_WIDGETS.cube, width: 'lg', height: 'auto', opens: true }]
+      : [],
 };

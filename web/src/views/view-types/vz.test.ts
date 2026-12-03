@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { widgetsChanged } from '../../dashboard/signal';
 import { setEngineFactory, type ZartiglEngine, zartiglRegistry } from '../../zartigl/runtime';
 import type { ViewItem } from '../types';
 import type { DrawContext } from './contract';
@@ -71,6 +70,7 @@ function engine(depth: boolean) {
       stepsPerSecond: 1,
       speeds: [],
     }),
+    getSource: () => ({ id: 'cube', type: 'zarr' as const }),
     getCapabilities: () => ({ time: true, depth, playback: false, pointQuery: true }),
     queryTimeSeries: vi.fn(),
     queryDepthProfile: vi.fn(),
@@ -109,25 +109,11 @@ describe('vz (zartigl views)', () => {
     expect(zartiglRegistry.get('Z1')).toBeNull();
   });
 
-  it('shows the depth and series widgets once the layer says it has them', async () => {
-    const v = view({ layer: 'sst' });
-    expect(vz.widgets?.(v).map((w) => w.kind)).toEqual([ZARTIGL_WIDGETS.time]);
-    setEngineFactory(async () => ({
-      engine: engine(true) as unknown as ZartiglEngine,
-      title: null,
-    }));
-    const bumped = vi.fn();
-    const off = widgetsChanged.subscribe(bumped);
-    const drawn = vz.renderer?.add(v, ctx);
-    await flush();
-    expect(bumped).toHaveBeenCalled();
-    expect(vz.widgets?.(v).map((w) => w.kind)).toEqual([
-      ZARTIGL_WIDGETS.time,
-      ZARTIGL_WIDGETS.depth,
-      ZARTIGL_WIDGETS.series,
+  it('has one widget, opening the dashboard, once a layer is set', () => {
+    expect(vz.widgets?.(view({ layer: 'sst' }))).toEqual([
+      { key: 'cube', kind: ZARTIGL_WIDGETS.cube, width: 'lg', height: 'auto', opens: true },
     ]);
-    off();
-    drawn?.dispose?.(false);
+    expect(vz.widgets?.(view(undefined))).toEqual([]);
   });
 
   it('applies a new style to the engine drawn; another layer opens a new one', async () => {

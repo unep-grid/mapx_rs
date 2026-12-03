@@ -16,9 +16,7 @@ import {
   type ZartiglHandle,
 } from '../../zartigl/runtime';
 import type { WidgetSpec } from '../widgets';
-import DepthWidget from './DepthWidget';
-import SeriesWidget from './SeriesWidget';
-import TimeWidget from './TimeWidget';
+import CubeWidget from './CubeWidget';
 import { placeText, valueOf } from './text';
 
 const DAY = 86_400_000;
@@ -100,6 +98,7 @@ function fakeEngine() {
       stepsPerSecond: state.sps,
       speeds: [1, 2, 4, 8],
     }),
+    getSource: (): { id: string; type: 'geovideo' | 'zarr' } => ({ id: 'video', type: 'geovideo' }),
     getCapabilities: () => ({ time: true, depth: true, playback: true, pointQuery: true }),
     queryTimeSeries: vi.fn(async () => ({
       longitude: 1,
@@ -146,102 +145,70 @@ afterEach(() => {
   setEngineFactory(null);
 });
 
-describe('time widget', () => {
-  it('shows the date, steps, plays and loops', async () => {
-    render(
-      <TooltipProvider>
-        <TimeWidget view={VIEW} spec={SPEC} />
-      </TooltipProvider>,
-    );
+function fakeMap() {
+  const clicks = new Set<(e: { lngLat: { lng: number; lat: number } }) => void>();
+  const canvas = document.createElement('canvas');
+  return {
+    on: (_t: string, l: (e: { lngLat: { lng: number; lat: number } }) => void) => clicks.add(l),
+    off: (_t: string, l: (e: { lngLat: { lng: number; lat: number } }) => void) => clicks.delete(l),
+    getCanvas: () => canvas,
+    getCenter: () => ({ lng: 0, lat: 0 }),
+    click: (lng: number, lat: number) => {
+      for (const l of [...clicks]) l({ lngLat: { lng, lat } });
+    },
+  };
+}
+
+function show(view: ViewItem = VIEW, views?: ViewsState) {
+  const map = fakeMap();
+  const card = (
+    <TooltipProvider>
+      <MapContext value={map as unknown as MaplibreMap}>
+        <CubeWidget view={view} spec={SPEC} />
+      </MapContext>
+    </TooltipProvider>
+  );
+  const r = render(views ? <ViewsContext value={views}>{card}</ViewsContext> : card);
+  return { map, ...r };
+}
+
+describe('4D cube widget', () => {
+  it('is compact: the date, its playback, the timeline and the depth rail', async () => {
+    show();
     expect(screen.getByText('Jan 16, 2026', { selector: 'p' })).toBeInTheDocument();
+    // No chart until a point is picked.
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
     const slider = screen.getByRole('slider', { name: 'Date shown' });
     expect(slider).toHaveAttribute('aria-valuetext', 'Jan 16, 2026');
-    fireEvent.click(screen.getByRole('button', { name: 'Previous step' }));
+    const playback = screen.getByRole('group', { name: 'Playback' });
+    fireEvent.click(within(playback).getByRole('button', { name: 'Previous step' }));
     await flush();
     expect(engine.stepTime).toHaveBeenCalledWith(-1);
     expect(screen.getByText('Jan 8, 2026', { selector: 'p' })).toBeInTheDocument();
-    // A key moves one step, to the next date of the axis.
     fireEvent.keyDown(slider, { key: 'Home' });
     await flush();
     expect(engine.update).toHaveBeenCalledWith({ time: T0 });
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    fireEvent.click(within(playback).getByRole('button', { name: 'Play' }));
     await flush();
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(within(playback).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
     const loop = screen.getByRole('button', { name: 'Loop' });
     expect(loop).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(loop);
     await flush();
     expect(engine.update).toHaveBeenCalledWith({ geoVideo: { loop: false } });
     expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveTextContent('4 per second');
-    expect(await axeViolations(document.body)).toEqual([]);
-  });
-
-  it('opens the style window for the editors of the view', () => {
-    const styleEditors = createOpenWindows();
-    const views = { project: 'P', styleEditors } as unknown as ViewsState;
-    const mine = { ...VIEW, projectId: 'P', editable: true, zartigl: {} } as unknown as ViewItem;
-    const { unmount } = render(
-      <TooltipProvider>
-        <ViewsContext value={views}>
-          <TimeWidget view={mine} spec={SPEC} />
-        </ViewsContext>
-      </TooltipProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Set the style of this view' }));
-    expect(styleEditors.getSnapshot().map((w) => w.key)).toEqual(['P\nZ1']);
-    unmount();
-    // Others: no way to it.
-    render(
-      <TooltipProvider>
-        <ViewsContext value={views}>
-          <TimeWidget view={{ ...mine, editable: false }} spec={SPEC} />
-        </ViewsContext>
-      </TooltipProvider>,
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Set the style of this view' }),
-    ).not.toBeInTheDocument();
-  });
-});
-
-describe('depth widget', () => {
-  it('shows the level from the surface down and asks for another one', async () => {
-    render(<DepthWidget view={VIEW} spec={SPEC} />);
-    expect(screen.getByText('-0.5 m', { selector: 'p' })).toBeInTheDocument();
-    const slider = screen.getByRole('slider', { name: 'Depth shown' });
-    expect(slider).toHaveAttribute('aria-valuetext', '-0.5 m');
-    fireEvent.keyDown(slider, { key: 'ArrowDown' });
+    // The depth rail: the level shown, and another one asked.
+    const depth = screen.getByRole('slider', { name: 'Depth shown' });
+    expect(depth).toHaveAttribute('aria-valuetext', '-0.5 m');
+    fireEvent.keyDown(depth, { key: 'ArrowDown' });
     await flush();
     expect(engine.update).toHaveBeenCalledWith({ depth: -15.8 });
-    expect(screen.getByText('-15.8 m', { selector: 'p' })).toBeInTheDocument();
     expect(await axeViolations(document.body)).toEqual([]);
   });
-});
 
-describe('series widget', () => {
-  function fakeMap() {
-    const clicks = new Set<(e: { lngLat: { lng: number; lat: number } }) => void>();
-    const canvas = document.createElement('canvas');
-    return {
-      on: (_t: string, l: (e: { lngLat: { lng: number; lat: number } }) => void) => clicks.add(l),
-      off: (_t: string, l: (e: { lngLat: { lng: number; lat: number } }) => void) =>
-        clicks.delete(l),
-      getCanvas: () => canvas,
-      getCenter: () => ({ lng: 0, lat: 0 }),
-      click: (lng: number, lat: number) => {
-        for (const l of [...clicks]) l({ lngLat: { lng, lat } });
-      },
-    };
-  }
-
-  it('asks for a point on the map, then draws its values over time and by depth', async () => {
-    const map = fakeMap();
-    render(
-      <MapContext value={map as unknown as MaplibreMap}>
-        <SeriesWidget view={VIEW} spec={SPEC} />
-      </MapContext>,
-    );
-    expect(screen.getByText('Pick a point to see its values over time.')).toBeInTheDocument();
+  it('draws the values of a picked point over the steps, or by depth, until closed', async () => {
+    const { map } = show();
+    expect(screen.queryByText('Click on the map, or Escape to stop')).not.toBeInTheDocument();
     const pick = screen.getByRole('button', { name: 'Pick a point on the map' });
     fireEvent.click(pick);
     expect(pick).toHaveAttribute('aria-pressed', 'true');
@@ -255,12 +222,30 @@ describe('series widget', () => {
       maxPoints: 256,
     });
     expect(screen.getByText('At 12.3° N, 45.6° W')).toBeInTheDocument();
-    const table = screen.getByRole('table');
-    expect(within(table).getAllByRole('row')).toHaveLength(TIMES.length + 1);
+    // The curve over the same steps as the timeline under it.
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(TIMES.length + 1);
+    expect(screen.getByRole('slider', { name: 'Date shown' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'By depth' }));
     await flush();
     expect(engine.queryDepthProfile).toHaveBeenCalled();
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+    expect(await axeViolations(document.body)).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Close the chart' }));
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('opens the style window for the editors of the view only', () => {
+    const styleEditors = createOpenWindows();
+    const views = { project: 'P', styleEditors } as unknown as ViewsState;
+    const mine = { ...VIEW, projectId: 'P', editable: true, zartigl: {} } as unknown as ViewItem;
+    const { unmount } = show(mine, views);
+    fireEvent.click(screen.getByRole('button', { name: 'Set the style of this view' }));
+    expect(styleEditors.getSnapshot().map((w) => w.key)).toEqual(['P\nZ1']);
+    unmount();
+    show({ ...mine, editable: false } as ViewItem, views);
+    expect(
+      screen.queryByRole('button', { name: 'Set the style of this view' }),
+    ).not.toBeInTheDocument();
   });
 
   it('names a place and reads the value of a sample', () => {

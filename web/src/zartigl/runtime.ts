@@ -20,8 +20,6 @@ import type {
 } from '@fxi/zartigl';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
-import { widgetsChanged } from '../dashboard/signal';
-
 import { type ZartiglSpec, zartiglOptions } from './spec';
 
 /** The style drawn: the layer's own, then the override. */
@@ -42,6 +40,8 @@ export interface ZartiglEngine {
   getDepthMeta(): DepthMeta;
   getLegend(): Legend;
   getPlaybackState(): PlaybackState;
+  /** The source drawn (its catalog type); undefined before it loads. */
+  getSource(): { id: string; type: string } | undefined;
   getStyle(): ZartiglStyle;
   getCapabilities(): { time: boolean; depth: boolean; playback: boolean; pointQuery: boolean };
   queryTimeSeries(options: QueryPointOptions): Promise<ZarrPointSeriesResult>;
@@ -144,11 +144,8 @@ export class ZartiglHandle {
   readonly getSnapshot = (): ZartiglSnapshot => this.snapshot;
 
   private set(next: Partial<ZartiglSnapshot>): void {
-    const before = widgetsKey(this.snapshot);
     this.snapshot = { ...this.snapshot, ...next };
     for (const l of this.listeners) l();
-    // A depth axis or point queries now known (or gone): other widgets.
-    if (widgetsKey(this.snapshot) !== before) widgetsChanged.bump();
   }
 
   /** Reads the engine's axes, playback and legend again. */
@@ -170,7 +167,8 @@ export class ZartiglHandle {
               locked: d.locked ?? false,
             }
           : null,
-      playback: playback.available ? playback : null,
+      // Played only from GeoVideo: a Zarr cube left playing would stream the whole period.
+      playback: playback.available && e.getSource()?.type === 'geovideo' ? playback : null,
       legend: e.getLegend(),
       pointQuery: caps.pointQuery,
     });
@@ -277,9 +275,6 @@ export class ZartiglHandle {
     return (await this.engine?.queryDepthProfile({ longitude, latitude, time })) ?? null;
   }
 }
-
-/** What the widgets of a view depend on. */
-const widgetsKey = (s: ZartiglSnapshot) => `${s.depth !== null}:${s.pointQuery}`;
 
 /** The id of a view's zartigl layer (the engine names its layer so). */
 export const layerIdOf = (viewId: string) => `mx-view:${viewId}:zartigl`;

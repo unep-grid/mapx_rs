@@ -112,7 +112,7 @@ export function DashboardPanel({
         )}
         <div
           data-slot="dashboard-grid"
-          className="grid min-h-0 flex-1 grid-flow-dense grid-cols-1 gap-2.5 overflow-y-auto p-0.5 sm:grid-cols-2 lg:grid-cols-4">
+          className="grid min-h-0 flex-1 grid-flow-dense content-start grid-cols-1 gap-2.5 overflow-y-auto p-0.5 sm:grid-cols-2 lg:grid-cols-4">
           {children}
         </div>
       </section>

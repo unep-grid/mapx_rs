@@ -26,19 +26,3 @@ export function numberFormat(language: string, unit?: string | null): (v: number
     return unit ? `${text} ${unit}` : text;
   };
 }
-
-const DAY = 86_400_000;
-
-/** A short formatter of axis ticks over `span` ms: only what changes along it. */
-export function tickDateFormat(language: string, span: number): (ms: number) => string {
-  const options: Intl.DateTimeFormatOptions =
-    span <= 3 * DAY
-      ? { day: 'numeric', hour: '2-digit', minute: '2-digit' }
-      : span <= 400 * DAY
-        ? { day: 'numeric', month: 'short' }
-        : span <= 5 * 365 * DAY
-          ? { month: 'short', year: '2-digit' }
-          : { year: 'numeric' };
-  const f = new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' });
-  return (ms) => f.format(ms);
-}

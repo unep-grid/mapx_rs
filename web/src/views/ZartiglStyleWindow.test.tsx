@@ -97,6 +97,7 @@ function fakeEngine() {
       speeds: [4],
     }),
     getStyle: () => DRAWN,
+    getSource: () => ({ id: 'cube', type: 'zarr' as const }),
     getCapabilities: () => ({ time: true, depth: false, playback: false, pointQuery: true }),
     queryTimeSeries: vi.fn(),
     queryDepthProfile: vi.fn(),

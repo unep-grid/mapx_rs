@@ -9,8 +9,7 @@
  */
 import { scaleLinear, scaleUtc } from 'd3-scale';
 import { line } from 'd3-shape';
-import { useLayoutEffect, useRef, useState } from 'react';
-
+import { useSize } from '@/lib/use-size';
 import { cn } from '@/lib/utils';
 
 export interface LinePoint {
@@ -24,6 +23,10 @@ export interface LineChartProps {
   points: readonly LinePoint[];
   /** `time`: the axis left to right; `depth`: the axis down. */
   along: 'time' | 'depth';
+  /** The axis from, to (a timeline under it): default, the extent of the points. */
+  domain?: readonly [number, number];
+  /** Labels of the axis ticks; off when a timeline under it names the steps. */
+  axisLabels?: boolean;
   /** The step shown elsewhere, marked; none: no mark. */
   mark?: number | null;
   formatAxis: (axis: number) => string;
@@ -40,28 +43,11 @@ export interface LineChartProps {
 
 /** Room for the tick labels: start, end, top, bottom (px). */
 const PAD = { s: 44, e: 8, t: 8, b: 20 };
+/** Where the axis starts and ends across the chart (px from each side): a timeline under it lines up. */
+export const CHART_INSET = { start: PAD.s, end: PAD.e } as const;
 const TICKS = 4;
 /** Room for one tick label across (px). */
 const TICK_ROOM = 72;
-
-/** The size of an element, followed (the chart is drawn at its pixel size: text stays crisp). */
-function useSize<T extends Element>() {
-  const ref = useRef<T>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const read = () => {
-      const r = el.getBoundingClientRect();
-      setSize((s) => (s.w === r.width && s.h === r.height ? s : { w: r.width, h: r.height }));
-    };
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, size] as const;
-}
 
 const extent = (xs: readonly number[]): [number, number] => {
   const f = xs.filter(Number.isFinite);
@@ -75,6 +61,8 @@ export function LineChart({
   points,
   along,
   mark,
+  domain,
+  axisLabels = true,
   formatAxis,
   formatTick = formatAxis,
   formatValue,
@@ -87,10 +75,13 @@ export function LineChart({
   const down = along === 'depth';
   // As many labels across as fit.
   const acrossTicks = Math.max(2, Math.min(TICKS, Math.floor((w - PAD.s - PAD.e) / TICK_ROOM)));
-  const axisDomain = extent(points.map((p) => p.axis));
+  const axisDomain: [number, number] = domain
+    ? [domain[0], domain[1]]
+    : extent(points.map((p) => p.axis));
+  const bottom = axisLabels || down ? PAD.b : PAD.t;
   const valueDomain = extent(points.map((p) => p.value));
   const across: [number, number] = [PAD.s, Math.max(PAD.s + 1, w - PAD.e)];
-  const upDown: [number, number] = [Math.max(PAD.t + 1, h - PAD.b), PAD.t];
+  const upDown: [number, number] = [Math.max(PAD.t + 1, h - bottom), PAD.t];
   // Time: axis across, value up. Depth: value across, axis down from the surface (0 at the top).
   // Time on calendar ticks within the data; depth from the surface, rounded.
   const axisScale = down
@@ -148,18 +139,19 @@ export function LineChart({
                 </text>
               </g>
             ))}
-            {xTicks.map((t) => (
-              <text key={`x${t}`} x={xScale(t)} y={h - 4} textAnchor="middle">
-                {formatX(t)}
-              </text>
-            ))}
+            {(axisLabels || down) &&
+              xTicks.map((t) => (
+                <text key={`x${t}`} x={xScale(t)} y={h - 4} textAnchor="middle">
+                  {formatX(t)}
+                </text>
+              ))}
           </g>
           {markAt !== null && Number.isFinite(markAt) && (
             <line
               data-slot="line-chart-mark"
               {...(down
                 ? { x1: PAD.s, x2: w - PAD.e, y1: markAt, y2: markAt }
-                : { x1: markAt, x2: markAt, y1: PAD.t, y2: h - PAD.b })}
+                : { x1: markAt, x2: markAt, y1: PAD.t, y2: h - bottom })}
               stroke="var(--color-ring)"
               strokeWidth={2}
             />
