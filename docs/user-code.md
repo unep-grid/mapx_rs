@@ -15,80 +15,96 @@ Status: proposal, spiked in TODO 7b, decided at the go/no-go (TODO 8, D-23).
 - **Isolation:** neither has any. Both run in the app's origin with `window.mx` (helpers, `el()`, `moduleLoad`), the session, the DOM and the map.
 - **Extensions:** `moduleLoad("extension", id)` loads the time-legend extensions (`cmems_time_map_legend`, `wms_time_map_legend`, `arco_time_map_legend`).
 
-## Audit (counts only)
+## Audit (prod, counts only)
 
-Prod, modules declared in dashboards or loaded from code (views):
+Run with `scripts/legacy-user-code-audit.sh` (below).
+
+### Volume and life
+
+| kind | type | scripts | views | projects | loader | `modules.x` | helpers | `mx.` | map calls | network | DOM |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| widget | vt | 883 | 395 | 37 | 32 | 408 | 764 | 705 | 194 | 193 | 181 |
+| widget | cc | 205 | 169 | 25 | 105 | 23 | 189 | 190 | 85 | 32 | 23 |
+| widget | rt | 10 | 10 | 5 | 0 | 5 | 6 | 9 | 4 | 6 | 1 |
+| cc methods | cc | 272 | 272 | 33 | 40 | 0 | 164 | 169 | 171 | 54 | 40 |
+
+- **Size:** 1,370 scripts in 689 views of 55 projects.
+- **Concentration:** the first project holds 32 % of these views (434 scripts), and the first ten hold 65 %.
+- **Alive:** 88 % of these views were last changed in 2024 to 2026, and growth is steepest in 2025 and 2026. 2026 alone has 252 widget views (434 scripts) and 118 `cc` views. User code is a feature in active use, not a remnant.
+- **Distinct shapes:**
+  - The 1,098 widget scripts come down to 564 distinct shapes (17 used 5 times or more).
+  - The 272 `cc` scripts come down to 136 shapes.
+  - That is about 700 units to convert.
+
+### Modules and extensions
 
 | module | views | MapX 2.0 |
 |---|---|---|
-| highcharts (declared) | 89 | ECharts (built-in chart widget, or in the sandbox) |
+| highcharts (declared) | 89 | ECharts |
 | extension (loaded) | 88 | built-in time widget of `vz` and time-enabled `rt` (TODO 7) |
 | selectize / tom-select | 34 / 31 | built-in filter widget, or a guest kit select |
-| echarts | 33 declared, 3 loaded | ECharts in the sandbox |
+| echarts | 33 declared | ECharts in the sandbox |
 | pmtiles (loaded) | 33 | `vp` view type |
-| map_compare | 8 | built-in tool |
-| csvjson, chroma-js, d3, nouislider, json-editor, d3-geo, topojson | 8 or fewer each | guest kit, or conversion |
+| map_compare | 6 | built-in tool |
+| csvjson, chroma-js, d3, nouislider, json-editor, d3-geo, topojson | 4 or fewer each | guest kit |
 
-Prod extensions: `arco_time_map_legend` 38 views in 7 projects,
+Extensions: `arco_time_map_legend` 38 views in 7 projects,
 `wms_time_map_legend` 31 in 2, `cmems_time_map_legend` 19 in 3.
 
-Prod code by kind and type. The `map` column also counts `Array.map`, so it
-overstates map access; `06_map_methods` counts the real calls.
+### API surface actually used
 
-| kind | type | scripts | views | projects | loader | `modules.x` | helpers | `mx.` | map | network | DOM |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| widget | vt | 883 | 395 | 37 | 32 | 408 | 764 | 705 | 464 | 193 | 181 |
-| widget | cc | 205 | 169 | 25 | 105 | 23 | 189 | 190 | 189 | 32 | 23 |
-| widget | rt | 10 | 10 | 5 | 0 | 5 | 6 | 9 | 8 | 6 | 1 |
-| cc methods | cc | 272 | 272 | 33 | 40 | 0 | 164 | 169 | 197 | 54 | 40 |
-
-**Reading:**
-- **Size:** about 1,370 scripts in fewer than about 850 views. The code is concentrated in a few dozen projects (at most 37 per kind).
-- **Copy-paste is weaker than the local dump suggested.** The 1,098 widget scripts come down to **564 distinct shapes**, and only 17 shapes are used 5 times or more. Conversion is about 560 widget shapes plus 272 `cc` scripts: a batch for agents, with automatic checks, not a manual job.
-- **Helpers are the real coupling:** `mx.helpers` or `mx.` appears in about 80 % of scripts. The guest kit is defined by the helpers actually used (`05_helpers`).
-- **Network:** about 285 scripts touch the network. The sandbox CSP can't be closed by default. Requests go through the host (allow-listed hosts, `09_hosts`), or `connect-src` gets a per-project list.
-
-Local anonymised dump (832 views, older than the extensions): 129 widget
-scripts in 51 views, plus 17 `cc` views; 37 shapes. The audit script was run
-there: `el` is the main helper, and the map calls are mostly
-`getLayer`/`addLayer`/`removeLayer`/`addSource`/`removeSource`/`getSource`,
-then `on`/`off`, `flyTo`, `setPaintProperty`, `setFilter`.
+- **`mx.helpers`: 27 functions.** Ranked by views:
+  - `el` 130; `moduleLoad` 121 (extensions, pmtiles, tom-select); `getViewLegend` 87; `objToParams` 51; `getApiUrl` 22; `modal` 21; `getLayerNamesByPrefix` 16; `elAuto` 11.
+  - The other 19 are used in 5 views or fewer each.
+- **Map: 36 methods.** Ranked by views:
+  - Filters: `setFilter` 168 and `getFilter` 166.
+  - Layers and sources: `getLayer` 166, `addLayer` 150, `addSource` 140, `removeSource` 139, `getSource` 135, `removeLayer` 133.
+  - Events: `on` 81, `off` 78.
+  - Then: `setPaintProperty` 37, `fire` 30, `flyTo` 28, `queryRenderedFeatures` 13, `unproject` 12, `once` 12, `project` 10, `fitBounds` 9, `getCanvas` 7.
+  - The other 18 are used in 6 views or fewer each.
+- **Network: 74 hosts.** These are UNEP/GRID services (datacore, owncloud, geoessential, …), S3 buckets, partner GeoServers and ArcGIS, Copernicus WMTS, Resource Watch, the legacy MapX API (`api.mapx.org`, `www.mapx.org`), and CDNs serving libraries at run time (jsdelivr, cdnjs, unpkg, rawgit).
 
 ## Proposal
 
-Keep user code only in a sandbox, behind one RPC layer used in both directions:
+User code is alive and its surface is small, so the proposal is to keep it in a sandbox. The legacy `new Function` path is never ported.
 
-- **SDK** (external embeds): a host page drives MapX inside an iframe.
-- **Inverse SDK** (user code): MapX hosts the code in a `sandbox="allow-scripts"`
-  iframe with an opaque origin and a strict CSP. The code sees no session,
-  parent DOM or map, and drives MapX only through `mapx` v2. This guest API is
-  allow-listed, typed and scoped to its view:
-  - **Data:** view data, source rows through the API with its access checks, the legend.
-  - **Map:**
-    - Read: center, zoom, bounds, click and move events, rendered features of its own layers.
-    - Write: fly or jump; sources and layers sent as JSON, prefixed and removed with the view.
-  - **UI:** notify, theme, language, filters and transparency of its own view.
-- **Libraries:** a vendored allow-list (ECharts, d3, d3-geo, topojson, a CSV parser), never loaded from a CDN.
+- **One RPC layer** (`web/src/sdk/`), used in both directions:
+  - SDK: a host page drives MapX in an iframe.
+  - Inverse SDK: MapX hosts the user code in an iframe that drives MapX through the API.
+- **Origin:** the user code runs in an iframe on a **separate origin** (for example `widgets.<domain>`, sandboxed with `allow-scripts allow-same-origin` there). It is not given an opaque `null` origin, because partner services check `Origin` for CORS: `null` would break calls that work today. The separate origin keeps the session, the app's DOM and its storage out of reach.
+- **Network:**
+  - Each widget declares the hosts it calls.
+  - The sandbox page gets them as its CSP `connect-src`, `img-src` and `frame-src`.
+  - Publishers see the list. Admins can block a host.
+  - Libraries are vendored; there are no CDN script loads.
+- **Legacy shim in the guest kit**, so most scripts need light edits rather than rewrites:
+  - **`mx.helpers` subset:** `el`, `elAuto`, `svg`, `objToParams`, `modal` (opens a library window through the host), `getViewLegend` (the card's legend slot), `getApiUrl` (the v2 API through the host), `moduleLoad` (the vendored allow-list, the extensions mapped to built-ins).
+  - **A `map` proxy limited to the view.** Reads (`getLayer`, `getSource`, `getFilter`, `getStyle`, camera, `project`/`unproject`) answer synchronously from a mirror the host keeps up to date. Writes (`add`/`remove` layer and source, `setFilter`, `setPaintProperty`, `flyTo`, `fitBounds`) are sent to the host, which prefixes the ids and removes them with the view. Events (`on`/`off`/`once`, map clicks with rendered features) are forwarded.
+  - **Not supported:** `fire` and `getCanvas`. These scripts are flagged for conversion.
+- **Libraries:**
+  - ECharts, d3, d3-geo, topojson, chroma and a CSV parser are vendored.
+  - Highcharts code is converted to ECharts.
+  - selectize, tom-select and nouislider are replaced by guest kit controls.
 - **Not in the sandbox:** custom WebGL layers are built-in view types (`vr`, `vz`).
 
-The legacy `new Function` path is never ported.
-
 **Migration:**
-- The most common patterns become built-in widget kinds: time, chart and filter.
-- An offline batch converts each script shape to the guest API. The result is stored as a new view version and the original is kept.
-- Each converted script is run headless in the sandbox and marked `converted`, `needs_review` or `failed`.
-- An unconverted widget shows "needs migration" and never runs the old code.
-- Sending prod code to an LLM service needs the user's explicit OK.
+- **Built-in widgets first:** time (88 views), filter (selects and `setFilter`), chart.
+- **Offline batch per shape (about 700):** run on the shim; if it fails, an agent converts it. The result is stored as a new view version and the original is kept.
+- **Checks:** each result is run headless and marked `converted`, `needs_review` or `failed`.
+- **Not converted:** the widget shows "needs migration" and never runs the old code.
+- **Order:** the first project (32 %) goes first, with its team.
+- **LLM services:** sending prod code to one needs the user's explicit OK.
 
 **Go criteria:**
-- **Isolation tests:** the guest can't reach the token, cookies, `parent.document`, or a fetch outside the CSP.
+- **Isolation tests:** the guest can't reach the session, cookies, the app's DOM or storage, or a host it did not declare.
 - **Speed:** RPC p95 under 5 ms.
 - **Leaks:** no iframe or listener leak after 20 open/close cycles.
-- **Conversion:** at least 80 % of dry-run scripts end up converted or flagged for review.
+- **Shim:** at least 50 % of shapes run unchanged on it; after conversion, at least 80 % are converted or flagged for review.
 - **Visual check:** the three hand-checked widgets look the same as in legacy, in the 8 themes.
 
-**No-go:** built-in widgets plus a declarative ECharts widget only; legacy
-dashboards are listed for a manual rebuild.
+**No-go:** built-in widgets plus a declarative ECharts widget only; the 689
+views are listed by project for a manual rebuild. The audit makes this costly:
+the code is recent and still growing.
 
 ## Audit script
 
@@ -111,5 +127,3 @@ dashboards are listed for a manual rebuild.
 | `08_age` | year of last change |
 | `09_hosts` | hosts named in URL literals |
 
-The first prod run (the tables above) used `\.map\M` for map access, which
-also counts `Array.map`. File 01 now counts `map.<method>(` calls only.
