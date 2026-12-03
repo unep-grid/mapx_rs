@@ -27,6 +27,8 @@ export interface LineChartProps {
   /** The step shown elsewhere, marked; none: no mark. */
   mark?: number | null;
   formatAxis: (axis: number) => string;
+  /** The axis ticks, shorter (default: `formatAxis`). */
+  formatTick?: (axis: number) => string;
   formatValue: (value: number) => string;
   /** Accessible name: what is drawn, where. */
   label: string;
@@ -39,6 +41,8 @@ export interface LineChartProps {
 /** Room for the tick labels: start, end, top, bottom (px). */
 const PAD = { s: 44, e: 8, t: 8, b: 20 };
 const TICKS = 4;
+/** Room for one tick label across (px). */
+const TICK_ROOM = 72;
 
 /** The size of an element, followed (the chart is drawn at its pixel size: text stays crisp). */
 function useSize<T extends Element>() {
@@ -72,6 +76,7 @@ export function LineChart({
   along,
   mark,
   formatAxis,
+  formatTick = formatAxis,
   formatValue,
   label,
   axisName,
@@ -80,6 +85,8 @@ export function LineChart({
 }: LineChartProps) {
   const [ref, { w, h }] = useSize<HTMLDivElement>();
   const down = along === 'depth';
+  // As many labels across as fit.
+  const acrossTicks = Math.max(2, Math.min(TICKS, Math.floor((w - PAD.s - PAD.e) / TICK_ROOM)));
   const axisDomain = extent(points.map((p) => p.axis));
   const valueDomain = extent(points.map((p) => p.value));
   const across: [number, number] = [PAD.s, Math.max(PAD.s + 1, w - PAD.e)];
@@ -94,7 +101,7 @@ export function LineChart({
     : scaleLinear().domain(axisDomain).range(across);
   const axisTicks = down
     ? axisScale.ticks(TICKS)
-    : scaleUtc().domain(axisDomain).ticks(TICKS).map(Number);
+    : scaleUtc().domain(axisDomain).ticks(acrossTicks).map(Number);
   const valueScale = scaleLinear()
     .domain(valueDomain)
     .range(down ? across : upDown)
@@ -108,10 +115,10 @@ export function LineChart({
       .y((p) => xy(p)[1])(points.slice()) ?? '';
   const xScale = down ? valueScale : axisScale;
   const yScale = down ? axisScale : valueScale;
-  const xTicks = down ? valueScale.ticks(TICKS) : axisTicks;
+  const xTicks = down ? valueScale.ticks(acrossTicks) : axisTicks;
   const yTicks = down ? axisTicks : valueScale.ticks(TICKS);
-  const formatX = down ? formatValue : formatAxis;
-  const formatY = down ? formatAxis : formatValue;
+  const formatX = down ? formatValue : formatTick;
+  const formatY = down ? formatTick : formatValue;
   const markAt = mark !== null && mark !== undefined ? axisScale(mark) : null;
   const dots = points.length <= 32;
   return (

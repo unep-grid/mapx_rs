@@ -13,7 +13,7 @@ import { useI18n } from '@/i18n/context';
 import { useMap } from '@/map/context';
 import { mapPick, type PickedPoint, startPick, stopPick } from '@/map/pick';
 
-import { dateFormat, numberFormat } from '../../zartigl/format';
+import { dateFormat, numberFormat, tickDateFormat } from '../../zartigl/format';
 import type { WidgetProps } from '../widgets';
 import { placeText, valueOf } from './text';
 import { useZartigl } from './use-zartigl';
@@ -133,6 +133,11 @@ export default function SeriesWidget({ view }: WidgetProps) {
             along={along}
             mark={along === 'time' ? timeNow : depthNow}
             formatAxis={formatAxis}
+            formatTick={
+              along === 'time'
+                ? tickDateFormat(language, (points.at(-1)?.axis ?? 0) - (points[0]?.axis ?? 0))
+                : formatAxis
+            }
             formatValue={formatValue}
             label={`${along === 'time' ? t('app_zartigl_along_time') : t('app_zartigl_along_depth')}, ${t('app_zartigl_at', { place })}`}
             axisName={along === 'time' ? t('app_zartigl_date') : t('app_zartigl_depth')}
