@@ -187,6 +187,59 @@ turning one on says that they open in a later version (M6) and draws
 nothing. In a project no view draws a placeholder any more; the dev fixture
 (no project) still does.
 
+## Zartigl views
+
+A 4D cube view (`vz`, "Cube 4D" in French) draws a layer of the built-in
+zartigl catalog (`@fxi/zartigl/catalog`: Zarr fields, GeoVideo archives,
+WMTS) as a custom WebGL layer under the next view. Its settings are
+`data.zartigl`, the options of the legacy ArcoMapLegend without its
+elements, checked by the API (`view_edit/zartigl.rs`):
+
+| Key | Meaning |
+|---|---|
+| `layer` | Catalog id or alias (required to draw). |
+| `source` | `auto`, or one source type the layer offers (`geovideo`, `zarr`, `wmts`). |
+| `timeRange` | `{trailing: "P1M"}` (the last month, …) or `{start, end}`; absent: all dates. |
+| `time`, `depth` | The step shown first; absent: the latest date, the surface. |
+| `geoVideo` | `autoplay`, `loop`, `stepsPerSecond` (0–120]. |
+| `style` | Override of the layer's own style: `palette`, `reversePalette`, `renderMode` (`particles`, `raster`, `raster+particles`), `raster`, `particles`. Only the keys changed are stored. |
+
+**Engine.** One handle per view drawn (`web/src/zartigl/runtime.ts`) holds
+the engine, loaded on first use, and a snapshot of what the widgets show
+(status, time and depth axes, playback, legend), new at each engine event.
+The renderer (`view-types/vz.ts`) opens it with the view and closes it when
+the view goes. A new style (a save, or the style window's preview) goes to
+the engine drawn; any other change opens a new engine. A hidden page
+suspends every engine and resumes them when shown. A theme change does not
+touch the map style, so the layer stays.
+
+**Widgets** (built in, `web/src/dashboard/zartigl/`):
+- **Time** (opens the dashboard): the date shown, previous / play / next,
+  speed and loop when the source plays, and a timeline whose ticks sit at
+  the real dates (gaps show). Its editors open the style window from it.
+- **Depth**, when the layer has more than one level: a vertical scale, the
+  surface at the top; locked while a GeoVideo plays.
+- **Series**, when the layer answers point queries: pick a point on the
+  map (Enter takes the centre, Escape stops), then its values over time or
+  by depth, drawn with d3, the step shown marked. The series is read again
+  when the other axis moves.
+
+Widgets appear as the engine learns what the layer has (`widgetsChanged`).
+
+**Editing.** The view editor has a Layer section: the catalog layer
+(searched as one types), its source, the dates shown, autoplay and loop.
+Another layer resets the source, the style and the steps. The style
+window (card action, or the time widget) edits the palette, the drawing
+of a flow (particles, field, both), the field (opacity, log scale, a fixed
+colour range) and the particles (density, speed, trails, glow); the map
+shows each edit at once, and "Layer defaults" clears the override. It reads
+the style drawn, so it asks to show the view first.
+
+**Limits.** The engine decodes Zarr chunks on the main thread; moving it to
+workers is a change of `@fxi/zartigl` (after TODO 7). Time is per view:
+views are not synchronised yet. The catalog explorer (switch layer
+temporarily, create a view from it) is TODO 7a.
+
 ## View card
 
 A view in the list is a card (`web/src/views/ViewCard.tsx`; boards 03, 04;
@@ -773,7 +826,7 @@ in activation order, in the bottom end corner.
 - Without widgets there is neither panel nor handle.
 
 **Widgets.** A widget is a `WidgetSpec`: a kind, a width, a height, and `opens` (it opens the dashboard when its view is switched on). The widgets of a view come from two places:
-- **Its type:** `ViewTypeModule.widgets(view)` gives typed built-in widgets, React components registered by kind in `registry.ts` and loaded lazily when they are heavy. The first ones come with the zartigl views (time, depth, playback).
+- **Its type:** `ViewTypeModule.widgets(view)` gives typed built-in widgets, React components registered by kind in `registry.ts` and loaded lazily when they are heavy. The first ones come with the zartigl views (time, depth, series; see "Zartigl views").
 - **Its stored MapX 1 dashboard (`data.dashboard`, `legacy.ts`):**
   - Each widget keeps its size: legacy pixels are mapped onto the grid spans and card heights.
   - Disabled widgets and disabled dashboards are left out.
