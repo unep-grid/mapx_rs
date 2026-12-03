@@ -324,3 +324,23 @@ values ('MX-DEV-V-EDIT-CC', 'cc', 'MX-DEV-EDIT', 910006, now(), '{self,members}'
     "collections": ["Dev"],
     "methods": "return {\n  onInit: function (o) {},\n  onClose: function (o) {},\n};"
 }');
+
+-- Two 4D cube views of MX-DEV-OPEN (docs/views.md, "Zartigl views"), shown to
+-- guests: a scalar field with depths, a flow drawn as particles. Layers of the
+-- zartigl catalog; their data come from its own hosts.
+insert into views (id, type) values ('MX-DEV-V-CUBE', 'vz'), ('MX-DEV-V-CUBE-FLOW', 'vz')
+on conflict (id) do nothing;
+delete from view_versions where view_id in ('MX-DEV-V-CUBE', 'MX-DEV-V-CUBE-FLOW');
+insert into view_versions (view_id, type, project_id, readers, data) values
+('MX-DEV-V-CUBE', 'vz', 'MX-DEV-OPEN', '{public}', '{
+    "title": {"en": "Dev 4D cube: sea water temperature"},
+    "collections": ["Dev"],
+    "zartigl": {"layer": "3db0120b-17d2-4789-9952-efcc0953ecc4", "source": "zarr",
+                "timeRange": {"trailing": "P1M"}}
+}'),
+('MX-DEV-V-CUBE-FLOW', 'vz', 'MX-DEV-OPEN', '{public}', '{
+    "title": {"en": "Dev 4D cube: ocean currents"},
+    "collections": ["Dev"],
+    "zartigl": {"layer": "61a81ddd-6c8e-4020-a59f-06ef13a90419", "source": "auto",
+                "style": {"renderMode": "raster+particles"}}
+}');

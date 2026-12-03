@@ -172,7 +172,7 @@ describe('time widget', () => {
     fireEvent.click(loop);
     await flush();
     expect(engine.update).toHaveBeenCalledWith({ geoVideo: { loop: false } });
-    expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveTextContent('4 steps/s');
+    expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveTextContent('4 per second');
     expect(await axeViolations(document.body)).toEqual([]);
   });
 

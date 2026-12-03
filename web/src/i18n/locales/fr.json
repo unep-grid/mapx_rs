@@ -132,7 +132,7 @@
   "app_zartigl_source_wmts": "Tuiles serveur",
   "app_zartigl_source_zarr": "Données",
   "app_zartigl_speed": "Vitesse",
-  "app_zartigl_speed_value": "{{speed}} pas/s",
+  "app_zartigl_speed_value": "{{speed}} par seconde",
   "app_zartigl_style_not_drawn": "Les réglages suivent la couche dessinée : affichez la vue sur la carte pour modifier son style.",
   "app_zartigl_style_reset": "Style de la couche",
   "app_zartigl_time": "Date affichée",

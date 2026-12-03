@@ -606,7 +606,7 @@
   "app_zartigl_source_wmts": "Server tiles",
   "app_zartigl_source_zarr": "Data",
   "app_zartigl_speed": "Speed",
-  "app_zartigl_speed_value": "{{speed}} steps/s",
+  "app_zartigl_speed_value": "{{speed}} per second",
   "app_zartigl_style_not_drawn": "The settings follow the layer drawn: show the view on the map to edit its style.",
   "app_zartigl_style_reset": "Layer defaults",
   "app_zartigl_time": "Date shown",

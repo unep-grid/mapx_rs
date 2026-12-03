@@ -74,8 +74,7 @@ export function Timeline({
   const last = values[n - 1] ?? first;
   const span = last - first || 1;
   const current = values[Math.min(n - 1, Math.max(0, index))] ?? first;
-  // One path for every tick: thousands of steps stay one element.
-  const ticks = values.map((v) => `M${((v - first) / span) * 1000} 0V8`).join('');
+  const ticks = tickPath(values);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const next = steppedIndex(e.key, index, n);
     if (next === null) return;
@@ -115,4 +114,26 @@ export function Timeline({
       )}
     </div>
   );
+}
+
+/** At most this many ticks across the axis: denser steps would merge into a bar. */
+const MAX_TICKS = 160;
+
+/**
+ * The ticks of the steps as one path (thousands of steps stay one element),
+ * on a 0–1000 axis: a tick at least 1/MAX_TICKS of the span after the last
+ * one drawn, so a dense axis keeps its gaps without turning solid.
+ */
+export function tickPath(values: readonly number[]): string {
+  const first = values[0] ?? 0;
+  const span = (values[values.length - 1] ?? first) - first || 1;
+  let last = -Infinity;
+  let d = '';
+  for (const v of values) {
+    const x = ((v - first) / span) * 1000;
+    if (x - last < 1000 / MAX_TICKS) continue;
+    d += `M${x} 0V8`;
+    last = x;
+  }
+  return d;
 }
