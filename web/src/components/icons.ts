@@ -12,6 +12,7 @@ import {
   Bookmark,
   BookmarkX,
   BookOpen,
+  CalendarDays,
   ChartColumn,
   ChartPie,
   ChevronDown,
@@ -286,4 +287,7 @@ export const playbackIcons = {
   next: SkipForward,
   loop: Repeat,
   pick: Crosshair,
+  more: Ellipsis,
+  calendar: CalendarDays,
+  close: X,
 } satisfies Record<string, LucideIcon>;

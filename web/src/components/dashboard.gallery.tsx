@@ -241,6 +241,7 @@ export default defineEntry({
     'DashboardPanel',
     'WidgetCardProps',
     'WidgetCard',
+    'WidgetHeaderActions',
   ],
   examples: [
     {

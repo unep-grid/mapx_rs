@@ -6,6 +6,8 @@
  * added or removed, packing mixed sizes with CSS Grid (`grid-auto-flow: dense`).
  */
 import type * as React from 'react';
+import { createContext, useContext, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { cardClass } from '@/lib/surface';
 import { cn } from '@/lib/utils';
@@ -139,6 +141,18 @@ export interface WidgetCardProps {
   className?: string;
 }
 
+/** The end of the header of the card a widget is in (null: not in a card, or not yet drawn). */
+const HeaderSlot = createContext<HTMLElement | null>(null);
+
+/**
+ * Controls a widget puts in the header of its card, after its title (a date,
+ * a menu): one line for the title and them, as legacy widgets had.
+ */
+export function WidgetHeaderActions({ children }: { children: React.ReactNode }) {
+  const slot = useContext(HeaderSlot);
+  return slot ? createPortal(children, slot) : null;
+}
+
 /**
  * One widget inside a DashboardPanel: a MapX card (`cardClass`) with optional
  * title/subtitle/actions header and a flexible body slot for charts, tables,
@@ -155,6 +169,7 @@ export function WidgetCard({
   children,
   className,
 }: WidgetCardProps) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const hasHeader = Boolean(title || subtitle || actions);
   return (
     <article
@@ -169,12 +184,14 @@ export function WidgetCard({
         className,
       )}>
       {hasHeader && (
-        <header className="flex items-start justify-between gap-2">
+        <header className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             {title && <h3 className="truncate text-body text-foreground">{title}</h3>}
             {subtitle && <p className="truncate text-small text-muted-foreground">{subtitle}</p>}
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+          <div ref={setSlot} className="flex shrink-0 items-center gap-1 empty:hidden">
+            {actions}
+          </div>
         </header>
       )}
       {error ? (
@@ -186,7 +203,9 @@ export function WidgetCard({
           {notice}
         </p>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <HeaderSlot value={hasHeader ? slot : null}>{children}</HeaderSlot>
+        </div>
       )}
     </article>
   );

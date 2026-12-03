@@ -5,7 +5,9 @@
  * metric scale would crush the surface ones), each named beside the track
  * as room allows (every few when short), the chosen one always. The
  * arrow keys move one level, Page Up / Page Down a tenth, Home / End to the
- * ends. Its value reads as the depth with its unit.
+ * ends. Its value reads as the depth with its unit. `ends`: a tick per
+ * level (as room allows), only the surface, the bottom and the chosen
+ * level named (a rail beside a chart).
  */
 import type * as React from 'react';
 
@@ -28,6 +30,8 @@ export interface DepthScaleProps {
   /** Accessible name. */
   label: string;
   disabled?: boolean;
+  /** Ticks, the ends and the chosen level named only. */
+  ends?: boolean;
   className?: string;
 }
 
@@ -38,6 +42,7 @@ export function DepthScale({
   format,
   label,
   disabled,
+  ends,
   className,
 }: DepthScaleProps) {
   const n = values.length;
@@ -45,6 +50,13 @@ export function DepthScale({
   // As many names as fit (before measuring: twelve).
   const room = h > 0 ? Math.max(2, Math.floor(h / NAME_ROOM)) : 12;
   const every = Math.max(1, Math.ceil(n / room));
+  const named = (i: number) =>
+    i === index ||
+    ((ends ? i === 0 || i === n - 1 : i % every === 0 || i === n - 1) &&
+      Math.abs(i - index) * room >= n);
+  // A tick per level, every few when they would merge (4 px apart at least).
+  const tickEvery = h > 0 ? Math.max(1, Math.ceil((n * 4) / h)) : 1;
+  const top = (i: number) => `${n > 1 ? (i / (n - 1)) * 100 : 0}%`;
   const onKeyDown = (e: React.KeyboardEvent) => {
     // Down the column is deeper: the next level.
     const key = e.key === 'ArrowDown' ? 'ArrowUp' : e.key === 'ArrowUp' ? 'ArrowDown' : e.key;
@@ -74,15 +86,26 @@ export function DepthScale({
       />
       {/* Inset by half a thumb, as the slider places it. */}
       <ol ref={names} aria-hidden="true" className="relative my-2 min-w-0 flex-1">
+        {ends &&
+          values.map((_, i) =>
+            i % tickEvery === 0 || i === n - 1 ? (
+              <li
+                key={`t${i}`}
+                className="absolute start-0 h-px w-1.5 bg-muted-foreground"
+                style={{ top: top(i) }}
+              />
+            ) : null,
+          )}
         {values.map((v, i) =>
-          ((i % every === 0 || i === n - 1) && Math.abs(i - index) * room >= n) || i === index ? (
+          named(i) ? (
             <li
               key={i}
               className={cn(
-                'absolute start-0 -translate-y-1/2 truncate text-meta tabular-nums',
+                'absolute -translate-y-1/2 truncate text-meta tabular-nums',
+                ends ? 'start-3' : 'start-0',
                 i === index ? 'text-foreground' : 'text-muted-foreground',
               )}
-              style={{ top: `${n > 1 ? (i / (n - 1)) * 100 : 0}%` }}>
+              style={{ top: top(i) }}>
               {format(v)}
             </li>
           ) : null,

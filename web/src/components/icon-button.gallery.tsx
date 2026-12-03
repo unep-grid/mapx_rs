@@ -37,7 +37,7 @@ export default defineEntry({
     choice: 'One 32 px round IconButton shared by FloatingWindow, Dialog, and toolbars.',
     why: 'Replaces private titleBarButton and 24 px dialogCloseClass styles with one consistent round control.',
   },
-  exports: ['IconButtonProps', 'IconButton'],
+  exports: ['BareIconButtons', 'IconButtonProps', 'IconButton'],
   examples: [
     {
       id: 'title-bar',

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { axeViolations } from '@/test/axe';
 
-import { DashboardPanel, WidgetCard } from './dashboard';
+import { DashboardPanel, WidgetCard, WidgetHeaderActions } from './dashboard';
 
 function Harness({ count = 2, initialOpen = true }: { count?: number; initialOpen?: boolean }) {
   const [open, setOpen] = useState(initialOpen);
@@ -59,6 +59,19 @@ describe('DashboardPanel & WidgetCard', () => {
     render(<Harness count={0} initialOpen />);
     expect(screen.queryByRole('region', { name: 'Dashboard' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Dashboard/ })).toBeNull();
+  });
+
+  it('puts the controls a widget gives on the line of its title', () => {
+    render(
+      <WidgetCard title="Sea temperature">
+        <p>Body</p>
+        <WidgetHeaderActions>
+          <button type="button">Dec 3</button>
+        </WidgetHeaderActions>
+      </WidgetCard>,
+    );
+    const header = screen.getByRole('heading', { name: 'Sea temperature' }).closest('header');
+    expect(header).toContainElement(screen.getByRole('button', { name: 'Dec 3' }));
   });
 
   it('says what a widget cannot show as a note, not an error', () => {

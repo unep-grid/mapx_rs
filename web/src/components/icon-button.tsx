@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type * as React from 'react';
+import { createContext, useContext } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -21,10 +22,17 @@ export type IconButtonProps = Omit<
 };
 
 /**
+ * Icon buttons drawn without a border (a ControlBar: many buttons, little
+ * room). Set by the container, never per button.
+ */
+export const BareIconButtons = createContext(false);
+
+/**
  * Icon button (`round` 32 px default, or `square` 24 px for dense table cells):
  * the single grammar for window title bars, dialog close buttons, toolbars, and
  * compact cell actions. Its accessible name comes from `aria-label`; toggles
- * expose `aria-pressed`.
+ * expose `aria-pressed`. Inside a ControlBar it has no border: the hover and
+ * the pressed state show as a fill, a pressed one also in the ring colour.
  */
 export function IconButton({
   size = 'default',
@@ -33,6 +41,7 @@ export function IconButton({
   className,
   ...props
 }: IconButtonProps) {
+  const bare = useContext(BareIconButtons) && variant === 'default';
   return (
     <Button
       data-slot="icon-button"
@@ -42,7 +51,9 @@ export function IconButton({
       variant={variant}
       className={cn(
         shape === 'square' ? 'size-6 rounded-sm p-0 [&_svg]:size-3.5' : 'rounded-full',
-        'aria-pressed:border-ring aria-pressed:bg-accent',
+        bare
+          ? 'border-transparent bg-transparent aria-pressed:bg-accent aria-pressed:text-ring'
+          : 'aria-pressed:border-ring aria-pressed:bg-accent',
         className,
       )}
       {...props}

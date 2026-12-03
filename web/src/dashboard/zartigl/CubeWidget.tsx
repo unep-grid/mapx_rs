@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The widget of a 4D cube view (docs/views.md, "Zartigl views"): one card
-// per view, of a predictable size. The date shown and its playback on top,
-// then the timeline; a point picked on the map draws its values over the
-// same steps (the timeline is the chart's axis), or by depth. The depth
-// levels, when the layer has them, run down a rail at the end. Compact
-// until a point is picked; closing the chart makes it compact again.
-import { X } from 'lucide-react';
+// per view, of a predictable size. The date shown sits in the card header
+// and opens a calendar. The chart is the card: over time (dates across) or
+// by depth (levels down), it is itself the control of the step shown and
+// draws the values of a point picked on the map. Over time, the depth levels
+// run down a rail at the end. A bar under it: playback (stepping always,
+// playing only from a video source: a data source would read every step),
+// the tools (loop, pick), the axis, and a menu with the rest.
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 
+import { Calendar, dayOf } from '@/components/calendar';
+import { ControlBar, ControlDivider, ControlGroup } from '@/components/control-bar';
+import { WidgetHeaderActions } from '@/components/dashboard';
 import { DepthScale } from '@/components/depth-scale';
 import { IconButton } from '@/components/icon-button';
 import { playbackIcons, viewActionIcons } from '@/components/icons';
-import { LineChart, type LinePoint } from '@/components/line-chart';
+import type { LinePoint } from '@/components/line-chart';
+import { ScrubChart } from '@/components/scrub-chart';
 import { SegmentedControl } from '@/components/segmented-control';
-import { TimeChart } from '@/components/time-chart';
 import { nearestIndex } from '@/components/timeline';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -36,6 +42,8 @@ import { useLatest, useZartigl } from './use-zartigl';
 
 type Along = 'time' | 'depth';
 
+const DAY = 86_400_000;
+
 /** What was read for a request (its key), or why it failed. */
 type Read = { key: string; points: LinePoint[] } | { key: string; failed: string };
 
@@ -47,30 +55,56 @@ export default function CubeWidget({ view }: WidgetProps) {
   const picking = useSyncExternalStore(mapPick.subscribe, mapPick.getSnapshot) === owner;
   const [point, setPoint] = useState<PickedPoint | null>(null);
   const [chosen, setAlong] = useState<Along>('time');
-  // The step dragged to, until the engine shows it.
-  const [dragged, setDragged] = useState<number | null>(null);
-  const ask = useLatest(async (ms: number) => {
-    await handle?.update({ time: ms });
-    setDragged((d) => (d === ms ? null : d));
-  });
   useEffect(() => () => stopPick(owner), [owner]);
 
-  const time = s?.time ?? null;
-  const values = time?.values ?? [];
-  const current = dragged ?? time?.current ?? values[values.length - 1] ?? null;
-  const format = dateFormat(language, time?.granularity ?? 'day');
-  const status = statusText(s, t);
-  const failed = s?.phase === 'error' || s?.phase === 'blocked' ? s.message : null;
-  const along: Along = chosen === 'depth' && s?.depth ? 'depth' : 'time';
+  const time = useStep(handle, 'time', s?.time?.current ?? null);
+  const depthStep = useStep(handle, 'depth', s?.depth?.current ?? null);
+  const dates = s?.time?.values ?? [];
+  const date = time.value ?? dates[dates.length - 1] ?? null;
+  const dateIndex = date !== null && dates.length ? nearestIndex(dates, date) : 0;
+  const format = dateFormat(language, s?.time?.granularity ?? 'day');
+  const depth = s?.depth ?? null;
+  // Levels run down from the surface, whatever the order of the axis.
+  const levels = depth ? [...depth.values].sort((a, b) => Math.abs(a) - Math.abs(b)) : [];
+  const level = depthStep.value ?? depth?.current ?? levels[0] ?? 0;
+  const levelIndex = levels.length
+    ? nearestIndex(
+        levels.map((v) => Math.abs(v)),
+        Math.abs(level),
+      )
+    : 0;
+  // Depths read down from the surface, whatever the sign of the axis.
+  const depthText = numberFormat(language, depth?.units ?? 'm');
+  const formatDepth = (v: number) => depthText(Math.abs(v));
+  // The ends of the time axis, as coarse as its span allows (years, months).
+  const span = (dates[dates.length - 1] ?? 0) - (dates[0] ?? 0);
+  const formatEnd = dateFormat(
+    language,
+    span > 730 * DAY ? 'year' : span > 60 * DAY ? 'month' : (s?.time?.granularity ?? 'day'),
+  );
+  const along: Along = chosen === 'depth' && depth ? 'depth' : 'time';
+
   const read = usePointSeries(handle, s, point, along);
   const unit = s?.legend?.type === 'gradient' ? (s.legend.unit ?? null) : null;
   const formatValue = numberFormat(language, unit);
   const place = point ? placeText(point, language) : null;
   const points = read && 'points' in read ? read.points : null;
-  const series = point && place && points?.some((p) => Number.isFinite(p.value)) ? points : null;
-  const seriesLabel = place
-    ? `${along === 'time' ? t('app_zartigl_along_time') : t('app_zartigl_along_depth')}, ${t('app_zartigl_at', { place })}`
-    : '';
+  const series = place && points?.some((p) => Number.isFinite(p.value)) ? points : null;
+  const status = statusText(s, t);
+  const failed = s?.phase === 'error' || s?.phase === 'blocked' ? s.message : null;
+  const readFailed = point && read && 'failed' in read ? read.failed : null;
+  // What the chart says without values: what to do, or why there are none.
+  const hint = picking
+    ? t('app_zartigl_picking')
+    : !point
+      ? s?.pointQuery
+        ? t('app_zartigl_pick_hint')
+        : undefined
+      : !read
+        ? t('app_zartigl_reading')
+        : 'points' in read && !series
+          ? t('app_zartigl_no_values')
+          : undefined;
 
   // Its editors open the style window from here too (as from the card).
   const views = useContext(ViewsContext);
@@ -85,245 +119,314 @@ export default function CubeWidget({ view }: WidgetProps) {
     can(view, 'editStyle')
       ? () => views.styleEditors.open(metaKey(project, view.id))
       : null;
-  const I = playbackIcons;
-  const Style = viewActionIcons.style;
 
-  return (
-    <div className="flex min-h-0 flex-1 gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-title text-foreground tabular-nums" aria-live="polite">
-            {current !== null ? format(current) : '—'}
-          </p>
-          {status && <p className="text-small text-muted-foreground">{status}</p>}
-          <div className="ms-auto flex items-center gap-1">
-            {s?.pointQuery && (
-              <IconButton
-                aria-label={t('app_zartigl_pick')}
-                aria-pressed={picking}
-                disabled={!map}
-                onClick={() =>
-                  picking || !map ? stopPick(owner) : startPick(map, owner, (p) => setPoint(p))
-                }>
-                <I.pick aria-hidden="true" />
-              </IconButton>
-            )}
-            {styleOpen && (
-              <IconButton aria-label={t('btn_opt_edit_style')} onClick={styleOpen}>
-                <Style aria-hidden="true" />
-              </IconButton>
-            )}
-          </div>
-        </div>
-        {failed && (
-          <p role="alert" className="text-small text-destructive">
-            {failed}
-          </p>
-        )}
-        <Transport handle={handle} snapshot={s} canStep={values.length > 1} />
-        {picking && (
-          <p role="status" className="text-small text-muted-foreground">
-            {t('app_zartigl_picking')}
-          </p>
-        )}
-        {point && place && (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="min-w-0 flex-1 truncate text-small text-foreground">
-              {t('app_zartigl_at', { place })}
-            </p>
-            {s?.depth && (
-              <SegmentedControl
-                aria-label={t('app_zartigl_series')}
-                value={along}
-                onValueChange={setAlong}
-                options={[
-                  { value: 'time', label: t('app_zartigl_along_time') },
-                  { value: 'depth', label: t('app_zartigl_along_depth') },
-                ]}
-              />
-            )}
-            <IconButton
-              aria-label={t('app_zartigl_close_chart')}
-              onClick={() => {
-                stopPick(owner);
-                setPoint(null);
-              }}>
-              <X aria-hidden="true" />
-            </IconButton>
-          </div>
-        )}
-        {point && (
-          <div aria-live="polite" className="contents">
-            {!read ? (
-              <p className="text-small text-muted-foreground">{t('app_zartigl_reading')}</p>
-            ) : 'failed' in read ? (
-              <p role="alert" className="text-small text-destructive">
-                {t('app_zartigl_failed', { message: read.failed })}
-              </p>
-            ) : !series ? (
-              <p className="text-small text-muted-foreground">{t('app_zartigl_no_values')}</p>
-            ) : null}
-          </div>
-        )}
-        {series && along === 'depth' && (
-          <LineChart
-            className="min-h-44"
-            points={series}
-            along="depth"
-            mark={s?.depth?.current ?? null}
-            formatAxis={numberFormat(language, s?.depth?.units ?? 'm')}
-            formatValue={formatValue}
-            label={seriesLabel}
-            axisName={t('app_zartigl_depth')}
-            valueName={t('app_zartigl_value')}
-          />
-        )}
-        {values.length > 1 && (
-          <TimeChart
-            values={values}
-            index={current !== null ? nearestIndex(values, current) : values.length - 1}
-            onIndexChange={(i) => {
-              const ms = values[i];
-              if (ms === undefined) return;
-              setDragged(ms);
-              ask(ms);
-            }}
-            format={format}
-            label={t('app_zartigl_time')}
-            series={
-              series && along === 'time'
-                ? {
-                    points: series,
-                    formatValue,
-                    label: seriesLabel,
-                    axisName: t('app_zartigl_date'),
-                    valueName: t('app_zartigl_value'),
-                  }
-                : null
-            }
-          />
-        )}
-      </div>
-      <DepthRail handle={handle} snapshot={s} />
-    </div>
-  );
-}
-
-/** Previous, play or pause, next; then speed and loop when the source plays. */
-function Transport({
-  handle,
-  snapshot: s,
-  canStep,
-}: {
-  handle: ZartiglHandle | null;
-  snapshot: ZartiglSnapshot | null;
-  canStep: boolean;
-}) {
-  const { t, language } = useI18n();
   const playback = s?.playback ?? null;
   const I = playbackIcons;
   const PlayIcon = playback?.playing ? I.pause : I.play;
-  const speeds = playback?.speeds ?? [];
-  const speed = numberFormat(language);
+  const canStep = dates.length > 1;
+  const chartLabel = place
+    ? `${along === 'time' ? t('app_zartigl_along_time') : t('app_zartigl_along_depth')}, ${t('app_zartigl_at', { place })}`
+    : undefined;
+
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div role="group" aria-label={t('app_zartigl_playback')} className="flex items-center gap-1">
-        <IconButton
-          aria-label={t('app_zartigl_previous')}
-          disabled={!canStep}
-          onClick={() => void handle?.step(-1)}>
-          <I.previous aria-hidden="true" />
-        </IconButton>
-        {playback && (
-          <IconButton
-            aria-label={playback.playing ? t('app_zartigl_pause') : t('app_zartigl_play')}
-            onClick={() => (playback.playing ? handle?.pause() : void handle?.play())}>
-            <PlayIcon aria-hidden="true" />
-          </IconButton>
-        )}
-        <IconButton
-          aria-label={t('app_zartigl_next')}
-          disabled={!canStep}
-          onClick={() => void handle?.step(1)}>
-          <I.next aria-hidden="true" />
-        </IconButton>
-      </div>
-      {playback && (
-        <div className="flex items-center gap-1">
-          {speeds.length > 1 && (
-            <Select
-              value={String(playback.stepsPerSecond)}
-              onValueChange={(v) =>
-                void handle?.update({ geoVideo: { stepsPerSecond: Number(v) } })
-              }>
-              <SelectTrigger size="sm" aria-label={t('app_zartigl_speed')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {speeds.map((sp) => (
-                  <SelectItem key={sp} value={String(sp)}>
-                    {t('app_zartigl_speed_value', { speed: speed(sp) })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {date !== null && (
+        <WidgetHeaderActions>
+          <DatePicker dates={dates} value={date} text={format(date)} onChange={time.set} />
+        </WidgetHeaderActions>
+      )}
+      {(status || failed || readFailed) && (
+        <div aria-live="polite">
+          {status && <p className="text-small text-muted-foreground">{status}</p>}
+          {failed && (
+            <p role="alert" className="text-small text-destructive">
+              {failed}
+            </p>
           )}
-          <IconButton
-            aria-label={t('app_zartigl_loop')}
-            aria-pressed={playback.loop}
-            onClick={() => void handle?.update({ geoVideo: { loop: !playback.loop } })}>
-            <I.loop aria-hidden="true" />
-          </IconButton>
+          {readFailed && (
+            <p role="alert" className="text-small text-destructive">
+              {t('app_zartigl_failed', { message: readFailed })}
+            </p>
+          )}
         </div>
       )}
+      <div className="flex h-48 gap-3">
+        {along === 'time' ? (
+          <ScrubChart
+            along="time"
+            steps={dates}
+            index={dateIndex}
+            onIndexChange={(i) => {
+              const ms = dates[i];
+              if (ms !== undefined) time.set(ms);
+            }}
+            formatStep={format}
+            formatEnd={formatEnd}
+            points={series}
+            formatValue={formatValue}
+            label={t('app_zartigl_time')}
+            chartLabel={chartLabel}
+            hint={hint}
+            axisName={t('app_zartigl_date')}
+            valueName={t('app_zartigl_value')}
+            disabled={!canStep}
+          />
+        ) : (
+          <ScrubChart
+            along="depth"
+            steps={levels}
+            index={levelIndex}
+            onIndexChange={(i) => {
+              const d = levels[i];
+              if (d !== undefined) depthStep.set(d);
+            }}
+            formatStep={formatDepth}
+            points={series}
+            formatValue={formatValue}
+            label={t('app_zartigl_depth_shown')}
+            chartLabel={chartLabel}
+            hint={hint}
+            axisName={t('app_zartigl_depth')}
+            valueName={t('app_zartigl_value')}
+            disabled={depth?.locked}
+          />
+        )}
+        {along === 'time' && depth && levels.length > 1 && (
+          <DepthScale
+            ends
+            className="min-h-0 w-20 shrink-0"
+            values={levels}
+            index={levelIndex}
+            onIndexChange={(i) => {
+              const d = levels[i];
+              if (d !== undefined) depthStep.set(d);
+            }}
+            format={formatDepth}
+            label={t('app_zartigl_depth_shown')}
+            disabled={depth.locked}
+          />
+        )}
+      </div>
+      <ControlBar>
+        <ControlGroup label={t('app_zartigl_playback')}>
+          <IconButton
+            aria-label={t('app_zartigl_previous')}
+            disabled={!canStep}
+            onClick={() => void handle?.step(-1)}>
+            <I.previous aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            aria-label={playback?.playing ? t('app_zartigl_pause') : t('app_zartigl_play')}
+            disabled={!playback}
+            onClick={() => (playback?.playing ? handle?.pause() : void handle?.play())}>
+            <PlayIcon aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            aria-label={t('app_zartigl_next')}
+            disabled={!canStep}
+            onClick={() => void handle?.step(1)}>
+            <I.next aria-hidden="true" />
+          </IconButton>
+        </ControlGroup>
+        <ControlDivider />
+        <ControlGroup label={t('app_zartigl_tools')}>
+          <IconButton
+            aria-label={t('app_zartigl_loop')}
+            aria-pressed={playback?.loop ?? false}
+            disabled={!playback}
+            onClick={() => playback && void handle?.update({ geoVideo: { loop: !playback.loop } })}>
+            <I.loop aria-hidden="true" />
+          </IconButton>
+          {s?.pointQuery && (
+            <IconButton
+              aria-label={t('app_zartigl_pick')}
+              aria-pressed={picking}
+              disabled={!map}
+              onClick={() =>
+                picking || !map ? stopPick(owner) : startPick(map, owner, (p) => setPoint(p))
+              }>
+              <I.pick aria-hidden="true" />
+            </IconButton>
+          )}
+        </ControlGroup>
+        {depth && (
+          <>
+            <ControlDivider />
+            <SegmentedControl
+              aria-label={t('app_zartigl_axis')}
+              value={along}
+              onValueChange={setAlong}
+              options={[
+                { value: 'time', label: t('app_zartigl_axis_time') },
+                { value: 'depth', label: t('app_zartigl_depth') },
+              ]}
+            />
+          </>
+        )}
+        <ControlGroup label={t('app_zartigl_more')} end>
+          <MoreMenu
+            handle={handle}
+            snapshot={s}
+            place={place}
+            onClosePoint={() => {
+              stopPick(owner);
+              setPoint(null);
+            }}
+            onStyle={styleOpen}
+          />
+        </ControlGroup>
+      </ControlBar>
     </div>
   );
 }
 
-/** The depth levels down a rail, the level shown on top; none without levels. */
-function DepthRail({
+/** The date shown, quiet in the card header; a calendar of the dates with data. */
+function DatePicker({
+  dates,
+  value,
+  text,
+  onChange,
+}: {
+  dates: readonly number[];
+  value: number;
+  text: string;
+  onChange: (ms: number) => void;
+}) {
+  const { t, language } = useI18n();
+  const [open, setOpen] = useState(false);
+  const Icon = playbackIcons.calendar;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          aria-label={t('app_zartigl_date_choose', { date: text })}
+          disabled={dates.length < 2}
+          className="tabular-nums">
+          <Icon aria-hidden="true" />
+          <span aria-live="polite">{text}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-auto">
+        <Calendar
+          dates={dates}
+          value={value}
+          onChange={(ms) => {
+            onChange(ms);
+            // Another day with several steps: stay, for its times.
+            const day = dayOf(ms);
+            const steps = dates.filter((d) => dayOf(d) === day).length;
+            if (day === dayOf(value) || steps < 2) setOpen(false);
+          }}
+          language={language}
+          label={t('app_zartigl_calendar')}
+          previousLabel={t('app_zartigl_month_previous')}
+          nextLabel={t('app_zartigl_month_next')}
+          timesLabel={t('app_zartigl_times')}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The rest: speed of playback (or why it does not play), the style, the point. */
+function MoreMenu({
   handle,
   snapshot: s,
+  place,
+  onClosePoint,
+  onStyle,
 }: {
   handle: ZartiglHandle | null;
   snapshot: ZartiglSnapshot | null;
+  place: string | null;
+  onClosePoint: () => void;
+  onStyle: (() => void) | null;
 }) {
   const { t, language } = useI18n();
-  const [dragged, setDragged] = useState<number | null>(null);
-  const ask = useLatest(async (depth: number) => {
-    await handle?.update({ depth });
-    setDragged((d) => (d === depth ? null : d));
-  });
-  const depth = s?.depth ?? null;
-  if (!depth) return null;
-  // The rail runs down from the surface, whatever the order of the axis.
-  const levels = [...depth.values].sort((a, b) => Math.abs(a) - Math.abs(b));
-  const current = dragged ?? depth.current ?? levels[0] ?? 0;
-  const format = numberFormat(language, depth.units);
+  const [open, setOpen] = useState(false);
+  const playback = s?.playback ?? null;
+  const speeds = playback?.speeds ?? [];
+  const speed = numberFormat(language);
+  const Style = viewActionIcons.style;
+  const I = playbackIcons;
   return (
-    <div className="flex w-28 shrink-0 flex-col gap-2 border-s border-border ps-4">
-      <p className="text-body text-foreground tabular-nums" aria-live="polite">
-        {format(current)}
-      </p>
-      <DepthScale
-        className="min-h-24 flex-1"
-        values={levels}
-        index={nearestIndex(
-          levels.map((v) => Math.abs(v)),
-          Math.abs(current),
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <IconButton aria-label={t('app_zartigl_more')}>
+          <I.more aria-hidden="true" />
+        </IconButton>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-64 flex-col gap-3">
+        {playback ? (
+          speeds.length > 1 && (
+            <label className="flex items-center justify-between gap-3 text-small">
+              <span>{t('app_zartigl_speed')}</span>
+              <Select
+                value={String(playback.stepsPerSecond)}
+                onValueChange={(v) =>
+                  void handle?.update({ geoVideo: { stepsPerSecond: Number(v) } })
+                }>
+                <SelectTrigger size="sm" aria-label={t('app_zartigl_speed')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {speeds.map((sp) => (
+                    <SelectItem key={sp} value={String(sp)}>
+                      {t('app_zartigl_speed_value', { speed: speed(sp) })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          )
+        ) : (
+          <p className="text-small text-muted-foreground">{t('app_zartigl_play_video_only')}</p>
         )}
-        onIndexChange={(i) => {
-          const d = levels[i];
-          if (d === undefined) return;
-          setDragged(d);
-          ask(d);
-        }}
-        format={format}
-        label={t('app_zartigl_depth_shown')}
-        disabled={depth.locked}
-      />
-    </div>
+        {place && (
+          <div className="flex items-center gap-2">
+            <p className="min-w-0 flex-1 truncate text-small">{t('app_zartigl_at', { place })}</p>
+            <IconButton
+              aria-label={t('app_zartigl_close_chart')}
+              onClick={() => {
+                onClosePoint();
+                setOpen(false);
+              }}>
+              <I.close aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
+        {onStyle && (
+          <Button
+            onClick={() => {
+              setOpen(false);
+              onStyle();
+            }}>
+            <Style aria-hidden="true" />
+            {t('btn_opt_edit_style')}
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
+}
+
+/**
+ * A step of an axis (a date or a depth) asked of the engine: the one asked
+ * shows at once, until the engine shows it; the last asked wins.
+ */
+function useStep(handle: ZartiglHandle | null, axis: Along, shown: number | null) {
+  const [asked, setAsked] = useState<number | null>(null);
+  const ask = useLatest(async (v: number) => {
+    await handle?.update(axis === 'time' ? { time: v } : { depth: v });
+    setAsked((a) => (a === v ? null : a));
+  });
+  return {
+    value: asked ?? shown,
+    set: (v: number) => {
+      setAsked(v);
+      ask(v);
+    },
+  };
 }
 
 /**

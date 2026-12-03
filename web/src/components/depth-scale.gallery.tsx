@@ -30,6 +30,34 @@ function Example() {
   // #endregion
 }
 
+const RAIL = [
+  -0.5, -1.5, -2.6, -3.8, -5.1, -6.4, -7.9, -9.6, -11.4, -13.5, -15.8, -18.5, -21.6, -25.2, -29.4,
+  -34.4, -40.3, -47.4, -55.8, -65.8, -77.9, -92.3, -109.7, -130.7, -155.9, -186.1, -222.5, -266,
+  -318, -380.2, -453.9, -541.1, -643.6,
+];
+
+function Rail() {
+  // #region ends
+  const [index, setIndex] = useState(10);
+  const format = (v: number) => `${Math.round(-v).toLocaleString('en')} m`;
+  return (
+    <Row label="A rail beside a chart" className="items-stretch">
+      <div className="flex h-48 w-24" {...sid('depth-scale/ends')}>
+        <DepthScale
+          ends
+          className="min-h-0 flex-1"
+          values={RAIL}
+          index={index}
+          onIndexChange={setIndex}
+          format={format}
+          label="Depth shown"
+        />
+      </div>
+    </Row>
+  );
+  // #endregion
+}
+
 export default defineEntry({
   id: 'depth-scale',
   name: 'Depth scale',
@@ -37,7 +65,7 @@ export default defineEntry({
   status: 'stable',
   file: 'components/depth-scale.tsx',
   purpose: 'Choose a level of a depth axis, the surface at the top.',
-  use: ['The depth widget of 4D cube views.'],
+  use: ['The depth rail of the 4D cube widget (ends), beside its chart over time.'],
   dontUse: ['A number of a form: SliderField.'],
   a11y: [
     'A vertical slider named by what it chooses; its value reads as the depth with its unit.',
@@ -49,5 +77,8 @@ export default defineEntry({
     why: 'Levels thicken with depth: a metric scale would crush the surface ones together.',
   },
   exports: ['DepthScaleProps', 'DepthScale'],
-  examples: [{ id: 'levels', title: 'Ocean levels', render: () => <Example /> }],
+  examples: [
+    { id: 'levels', title: 'Ocean levels', render: () => <Example /> },
+    { id: 'ends', title: 'Ticks, ends named', render: () => <Rail /> },
+  ],
 });

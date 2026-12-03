@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
+import { WidgetCard } from '@/components/dashboard';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { MapContext } from '@/map/context';
 import { axeViolations } from '@/test/axe';
@@ -23,7 +24,7 @@ const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 0, 6);
 const TIMES = [T0, T0 + DAY, T0 + 2 * DAY, T0 + 10 * DAY];
 
-function fakeEngine() {
+function fakeEngine(source: 'geovideo' | 'zarr' = 'geovideo') {
   const handlers = new Map<string, ((...a: never[]) => void)[]>();
   const state = { time: TIMES[3] ?? 0, depth: -0.5, playing: false, loop: true, sps: 4 };
   const fire = (event: string) => handlers.get(event)?.forEach((h) => (h as () => void)());
@@ -92,13 +93,14 @@ function fakeEngine() {
       },
     }),
     getPlaybackState: () => ({
+      // The engine also loops a data source: the widget plays videos only.
       available: true,
       playing: state.playing,
       loop: state.loop,
       stepsPerSecond: state.sps,
       speeds: [1, 2, 4, 8],
     }),
-    getSource: (): { id: string; type: 'geovideo' | 'zarr' } => ({ id: 'video', type: 'geovideo' }),
+    getSource: (): { id: string; type: 'geovideo' | 'zarr' } => ({ id: source, type: source }),
     getCapabilities: () => ({ time: true, depth: true, playback: true, pointQuery: true }),
     queryTimeSeries: vi.fn(async () => ({
       longitude: 1,
@@ -121,8 +123,8 @@ const flush = () => act(() => new Promise((r) => setTimeout(r, 0)));
 let handle: ZartiglHandle;
 let engine: ReturnType<typeof fakeEngine>;
 
-beforeEach(async () => {
-  engine = fakeEngine();
+async function open(source: 'geovideo' | 'zarr' = 'geovideo') {
+  engine = fakeEngine(source);
   setEngineFactory(async () => ({ engine: engine as unknown as ZartiglEngine, title: null }));
   handle = openZartigl('Z1', {
     map: {} as MaplibreMap,
@@ -138,7 +140,9 @@ beforeEach(async () => {
     },
   });
   await flush();
-});
+}
+
+beforeEach(() => open());
 
 afterEach(() => {
   closeZartigl(handle);
@@ -164,7 +168,9 @@ function show(view: ViewItem = VIEW, views?: ViewsState) {
   const card = (
     <TooltipProvider>
       <MapContext value={map as unknown as MaplibreMap}>
-        <CubeWidget view={view} spec={SPEC} />
+        <WidgetCard title="Sea temperature">
+          <CubeWidget view={view} spec={SPEC} />
+        </WidgetCard>
       </MapContext>
     </TooltipProvider>
   );
@@ -173,21 +179,21 @@ function show(view: ViewItem = VIEW, views?: ViewsState) {
 }
 
 describe('4D cube widget', () => {
-  it('is compact: the date, its playback, the timeline and the depth rail', async () => {
+  it('shows the date in its header, the chart as the control, the depth rail and the bar', async () => {
     show();
-    expect(screen.getByText('Jan 16, 2026', { selector: 'p' })).toBeInTheDocument();
-    // No chart until a point is picked.
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    const date = screen.getByRole('button', { name: 'Date shown: Jan 16, 2026. Choose another' });
     const slider = screen.getByRole('slider', { name: 'Date shown' });
     expect(slider).toHaveAttribute('aria-valuetext', 'Jan 16, 2026');
+    expect(slider).toHaveAccessibleDescription('Pick a point on the map to see its values');
     const playback = screen.getByRole('group', { name: 'Playback' });
     fireEvent.click(within(playback).getByRole('button', { name: 'Previous step' }));
     await flush();
     expect(engine.stepTime).toHaveBeenCalledWith(-1);
-    expect(screen.getByText('Jan 8, 2026', { selector: 'p' })).toBeInTheDocument();
+    expect(slider).toHaveAttribute('aria-valuetext', 'Jan 8, 2026');
     fireEvent.keyDown(slider, { key: 'Home' });
     await flush();
     expect(engine.update).toHaveBeenCalledWith({ time: T0 });
+    expect(date).toHaveTextContent('Jan 6, 2026');
     fireEvent.click(within(playback).getByRole('button', { name: 'Play' }));
     await flush();
     expect(within(playback).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
@@ -196,19 +202,44 @@ describe('4D cube widget', () => {
     fireEvent.click(loop);
     await flush();
     expect(engine.update).toHaveBeenCalledWith({ geoVideo: { loop: false } });
-    expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveTextContent('4 per second');
-    // The depth rail: the level shown, and another one asked.
+    // The depth rail beside the chart over time.
     const depth = screen.getByRole('slider', { name: 'Depth shown' });
-    expect(depth).toHaveAttribute('aria-valuetext', '-0.5 m');
+    expect(depth).toHaveAttribute('aria-valuetext', '0.5 m');
     fireEvent.keyDown(depth, { key: 'ArrowDown' });
     await flush();
     expect(engine.update).toHaveBeenCalledWith({ depth: -15.8 });
+    // The speed, in the menu.
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    expect(await screen.findByRole('combobox', { name: 'Speed' })).toHaveTextContent(
+      '4 per second',
+    );
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
-  it('draws the values of a picked point over the steps, or by depth, until closed', async () => {
+  it('chooses a date in a calendar of the dates with data', async () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: /^Date shown: Jan 16, 2026/ }));
+    const grid = await screen.findByRole('grid', { name: 'Dates with data' });
+    fireEvent.click(within(grid).getByRole('button', { name: 'January 7, 2026' }));
+    await flush();
+    expect(engine.update).toHaveBeenCalledWith({ time: T0 + DAY });
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  });
+
+  it('steps through a data source but does not play it', async () => {
+    closeZartigl(handle);
+    await open('zarr');
+    show();
+    const playback = screen.getByRole('group', { name: 'Playback' });
+    expect(within(playback).getByRole('button', { name: 'Play' })).toBeDisabled();
+    expect(within(playback).getByRole('button', { name: 'Next step' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Loop' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    expect(await screen.findByText(/Playing needs a video source/)).toBeInTheDocument();
+  });
+
+  it('draws the values of a picked point over time, or by depth, until closed', async () => {
     const { map } = show();
-    expect(screen.queryByText('Click on the map, or Escape to stop')).not.toBeInTheDocument();
     const pick = screen.getByRole('button', { name: 'Pick a point on the map' });
     fireEvent.click(pick);
     expect(pick).toHaveAttribute('aria-pressed', 'true');
@@ -221,28 +252,36 @@ describe('4D cube widget', () => {
       depth: -0.5,
       maxPoints: 256,
     });
-    expect(screen.getByText('At 12.3° N, 45.6° W')).toBeInTheDocument();
-    // The curve over the same steps as the timeline under it.
-    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(TIMES.length + 1);
-    expect(screen.getByRole('slider', { name: 'Date shown' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'By depth' }));
+    const table = screen.getByRole('table', { name: 'Over time, At 12.3° N, 45.6° W' });
+    expect(within(table).getAllByRole('row')).toHaveLength(TIMES.length + 1);
+    // By depth: the chart runs down the levels, no rail beside it.
+    fireEvent.click(screen.getByRole('radio', { name: 'Depth' }));
     await flush();
     expect(engine.queryDepthProfile).toHaveBeenCalled();
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+    expect(screen.getAllByRole('slider', { name: 'Depth shown' })).toHaveLength(1);
+    expect(screen.getByRole('slider', { name: 'Depth shown' })).toHaveAttribute(
+      'aria-orientation',
+      'vertical',
+    );
     expect(await axeViolations(document.body)).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Close the chart' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Close the chart' }));
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('opens the style window for the editors of the view only', () => {
+  it('opens the style window for the editors of the view only', async () => {
     const styleEditors = createOpenWindows();
     const views = { project: 'P', styleEditors } as unknown as ViewsState;
     const mine = { ...VIEW, projectId: 'P', editable: true, zartigl: {} } as unknown as ViewItem;
     const { unmount } = show(mine, views);
-    fireEvent.click(screen.getByRole('button', { name: 'Set the style of this view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Set the style of this view' }));
     expect(styleEditors.getSnapshot().map((w) => w.key)).toEqual(['P\nZ1']);
     unmount();
     show({ ...mine, editable: false } as ViewItem, views);
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    await screen.findByRole('dialog');
     expect(
       screen.queryByRole('button', { name: 'Set the style of this view' }),
     ).not.toBeInTheDocument();

@@ -213,23 +213,29 @@ the engine drawn; any other change opens a new engine. A hidden page
 suspends every engine and resumes them when shown. A theme change does not
 touch the map style, so the layer stays.
 
-**Widgets** (built in, `web/src/dashboard/zartigl/`):
-- **Time** (opens the dashboard): the date shown, previous / play / next,
-  speed and loop when the source plays, and a timeline whose ticks sit at
-  the real dates (gaps show). Its editors open the style window from it.
-- **Depth**, when the layer has more than one level: a vertical scale, the
-  surface at the top; locked while a GeoVideo plays.
-- **Series**, when the layer answers point queries: pick a point on the
-  map (Enter takes the centre, Escape stops), then its values over time or
-  by depth, drawn with d3, the step shown marked. The series is read again
-  when the other axis moves.
-
-Widgets appear as the engine learns what the layer has (`widgetsChanged`).
+**Widget** (built in, `web/src/dashboard/zartigl/CubeWidget.tsx`): one
+card per view, of a fixed height (several cube views never mix their
+controls).
+- **Header:** the title and the date shown; the date opens a calendar of
+  the dates with data (UTC, times listed for a day with several steps).
+- **Chart:** the card itself. Over time (dates across at their true dates,
+  gaps show) or by depth (levels down from the surface, evenly spaced); a
+  press or drag anywhere chooses the step, the keys too. A point picked on
+  the map (Enter takes the centre, Escape stops) draws its values, drawn
+  with d3, read again when the other axis moves. Over time, the depth
+  levels run down a rail at the end (ticks, the ends and the level named;
+  locked while a GeoVideo plays).
+- **Bar:** previous / play / next; loop and pick; the axis (time or depth,
+  when the layer has levels); a menu with the speed, the point picked
+  (closed from there) and, for its editors, the style window. Stepping
+  works on every source; **playing only from a GeoVideo source**: playing
+  a data source would read every step of the period (terabytes left
+  running), so play and loop are disabled there and the menu says why.
 
 **Editing.** The view editor has a Layer section: the catalog layer
 (searched as one types), its source, the dates shown, autoplay and loop.
 Another layer resets the source, the style and the steps. The style
-window (card action, or the time widget) edits the palette, the drawing
+window (card action, or the widget menu) edits the palette, the drawing
 of a flow (particles, field, both), the field (opacity, log scale, a fixed
 colour range) and the particles (density, speed, trails, glow); the map
 shows each edit at once, and "Layer defaults" clears the override. It reads
@@ -826,7 +832,7 @@ in activation order, in the bottom end corner.
 - Without widgets there is neither panel nor handle.
 
 **Widgets.** A widget is a `WidgetSpec`: a kind, a width, a height, and `opens` (it opens the dashboard when its view is switched on). The widgets of a view come from two places:
-- **Its type:** `ViewTypeModule.widgets(view)` gives typed built-in widgets, React components registered by kind in `registry.ts` and loaded lazily when they are heavy. The first ones come with the zartigl views (time, depth, series; see "Zartigl views").
+- **Its type:** `ViewTypeModule.widgets(view)` gives typed built-in widgets, React components registered by kind in `registry.ts` and loaded lazily when they are heavy. The first one comes with the zartigl views (the 4D cube card; see "Zartigl views").
 - **Its stored MapX 1 dashboard (`data.dashboard`, `legacy.ts`):**
   - Each widget keeps its size: legacy pixels are mapped onto the grid spans and card heights.
   - Disabled widgets and disabled dashboards are left out.
