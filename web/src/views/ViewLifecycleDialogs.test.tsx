@@ -52,27 +52,6 @@ describe('NewViewDialog', () => {
     fireEvent.click(screen.getByRole('combobox', { name: 'Type of the view' }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain('Custom code');
   });
-
-  it('sends hosted vector and raster views to the upload, which makes them', () => {
-    const onOpenChange = vi.fn();
-    const onUpload = vi.fn();
-    render(
-      <NewViewDialog
-        project="P"
-        open
-        onOpenChange={onOpenChange}
-        developer={false}
-        onCreated={vi.fn()}
-        onUpload={onUpload}
-      />,
-    );
-    expect(
-      screen.getByText('Hosted vector tiles and rasters are made from a file you upload.'),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a file' }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(onUpload).toHaveBeenCalled();
-  });
 });
 
 describe('DeleteViewDialog', () => {

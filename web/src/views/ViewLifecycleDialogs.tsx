@@ -35,7 +35,6 @@ export function NewViewDialog({
   onOpenChange,
   developer,
   onCreated,
-  onUpload,
   create = createView,
 }: {
   project: string;
@@ -44,8 +43,6 @@ export function NewViewDialog({
   /** Custom code views are for developers. */
   developer: boolean;
   onCreated: (id: string) => void;
-  /** Opens the upload, which makes hosted vector and raster views (none: not offered). */
-  onUpload?: () => void;
   create?: typeof createView;
 }) {
   const { t, language } = useI18n();
@@ -94,21 +91,6 @@ export function NewViewDialog({
               onChange={(v) => setType(types.find((k) => k === v) ?? 'vt')}
               options={types.map((k) => ({ value: k, label: t(k) }))}
             />
-            {onUpload && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <p className="min-w-0 flex-1 text-small text-muted-foreground">
-                  {t('app_view_new_hosted')}
-                </p>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    onOpenChange(false);
-                    onUpload();
-                  }}>
-                  {t('app_view_new_upload')}
-                </Button>
-              </div>
-            )}
             <TextField
               label={t('view_title')}
               value={title}

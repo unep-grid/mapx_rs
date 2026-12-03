@@ -90,8 +90,6 @@
   "app_view_new_created": "{{title}} créée",
   "app_view_new_draft": "Un brouillon : vous seul le lisez tant que ses groupes de lecture ne sont pas définis.",
   "app_view_new_failed": "La vue n'a pas pu être créée.",
-  "app_view_new_hosted": "Les tuiles vectorielles et rasters hébergés se créent à partir d’un fichier téléversé.",
-  "app_view_new_upload": "Téléverser un fichier",
   "app_zartigl_along_depth": "En profondeur",
   "app_zartigl_along_time": "Dans le temps",
   "app_zartigl_at": "En {{place}}",

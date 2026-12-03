@@ -532,8 +532,6 @@
   "app_view_new_created": "{{title}} created",
   "app_view_new_draft": "A draft: you alone read it until you set its read access groups.",
   "app_view_new_failed": "The view could not be created.",
-  "app_view_new_hosted": "Hosted vector tiles and rasters are made from a file you upload.",
-  "app_view_new_upload": "Upload a file",
   "app_view_no_extent": "This view has no known extent.",
   "app_view_story_later": "Story maps open in a later version of MapX 2.0.",
   "app_view_temporary_removed": "{{title}} removed from the list",
