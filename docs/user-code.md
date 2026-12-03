@@ -29,17 +29,30 @@ Prod, modules declared in dashboards or loaded from code (views):
 | map_compare | 8 | built-in tool |
 | csvjson, chroma-js, d3, nouislider, json-editor, d3-geo, topojson | 8 or fewer each | guest kit, or conversion |
 
-Local anonymised dump (832 views, older than the extensions): 129 widget
-scripts in 51 views, plus 17 `cc` views. The 129 scripts come down to **37
-distinct shapes** once whitespace and comments are stripped, so conversion
-works per shape.
+Prod extensions: `arco_time_map_legend` 38 views in 7 projects,
+`wms_time_map_legend` 31 in 2, `cmems_time_map_legend` 19 in 3.
 
-| kind | type | scripts | views | loader | `modules.x` | helpers | map | DOM |
-|---|---|---|---|---|---|---|---|---|
-| widget | vt | 118 | 46 | 15 | 20 | 34 | 8 | 65 |
-| widget | cc | 9 | 3 | 8 | 1 | 7 | 1 | 0 |
-| widget | rt | 2 | 2 | 0 | 0 | 1 | 0 | 0 |
-| cc methods | cc | 17 | 17 | 3 | 0 | 11 | 2 | 7 |
+Prod code by kind and type. The `map` column also counts `Array.map`, so it
+overstates map access; query E counts the real calls.
+
+| kind | type | scripts | views | projects | loader | `modules.x` | helpers | `mx.` | map | network | DOM |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| widget | vt | 883 | 395 | 37 | 32 | 408 | 764 | 705 | 464 | 193 | 181 |
+| widget | cc | 205 | 169 | 25 | 105 | 23 | 189 | 190 | 189 | 32 | 23 |
+| widget | rt | 10 | 10 | 5 | 0 | 5 | 6 | 9 | 8 | 6 | 1 |
+| cc methods | cc | 272 | 272 | 33 | 40 | 0 | 164 | 169 | 197 | 54 | 40 |
+
+**Reading:**
+- **Size:** about 1,370 scripts in fewer than about 850 views. The code is concentrated in a few dozen projects (at most 37 per kind).
+- **Copy-paste is weaker than the local dump suggested.** The 1,098 widget scripts come down to **564 distinct shapes**, and only 17 shapes are used 5 times or more. Conversion is about 560 widget shapes plus 272 `cc` scripts: a batch for agents, with automatic checks, not a manual job.
+- **Helpers are the real coupling:** `mx.helpers` or `mx.` appears in about 80 % of scripts. The guest kit is defined by query D, the helpers actually used.
+- **Network:** about 285 scripts touch the network. The sandbox CSP can't be closed by default. Requests go through the host (allow-listed hosts, query H), or `connect-src` gets a per-project list.
+
+Local anonymised dump (832 views, older than the extensions): 129 widget
+scripts in 51 views, plus 17 `cc` views; 37 shapes. Queries D to H were run
+there: `el` is the main helper, and the map calls are mostly
+`getLayer`/`addLayer`/`removeLayer`/`addSource`/`removeSource`/`getSource`,
+then `on`/`off`, `flyTo`, `setPaintProperty`, `setFilter`.
 
 ## Proposal
 
@@ -138,4 +151,56 @@ SELECT count(*) AS scripts, count(DISTINCT shape) AS shapes,
        (SELECT count(*) FROM (SELECT shape FROM code GROUP BY shape HAVING count(*) >= 5) s)
          AS shapes_used_5_plus
 FROM code;
+```
+
+## Audit v2 (dependencies in detail)
+
+Run as a file (`psql -f`): one temporary view, then one table per query.
+
+```sql
+-- MapX legacy user-code audit v2 (read-only; counts only, no code out).
+-- Run with: psql "$PROD_URL" -f audit_v2.sql  (each result is one table)
+-- Shared source: every script, widget or cc, with its view.
+CREATE TEMP VIEW code AS
+  SELECT v.id, v.type, v.project, v.date_modified, 'widget'::text AS kind, w->>'script' AS src
+  FROM mx_views_latest v,
+       jsonb_array_elements(CASE WHEN jsonb_typeof(v.data#>'{dashboard,widgets}') = 'array'
+                                 THEN v.data#>'{dashboard,widgets}' ELSE '[]' END) w
+  WHERE coalesce(w->>'script', '') <> ''
+  UNION ALL
+  SELECT v.id, v.type, v.project, v.date_modified, 'cc', v.data->>'methods'
+  FROM mx_views_latest v
+  WHERE v.type = 'cc' AND coalesce(v.data->>'methods', '') <> '';
+
+-- D. mx.helpers functions used (direct calls and destructuring), by scripts and views.
+WITH used AS (
+  SELECT id, (regexp_matches(src, 'mx\.helpers\.(\w+)', 'g'))[1] AS fn FROM code
+  UNION ALL
+  SELECT id, trim(split_part(trim(f), ':', 1))
+  FROM code,
+       regexp_matches(src, '\{([^{}]*)\}\s*=\s*mx\.helpers', 'g') AS d,
+       regexp_split_to_table(d[1], ',') AS f
+)
+SELECT fn, count(*) AS uses, count(DISTINCT id) AS views
+FROM used WHERE fn ~ '^\w+$' GROUP BY 1 ORDER BY 3 DESC, 2 DESC;
+
+-- E. MapLibre methods called on a map object (not Array.map), by scripts and views.
+SELECT (regexp_matches(src, '\mmap\.(\w+)\s*\(', 'g'))[1] AS method,
+       count(*) AS uses, count(DISTINCT id) AS views
+FROM code GROUP BY 1 ORDER BY 3 DESC, 2 DESC;
+
+-- F. Concentration: views with code per project (project ids only), with the share of all.
+SELECT project, count(DISTINCT id) AS views, count(*) AS scripts,
+       round(100.0 * count(DISTINCT id) / sum(count(DISTINCT id)) OVER (), 1) AS pct_views
+FROM code GROUP BY 1 ORDER BY 2 DESC;
+
+-- G. Age: views with code by year of last change.
+SELECT extract(year FROM date_modified)::int AS year, kind,
+       count(DISTINCT id) AS views, count(*) AS scripts
+FROM code GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- H. Hosts named in URL literals (APIs, tiles, data), by views.
+SELECT lower(h[1]) AS host, count(*) AS uses, count(DISTINCT id) AS views
+FROM code, regexp_matches(src, 'https?://([A-Za-z0-9.-]+)', 'g') AS h
+GROUP BY 1 ORDER BY 3 DESC;
 ```
