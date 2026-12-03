@@ -19,7 +19,7 @@ import { Slider } from './ui/slider';
 
 interface SampleWidget {
   id: string;
-  kind: 'controls' | 'bar' | 'series' | 'stat';
+  kind: 'controls' | 'bar' | 'series' | 'stat' | 'notice';
   width: WidgetWidth;
   height: WidgetHeight;
 }
@@ -29,6 +29,7 @@ const PRESETS: readonly SampleWidget[] = [
   { id: 'w-bar', kind: 'bar', width: 'md', height: 'sm' },
   { id: 'w-series', kind: 'series', width: 'md', height: 'sm' },
   { id: 'w-stat', kind: 'stat', width: 'sm', height: 'sm' },
+  { id: 'w-notice', kind: 'notice', width: 'md', height: 'auto' },
 ];
 
 function InteractiveDashboard() {
@@ -176,6 +177,18 @@ function InteractiveDashboard() {
                 </WidgetCard>
               );
             }
+            if (w.kind === 'notice') {
+              return (
+                <WidgetCard
+                  key={w.id}
+                  title="Water quality"
+                  subtitle="Lake Geneva stations"
+                  width={w.width}
+                  height={w.height}
+                  notice="This widget was made for the previous MapX and does not run in this version."
+                />
+              );
+            }
             return (
               <WidgetCard
                 key={w.id}
@@ -211,13 +224,14 @@ export default defineEntry({
   ],
   a11y: [
     'Attached PanelHandle exposes aria-expanded, aria-controls, and the active widget count when closed.',
-    'Each WidgetCard is a semantic article with optional heading and alert role on errors.',
+    'Each WidgetCard is a semantic article with optional heading; an error is an alert, a notice (why it shows nothing) a note.',
+    'Without widgets there is no handle: it appears with the first one.',
   ],
   tokens: ['surface-transparent', 'background (card)', 'shadow', 'ring (focus)'],
   decision: {
     choice:
-      'Pure UI primitives (`DashboardPanel` + `WidgetCard`) built on the attached-panel grammar and CSS Grid (`grid-auto-flow: dense`), decoupled from the M6 developer-restricted script runtime.',
-    why: 'Matches the merged surface of map controls and notifications while supporting mixed widget sizes without a JS masonry library.',
+      'Pure UI primitives (`DashboardPanel` + `WidgetCard`) built on the attached-panel grammar and CSS Grid (`grid-auto-flow: dense`), driven by the runtime in `web/src/dashboard/` (built-in widgets declared by view types).',
+    why: 'Its handle merges with it at the bottom end corner exactly as the map controls do (transparent surface) while supporting mixed widget sizes without a JS masonry library.',
   },
   exports: [
     'DashboardLayout',

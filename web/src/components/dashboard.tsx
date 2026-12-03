@@ -13,15 +13,20 @@ import { cn } from '@/lib/utils';
 import { panelIcons } from './icons';
 import { PanelHandle } from './panel-handle';
 
-export type DashboardLayout = 'fit' | 'half-width' | 'half-height' | 'full';
-export type WidgetWidth = 'sm' | 'md' | 'lg' | 'full';
-export type WidgetHeight = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'auto';
+import type { DashboardLayout, WidgetHeight, WidgetWidth } from '@/lib/dashboard-sizes';
 
+export type { DashboardLayout, WidgetHeight, WidgetWidth };
+
+// `--mx-dashboard-room`: the height left to the panel by what is above it
+// (the shell sets it below the map controls); without it, the viewport less a margin.
+// (Written out whole: Tailwind finds classes in the source text.)
 const LAYOUT_CLASS: Record<DashboardLayout, string> = {
-  fit: 'max-w-[min(44rem,calc(100vw-2rem))] max-h-[min(38rem,calc(100dvh-6rem))]',
-  'half-width': 'w-[min(46rem,calc(50vw-1.5rem))] max-h-[calc(100dvh-6rem)]',
-  'half-height': 'w-[min(64rem,calc(100vw-2rem))] max-h-[calc(50dvh-3rem)]',
-  full: 'w-[calc(100vw-2rem)] max-h-[calc(100dvh-6rem)]',
+  fit: 'max-w-[min(44rem,calc(100vw-2rem))] max-h-[min(38rem,var(--mx-dashboard-room,calc(100dvh-6rem)))]',
+  'half-width':
+    'w-[min(46rem,calc(50vw-1.5rem))] max-h-[var(--mx-dashboard-room,calc(100dvh-6rem))]',
+  'half-height':
+    'w-[min(64rem,calc(100vw-2rem))] max-h-[min(calc(50dvh-3rem),var(--mx-dashboard-room,calc(100dvh-6rem)))]',
+  full: 'w-[calc(100vw-2rem)] max-h-[var(--mx-dashboard-room,calc(100dvh-6rem))]',
 };
 
 const WIDTH_CLASS: Record<WidgetWidth, string> = {
@@ -57,9 +62,9 @@ export interface DashboardPanelProps {
 }
 
 /**
- * Attached bottom-end dashboard panel (`PanelHandle attached above`): grows
- * and retracts with its widgets, using the same merged surface as the map
- * controls and notifications panels.
+ * Attached bottom-end dashboard panel: its handle merges with it as the map
+ * controls do (`PanelHandle attached above`, end edge, transparent surface).
+ * It grows and retracts with its widgets; without any, neither panel nor handle.
  */
 export function DashboardPanel({
   id,
@@ -73,6 +78,7 @@ export function DashboardPanel({
   className,
 }: DashboardPanelProps) {
   const showPanel = open && count > 0;
+  if (count === 0) return null;
   return (
     <div
       data-slot="dashboard-panel"
@@ -84,29 +90,32 @@ export function DashboardPanel({
         expanded={showPanel}
         attached={showPanel}
         above
+        edge="end"
+        surface="transparent"
         controls={id}
         count={!showPanel && count > 0 ? count : undefined}
         onClick={() => onOpenChange(!open)}
       />
-      {showPanel && (
-        <section
-          id={id}
-          aria-label={label}
-          data-slot="dashboard-surface"
-          className={cn(
-            'flex min-w-72 flex-col gap-2.5 overflow-hidden rounded-lg rounded-ee-none bg-surface-transparent p-2.5 backdrop-blur-[2px]',
-            LAYOUT_CLASS[layout],
-          )}>
-          {header && (
-            <div className="flex shrink-0 items-center justify-between gap-2 px-1">{header}</div>
-          )}
-          <div
-            data-slot="dashboard-grid"
-            className="grid min-h-0 flex-1 grid-flow-dense grid-cols-1 gap-2.5 overflow-y-auto p-0.5 sm:grid-cols-2 lg:grid-cols-4">
-            {children}
-          </div>
-        </section>
-      )}
+      {/* Closed, the widgets stay mounted: they live as long as their views. */}
+      <section
+        id={id}
+        aria-label={label}
+        hidden={!showPanel}
+        data-slot="dashboard-surface"
+        className={cn(
+          'flex min-w-72 flex-col gap-2.5 overflow-hidden rounded-lg rounded-ee-none bg-surface-transparent p-2.5',
+          LAYOUT_CLASS[layout],
+          !showPanel && 'hidden',
+        )}>
+        {header && (
+          <div className="flex shrink-0 items-center justify-between gap-2 px-1">{header}</div>
+        )}
+        <div
+          data-slot="dashboard-grid"
+          className="grid min-h-0 flex-1 grid-flow-dense grid-cols-1 gap-2.5 overflow-y-auto p-0.5 sm:grid-cols-2 lg:grid-cols-4">
+          {children}
+        </div>
+      </section>
     </div>
   );
 }
@@ -124,6 +133,8 @@ export interface WidgetCardProps {
   height?: WidgetHeight;
   /** Optional error message shown inside the card. */
   error?: React.ReactNode;
+  /** Why the widget shows nothing (not an error: e.g. not run in this version), instead of its body. */
+  notice?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
 }
@@ -140,6 +151,7 @@ export function WidgetCard({
   width = 'md',
   height = 'auto',
   error,
+  notice,
   children,
   className,
 }: WidgetCardProps) {
@@ -168,6 +180,10 @@ export function WidgetCard({
       {error ? (
         <p role="alert" className="text-small text-destructive">
           {error}
+        </p>
+      ) : notice ? (
+        <p role="note" className="text-small text-muted-foreground">
+          {notice}
         </p>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>

@@ -9,6 +9,7 @@
 // types.test.ts ties these names to the documented tables.
 
 import type { LocalSummary } from '../local-views/types';
+import type { DashboardSpec } from '../dashboard/widgets';
 import type { CogStyle } from '../map/cog-style';
 import type { RasterSpec } from '../map/raster';
 import type { VectorSpec } from '../map/vector-style';
@@ -108,6 +109,8 @@ export interface ViewItem {
   hosted?: HostedSpec | null;
   /** Hosted raster views: the style of the COG (map/cog-style.ts). */
   cog?: CogStyle | null;
+  /** Its stored dashboard (dashboard/legacy.ts); null without one. */
+  dashboard?: DashboardSpec | null;
   /** Added from the catalog for the session (legacy temporary view): not in the project, not in its list state. */
   temporary?: boolean;
   /** A file dropped on the map (type `gj`): kept in this browser for the project, not in its list state. */

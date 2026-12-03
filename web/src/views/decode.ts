@@ -11,6 +11,8 @@ import {
   type ViewItem,
   type ViewType,
 } from './types';
+import { decodeDashboard } from '../dashboard/legacy';
+
 import { viewType } from './view-types';
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -94,6 +96,7 @@ export function decodeView(raw: unknown): ViewItem | null {
     projectId: typeof raw.projectId === 'string' && raw.projectId ? raw.projectId : null,
     editable: raw.editable === true,
     metadataCheck: decodeMetadataCheck(raw.metadataCheck),
+    dashboard: decodeDashboard(data.dashboard),
     ...viewType(type as ViewType).decode(data),
   };
 }

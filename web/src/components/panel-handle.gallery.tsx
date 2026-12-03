@@ -15,7 +15,7 @@ export default defineEntry({
   board: '05',
   purpose:
     'The 40 × 40 square that shows or hides one floating panel; attached, it merges with its open panel.',
-  use: ['The main panel, the controls panel, the notifications panel.'],
+  use: ['The main panel, the controls panel, the notifications panel, the dashboard.'],
   dontUse: ['Opening a window: a map control or a list button.'],
   a11y: ['aria-expanded and aria-controls; a counter is part of its name.'],
   tokens: ['background', 'shadow', 'ring (focus)', 'radius 10'],
@@ -72,11 +72,12 @@ export default defineEntry({
     },
     {
       id: 'attached',
-      title: 'Attached: the handle and its open panel are one surface',
+      title:
+        'Attached: the handle and its open panel are one surface (controls; notifications on the solid surface; dashboard at the end edge)',
       render: () => (
         // #region attached
         <Specimen>
-          <Row label="Attached (below), attached above">
+          <Row label="Attached below, above at the start, above at the end">
             <div className="flex flex-col items-end" {...sid('panel-handle/attached')}>
               <PanelHandle
                 label="Controls panel (attached)"
@@ -102,6 +103,23 @@ export default defineEntry({
                 controls="gallery-main"
               />
               <div className="w-56 rounded-lg rounded-es-none bg-background p-3 text-small">
+                Panel sample
+              </div>
+            </div>
+            <div
+              className="flex flex-col-reverse items-end"
+              {...sid('panel-handle/attached-above-end')}>
+              <PanelHandle
+                label="Dashboard (attached)"
+                icon={panelIcons.dashboard}
+                expanded
+                attached
+                above
+                edge="end"
+                surface="transparent"
+                controls="gallery-main"
+              />
+              <div className="w-56 rounded-lg rounded-ee-none bg-surface-transparent p-3 text-small">
                 Panel sample
               </div>
             </div>

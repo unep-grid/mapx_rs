@@ -226,6 +226,14 @@
  * inner side, outside a 10 px circle, so handle and panel read as one shape.
  */
 @layer components {
+  /* The join takes the panel's surface: transparent (controls, dashboard) or solid (notifications). */
+  [data-slot='panel-handle'][data-attached] {
+    --mx-join: var(--mx_ui_background_transparent);
+  }
+  [data-slot='panel-handle'][data-attached][data-surface='solid'] {
+    --mx-join: var(--mx_ui_background);
+  }
+  /* The panel below the handle (controls, top end corner): the join on the handle's bottom start side. */
   [data-slot='panel-handle'][data-attached]::before {
     content: '';
     position: absolute;
@@ -234,32 +242,30 @@
     width: 10px;
     height: 10px;
     pointer-events: none;
-    background: radial-gradient(
-      circle at 0 0,
-      transparent 9.5px,
-      var(--mx_ui_background_transparent) 10px
-    );
+    background: radial-gradient(circle at 0 0, transparent 9.5px, var(--mx-join) 10px);
   }
   [dir='rtl'] [data-slot='panel-handle'][data-attached]::before {
-    background: radial-gradient(
-      circle at 100% 0,
-      transparent 9.5px,
-      var(--mx_ui_background_transparent) 10px
-    );
+    background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--mx-join) 10px);
   }
-  /* The panel above the handle (notifications, bottom start corner): the join on the handle's top end side. */
+  /* The panel above the handle: the join on its top side, away from the corner it sits in. */
   [data-slot='panel-handle'][data-attached='above']::before {
     top: 0;
     bottom: auto;
+  }
+  /* Bottom start corner (notifications): the join on the end side. */
+  [data-slot='panel-handle'][data-attached='above'][data-edge='start']::before {
     inset-inline-start: auto;
     inset-inline-end: -10px;
-    background: radial-gradient(
-      circle at 100% 100%,
-      transparent 9.5px,
-      var(--mx_ui_background) 10px
-    );
+    background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--mx-join) 10px);
   }
-  [dir='rtl'] [data-slot='panel-handle'][data-attached='above']::before {
-    background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--mx_ui_background) 10px);
+  [dir='rtl'] [data-slot='panel-handle'][data-attached='above'][data-edge='start']::before {
+    background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--mx-join) 10px);
+  }
+  /* Bottom end corner (dashboard): the join on the start side. */
+  [data-slot='panel-handle'][data-attached='above'][data-edge='end']::before {
+    background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--mx-join) 10px);
+  }
+  [dir='rtl'] [data-slot='panel-handle'][data-attached='above'][data-edge='end']::before {
+    background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--mx-join) 10px);
   }
 }

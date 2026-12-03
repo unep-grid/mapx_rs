@@ -28,8 +28,18 @@ export interface PanelHandleProps extends Omit<
    * bottom, and a curved join on its inner side (index.css).
    */
   attached?: boolean;
-  /** Attached, the panel opens above the handle (bottom corners: notifications), on the solid surface. */
+  /** Attached, the panel opens above the handle (bottom corners: notifications, dashboard). */
   above?: boolean;
+  /**
+   * The side of the map the handle sits on; the join is on the other side.
+   * Default: start above (notifications), end below (controls).
+   */
+  edge?: 'start' | 'end';
+  /**
+   * The surface it merges with: the panel's. Default: solid above
+   * (notifications open over the side panel), transparent below (controls).
+   */
+  surface?: 'solid' | 'transparent';
 }
 
 const panelHandleClass = cn(
@@ -47,11 +57,14 @@ export function PanelHandle({
   count,
   attached,
   above,
+  edge = above ? 'start' : 'end',
+  surface = above ? 'solid' : 'transparent',
   className,
   type = 'button',
   ...props
 }: PanelHandleProps) {
   const merged = attached && expanded;
+  const solid = surface === 'solid';
   return (
     <button
       type={type}
@@ -64,15 +77,17 @@ export function PanelHandle({
       aria-expanded={expanded}
       aria-controls={controls}
       data-attached={merged ? (above ? 'above' : 'true') : undefined}
+      data-edge={merged ? edge : undefined}
+      data-surface={merged ? surface : undefined}
       className={cn(
         panelHandleClass,
         // Merged: the panel surface; hover fades the icon instead of inverting the shape.
         merged && 'shadow-none hover:text-foreground hover:[&_svg]:opacity-70',
-        // Above (notifications): it opens over the side panel too, on the solid surface.
+        merged && (above ? 'rounded-t-none' : 'rounded-b-none'),
         merged &&
-          (above
-            ? 'rounded-t-none bg-background hover:bg-background'
-            : 'rounded-b-none bg-surface-transparent hover:bg-surface-transparent'),
+          (solid
+            ? 'bg-background hover:bg-background'
+            : 'bg-surface-transparent hover:bg-surface-transparent'),
         className,
       )}
       {...props}>

@@ -6,6 +6,7 @@
 // instead of testing `view.type`, so a new type is one new module.
 import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
 
+import type { WidgetSpec } from '../../dashboard/widgets';
 import type { MessageKey } from '../../i18n/translate';
 
 import type { ViewFilterState } from '../filters';
@@ -104,4 +105,6 @@ export interface ViewTypeModule {
   readonly rasterStyle?: boolean;
   /** The view with an unsaved style of its style window (live preview). */
   preview?(view: ViewItem, preview: unknown): ViewItem;
+  /** Its built-in dashboard widgets (dashboard/widgets.ts), mounted while it is switched on. */
+  widgets?(view: ViewItem): readonly WidgetSpec[];
 }

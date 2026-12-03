@@ -8,10 +8,19 @@
 //   5 feature popup and 6 attribution (bottom right; attribution in MapView).
 // Narrow screens: the side panel becomes a full sheet, and the map controls
 // hide behind their handle; both closed at start, so the map comes first.
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { panelIcons } from '@/components/icons';
 import { PanelHandle } from '@/components/panel-handle';
+import { Dashboard } from '@/dashboard/Dashboard';
 import { useI18n } from '@/i18n/context';
 import { MapContext, type MaplibreMap, MapStyleContext, type MapxStyle } from '@/map/context';
 import { parseMapHash } from '@/map/hash';
@@ -65,6 +74,7 @@ const IDS = {
   panel: 'mx-main-panel',
   controls: 'mx-map-controls',
   notifications: 'mx-notifications',
+  dashboard: 'mx-dashboard',
 } as const;
 
 /** Header title when no project is open (none visible, or still loading). */
@@ -104,6 +114,18 @@ export function Shell() {
   const [narrowControls, setNarrowControls] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const panelHandle = useRef<HTMLButtonElement>(null);
+  // The bottom of the map controls: the dashboard grows up to it, not under it.
+  const controlsBox = useRef<HTMLDivElement>(null);
+  const [controlsBottom, setControlsBottom] = useState(0);
+  useEffect(() => {
+    const el = controlsBox.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() =>
+      setControlsBottom(Math.ceil(el.getBoundingClientRect().bottom)),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => writeLayout(browserStorage(), layout), [layout]);
 
@@ -133,7 +155,15 @@ export function Shell() {
         <ProjectMapSync positionInUrl={positionInUrl} />
         <InvitationGate />
         <ViewsProvider>
-          <div data-slot="shell" className="relative h-svh w-full overflow-hidden bg-background">
+          <div
+            data-slot="shell"
+            className="relative h-svh w-full overflow-hidden bg-background"
+            style={
+              {
+                // Below the controls: 30 px to the bottom, the 40 px handle, 20 px of air.
+                '--mx-dashboard-room': `calc(100dvh - ${controlsBottom + 90}px)`,
+              } as CSSProperties
+            }>
             <main className="absolute inset-0" inert={covered}>
               <Suspense fallback={null}>
                 <MapView onMap={onMap} />
@@ -189,6 +219,7 @@ export function Shell() {
             {/* 2 · map controls and their handle */}
             {/* Open, the handle and the controls are one surface (attached handle). */}
             <div
+              ref={controlsBox}
               className="pointer-events-none absolute end-[15px] top-[15px] flex flex-col items-end"
               inert={covered}>
               <PanelHandle
@@ -229,11 +260,12 @@ export function Shell() {
               <UploadManagerHost />
             </Suspense>
 
-            {/* 5 · feature popup, above the attribution line */}
+            {/* 5 · feature popup, then the dashboard in the corner (on narrow screens, the popup above it), above the attribution line */}
             <div
-              className="pointer-events-none absolute end-[15px] bottom-[30px] flex max-w-[calc(100%-30px)] flex-col items-end"
+              className="pointer-events-none absolute end-[15px] bottom-[30px] flex max-w-[calc(100%-30px)] flex-col items-end gap-2.5 sm:flex-row"
               inert={covered}>
               <FeatureInfo />
+              <Dashboard id={IDS.dashboard} className="pointer-events-auto" />
             </div>
           </div>
         </ViewsProvider>

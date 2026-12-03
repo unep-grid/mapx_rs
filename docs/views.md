@@ -755,6 +755,31 @@ The active ids live in a small external store (`createActiveViews`, read
 with `useSyncExternalStore`), not in the map: the panel and the map both
 follow the store.
 
+## Dashboard
+
+The dashboard (`web/src/dashboard/`) shows the widgets of the active views,
+in activation order, in the bottom end corner.
+
+**Panel:**
+- It uses `DashboardPanel` from the library.
+- Its handle merges with it as the map controls do: attached above, end edge, transparent surface.
+- The feature popup sits on its start side.
+- Without widgets there is neither panel nor handle.
+
+**Widgets.** A widget is a `WidgetSpec`: a kind, a width, a height, and `opens` (it opens the dashboard when its view is switched on). The widgets of a view come from two places:
+- **Its type:** `ViewTypeModule.widgets(view)` gives typed built-in widgets, React components registered by kind in `registry.ts` and loaded lazily when they are heavy. The first ones come with the zartigl views (time, depth, playback).
+- **Its stored MapX 1 dashboard (`data.dashboard`, `legacy.ts`):**
+  - Each widget keeps its size: legacy pixels are mapped onto the grid spans and card heights.
+  - Disabled widgets and disabled dashboards are left out.
+  - Its layout (`vertical`, `horizontal`, `fit`/`auto`) and `panel_init_close` are kept.
+  - Its script is never decoded or run. The card says so in a note, and the sandbox decides its future (TODO 7b, docs/user-code.md).
+
+**Lifecycle:**
+- A widget is mounted when its view is switched on and unmounted when it is switched off.
+- Closing the panel hides the widgets but keeps them mounted, so a player keeps playing.
+- A widget that throws shows an error in its own card; the others and the map go on.
+- An unknown kind shows a note.
+
 ## M4: the real API
 
 1. Done: the list comes from the API ("API" above).

@@ -30,6 +30,7 @@ const empty = {
   modifiedAt: null,
   editable: false,
   metadataCheck: null,
+  dashboard: null,
 };
 
 describe('decodeView: importer outputs', () => {
@@ -109,6 +110,13 @@ describe('decodeView: unchecked keys', () => {
     for (const readers of [[], ['members', 'publishers'], 'public', null, undefined]) {
       expect(decodeView(row({}, { readers }))?.isPublic).toBe(false);
     }
+  });
+
+  it('reads a stored dashboard by its sizes only, any type', () => {
+    const data = { dashboard: { widgets: [{ script: 'function handler() {}', width: 200 }] } };
+    expect(decodeView(row(data))?.dashboard?.widgets).toEqual([
+      { key: 'legacy-0', kind: 'legacy', width: 'md', height: 'sm' },
+    ]);
   });
 
   it('keeps string collections only', () => {

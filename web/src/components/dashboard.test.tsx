@@ -47,9 +47,24 @@ describe('DashboardPanel & WidgetCard', () => {
     expect(await axeViolations()).toEqual([]);
   });
 
-  it('retracts automatically when count is 0', () => {
+  it('merges its handle at the bottom end corner, on the transparent surface (as the controls)', () => {
+    render(<Harness />);
+    const handle = screen.getByRole('button', { name: 'Dashboard' });
+    expect(handle).toHaveAttribute('data-attached', 'above');
+    expect(handle).toHaveAttribute('data-edge', 'end');
+    expect(handle).toHaveAttribute('data-surface', 'transparent');
+  });
+
+  it('is gone without widgets: no panel, no handle', () => {
     render(<Harness count={0} initialOpen />);
     expect(screen.queryByRole('region', { name: 'Dashboard' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Dashboard/ })).toBeNull();
+  });
+
+  it('says what a widget cannot show as a note, not an error', () => {
+    render(<WidgetCard title="Old widget" notice="Not run in this version." />);
+    expect(screen.getByRole('note')).toHaveTextContent('Not run in this version.');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('renders an alert when a widget has an error', async () => {
