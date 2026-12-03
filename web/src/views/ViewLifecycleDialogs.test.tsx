@@ -23,7 +23,7 @@ describe('NewViewDialog', () => {
     fireEvent.click(type);
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Vector',
-      'Raster',
+      'External raster',
       'Story map',
     ]);
     fireEvent.keyDown(type, { key: 'Escape' });
@@ -33,7 +33,7 @@ describe('NewViewDialog', () => {
     expect(screen.getByText('An English title is required.')).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
     fireEvent.click(type);
-    fireEvent.click(screen.getByRole('option', { name: 'Raster' }));
+    fireEvent.click(screen.getByRole('option', { name: 'External raster' }));
     fireEvent.change(screen.getByLabelText('View title'), { target: { value: ' Cover ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('MX-NEW'));

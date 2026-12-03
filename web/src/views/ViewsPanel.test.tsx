@@ -529,7 +529,7 @@ describe('ViewsPanel with "Filter activated views"', () => {
     const panel = await screen.findByRole('dialog', { name: 'Filters' });
     const counts = facetCounts(all, NO_FACETS);
     const raster = within(panel).getByRole('checkbox', {
-      name: new RegExp(`^Raster ${counts.type.rt}$`),
+      name: new RegExp(`^External raster ${counts.type.rt}$`),
     });
     within(panel).getByRole('checkbox', { name: new RegExp(`^Vector ${counts.type.vt}$`) });
     within(panel).getByRole('checkbox', {
@@ -567,7 +567,7 @@ describe('ViewsPanel with "Filter activated views"', () => {
     await renderPanel();
     fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     const panel = await screen.findByRole('dialog', { name: 'Filters' });
-    fireEvent.click(within(panel).getByRole('checkbox', { name: /^Raster/ }));
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /^External raster/ }));
     const clear = within(panel).getByRole('button', { name: 'Clear all' });
     act(() => clear.focus());
     fireEvent.click(clear);

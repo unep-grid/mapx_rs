@@ -45,7 +45,7 @@ function FormExample() {
         onChange={setType}
         options={[
           { value: 'vt', label: 'Vector' },
-          { value: 'rt', label: 'Raster' },
+          { value: 'rt', label: 'External raster' },
         ]}
       />
       <CheckRow label="Public view" checked={publicView} onChange={setPublicView} />
