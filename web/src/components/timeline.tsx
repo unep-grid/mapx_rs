@@ -72,7 +72,6 @@ export function Timeline({
   const n = values.length;
   const first = values[0] ?? 0;
   const last = values[n - 1] ?? first;
-  const span = last - first || 1;
   const current = values[Math.min(n - 1, Math.max(0, index))] ?? first;
   const ticks = tickPath(values);
   const onKeyDown = (e: React.KeyboardEvent) => {
