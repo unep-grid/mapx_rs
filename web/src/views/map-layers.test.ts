@@ -17,7 +17,7 @@ import type { ViewItem } from './types';
 import { localViewItem } from '../local-views/store';
 import { localLayers } from './view-types/gj';
 import { VIEW_TYPE_MODULES } from './view-types';
-import type { ViewRenderer } from './view-types/contract';
+import type { DrawContext, ViewRenderer } from './view-types/contract';
 
 type Handler = () => void;
 
@@ -74,6 +74,15 @@ class FakeMap implements ViewLayerMap {
   removeLayer(id: string) {
     this.check();
     this.layers = this.layers.filter((l) => l.id !== id);
+    return this as never;
+  }
+  moveLayer(id: string, before?: string) {
+    this.check();
+    const layer = this.layers.find((l) => l.id === id);
+    if (!layer) throw new Error(`no layer ${id}`);
+    this.layers = this.layers.filter((l) => l !== layer);
+    const at = before ? this.layers.findIndex((l) => l.id === before) : this.layers.length;
+    this.layers.splice(at, 0, layer);
     return this as never;
   }
   filters = new Map<string, unknown>();
@@ -629,7 +638,7 @@ describe('ViewLayers with a custom renderer (view-types/contract.ts)', () => {
       rt: {
         ...modules.rt,
         renderer: {
-          ...modules.rt.renderer!,
+          ...(modules.rt.renderer as ViewRenderer),
           update: (_prev: unknown, v: ViewItem) => {
             log.push(`apply ${v.raster?.tiles[0]}`);
             return 'applied' as const;
@@ -644,6 +653,44 @@ describe('ViewLayers with a custom renderer (view-types/contract.ts)', () => {
     layers.sync([view(spec('b'))]);
     layers.sync([stored]);
     expect(log).toEqual([`add ${a.id}`, 'apply b', 'apply a']);
+  });
+
+  it('puts layers added late back at the place of their view in the order', () => {
+    const map = new FakeMap();
+    const { modules } = lifecycle();
+    let place: (() => void) | null = null;
+    const late = {
+      ...modules,
+      rt: {
+        ...modules.rt,
+        renderer: {
+          ...(modules.rt.renderer as ViewRenderer),
+          // Its layer comes later, on top (as an engine that loads first).
+          add: (v: ViewItem, ctx: DrawContext) => {
+            if (v.id !== a.id)
+              return {
+                layers: ctx.addLayers([{ id: `mx-view:${v.id}:next`, type: 'background' }]),
+                spec: v.raster,
+              };
+            place = ctx.placed;
+            return { layers: [`mx-view:${v.id}:late`], spec: v.raster };
+          },
+        },
+      },
+    };
+    const layers = new ViewLayers(map, light, undefined, late);
+    layers.setTiles(tileUrl('P', 'https://app'));
+    const next = { ...view(spec('b')), id: 'MX-NEXT' };
+    layers.sync([view(spec('a')), next]);
+    map.addLayer({ id: `mx-view:${a.id}:late` } as never);
+    expect(map.ids().slice(-1)).toEqual([`mx-view:${a.id}:late`]);
+    (place as (() => void) | null)?.();
+    expect(map.ids()).toEqual([
+      'background',
+      `mx-view:${a.id}:late`,
+      'mx-view:MX-NEXT:next',
+      'mxlayers',
+    ]);
   });
 
   it('disposes what views hold even when the map went first', () => {

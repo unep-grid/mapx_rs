@@ -30,6 +30,7 @@ export interface ViewLayerMap {
   addLayer(layer: Parameters<MaplibreMap['addLayer']>[0], beforeId?: string): unknown;
   getLayer(id: string): unknown;
   removeLayer(id: string): unknown;
+  moveLayer(id: string, beforeId?: string): unknown;
   setPaintProperty(layer: string, name: string, value: unknown): unknown;
   setFilter(layer: string, filter: FilterSpecification | null): unknown;
   once(type: 'style.load' | 'idle', listener: () => void): unknown;
@@ -323,6 +324,7 @@ export class ViewLayers {
       sprite: this.sprite,
       before,
       addLayers: (layers) => this.addLayers(layers, before),
+      placed: () => this.place(view.id),
       onLocalHidden: this.onLocalHidden,
     };
     const drawn = renderer.add(view, ctx);
@@ -374,6 +376,15 @@ export class ViewLayers {
       }
     }
     return this.anchor();
+  }
+
+  /** Puts the layers of a shown view (some added late, by an engine) back at its place in the order. */
+  private place(id: string): void {
+    const shown = this.shown.get(id);
+    if (!shown || !this.ready()) return;
+    const before = this.beforeLayerOf(id);
+    for (const layer of shown.layers)
+      if (layer !== before && this.map.getLayer(layer)) this.map.moveLayer(layer, before);
   }
 
   /** Draws a shown view again after its payload changed, at its place in the order. */

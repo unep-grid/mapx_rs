@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import type { ZartiglUpdate } from '@fxi/zartigl';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
 import {
@@ -28,7 +29,7 @@ function fakeEngine() {
   let current = 2;
   const engine = {
     init: vi.fn(async () => undefined),
-    update: vi.fn(async () => undefined),
+    update: vi.fn<(u: ZartiglUpdate) => Promise<void>>(async () => undefined),
     destroy: vi.fn(),
     suspend: vi.fn(),
     resume: vi.fn(),
@@ -125,6 +126,27 @@ describe('zartigl runtime', () => {
     closeZartigl(h);
     expect(engine.destroy).toHaveBeenCalled();
     expect(zartiglRegistry.get('V1')).toBeNull();
+  });
+
+  it('keeps the updates asked while the engine starts, the last style winning', async () => {
+    const { engine } = fakeEngine();
+    let started!: () => void;
+    engine.init = vi.fn(() => new Promise<undefined>((r) => (started = () => r(undefined))));
+    setEngineFactory(async () => ({ engine: engine as ZartiglEngine, title: null }));
+    const h = openZartigl('V1', { map: MAP, before: undefined, spec: SPEC });
+    await h.update({ style: { palette: 'ice' } });
+    await flush();
+    await h.update({ style: { palette: 'thermal' }, time: 2 });
+    expect(engine.update).not.toHaveBeenCalled();
+    started();
+    await flush();
+    expect(engine.update).toHaveBeenCalledTimes(1);
+    expect(engine.update).toHaveBeenCalledWith({ style: { palette: 'thermal' }, time: 2 });
+    // Ready: at once; a failure is said in the status, not thrown.
+    engine.update.mockRejectedValueOnce(new Error('boom'));
+    await expect(h.update({ depth: -10 })).resolves.toBeUndefined();
+    expect(h.getSnapshot().message).toBe('boom');
+    closeZartigl(h);
   });
 
   it('follows the status and the steps, telling its widgets', async () => {

@@ -62,6 +62,6 @@ export default defineEntry({
     choice: 'Ticks at the true dates of the steps, the thumb snapping to the nearest one.',
     why: 'Data cadence changes (daily, monthly, gaps): evenly spaced steps would hide it.',
   },
-  exports: ['steppedIndex', 'nearestIndex', 'TimelineProps', 'Timeline'],
+  exports: ['steppedIndex', 'nearestIndex', 'tickPath', 'TimelineProps', 'Timeline'],
   examples: [{ id: 'steps', title: 'Irregular steps', render: () => <Example /> }],
 });

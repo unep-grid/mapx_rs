@@ -56,6 +56,8 @@ export interface EngineOptions {
   map: MaplibreMap;
   before: string | undefined;
   spec: ZartiglSpec;
+  /** Its layers were added (or a source change added one): back at the view's place. */
+  placed?: () => void;
 }
 
 /** Makes an engine and gives the catalog title of its layer. */
@@ -126,6 +128,9 @@ export class ZartiglHandle {
   private snapshot: ZartiglSnapshot = LOADING;
   private readonly listeners = new Set<() => void>();
   private closed = false;
+  // Updates asked before the engine is ready, merged; applied once it is.
+  private ready = false;
+  private pending: ZartiglUpdate | null = null;
 
   constructor(viewId: string) {
     this.viewId = viewId;
@@ -192,10 +197,17 @@ export class ZartiglHandle {
       this.set({ title });
       const refresh = () => this.refresh();
       engine.on('status', this.onStatus);
+      if (options.placed)
+        for (const event of ['loaded', 'sourceChange']) engine.on(event, options.placed);
       for (const event of ['loaded', 'timeChange', 'playbackChange', 'sourceChange', 'axesChange'])
         engine.on(event, refresh);
       await engine.init();
       if (hidden()) engine.suspend();
+      options.placed?.();
+      this.ready = true;
+      const pending = this.pending;
+      this.pending = null;
+      if (pending) await this.update(pending);
       this.refresh();
     } catch (e) {
       if (!this.closed)
@@ -231,8 +243,20 @@ export class ZartiglHandle {
     this.refresh();
   }
 
+  /** Asks the engine for a change; kept until it is ready. A failure is said in the status. */
   async update(input: ZartiglUpdate): Promise<void> {
-    await this.engine?.update(input);
+    if (this.closed) return;
+    if (!this.ready || !this.engine) {
+      this.pending = { ...this.pending, ...input };
+      return;
+    }
+    try {
+      await this.engine.update(input);
+    } catch (e) {
+      if (!this.closed)
+        this.set({ phase: 'error', message: e instanceof Error ? e.message : String(e) });
+      return;
+    }
     this.refresh();
   }
 

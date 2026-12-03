@@ -30,7 +30,7 @@ const renderer: ViewRenderer = {
     if (!spec) return null;
     // The map itself: the engine adds its custom layer and re-attaches it after a style change.
     const map = ctx.map as unknown as MaplibreMap;
-    const handle = openZartigl(view.id, { map, before: ctx.before, spec });
+    const handle = openZartigl(view.id, { map, before: ctx.before, spec, placed: ctx.placed });
     const id = layerIdOf(view.id);
     return {
       // The engine's layer, then the WMTS raster it may put right above it.

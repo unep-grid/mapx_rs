@@ -56,6 +56,8 @@ export interface DrawContext {
   readonly before: string | undefined;
   /** Adds the layers MapLibre accepts, at the view's place in the order; their ids. */
   addLayers(layers: readonly LayerSpecification[]): string[];
+  /** Layers it added late (an engine loading): puts them back at its place in the order. */
+  readonly placed: () => void;
   /** A local view left the map: its tiles' index may be freed. */
   readonly onLocalHidden: (id: string) => void;
 }
