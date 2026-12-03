@@ -26,8 +26,9 @@ History is in `git log`; summary of what is already live on `main`:
 5. [x] **Hosted raster views (vr)** — GeoTIFF → COG (GoogleMapsCompatible, size-watched) with band stats, `cog://` tiles coloured in 2 workers (geotiff + zartigl 0.16.5 ramps), raster style window, ramp legend in the card; D-21, docs/hosted.md (196355d).
    5b. [x] **Raster style modes** — style `mode` continuous | rgb | hillshade (all parts kept), band histograms at upload, Horn relief in the workers, window with mode switch + sections, Histogram and SliderField in the library (d197144).
 6. [ ] **Dashboard runtime (minimal)** — `DashboardPanel`/`WidgetCard` live: built-in typed widgets declared by a view type, mounted on view open, unmounted on close. No user JS yet. Design: the panel follows the 'attached' mode of the Map Control panel handle; update the gallery components first, then wire the runtime.
-7. [ ] **Zartigl views (vz)** — `@fxi/zartigl` custom layer; view data in the zartigl snippet shape (catalog entry, source, style override, time range, GeoVideo options); full lifecycle (init, suspend/resume on hide and theme reload, destroy, layer order); dashboard widget (time, depth, playback, legend, time series on click); editor with catalog picker and zartigl style.
-8. [ ] **Go/no-go review** — measured note in `docs/` + a decision (D-22 or next): vp styled end to end; ~1 GB COG uploaded, converted, shown and restyled without main-thread blocking; vz GeoVideo continuous playback with widget, no leak after 20 open/close (memory, WebGL contexts); gate green; 8 themes consistent.
+7. [ ] **Zartigl views (vz)** — `@fxi/zartigl` custom layer; view data in the zartigl snippet shape (catalog entry, source, style override, time range, GeoVideo options); full lifecycle (init, suspend/resume on hide and theme reload, destroy, layer order); dashboard widget (time, depth, playback, legend, time series on click) written generic so a time-enabled `rt` (WMS-T/WMTS-T) reuses it: it replaces the legacy time-legend `extension` widgets (88 prod views); editor with catalog picker and zartigl style.
+   7b. [ ] **User-code sandbox spike** — docs/user-code.md: `web/src/sdk/` protocol and resolver registry (one RPC layer for both SDK directions), `SandboxFrame` (opaque-origin iframe, strict CSP) in `WidgetCard` and the cc legend, guest kit `mapx` v2 (view data, view-scoped map, notify, theme; vendored ECharts/d3/csv); three legacy widgets converted (Highcharts→ECharts, csv/d3, map-interacting cc); conversion dry-run over the local dump (counts only).
+8. [ ] **Go/no-go review** — measured note in `docs/` + decisions (D-22 view types, D-23 user code): vp styled end to end; ~1 GB COG uploaded, converted, shown and restyled without main-thread blocking; vz GeoVideo continuous playback with widget, no leak after 20 open/close (memory, WebGL contexts); sandbox isolation (no token, cookie, parent DOM, fetch outside CSP), RPC p95 < 5 ms, no iframe/listener leak after 20 open/close, ≥ 80 % of dry-run scripts converted or for review; gate green; 8 themes consistent. No-go on user code: built-in widgets plus a declarative ECharts widget only.
 
 ### Then
 
@@ -40,7 +41,7 @@ History is in `git log`; summary of what is already live on `main`:
 ## Open — M6 & M7
 
 14. [ ] **Map Draw tool** — plug interactive map Draw into the table editor's `GeometryEditorProps` (replacing `GeometryMockDialog`).
-15. [ ] **Dashboards (full)** — on the minimal runtime (item 6): ECharts/D3/table widgets, developer-only dashboard editor, sandboxed user widgets, legacy dashboard compatibility.
+15. [ ] **Dashboards (full)** — on the minimal runtime (item 6) and the sandbox (7b): built-in chart/filter widgets, developer dashboard editor, batch conversion of legacy widgets and cc views per script shape (sending prod code to an LLM service needs the user's OK), external SDK on `web/src/sdk/`.
 16. [ ] **Production rehearsal (M7)** — prod-scale dump/tile/edit load test, read-only legacy import role (D-13), CSP hash for theme boot script, Rust crate notices.
 
 ---

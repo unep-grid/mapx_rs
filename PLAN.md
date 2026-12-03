@@ -137,7 +137,7 @@ ported from mapx-style; design boards as the UI source of truth.
 ## 9. Open questions
 
 - From the feature inventory (`docs/feature-inventory.md`):
-  - Custom code views and dashboard widgets run user-written JavaScript: keep them (sandboxed iframe), restrict them, or drop them?
+  - Custom code views and dashboard widgets run user-written JavaScript: keep them (sandboxed iframe), restrict them, or drop them? Proposed: keep, sandboxed only; spike and audit in TODO 7b, decided at the go/no-go (TODO 8, D-23); see docs/user-code.md.
   - `/get/sql` and `/get/query` accept client-sent SQL: confirm we drop them and that no SDK, dashboard or external consumer depends on them.
   - Map composer, spotlight, code share, issue reporter and OGC API Records are not in PLAN M6 scope: confirm placement in M6.
   - OGC API Records (`ogc_meta`, pycsw): implement natively in the API, delegate to the GeoServer sidecar, or drop?

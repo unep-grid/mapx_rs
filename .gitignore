@@ -5,6 +5,7 @@ _data
 _design_ref
 _tmp
 _bugs
+_audit_db
 /target
 node_modules/
 dist/
