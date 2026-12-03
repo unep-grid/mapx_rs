@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Multi-user source attribute & geometry table editor e2e spec:
 // Two independent browser contexts (e2e-editor@mapx.test and admin@mapx.test)
-// open the same source (`mx_dev_edit_lakes` in `MX-DEV-EDIT`) and verify:
+// open the same source (`mx_dev_edit_ponds` in `MX-DEV-EDIT`) and verify:
 // 1. Real-time presence count (2 editors).
 // 2. Autosave cell edit by A syncs live to B without reload.
 // 3. Batch mode table lock by A shows read-only lock banner on B, then saves
@@ -23,11 +23,11 @@ async function openLakesEditor(page: import('@playwright/test').Page, email: str
   const picker = page.getByRole('dialog');
   const combobox = picker.getByRole('combobox');
   await combobox.click();
-  await combobox.fill('Dev lakes');
-  await page.getByRole('option', { name: /Dev lakes/i }).click();
+  await combobox.fill('Dev ponds');
+  await page.getByRole('option', { name: /Dev ponds/i }).click();
   await picker.getByRole('button', { name: 'Open table editor' }).click();
 
-  const editorWin = page.getByRole('dialog', { name: 'Dev lakes' });
+  const editorWin = page.getByRole('dialog', { name: 'Dev ponds' });
   await expect(editorWin).toBeVisible();
   await expect(editorWin.getByTestId('ws-status')).toContainText('Live (Autosave)');
   return editorWin;

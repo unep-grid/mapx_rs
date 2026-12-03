@@ -281,6 +281,20 @@ insert into source_versions (source_id, type, project_id, readers, editor_groups
     ('mx_dev_edit_rivers', 'vector', 'MX-DEV-EDIT', '{publishers}', '{publishers}',
         '{"meta": {"text": {"title": {"en": "Dev rivers"}}}}');
 
+-- The e2e source editor spec's own layer (it clears and restores geometries):
+-- not the lakes, which the view editor spec reads at the same time.
+create table if not exists layers.mx_dev_edit_ponds (
+    gid serial primary key, depth numeric, name text, geom geometry(Polygon, 4326)
+);
+truncate layers.mx_dev_edit_ponds restart identity;
+insert into layers.mx_dev_edit_ponds (depth, name, geom) values
+    (310, 'Leman', ST_GeomFromText('POLYGON((6.1 46.2,6.9 46.4,6.8 46.5,6.1 46.2))', 4326));
+insert into sources (id, type) values ('mx_dev_edit_ponds', 'vector') on conflict (id) do nothing;
+delete from source_versions where source_id = 'mx_dev_edit_ponds';
+insert into source_versions (source_id, type, project_id, readers, editor_groups, data) values
+    ('mx_dev_edit_ponds', 'vector', 'MX-DEV-EDIT', '{publishers}', '{publishers}',
+        '{"meta": {"text": {"title": {"en": "Dev ponds"}}}}');
+
 -- A raster view of MX-DEV-EDIT and an external metadata source for it: the
 -- e2e view editor spec tests its tiles (tiles.mapx.test, answered by the
 -- spec) and links the metadata. Back to one version at every seed.
