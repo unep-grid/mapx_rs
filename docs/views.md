@@ -397,8 +397,9 @@ alone even when its access or columns changed since.
 ## Creating and deleting views
 
 "Create a new view" (Toolbox, Views; publishers of the project; legacy
-`tools_view_new.R`) asks a type (vector, raster, story map; custom code for
-developers) and a title in the interface language, then opens the new
+`tools_view_new.R`) asks a type (vector, external raster, 4D cube, story map; custom code
+for developers; hosted vector tiles and rasters come from an upload, which
+the dialog opens) and a title in the interface language, then opens the new
 view's editor window. `POST /projects/{p}/views` `{type, title: {lang:
 text}}` answers 201 `{id}`: a draft read and edited by its creator
 (`self`) until its read groups are set; a raster or custom code view comes

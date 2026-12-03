@@ -341,6 +341,7 @@ function NewViewTool({ reason }: { reason: string | undefined }) {
             views?.reload();
             views?.editors.open(metaKey(current.id, id));
           }}
+          onUpload={() => uploadManager.setOpen(true)}
         />
       )}
     </>
