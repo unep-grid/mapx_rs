@@ -27,6 +27,7 @@ import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 import { notify } from '@/notifications';
 
+import type { ZartiglSpec } from '../zartigl/spec';
 import {
   createViewEditApi,
   EDITOR_GROUPS,
@@ -38,6 +39,7 @@ import {
   generalErrors,
   type SourceDraft,
   changedRaster,
+  changedZartigl,
   changedSource,
   type RasterDraft,
   rasterErrors,
@@ -48,6 +50,7 @@ import {
 import { resolveText } from './model';
 import { RasterSection } from './ViewEditRaster';
 import { SourceSection } from './ViewEditSource';
+import { ZartiglSection } from './ViewEditZartigl';
 import { parseMetaKey, useViews } from './store';
 
 const defaultApi = createViewEditApi();
@@ -267,6 +270,7 @@ function GeneralForm({
   const [draft, setDraft] = useState<GeneralDraft>(form.draft);
   const [source, setSource] = useState<SourceDraft | null>(form.source);
   const [raster, setRaster] = useState<RasterDraft | null>(form.raster);
+  const [zartigl, setZartigl] = useState<ZartiglSpec | null>(form.zartigl);
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<MessageKey | null>(null);
   // Save asked with nothing changed: said, nothing sent.
@@ -345,13 +349,15 @@ function GeneralForm({
     const general = changedGeneral(form.versionId, draft, form.draft);
     const chosen = changedSource(source, form.source);
     const tiles = changedRaster(raster, form.raster);
-    if (!general && !chosen && !tiles) {
+    const cube = changedZartigl(zartigl, form.zartigl);
+    if (!general && !chosen && !tiles && !cube) {
       setNothing(true);
       return;
     }
     const body: Record<string, unknown> = general ?? { versionId: form.versionId };
     if (chosen) body.source = chosen;
     if (tiles) body.raster = tiles;
+    if (cube) body.zartigl = cube;
     onSaving(true);
     const res = await api.save(project, form.id, body);
     onSaving(false);
@@ -370,7 +376,8 @@ function GeneralForm({
     changedGeneral(form.versionId, draft, form.draft) !== null ||
     changedSource(source, form.source) !== null ||
     (!source?.layer && Boolean(form.source?.layer)) ||
-    changedRaster(raster, form.raster) !== null;
+    changedRaster(raster, form.raster) !== null ||
+    changedZartigl(zartigl, form.zartigl) !== null;
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   const hasIssues = tried && Object.keys(errors).length > 0;
@@ -485,6 +492,17 @@ function GeneralForm({
               error={error}
             />
           </fieldset>
+        )}
+        {zartigl && (
+          <ZartiglSection
+            draft={zartigl}
+            onChange={(next) => {
+              setZartigl(next);
+              setRefusal(null);
+              setNothing(false);
+            }}
+            error={error}
+          />
         )}
         {raster && (
           <RasterSection

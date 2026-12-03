@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 
 import { axeViolations } from '@/test/axe';
 
+import { searchLayers } from '../zartigl/catalog';
 import { decodeForm, type SaveResult, type ViewEditApi } from './edit';
 import { createOpenWindows, metaKey, ViewsContext, type ViewsState } from './store';
 import { ViewEditor, ViewEditorWindows } from './ViewEditor';
@@ -401,5 +402,53 @@ describe('ViewEditor unsaved changes', () => {
     if (close) fireEvent.click(close);
     fireEvent.click(await screen.findByRole('button', { name: 'Close without saving' }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('ViewEditor for a 4D cube view', () => {
+  it('chooses a catalog layer and its source, and saves the settings whole', async () => {
+    const [layer] = await searchLayers('', 1);
+    if (!layer) throw new Error('empty catalog');
+    const title = layer.title.en ?? layer.id;
+    const save = vi.fn(async () => ({ ok: true as const, versionId: '13' }));
+    const api = fakeApi(save);
+    api.load = vi.fn(async () =>
+      decodeForm({ ...FORM, view: { ...FORM.view, type: 'vz', data: { title: { en: 'Lakes' } } } }),
+    );
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      editors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
+      </ViewsContext>,
+    );
+    const pick = await screen.findByRole('combobox', { name: 'Catalog layer' });
+    const escaped = title.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      '\\    fireEvent.change(pick, { target: { value: title } });',
+    );
+    fireEvent.change(pick, { target: { value: title } });
+    const [first] = await screen.findAllByRole('option', { name: new RegExp(escaped) });
+    if (!first) throw new Error('no option');
+    fireEvent.click(first);
+    expect(await screen.findByRole('radio', { name: 'Automatic' })).toBeChecked();
+    fireEvent.click(screen.getByRole('switch', { name: 'Play when switched on' }));
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const same = new Set((await searchLayers(title, 500)).map((l) => l.id));
+    const [[body]] = save.mock.calls as unknown as [[{ zartigl: { layer: string } }]];
+    expect(same.has(body.zartigl.layer)).toBe(true);
+    expect(body).toEqual({
+      versionId: '12',
+      zartigl: {
+        layer: body.zartigl.layer,
+        source: 'auto',
+        geoVideo: { autoplay: true },
+        style: {},
+      },
+    });
   });
 });

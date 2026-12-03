@@ -7,6 +7,7 @@
 // API is the authority.
 import type { MessageKey } from '@/i18n/translate';
 
+import { decodeZartigl, type ZartiglSpec } from '../zartigl/spec';
 import { type ItemType, VIEW_TYPES } from './types';
 
 /** Legacy `validation.json`. */
@@ -65,6 +66,36 @@ export interface EditForm {
   hosted: HostedForm | null;
   /** The bands of the COG of a hosted raster view (null for the other types). */
   cog: CogForm | null;
+  /** The layer and settings of a 4D cube view (null for the other types; no layer yet: ''). */
+  zartigl: ZartiglSpec | null;
+}
+
+/** A 4D cube view without a layer yet. */
+export const NO_ZARTIGL: ZartiglSpec = {
+  layer: '',
+  source: 'auto',
+  timeRange: null,
+  time: null,
+  depth: null,
+  geoVideo: {},
+  style: {},
+};
+
+/** The settings to send when they changed (a layer chosen), else null. Sent whole: the API replaces them. */
+export function changedZartigl(
+  draft: ZartiglSpec | null,
+  stored: ZartiglSpec | null,
+): Record<string, unknown> | null {
+  if (!draft || !draft.layer || JSON.stringify(draft) === JSON.stringify(stored)) return null;
+  return {
+    layer: draft.layer,
+    source: draft.source,
+    ...(draft.timeRange ? { timeRange: draft.timeRange } : {}),
+    ...(draft.time ? { time: draft.time } : {}),
+    ...(draft.depth !== null ? { depth: draft.depth } : {}),
+    geoVideo: draft.geoVideo,
+    style: draft.style,
+  };
 }
 
 /** A band of a COG, as GDAL read it at the upload. */
@@ -191,6 +222,7 @@ export function decodeForm(body: unknown): EditForm | null {
     writeCode: body.writeCode === true,
     hosted: type === 'vp' ? decodeHosted(data, body.layers) : null,
     cog: type === 'vr' ? decodeCog(body.cog) : null,
+    zartigl: type === 'vz' ? (decodeZartigl(data) ?? NO_ZARTIGL) : null,
   };
 }
 
