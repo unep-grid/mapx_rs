@@ -28,6 +28,7 @@ mod hosted;
 mod raster_style;
 mod sections;
 mod write;
+mod zartigl;
 
 pub(crate) use form::{form, search_members, search_projects, search_sources, source_info};
 
@@ -59,7 +60,7 @@ const GENERAL_KEYS: [&str; 6] = [
     "editors",
 ];
 /// The other sections, saved alone or with it.
-const SECTION_KEYS: [&str; 5] = ["source", "raster", "code", "style", "hosted"];
+const SECTION_KEYS: [&str; 6] = ["source", "raster", "code", "style", "hosted", "zartigl"];
 
 fn refuse(status: StatusCode, code: &str) -> Response {
     personal((status, Json(json!({ "error": code }))).into_response())
@@ -189,6 +190,10 @@ pub(crate) async fn save(
         Ok(s) => s,
         Err(code) => return refuse(StatusCode::BAD_REQUEST, code),
     };
+    let zartigl = match zartigl::choice(&current, &body["zartigl"]) {
+        Ok(z) => z,
+        Err(code) => return refuse(StatusCode::BAD_REQUEST, code),
+    };
     let changes = Changes {
         version_id,
         general: general.as_ref(),
@@ -197,6 +202,7 @@ pub(crate) async fn save(
         code: code.as_ref(),
         style: style.as_ref(),
         hosted: hosted.as_ref(),
+        zartigl: zartigl.as_ref(),
     };
     match write(db, &view, &user, &changes).await {
         Ok(Written::Saved(id)) => {
@@ -262,6 +268,7 @@ pub fn general_round_trip(
         code: None,
         style: None,
         hosted: None,
+        zartigl: None,
     };
     let mut out = data.as_object().cloned().unwrap_or_default();
     out.extend(data_patch(data, &changes));

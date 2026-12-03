@@ -321,6 +321,7 @@ export class ViewLayers {
       tiles: this.tiles,
       color: viewColor(view.id, this.chart),
       sprite: this.sprite,
+      before,
       addLayers: (layers) => this.addLayers(layers, before),
       onLocalHidden: this.onLocalHidden,
     };

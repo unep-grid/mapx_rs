@@ -27,6 +27,8 @@ pub(super) struct Changes<'a> {
     pub(super) code: Option<&'a CodeChoice>,
     pub(super) style: Option<&'a Value>,
     pub(super) hosted: Option<&'a super::hosted::HostedChoice>,
+    /// The settings of a zartigl view, replaced whole.
+    pub(super) zartigl: Option<&'a Value>,
 }
 
 /// Texts by language as sent, over the stored entries that are not texts
@@ -85,6 +87,9 @@ pub(super) fn data_patch(base: &Value, c: &Changes<'_>) -> Map<String, Value> {
             .cloned()
             .unwrap_or_else(|| base["style"].clone());
         set.extend(crate::view_style::style_patch(&stored, style));
+    }
+    if let Some(z) = c.zartigl {
+        set.insert("zartigl".into(), z.clone());
     }
     set
 }

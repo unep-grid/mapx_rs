@@ -86,6 +86,7 @@
   "app_upload_warning_attribute_missing": "Le fichier n’a pas d’attribut « {{name}} » avec des valeurs : le serveur en a choisi un",
   "app_upload_warning_invalid_geometries": "{{count}} géométries non valides conservées",
   "app_upload_warning_layers_ignored": "Seule la première couche a été importée ; pas : {{names}}",
+  "app_zartigl_no_layer": "Aucune couche choisie : choisissez-en une dans l’éditeur de la vue.",
   "attributes_desc_title": "Description des attributs",
   "brand": "MapX",
   "btn_3d_terrain": "Activer la topographie",
@@ -504,5 +505,6 @@
   "view_title": "Titre de la vue",
   "view_type_select": "Type de la vue",
   "vt": "Vecteur",
+  "vz": "Cube 4D",
   "yes": "Oui"
 }

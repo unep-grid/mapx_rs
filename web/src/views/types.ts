@@ -13,9 +13,10 @@ import type { DashboardSpec } from '../dashboard/widgets';
 import type { CogStyle } from '../map/cog-style';
 import type { RasterSpec } from '../map/raster';
 import type { VectorSpec } from '../map/vector-style';
+import type { ZartiglSpec } from '../zartigl/spec';
 
-export const VIEW_TYPES = ['vt', 'rt', 'sm', 'cc', 'vp', 'vr'] as const;
-/** Vector tiles, raster, story map, custom code, PMTiles, hosted raster (`views.type` check). */
+export const VIEW_TYPES = ['vt', 'rt', 'sm', 'cc', 'vp', 'vr', 'vz'] as const;
+/** Vector tiles, raster, story map, custom code, PMTiles, hosted raster, zartigl (`views.type` check). */
 export type ViewType = (typeof VIEW_TYPES)[number];
 
 /** What the list shows: the stored types, and local GeoJSON views (legacy `gj`, in this browser only). */
@@ -109,6 +110,8 @@ export interface ViewItem {
   hosted?: HostedSpec | null;
   /** Hosted raster views: the style of the COG (map/cog-style.ts). */
   cog?: CogStyle | null;
+  /** Zartigl views: the layer and its settings (zartigl/spec.ts); null before a layer is chosen. */
+  zartigl?: ZartiglSpec | null;
   /** Its stored dashboard (dashboard/legacy.ts); null without one. */
   dashboard?: DashboardSpec | null;
   /** Added from the catalog for the session (legacy temporary view): not in the project, not in its list state. */

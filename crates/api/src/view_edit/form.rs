@@ -17,7 +17,7 @@ use super::{Editing, editing, refuse};
 /// Keys of `data` the editor's sections read; the rest stays on the server
 /// (a story or a style can be large, and the save merges into the stored
 /// document).
-const FORM_KEYS: [&str; 8] = [
+const FORM_KEYS: [&str; 9] = [
     "title",
     "abstract",
     "projects",
@@ -28,6 +28,8 @@ const FORM_KEYS: [&str; 8] = [
     "style",
     // The code of a custom code view (its code window).
     "methods",
+    // The layer and settings of a zartigl view.
+    "zartigl",
 ];
 
 fn form_view(row: &ViewRow) -> Value {

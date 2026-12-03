@@ -37,7 +37,7 @@ export type Capability =
   | 'serverExtent';
 
 /** The payload a stored document decodes to (decode.ts): what the map draws. */
-export type ViewPayload = Pick<ViewItem, 'vector' | 'raster' | 'hosted' | 'cog'>;
+export type ViewPayload = Pick<ViewItem, 'vector' | 'raster' | 'hosted' | 'cog' | 'zartigl'>;
 
 /** A sprite image of the map and its display width, or null when missing. */
 export type SpriteLookup = (name: string) => { image: string; width: number } | null;
@@ -52,6 +52,8 @@ export interface DrawContext {
   /** Its chart colour (map-layers.ts `viewColor`). */
   readonly color: string;
   readonly sprite: SpriteLookup;
+  /** The layer the view sits under (its place in the order); undefined: on top. */
+  readonly before: string | undefined;
   /** Adds the layers MapLibre accepts, at the view's place in the order; their ids. */
   addLayers(layers: readonly LayerSpecification[]): string[];
   /** A local view left the map: its tiles' index may be freed. */

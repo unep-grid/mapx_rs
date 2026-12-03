@@ -20,6 +20,7 @@ import type { ViewItem } from '@/views/types';
 import { viewType } from '@/views/view-types';
 
 import { WIDGETS } from './registry';
+import { widgetsChanged } from './signal';
 import { LEGACY_WIDGET, type WidgetRegistry, type WidgetSpec } from './widgets';
 
 /** The widgets of a view: those of its type, then those of its stored dashboard. */
@@ -87,6 +88,8 @@ export function Dashboard({ id, registry = WIDGETS, className }: DashboardProps)
   const { t } = useI18n();
   const { views, active } = useViews();
   const ids = useSyncExternalStore(active.subscribe, active.getSnapshot);
+  // Widgets declared by a type may change while shown (signal.ts).
+  const changed = useSyncExternalStore(widgetsChanged.subscribe, widgetsChanged.getVersion);
   const [open, setOpen] = useState(false);
 
   const entries = useMemo<Entry[]>(() => {
@@ -96,7 +99,8 @@ export function Dashboard({ id, registry = WIDGETS, className }: DashboardProps)
       const view = byId.get(vid);
       return view ? widgetsOf(view).map((spec) => ({ view, spec })) : [];
     });
-  }, [views, ids]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `changed` asks the types again.
+  }, [views, ids, changed]);
 
   // When the views with widgets change (adjusted while rendering, not in an
   // effect): a view switched on whose widgets ask for it opens the dashboard,

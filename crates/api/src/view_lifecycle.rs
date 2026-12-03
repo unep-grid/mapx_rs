@@ -24,7 +24,7 @@ use crate::projects::{ProjectsState, internal, personal, unavailable};
 use crate::upload::ids;
 use crate::view_edit::editing;
 
-const TYPES: [&str; 4] = ["vt", "rt", "sm", "cc"];
+const TYPES: [&str; 5] = ["vt", "rt", "sm", "cc", "vz"];
 const TITLE_MAX: usize = 300;
 
 fn refuse(status: StatusCode, code: &str) -> Response {

@@ -560,6 +560,7 @@
   "app_wms_search_layers": "Search the layers",
   "app_wms_service": "WMS service address (https)",
   "app_wms_service_hint": "Read by your browser: the service must answer over HTTPS and allow other sites (CORS).",
+  "app_zartigl_no_layer": "No layer chosen yet: pick one in the view editor.",
   "attributes_desc_title": "Attributes description",
   "brand": "MapX",
   "btn_3d_terrain": "Enable topography",
@@ -990,5 +991,6 @@
   "view_title": "View title",
   "view_type_select": "Type of the view",
   "vt": "Vector",
+  "vz": "4D Cube",
   "yes": "Yes"
 }

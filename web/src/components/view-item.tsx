@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import type { LucideIcon } from './icons';
 import { type ViewBadge, ViewBadges } from './view-badge';
 
-export type ViewKind = 'vt' | 'rt' | 'gj' | 'sm' | 'cc' | 'vp' | 'vr';
+export type ViewKind = 'vt' | 'rt' | 'gj' | 'sm' | 'cc' | 'vp' | 'vr' | 'vz';
 
 const RING: Record<ViewKind, { off: string; on: string }> = {
   vt: { off: 'border-view-vt', on: 'border-view-vt-on' },
@@ -30,6 +30,8 @@ const RING: Record<ViewKind, { off: string; on: string }> = {
   vp: { off: 'border-view-vt', on: 'border-view-vt-on' },
   // Hosted rasters: rasters too.
   vr: { off: 'border-view-rt', on: 'border-view-rt-on' },
+  // 4D cubes (zartigl): gridded fields, drawn as rasters.
+  vz: { off: 'border-view-rt', on: 'border-view-rt-on' },
 };
 
 /** The ring toggle: 30 px circle, 3 px border, 5 px when on (or hovered). */
