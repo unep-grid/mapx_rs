@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { FeaturePopup } from '@/components/feature-popup';
 import { useI18n } from '@/i18n/context';
 import { useMap } from '@/map/context';
+import { isPicking } from '@/map/pick';
 import { indexViews } from '@/views/model';
 import { useViews } from '@/views/store';
 
@@ -28,10 +29,13 @@ export function FeatureInfo() {
 
   useEffect(() => {
     if (!map) return;
-    const onClick = (e: { point: { x: number; y: number } }) => setPoint([e.point.x, e.point.y]);
+    // A click that gives a widget its point (map/pick.ts) inspects nothing.
+    const onClick = (e: { point: { x: number; y: number } }) => {
+      if (!isPicking()) setPoint([e.point.x, e.point.y]);
+    };
     const canvas = map.getCanvas();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter') return;
+      if (e.key !== 'Enter' || isPicking()) return;
       setPoint([canvas.clientWidth / 2, canvas.clientHeight / 2]);
     };
     map.on('click', onClick);

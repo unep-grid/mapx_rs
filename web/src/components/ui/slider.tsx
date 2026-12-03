@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils';
 export type SliderProps = React.ComponentProps<typeof SliderPrimitive.Root> & {
   /** Accessible name of each thumb, in order; required for a range (one per value). */
   thumbLabels?: string[];
+  /** What a thumb's value reads as (aria-valuetext): a date, a depth with its unit. */
+  valueText?: (value: number) => string;
 };
 
 /**
@@ -24,6 +26,7 @@ export function Slider({
   min = 0,
   max = 100,
   thumbLabels,
+  valueText,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledby,
   ...props
@@ -68,6 +71,7 @@ export function Slider({
           // Thumbs are positional: their order is the identity.
           key={i}
           {...thumbName(i)}
+          aria-valuetext={valueText && values[i] !== undefined ? valueText(values[i]) : undefined}
           className={cn(
             'block size-4 shrink-0 rounded-full border-2 border-primary bg-background shadow-sm transition-[color,box-shadow] hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
             focusRing,

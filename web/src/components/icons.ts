@@ -25,6 +25,7 @@ import {
   CloudUpload,
   CodeXml,
   Crop,
+  Crosshair,
   Ellipsis,
   Expand,
   ExternalLink,
@@ -54,6 +55,7 @@ import {
   LoaderCircle,
   Lock,
   LockOpen,
+  type LucideIcon,
   Map as MapIcon,
   MapPin,
   Menu,
@@ -62,6 +64,7 @@ import {
   Mountain,
   Navigation2,
   Paintbrush,
+  Pause,
   Pencil,
   PenTool,
   PieChart,
@@ -70,6 +73,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Repeat,
   RotateCcw,
   RotateCw,
   Scan,
@@ -78,6 +82,8 @@ import {
   Settings,
   Share2,
   Shield,
+  SkipBack,
+  SkipForward,
   SlidersHorizontal,
   SquareStack,
   SquareTerminal,
@@ -89,7 +95,6 @@ import {
   Trash2,
   TreePine,
   TriangleAlert,
-  type LucideIcon,
   Undo2,
   Unlink,
   Upload,
@@ -271,4 +276,14 @@ export const viewActionIcons = {
   home: House,
   remove: Trash2,
   removeTemp: Unlink,
+} satisfies Record<string, LucideIcon>;
+
+/** Time and playback of a view (the time widget of 4D cubes), and picking a point. */
+export const playbackIcons = {
+  play: Play,
+  pause: Pause,
+  previous: SkipBack,
+  next: SkipForward,
+  loop: Repeat,
+  pick: Crosshair,
 } satisfies Record<string, LucideIcon>;
