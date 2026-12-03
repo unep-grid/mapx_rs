@@ -74,8 +74,8 @@ export function decodeZartigl(data: Record<string, unknown>): ZartiglSpec | null
   };
 }
 
-/** The options of the engine for a view (without its map, catalog and id). */
-export function zartiglOptions(spec: ZartiglSpec) {
+/** The settings as stored (`data.zartigl`, checked by the API): unset steps and dates left out. */
+export function encodeZartigl(spec: ZartiglSpec) {
   return {
     layer: spec.layer,
     source: spec.source,
@@ -86,3 +86,6 @@ export function zartiglOptions(spec: ZartiglSpec) {
     style: spec.style,
   };
 }
+
+/** The options of the engine for a view (without its map, catalog and id): the settings as stored. */
+export const zartiglOptions = encodeZartigl;

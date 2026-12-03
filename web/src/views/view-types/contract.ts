@@ -80,10 +80,11 @@ export interface ViewRenderer {
   add(view: ViewItem, ctx: DrawContext): Drawn | null;
   /**
    * The payload changed while shown: `layers` draws its layers again on the
-   * same source, `all` the source too, `keep` leaves it as drawn. Without it,
-   * a change is not drawn.
+   * same source, `all` the source too, `keep` leaves it as drawn, `applied`:
+   * the renderer changed what is drawn itself (the new payload is the one
+   * drawn). Without it, a change is not drawn.
    */
-  update?(prev: unknown, view: ViewItem): 'layers' | 'all' | 'keep';
+  update?(prev: unknown, view: ViewItem): 'layers' | 'all' | 'keep' | 'applied';
   /** Filters added to its layers' own filter (filter-store.ts). */
   filters?(view: ViewItem, state: ViewFilterState): FilterSpecification[];
   /** Uses sprite images: drawn once more if an atlas arrived late. */

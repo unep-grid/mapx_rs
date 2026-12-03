@@ -192,7 +192,9 @@ describe('ZartiglStyleWindow', () => {
       {
         versionId: '4',
         zartigl: {
-          ...SPEC,
+          layer: SPEC.layer,
+          source: 'auto',
+          geoVideo: {},
           style: {
             palette: 'thermal',
             reversePalette: true,

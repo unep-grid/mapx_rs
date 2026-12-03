@@ -137,7 +137,7 @@ describe('vz (zartigl views)', () => {
     const drawn = vz.renderer?.add(v, ctx);
     await flush();
     const styled = view({ layer: 'sst', style: { palette: 'ice', raster: { opacity: 0.5 } } });
-    expect(vz.renderer?.update?.(drawn?.spec, styled)).toBe('keep');
+    expect(vz.renderer?.update?.(drawn?.spec, styled)).toBe('applied');
     await flush();
     expect(e.update).toHaveBeenCalledWith({ style: { palette: 'ice', raster: { opacity: 0.5 } } });
     expect(vz.renderer?.update?.(drawn?.spec, view({ layer: 'chl' }))).toBe('all');

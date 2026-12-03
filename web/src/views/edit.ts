@@ -7,7 +7,7 @@
 // API is the authority.
 import type { MessageKey } from '@/i18n/translate';
 
-import { decodeZartigl, type ZartiglSpec } from '../zartigl/spec';
+import { decodeZartigl, encodeZartigl, type ZartiglSpec } from '../zartigl/spec';
 import { type ItemType, VIEW_TYPES } from './types';
 
 /** Legacy `validation.json`. */
@@ -87,15 +87,7 @@ export function changedZartigl(
   stored: ZartiglSpec | null,
 ): Record<string, unknown> | null {
   if (!draft || !draft.layer || JSON.stringify(draft) === JSON.stringify(stored)) return null;
-  return {
-    layer: draft.layer,
-    source: draft.source,
-    ...(draft.timeRange ? { timeRange: draft.timeRange } : {}),
-    ...(draft.time ? { time: draft.time } : {}),
-    ...(draft.depth !== null ? { depth: draft.depth } : {}),
-    geoVideo: draft.geoVideo,
-    style: draft.style,
-  };
+  return encodeZartigl(draft);
 }
 
 /** A band of a COG, as GDAL read it at the upload. */

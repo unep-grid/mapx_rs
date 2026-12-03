@@ -382,6 +382,11 @@ export class ViewLayers {
     if (!renderer?.update) return;
     const how = renderer.update(shown.spec, view);
     if (how === 'keep') return;
+    if (how === 'applied') {
+      // Drawn as it is now: going back to the last payload is a change again.
+      this.shown.set(view.id, { ...shown, spec: renderer.specOf(view) });
+      return;
+    }
     const before = this.beforeLayerOf(view.id);
     if (how === 'all') {
       this.remove(view.id);

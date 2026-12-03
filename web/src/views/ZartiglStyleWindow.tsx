@@ -22,7 +22,7 @@ import { notify } from '@/notifications';
 
 import { useZartigl } from '../dashboard/zartigl/use-zartigl';
 import { catalogLayer } from '../zartigl/catalog';
-import type { ZartiglSpec } from '../zartigl/spec';
+import { encodeZartigl, type ZartiglSpec } from '../zartigl/spec';
 import {
   drawsParticles,
   drawsRaster,
@@ -162,7 +162,7 @@ export function ZartiglStyleWindow({
     setRefusal(null);
     const res = await api.save(project, viewId, {
       versionId: version,
-      zartigl: { ...spec, style },
+      zartigl: encodeZartigl({ ...spec, style: style as ZartiglSpec['style'] }),
     });
     setSaving(false);
     if (res.ok) {

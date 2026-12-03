@@ -47,7 +47,7 @@ const renderer: ViewRenderer = {
     const handle = zartiglRegistry.get(view.id);
     if (!handle) return 'all';
     void handle.update({ style: next.style as ZartiglUpdate['style'] });
-    return 'keep';
+    return 'applied';
   },
 };
 

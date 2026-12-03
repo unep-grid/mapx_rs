@@ -621,6 +621,31 @@ describe('ViewLayers with a custom renderer (view-types/contract.ts)', () => {
     expect(map.sources.size).toBe(0);
   });
 
+  it('tracks a payload the renderer applied itself, so going back is applied too', () => {
+    const map = new FakeMap();
+    const { log, modules } = lifecycle();
+    const applying = {
+      ...modules,
+      rt: {
+        ...modules.rt,
+        renderer: {
+          ...modules.rt.renderer!,
+          update: (_prev: unknown, v: ViewItem) => {
+            log.push(`apply ${v.raster?.tiles[0]}`);
+            return 'applied' as const;
+          },
+        },
+      },
+    };
+    const layers = new ViewLayers(map, light, undefined, applying);
+    layers.setTiles(tileUrl('P', 'https://app'));
+    const stored = view(spec('a'));
+    layers.sync([stored]);
+    layers.sync([view(spec('b'))]);
+    layers.sync([stored]);
+    expect(log).toEqual([`add ${a.id}`, 'apply b', 'apply a']);
+  });
+
   it('disposes what views hold even when the map went first', () => {
     const map = new FakeMap();
     const { log, modules } = lifecycle();
