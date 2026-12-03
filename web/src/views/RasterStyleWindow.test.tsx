@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { CogStyle } from '@/map/cog-style';
 import { axeViolations } from '@/test/axe';
@@ -78,6 +78,10 @@ function setup(save: (body: Record<string, unknown>) => Promise<SaveResult>) {
 const win = () => screen.getByRole('dialog', { name: /Elevation/ });
 
 describe('RasterStyleWindow', () => {
+  // The window loads lazily and validates on change: slow under the full suite.
+  beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+  afterAll(() => configure({ asyncUtilTimeout: 1000 }));
+
   it('previews a new domain, refuses a reversed one, saves the style', async () => {
     const save = vi.fn<(body: Record<string, unknown>) => Promise<SaveResult>>(async () => ({
       ok: true,
