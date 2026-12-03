@@ -33,7 +33,7 @@ Prod extensions: `arco_time_map_legend` 38 views in 7 projects,
 `wms_time_map_legend` 31 in 2, `cmems_time_map_legend` 19 in 3.
 
 Prod code by kind and type. The `map` column also counts `Array.map`, so it
-overstates map access; query E counts the real calls.
+overstates map access; `06_map_methods` counts the real calls.
 
 | kind | type | scripts | views | projects | loader | `modules.x` | helpers | `mx.` | map | network | DOM |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -45,11 +45,11 @@ overstates map access; query E counts the real calls.
 **Reading:**
 - **Size:** about 1,370 scripts in fewer than about 850 views. The code is concentrated in a few dozen projects (at most 37 per kind).
 - **Copy-paste is weaker than the local dump suggested.** The 1,098 widget scripts come down to **564 distinct shapes**, and only 17 shapes are used 5 times or more. Conversion is about 560 widget shapes plus 272 `cc` scripts: a batch for agents, with automatic checks, not a manual job.
-- **Helpers are the real coupling:** `mx.helpers` or `mx.` appears in about 80 % of scripts. The guest kit is defined by query D, the helpers actually used.
-- **Network:** about 285 scripts touch the network. The sandbox CSP can't be closed by default. Requests go through the host (allow-listed hosts, query H), or `connect-src` gets a per-project list.
+- **Helpers are the real coupling:** `mx.helpers` or `mx.` appears in about 80 % of scripts. The guest kit is defined by the helpers actually used (`05_helpers`).
+- **Network:** about 285 scripts touch the network. The sandbox CSP can't be closed by default. Requests go through the host (allow-listed hosts, `09_hosts`), or `connect-src` gets a per-project list.
 
 Local anonymised dump (832 views, older than the extensions): 129 widget
-scripts in 51 views, plus 17 `cc` views; 37 shapes. Queries D to H were run
+scripts in 51 views, plus 17 `cc` views; 37 shapes. The audit script was run
 there: `el` is the main helper, and the map calls are mostly
 `getLayer`/`addLayer`/`removeLayer`/`addSource`/`removeSource`/`getSource`,
 then `on`/`off`, `flyTo`, `setPaintProperty`, `setFilter`.
@@ -90,117 +90,26 @@ The legacy `new Function` path is never ported.
 **No-go:** built-in widgets plus a declarative ECharts widget only; legacy
 dashboards are listed for a manual rebuild.
 
-## Audit queries (read-only; `mx_views_latest`)
+## Audit script
 
-```sql
--- Code per kind and type, by dependency.
-WITH code AS (
-  SELECT v.id, v.type, v.project, 'widget' AS kind, w->>'script' AS src
-  FROM mx_views_latest v,
-       jsonb_array_elements(CASE WHEN jsonb_typeof(v.data#>'{dashboard,widgets}') = 'array'
-                                 THEN v.data#>'{dashboard,widgets}' ELSE '[]' END) w
-  WHERE coalesce(w->>'script', '') <> ''
-  UNION ALL
-  SELECT v.id, v.type, v.project, 'cc', v.data->>'methods'
-  FROM mx_views_latest v
-  WHERE v.type = 'cc' AND coalesce(v.data->>'methods', '') <> ''
-)
-SELECT kind, type, count(*) AS scripts, count(DISTINCT id) AS views,
-       count(DISTINCT project) AS projects,
-       count(*) FILTER (WHERE src ~ 'modulesLoad|moduleLoad')            AS loader,
-       count(*) FILTER (WHERE src ~ 'modules\.\w+')                      AS modules_dot,
-       count(*) FILTER (WHERE src ~ 'mx\.helpers|\mel\(')                AS helpers,
-       count(*) FILTER (WHERE src ~ '\mmx\.')                            AS mx_global,
-       count(*) FILTER (WHERE src ~ '\mmap\.|\.map\M|getMap')            AS maplibre,
-       count(*) FILTER (WHERE src ~ '\mfetch\(|XMLHttpRequest|\$\.ajax') AS network,
-       count(*) FILTER (WHERE src ~ 'document\.|window\.')               AS dom
-FROM code GROUP BY 1, 2 ORDER BY 1, 2;
+`scripts/legacy-user-code-audit.sh <out_dir> [psql args...]` runs every audit query.
 
--- Modules declared in dashboards, and loaded from code.
-SELECT 'declared' AS how, m AS module, count(DISTINCT v.id) AS views
-FROM mx_views_latest v,
-     jsonb_array_elements_text(CASE WHEN jsonb_typeof(v.data#>'{dashboard,modules}') = 'array'
-                                    THEN v.data#>'{dashboard,modules}' ELSE '[]' END) m
-GROUP BY 2
-UNION ALL
-SELECT 'loaded', x[1], count(*) FROM (
-  SELECT regexp_matches(src, 'modules?Load\(\s*\[?\s*["''](\w[\w-]*)', 'g') AS x FROM (
-    SELECT w->>'script' AS src FROM mx_views_latest v,
-      jsonb_array_elements(CASE WHEN jsonb_typeof(v.data#>'{dashboard,widgets}') = 'array'
-                                THEN v.data#>'{dashboard,widgets}' ELSE '[]' END) w
-    UNION ALL SELECT data->>'methods' FROM mx_views_latest WHERE type = 'cc') s) t
-GROUP BY 2 ORDER BY 1, 3 DESC;
+- **Safety:** each query runs in a read-only transaction, and only counts are output, never code.
+- **Output:** one CSV per query in `<out_dir>`.
+- **Projects:** ids are replaced by a rank unless `PROJECT_IDS=1`.
+- **Connection:** `PSQL` sets the psql command line, for example `docker exec -i <container> psql -U <user> -d <db>`.
 
--- Extensions, by views and projects.
-SELECT x[1] AS extension, count(DISTINCT v.id) AS views, count(DISTINCT v.project) AS projects
-FROM mx_views_latest v,
-     jsonb_array_elements(CASE WHEN jsonb_typeof(v.data#>'{dashboard,widgets}') = 'array'
-                               THEN v.data#>'{dashboard,widgets}' ELSE '[]' END) w,
-     regexp_matches(w->>'script', 'moduleLoad\(\s*["'']extension["'']\s*,\s*["''](\w+)', 'g') x
-GROUP BY 1 ORDER BY 2 DESC;
+| file | content |
+|---|---|
+| `01_code_by_kind_and_deps` | scripts, views and projects by kind and type, with each dependency |
+| `02_modules_declared_and_loaded` | modules, by views |
+| `03_extensions` | time-legend extensions, by views and projects |
+| `04_script_shapes` | distinct scripts once whitespace and comments are stripped, by kind |
+| `05_helpers` | `mx.helpers` functions, by direct calls and destructuring |
+| `06_map_methods` | calls on a `map` object (`Array.map` left out) |
+| `07_projects` | concentration by project |
+| `08_age` | year of last change |
+| `09_hosts` | hosts named in URL literals |
 
--- Distinct script shapes (whitespace and comments stripped).
-WITH code AS (
-  SELECT md5(regexp_replace(regexp_replace(w->>'script',
-           '/\*[\s\S]*?\*/|//[^\n]*', '', 'g'), '\s+', '', 'g')) AS shape
-  FROM mx_views_latest v,
-       jsonb_array_elements(CASE WHEN jsonb_typeof(v.data#>'{dashboard,widgets}') = 'array'
-                                 THEN v.data#>'{dashboard,widgets}' ELSE '[]' END) w
-  WHERE coalesce(w->>'script', '') <> '')
-SELECT count(*) AS scripts, count(DISTINCT shape) AS shapes,
-       (SELECT count(*) FROM (SELECT shape FROM code GROUP BY shape HAVING count(*) >= 5) s)
-         AS shapes_used_5_plus
-FROM code;
-```
-
-## Audit v2 (dependencies in detail)
-
-Run as a file (`psql -f`): one temporary view, then one table per query.
-
-```sql
--- MapX legacy user-code audit v2 (read-only; counts only, no code out).
--- Run with: psql "$PROD_URL" -f audit_v2.sql  (each result is one table)
--- Shared source: every script, widget or cc, with its view.
-CREATE TEMP VIEW code AS
-  SELECT v.id, v.type, v.project, v.date_modified, 'widget'::text AS kind, w->>'script' AS src
-  FROM mx_views_latest v,
-       jsonb_array_elements(CASE WHEN jsonb_typeof(v.data#>'{dashboard,widgets}') = 'array'
-                                 THEN v.data#>'{dashboard,widgets}' ELSE '[]' END) w
-  WHERE coalesce(w->>'script', '') <> ''
-  UNION ALL
-  SELECT v.id, v.type, v.project, v.date_modified, 'cc', v.data->>'methods'
-  FROM mx_views_latest v
-  WHERE v.type = 'cc' AND coalesce(v.data->>'methods', '') <> '';
-
--- D. mx.helpers functions used (direct calls and destructuring), by scripts and views.
-WITH used AS (
-  SELECT id, (regexp_matches(src, 'mx\.helpers\.(\w+)', 'g'))[1] AS fn FROM code
-  UNION ALL
-  SELECT id, trim(split_part(trim(f), ':', 1))
-  FROM code,
-       regexp_matches(src, '\{([^{}]*)\}\s*=\s*mx\.helpers', 'g') AS d,
-       regexp_split_to_table(d[1], ',') AS f
-)
-SELECT fn, count(*) AS uses, count(DISTINCT id) AS views
-FROM used WHERE fn ~ '^\w+$' GROUP BY 1 ORDER BY 3 DESC, 2 DESC;
-
--- E. MapLibre methods called on a map object (not Array.map), by scripts and views.
-SELECT (regexp_matches(src, '\mmap\.(\w+)\s*\(', 'g'))[1] AS method,
-       count(*) AS uses, count(DISTINCT id) AS views
-FROM code GROUP BY 1 ORDER BY 3 DESC, 2 DESC;
-
--- F. Concentration: views with code per project (project ids only), with the share of all.
-SELECT project, count(DISTINCT id) AS views, count(*) AS scripts,
-       round(100.0 * count(DISTINCT id) / sum(count(DISTINCT id)) OVER (), 1) AS pct_views
-FROM code GROUP BY 1 ORDER BY 2 DESC;
-
--- G. Age: views with code by year of last change.
-SELECT extract(year FROM date_modified)::int AS year, kind,
-       count(DISTINCT id) AS views, count(*) AS scripts
-FROM code GROUP BY 1, 2 ORDER BY 1, 2;
-
--- H. Hosts named in URL literals (APIs, tiles, data), by views.
-SELECT lower(h[1]) AS host, count(*) AS uses, count(DISTINCT id) AS views
-FROM code, regexp_matches(src, 'https?://([A-Za-z0-9.-]+)', 'g') AS h
-GROUP BY 1 ORDER BY 3 DESC;
-```
+The first prod run (the tables above) used `\.map\M` for map access, which
+also counts `Array.map`. File 01 now counts `map.<method>(` calls only.
