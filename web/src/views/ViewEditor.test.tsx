@@ -365,7 +365,7 @@ describe('ViewEditor for a member who edits', () => {
     expect(screen.getByLabelText('View title (English)')).toBeEnabled();
   });
 
-  it("names the author's group by its e-mail when the form gives it", async () => {
+  it("names the author's group with its e-mail when the form gives it, apart from the same person as a member", async () => {
     const api = fakeApi(async () => ({ ok: true, versionId: '13' }));
     api.load = vi.fn(async () => decodeForm({ ...FORM, author: ' ann@mapx.test ' }));
     const views = {
@@ -379,8 +379,8 @@ describe('ViewEditor for a member who edits', () => {
       </ViewsContext>,
     );
     await screen.findByLabelText('View title (English)');
-    expect(chips('Read access groups')).toEqual(['ann@mapx.test', 'Public']);
-    expect(chips('Edit access groups')).toEqual(['ann@mapx.test', 'bob@mapx.test']);
+    expect(chips('Read access groups')).toEqual(['Author: ann@mapx.test', 'Public']);
+    expect(chips('Edit access groups')).toEqual(['Author: ann@mapx.test', 'bob@mapx.test']);
   });
 });
 

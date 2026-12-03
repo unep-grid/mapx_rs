@@ -313,7 +313,12 @@ function GeneralForm({
   const group = useCallback(
     (g: string): SearchSelectOption => ({
       value: g,
-      label: g === 'self' && form.author ? form.author : GROUP_LABEL[g] ? t(GROUP_LABEL[g]) : g,
+      label:
+        g === 'self' && form.author
+          ? t('app_group_author_named', { email: form.author })
+          : GROUP_LABEL[g]
+            ? t(GROUP_LABEL[g])
+            : g,
     }),
     [t, form.author],
   );

@@ -174,7 +174,7 @@ test('a raster view: tiles tested as images, WMS layers read by the browser, met
   // Back to the seeded tiles for the image test.
   await rt.getByLabel('URL of tiles endpoint').fill('https://tiles.mapx.test/{z}/{x}/{y}.png');
   await rt.getByLabel('URL of the legend (png)').fill('https://tiles.mapx.test/legend.png');
-  await rt.getByRole('button', { name: 'Test' }).click();
+  await rt.getByRole('button', { name: 'Test', exact: true }).click();
   await expect(rt.getByText('Sample tile (zoom 0): Loaded')).toBeVisible();
   await expect(rt.getByText('Legend: Loaded')).toBeVisible();
   await rt.getByRole('combobox', { name: 'Metadata source' }).fill('raster');

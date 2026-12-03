@@ -478,6 +478,7 @@
   "search_year_composite_range": "Plage temporelle",
   "select_spotlight_mode": "Mode de mise en évidence",
   "app_group_author": "Auteur",
+  "app_group_author_named": "Auteur : {{email}}",
   "self": "Moi même",
   "sm": "Carte narrative",
   "sort_label": "Trier par",

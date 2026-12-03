@@ -55,6 +55,7 @@
   "app_filter_readonly": "Read only",
   "app_filter_time": "Time slider",
   "app_group_author": "Author",
+  "app_group_author_named": "Author: {{email}}",
   "app_delete_confirm_mismatch": "The name typed is not the project name.",
   "app_delete_default": "The default project cannot be deleted.",
   "app_delete_in_use": "Other projects still use parts of this project: it cannot be deleted.",
