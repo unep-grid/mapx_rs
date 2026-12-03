@@ -41,6 +41,29 @@ function engine(depth: boolean) {
     }),
     getDepthMeta: () => ({ values: depth ? [0, -5] : [0], label: 'depth', units: 'm', current: 0 }),
     getLegend: () => ({ type: 'empty' as const }),
+    getStyle: () => ({
+      palette: 'thermal',
+      reversePalette: false,
+      renderMode: 'raster' as const,
+      particles: {
+        density: 0.05,
+        speed: 1,
+        fade: 0.9,
+        grade: 'off' as const,
+        backdrop: { enabled: false, source: 'color' as const, color: '#000000', opacity: 0 },
+        glow: 0,
+        speedShade: 0,
+      },
+      raster: {
+        opacity: 1,
+        logScale: false,
+        vibrance: 0,
+        colorDomain: null,
+        alphaFadeLow: 0,
+        alphaFadeHigh: 0,
+        alphaFadeCurve: 'linear' as const,
+      },
+    }),
     getPlaybackState: () => ({
       available: false,
       playing: false,
@@ -104,6 +127,20 @@ describe('vz (zartigl views)', () => {
       ZARTIGL_WIDGETS.series,
     ]);
     off();
+    drawn?.dispose?.(false);
+  });
+
+  it('applies a new style to the engine drawn; another layer opens a new one', async () => {
+    const e = engine(false);
+    setEngineFactory(async () => ({ engine: e as unknown as ZartiglEngine, title: null }));
+    const v = view({ layer: 'sst' });
+    const drawn = vz.renderer?.add(v, ctx);
+    await flush();
+    const styled = view({ layer: 'sst', style: { palette: 'ice', raster: { opacity: 0.5 } } });
+    expect(vz.renderer?.update?.(drawn?.spec, styled)).toBe('keep');
+    await flush();
+    expect(e.update).toHaveBeenCalledWith({ style: { palette: 'ice', raster: { opacity: 0.5 } } });
+    expect(vz.renderer?.update?.(drawn?.spec, view({ layer: 'chl' }))).toBe('all');
     drawn?.dispose?.(false);
   });
 });

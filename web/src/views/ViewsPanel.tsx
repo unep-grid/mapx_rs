@@ -683,7 +683,9 @@ export function ViewsPanel() {
               : undefined
           }
           onEditStyle={
-            (viewType(view.type).vectorStyle || viewType(view.type).rasterStyle) &&
+            (viewType(view.type).vectorStyle ||
+              viewType(view.type).rasterStyle ||
+              viewType(view.type).zartiglStyle) &&
             project &&
             !view.local &&
             !view.temporary

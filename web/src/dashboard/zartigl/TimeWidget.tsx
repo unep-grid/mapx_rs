@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The time widget of a 4D cube view (docs/views.md, "Zartigl views"): the
 // date shown, the playback (previous, play or pause, next, speed, loop)
-// and the timeline of the steps. While a step is dragged the date follows
-// the thumb; the engine is asked one step at a time (the latest wins).
-import { useState } from 'react';
+// and the timeline of the steps; its editors open the style window. While a
+// step is dragged the date follows the thumb; the engine is asked one step at a time (the latest wins).
+import { useContext, useState } from 'react';
 
 import { IconButton } from '@/components/icon-button';
-import { playbackIcons } from '@/components/icons';
+import { playbackIcons, viewActionIcons } from '@/components/icons';
 import { nearestIndex, Timeline } from '@/components/timeline';
 import {
   Select,
@@ -16,6 +16,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useI18n } from '@/i18n/context';
+import { metaKey, ViewsContext } from '@/views/store';
+import { can } from '@/views/view-types';
 
 import { dateFormat, numberFormat } from '../../zartigl/format';
 import type { WidgetProps } from '../widgets';
@@ -42,6 +44,20 @@ export default function TimeWidget({ view }: WidgetProps) {
   const PlayIcon = playback?.playing ? I.pause : I.play;
   const speeds = playback?.speeds ?? [];
   const speed = numberFormat(language);
+  // Its editors open the style window from here too (as from the card).
+  const views = useContext(ViewsContext);
+  const project = views?.project ?? null;
+  const styleOpen =
+    views &&
+    project &&
+    view.editable &&
+    view.projectId === project &&
+    !view.local &&
+    !view.temporary &&
+    can(view, 'editStyle')
+      ? () => views.styleEditors.open(metaKey(project, view.id))
+      : null;
+  const Style = viewActionIcons.style;
 
   return (
     <div className="flex flex-col gap-3">
@@ -98,6 +114,11 @@ export default function TimeWidget({ view }: WidgetProps) {
             aria-pressed={playback.loop}
             onClick={() => void handle?.update({ geoVideo: { loop: !playback.loop } })}>
             <I.loop aria-hidden="true" />
+          </IconButton>
+        )}
+        {styleOpen && (
+          <IconButton className="ms-auto" aria-label={t('btn_opt_edit_style')} onClick={styleOpen}>
+            <Style aria-hidden="true" />
           </IconButton>
         )}
       </div>

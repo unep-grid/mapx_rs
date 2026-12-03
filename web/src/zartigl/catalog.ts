@@ -8,6 +8,8 @@ export interface CatalogLayer {
   /** Title by language. */
   title: Readonly<Record<string, string>>;
   category: string;
+  /** `vector`: a flow (u, v), drawn as particles too; `scalar`: one value. */
+  kind: 'scalar' | 'vector';
   /** Source types it offers (`geovideo`, `zarr`, `wmts`), in catalog order, once each. */
   sources: readonly string[];
 }
@@ -16,6 +18,7 @@ const toLayer = (e: CatalogEntry): CatalogLayer => ({
   id: e.id,
   title: e.title,
   category: e.category,
+  kind: e.kind,
   sources: [...new Set(e.sources.map((s) => s.type))],
 });
 

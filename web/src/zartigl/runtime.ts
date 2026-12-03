@@ -14,6 +14,7 @@ import type {
   QueryPointOptions,
   TimeMeta,
   ZarrPointSeriesResult,
+  Zartigl,
   ZartiglStatus,
   ZartiglUpdate,
 } from '@fxi/zartigl';
@@ -22,6 +23,9 @@ import type { Map as MaplibreMap } from 'maplibre-gl';
 import { widgetsChanged } from '../dashboard/signal';
 
 import { type ZartiglSpec, zartiglOptions } from './spec';
+
+/** The style drawn: the layer's own, then the override. */
+export type ZartiglStyle = ReturnType<Zartigl['getStyle']>;
 
 /** The engine methods used here (a fake implements them in tests; `Zartigl` is assignable). */
 export interface ZartiglEngine {
@@ -38,6 +42,7 @@ export interface ZartiglEngine {
   getDepthMeta(): DepthMeta;
   getLegend(): Legend;
   getPlaybackState(): PlaybackState;
+  getStyle(): ZartiglStyle;
   getCapabilities(): { time: boolean; depth: boolean; playback: boolean; pointQuery: boolean };
   queryTimeSeries(options: QueryPointOptions): Promise<ZarrPointSeriesResult>;
   queryDepthProfile(options: QueryDepthProfileOptions): Promise<ZarrPointSeriesResult>;
@@ -229,6 +234,11 @@ export class ZartiglHandle {
   async update(input: ZartiglUpdate): Promise<void> {
     await this.engine?.update(input);
     this.refresh();
+  }
+
+  /** The style drawn (null before the engine is there). */
+  style(): ZartiglStyle | null {
+    return this.engine?.getStyle() ?? null;
   }
 
   async timeSeries(longitude: number, latitude: number): Promise<ZarrPointSeriesResult | null> {

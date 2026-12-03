@@ -13,6 +13,7 @@ describe('zartigl catalog', () => {
     const layer = await catalogLayer(first.id);
     expect(layer?.sources.length).toBeGreaterThan(0);
     expect(new Set(layer?.sources).size).toBe(layer?.sources.length);
+    expect(new Set(all.map((l) => l.kind))).toEqual(new Set(['scalar', 'vector']));
     expect(await catalogLayer('no-such-layer')).toBeNull();
   });
 });

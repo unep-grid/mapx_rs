@@ -64,6 +64,7 @@ import { RasterStyleWindow } from './RasterStyleWindow';
 import { AutoStyleWindow } from './style/AutoStyleWindow';
 import { OpacityRow } from './style/OpacityRow';
 import { hasSize, RuleHeader, RuleRow } from './style/RuleRow';
+import { ZartiglStyleWindow } from './ZartiglStyleWindow';
 
 const CodeEditor = lazy(() =>
   import('@/components/code-editor').then((m) => ({ default: m.CodeEditor })),
@@ -78,7 +79,7 @@ const SAVE_ERRORS: Record<string, MessageKey> = {
   bad_custom_json: 'app_style_bad_custom_json',
 };
 
-/** All open style windows (one per view): vector, or raster for hosted rasters. */
+/** All open style windows (one per view): vector, raster for hosted rasters, 4D cube for zartigl views. */
 export function ViewStyleEditorWindows({ api = defaultApi }: { api?: ViewEditApi }) {
   const { views, styleEditors } = useViews();
   const { language } = useI18n();
@@ -89,6 +90,18 @@ export function ViewStyleEditorWindows({ api = defaultApi }: { api?: ViewEditApi
     const view = views?.find((v) => v.id === at.view);
     const known = view?.title;
     const title = known ? resolveText(known, language).text || at.view : at.view;
+    if (view && viewType(view.type).zartiglStyle)
+      return (
+        <ZartiglStyleWindow
+          key={key}
+          project={at.project}
+          viewId={at.view}
+          title={title}
+          focusRequest={request}
+          onClose={() => styleEditors.close(key)}
+          api={api}
+        />
+      );
     if (view && viewType(view.type).rasterStyle)
       return (
         <RasterStyleWindow

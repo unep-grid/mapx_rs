@@ -5,6 +5,7 @@ import type { Map as MaplibreMap } from 'maplibre-gl';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { MapContext } from '@/map/context';
 import { axeViolations } from '@/test/axe';
+import { createOpenWindows, ViewsContext, type ViewsState } from '@/views/store';
 import type { ViewItem } from '@/views/types';
 
 import {
@@ -69,6 +70,29 @@ function fakeEngine() {
       current: state.depth,
     }),
     getLegend: () => ({ type: 'gradient' as const, palette: 'thermal', unit: '°C' }),
+    getStyle: () => ({
+      palette: 'thermal',
+      reversePalette: false,
+      renderMode: 'raster' as const,
+      particles: {
+        density: 0.05,
+        speed: 1,
+        fade: 0.9,
+        grade: 'off' as const,
+        backdrop: { enabled: false, source: 'color' as const, color: '#000000', opacity: 0 },
+        glow: 0,
+        speedShade: 0,
+      },
+      raster: {
+        opacity: 1,
+        logScale: false,
+        vibrance: 0,
+        colorDomain: null,
+        alphaFadeLow: 0,
+        alphaFadeHigh: 0,
+        alphaFadeCurve: 'linear' as const,
+      },
+    }),
     getPlaybackState: () => ({
       available: true,
       playing: state.playing,
@@ -150,6 +174,33 @@ describe('time widget', () => {
     expect(engine.update).toHaveBeenCalledWith({ geoVideo: { loop: false } });
     expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveTextContent('4 steps/s');
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it('opens the style window for the editors of the view', () => {
+    const styleEditors = createOpenWindows();
+    const views = { project: 'P', styleEditors } as unknown as ViewsState;
+    const mine = { ...VIEW, projectId: 'P', editable: true, zartigl: {} } as unknown as ViewItem;
+    const { unmount } = render(
+      <TooltipProvider>
+        <ViewsContext value={views}>
+          <TimeWidget view={mine} spec={SPEC} />
+        </ViewsContext>
+      </TooltipProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Set the style of this view' }));
+    expect(styleEditors.getSnapshot().map((w) => w.key)).toEqual(['P\nZ1']);
+    unmount();
+    // Others: no way to it.
+    render(
+      <TooltipProvider>
+        <ViewsContext value={views}>
+          <TimeWidget view={{ ...mine, editable: false }} spec={SPEC} />
+        </ViewsContext>
+      </TooltipProvider>,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Set the style of this view' }),
+    ).not.toBeInTheDocument();
   });
 });
 

@@ -105,6 +105,8 @@ export interface ViewTypeModule {
   readonly vectorStyle: boolean;
   /** Styled by the raster style window (hosted rasters). */
   readonly rasterStyle?: boolean;
+  /** Styled by the 4D cube style window (zartigl views). */
+  readonly zartiglStyle?: boolean;
   /** The view with an unsaved style of its style window (live preview). */
   preview?(view: ViewItem, preview: unknown): ViewItem;
   /** Its built-in dashboard widgets (dashboard/widgets.ts), mounted while it is switched on. */

@@ -3,8 +3,9 @@
 // zartigl catalog (Zarr fields, GeoVideo archives) drawn by `@fxi/zartigl`
 // as a custom WebGL layer under the next view. The engine lives in a handle
 // (zartigl/runtime.ts) opened with the view and closed when it goes; the
-// widgets (time, depth, series) act through it. A change of settings (a
-// save of its style window) opens a new engine.
+// widgets (time, depth, series) act through it. A new style (its window's
+// preview, a save) goes to the engine drawn; other settings open a new one.
+import type { ZartiglUpdate } from '@fxi/zartigl';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
 import type { WidgetSpec } from '../../dashboard/widgets';
@@ -18,6 +19,9 @@ export const ZARTIGL_WIDGETS = {
   depth: 'zartigl-depth',
   series: 'zartigl-series',
 } as const;
+
+/** A spec without its style, to compare. */
+const sansStyle = (s: ZartiglSpec) => JSON.stringify({ ...s, style: null });
 
 const renderer: ViewRenderer = {
   specOf: (view) => view.zartigl ?? null,
@@ -35,7 +39,16 @@ const renderer: ViewRenderer = {
       dispose: () => closeZartigl(handle),
     };
   },
-  update: () => 'all',
+  // A new style (its window's preview, a save) goes to the engine drawn; anything else opens a new one.
+  update(prev, view) {
+    const next = view.zartigl;
+    const before = prev as ZartiglSpec | null;
+    if (!next || !before || sansStyle(before) !== sansStyle(next)) return 'all';
+    const handle = zartiglRegistry.get(view.id);
+    if (!handle) return 'all';
+    void handle.update({ style: next.style as ZartiglUpdate['style'] });
+    return 'keep';
+  },
 };
 
 export const vz: ViewTypeModule = {
@@ -49,6 +62,7 @@ export const vz: ViewTypeModule = {
   notDrawn: (view) => (view.zartigl ? null : 'app_zartigl_no_layer'),
   renderer,
   vectorStyle: false,
+  zartiglStyle: true,
   preview: (view, preview) => ({ ...view, zartigl: preview as ZartiglSpec }),
   widgets(view) {
     if (!view.zartigl) return [];

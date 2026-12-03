@@ -10,6 +10,7 @@ import type { VectorSpec } from '@/map/vector-style';
 import type { ViewFilters } from './filter-store';
 import type { ListStore } from './list-store';
 import type { ViewItem } from './types';
+import type { ZartiglSpec } from '../zartigl/spec';
 
 export interface ActiveViews {
   subscribe(listener: () => void): () => void;
@@ -146,7 +147,7 @@ export function createTemporaryViews(): TemporaryViews {
  * waiting for a save.
  */
 /** What a style window previews: its view type applies it (view-types, `preview`). */
-export type StylePreview = VectorSpec | CogStyle;
+export type StylePreview = VectorSpec | CogStyle | ZartiglSpec;
 
 export interface StylePreviews {
   subscribe(listener: () => void): () => void;
