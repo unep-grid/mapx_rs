@@ -144,10 +144,10 @@ fn style(v: &Value) -> Result<(), &'static str> {
     if let Some(r) = o.get("reversePalette") {
         r.as_bool().ok_or(REFUSED)?;
     }
-    if let Some(m) = o.get("renderMode") {
-        if !RENDER_MODES.contains(&word(m)?) {
-            return Err(REFUSED);
-        }
+    if let Some(m) = o.get("renderMode")
+        && !RENDER_MODES.contains(&word(m)?)
+    {
+        return Err(REFUSED);
     }
     for k in ["particles", "raster"] {
         if let Some(p) = o.get(k) {
