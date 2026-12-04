@@ -1,20 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { defineEntry } from '@/gallery/entry';
 
+/** One row per theme key and its one Tailwind name (theme/tokens.ts), then the fixed colours. */
 const SWATCHES: [string, string, string][] = [
-  ['bg-background', 'background', '--mx_ui_background: surfaces, cards, windows'],
-  ['bg-muted', 'muted', '--mx_ui_background_faded: the quiet ground, groups'],
-  ['bg-surface-contrast', 'surface-contrast', '--mx_ui_background_contrast: hover, chips'],
-  ['bg-foreground', 'foreground', '--mx_ui_text: text'],
-  ['bg-muted-foreground', 'muted-foreground', '--mx_ui_text_faded: labels, hints'],
-  ['bg-ring', 'ring / link', '--mx_ui_input_accent, --mx_ui_link: focus, links, the main action'],
-  ['bg-destructive', 'destructive', '--mx_ui_message_danger: errors, delete'],
-  ['bg-success', 'success', '--mx_ui_message_success'],
-  ['bg-warning', 'warning', '--mx_ui_message_warning'],
-  ['bg-view-vt', 'view-vt', 'Vector view ring'],
-  ['bg-view-rt', 'view-rt', 'Raster view ring'],
-  ['bg-view-sm', 'view-sm', 'Story map ring'],
-  ['bg-view-cc', 'view-cc', 'Custom code ring'],
+  ['bg-foreground', 'foreground', '--mx_ui_text: text, icons'],
+  [
+    'bg-muted-foreground',
+    'muted-foreground',
+    '--mx_ui_text_faded: labels, hints, checkbox outline',
+  ],
+  ['bg-border', 'border', '--mx_ui_border: separators, button and field borders'],
+  ['bg-background', 'background', '--mx_ui_background: surfaces, cards, windows, menus'],
+  ['bg-muted', 'muted', '--mx_ui_background_faded: the quiet ground, groups, chips'],
+  ['bg-accent', 'accent', '--mx_ui_background_contrast: hover, pressed'],
+  ['bg-surface-accent', 'surface-accent', '--mx_ui_background_accent: not used yet'],
+  ['bg-surface-transparent', 'surface-transparent', '--mx_ui_background_transparent: over the map'],
+  ['bg-primary', 'primary', '--mx_ui_link: links, the main action'],
+  ['bg-ring', 'ring', '--mx_ui_input_accent: focus, checked, pressed'],
+  ['bg-highlight', 'highlight', '--mx_ui_highlighter: a found or flashed item'],
+  ['bg-destructive', 'destructive', '--mx_ui_message_danger (fixed): errors, delete'],
+  ['bg-success', 'success', '--mx_ui_message_success (fixed)'],
+  ['bg-warning', 'warning', '--mx_ui_message_warning (fixed)'],
+  ['bg-view-vt', 'view-vt', 'Vector view ring (fixed)'],
+  ['bg-view-rt', 'view-rt', 'Raster view ring (fixed)'],
+  ['bg-view-sm', 'view-sm', 'Story map ring (fixed)'],
+  ['bg-view-cc', 'view-cc', 'Custom code ring (fixed)'],
 ];
 
 export default defineEntry({
@@ -26,7 +36,7 @@ export default defineEntry({
   board: '01, 06',
   purpose: 'The MapX theme colours, by role: never a hex value in a component.',
   use: [
-    'Tailwind theme names (bg-background, text-muted-foreground, border-input, ring…) mapped to --mx_ui_* in index.css.',
+    'Tailwind theme names (bg-background, text-muted-foreground, border-border, ring…) mapped to --mx_ui_* in index.css.',
   ],
   dontUse: [
     'Hex or rgb values, Tailwind palette classes: the tokens-only test fails.',

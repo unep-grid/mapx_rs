@@ -144,8 +144,8 @@ describe('colour literal detector', () => {
     "'bg-primary/90'",
     "'hover:bg-destructive/90'",
     "'ring-ring/50'",
-    "'border-input/[0.3]'",
-    "'dark:bg-input'",
+    "'border-border/[0.3]'",
+    "'dark:bg-border'",
     '<path fill="red" />',
     "<Bell color={'tomato'} />",
     '<stop stopColor="white" />',
@@ -162,8 +162,8 @@ describe('colour literal detector', () => {
   });
 
   it.each([
-    "'bg-primary text-primary-foreground hover:bg-primary-hover'",
-    "'bg-background text-foreground border-input'",
+    "'bg-primary text-background hover:bg-primary-hover'",
+    "'bg-background text-foreground border-border'",
     "'text-sm/6 w-1/2 translate-x-[-50%] data-[state=open]:bg-accent'",
     "'bg-scrim opacity-60 disabled:opacity-50'",
     "'fill-current text-current bg-transparent'",

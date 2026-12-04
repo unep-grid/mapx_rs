@@ -201,7 +201,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         <h3 id="mx-toolbox-theme" className="text-body">
           {t('title_settings_colors')}
         </h3>
-        <div className="flex flex-col gap-1 rounded-sm border border-input bg-surface-faded p-1">
+        <div className="flex flex-col gap-1 rounded-sm border border-border bg-muted p-1">
           <div className="flex items-center justify-between gap-2 px-1 text-small">
             <span>{t('app_theme_choose')}</span>
             <Select
@@ -231,7 +231,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         </div>
       </section>
       <p className="text-meta text-muted-foreground">
-        {t('app_version')} <span className="text-link">{VERSION}</span>
+        {t('app_version')} <span className="text-primary">{VERSION}</span>
       </p>
     </div>
   );

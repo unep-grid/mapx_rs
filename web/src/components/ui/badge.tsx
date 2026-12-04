@@ -16,12 +16,11 @@ export const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-faded bg-background text-foreground [a&]:hover:bg-accent',
-        secondary:
-          'border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary-hover',
+        default: 'border-border bg-background text-foreground [a&]:hover:bg-accent',
+        secondary: 'border-transparent bg-accent text-foreground [a&]:hover:bg-accent-hover',
         destructive:
           'border-transparent bg-destructive text-destructive-foreground [a&]:hover:bg-destructive-hover',
-        outline: 'text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
+        outline: 'text-foreground [a&]:hover:bg-accent [a&]:hover:text-foreground',
       },
     },
     defaultVariants: { variant: 'default' },

@@ -22,7 +22,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
       data-slot="tabs-list"
       className={cn(
         // MapX tabs (mx_panel.less): a faded strip; joins and separators in index.css.
-        'relative grid w-full auto-cols-fr grid-flow-col items-stretch bg-surface-faded text-foreground',
+        'relative grid w-full auto-cols-fr grid-flow-col items-stretch bg-muted text-foreground',
         className,
       )}
       {...props}
@@ -37,7 +37,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
  */
 export const tabsTriggerClass = cn(
   'relative inline-flex min-h-9 items-center justify-center gap-2.5 rounded-t-lg p-[7px] text-body whitespace-nowrap text-foreground',
-  'first:rounded-ss-none last:rounded-se-none hover:z-1 hover:bg-surface-contrast disabled:pointer-events-none disabled:opacity-50',
+  'first:rounded-ss-none last:rounded-se-none hover:z-1 hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
   'data-[state=active]:z-1 data-[state=active]:bg-background data-[state=active]:shadow-sm data-[state=active]:hover:bg-background',
   // Only in forced colours: a normal border would lift the joins off the strip's edge.
   'forced-colors:data-[state=active]:border-b-2 forced-colors:data-[state=active]:border-[CanvasText]',

@@ -43,8 +43,8 @@ describe('Tabs', () => {
     expect(tab.className).toContain('data-[state=active]:shadow-sm');
     expect(tab.className).toContain('forced-colors:data-[state=active]:border-[CanvasText]');
     expect(tab.className).not.toContain('border-ring');
-    expect(tab.className).toContain('hover:bg-surface-contrast');
-    expect(screen.getByRole('tablist').className).toContain('bg-surface-faded');
+    expect(tab.className).toContain('hover:bg-accent');
+    expect(screen.getByRole('tablist').className).toContain('bg-muted');
   });
 
   it('has no axe violations', async () => {

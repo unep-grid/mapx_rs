@@ -200,7 +200,7 @@ describe('open view item parts (mx_view_toggle.css)', () => {
     expect(list.className).toContain('overflow-y-auto');
     const items = screen.getAllByRole('listitem');
     expect(items.map((i) => i.textContent)).toEqual(['c2-1', 'qh-qp3']);
-    expect(items[0]?.className).toContain('hover:bg-surface-contrast');
+    expect(items[0]?.className).toContain('hover:bg-accent');
     const swatch = items[0]?.querySelector<HTMLElement>('[data-slot="legend-swatch"]');
     expect(swatch?.style.backgroundColor).toBe('var(--mx_ui_view_vt)');
     expect(swatch).toHaveAttribute('aria-hidden', 'true');

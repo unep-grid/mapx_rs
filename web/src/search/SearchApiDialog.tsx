@@ -120,7 +120,7 @@ export function SearchApiDialog({
                 </span>
                 <pre
                   aria-labelledby={ids.example}
-                  className="overflow-x-auto rounded-sm bg-surface-contrast p-2 text-small"
+                  className="overflow-x-auto rounded-sm bg-accent p-2 text-small"
                   tabIndex={0}>
                   {requestExample(config, language)}
                 </pre>

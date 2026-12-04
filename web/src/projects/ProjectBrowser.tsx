@@ -219,7 +219,7 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
 
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-input p-2.5">
+      <div className="flex items-center gap-2 border-b border-border p-2.5">
         <div className="relative min-w-0 flex-1">
           <SearchIcon
             aria-hidden="true"
@@ -239,7 +239,7 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
         </div>
         <SearchTools filters={filters} onChange={setFilters} topics={topics} />
       </div>
-      <DialogBody className="bg-surface-faded p-0">{list}</DialogBody>
+      <DialogBody className="bg-muted p-0">{list}</DialogBody>
       {deleting && (
         <DeleteProjectDialog
           projectId={deleting}
@@ -306,13 +306,13 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
     <li
       data-project-id={p.id}
       className={cn(
-        'relative flex items-center gap-3 rounded-lg bg-background p-2.5 shadow-sm hover:bg-surface-contrast',
+        'relative flex items-center gap-3 rounded-lg bg-background p-2.5 shadow-sm hover:bg-accent',
         current && 'outline-2 -outline-offset-2 outline-ring',
       )}>
       <span className="relative shrink-0" aria-hidden={p.role === 'guest' || undefined}>
         <span
           aria-hidden="true"
-          className="flex size-10 items-center justify-center rounded-full bg-surface-contrast text-body uppercase">
+          className="flex size-10 items-center justify-center rounded-full bg-accent text-body uppercase">
           {Array.from(entry.title)[0] ?? '?'}
         </span>
         {p.role !== 'guest' && (
@@ -357,7 +357,7 @@ function ProjectRow({ entry, current, favorites, pending, onOpen, onFavorite, ac
               disabled={pending}
               onClick={() => onFavorite(!p.isFavorite)}
               className={cn(
-                'relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast disabled:opacity-50',
+                'relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-accent disabled:opacity-50',
                 focusRing,
               )}>
               <I.favorite
@@ -446,7 +446,7 @@ function RowMenu({
         title={t('app_project_actions')}
         aria-busy={actions.busy || undefined}
         className={cn(
-          'relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-surface-contrast',
+          'relative z-10 inline-flex size-7 items-center justify-center rounded-full hover:bg-accent',
           focusRing,
         )}>
         <I.actions aria-hidden="true" className="size-4" />
@@ -575,7 +575,7 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
           {(['all', 'mine'] as const).map((scope) => (
             <label
               key={scope}
-              className="flex grow cursor-pointer items-center justify-center rounded-lg p-[5px] text-body hover:bg-surface-contrast has-checked:bg-surface-contrast has-focus-visible:outline-2 has-focus-visible:outline-ring">
+              className="flex grow cursor-pointer items-center justify-center rounded-lg p-[5px] text-body hover:bg-accent has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-ring">
               <input
                 type="radio"
                 name="project-scope"
@@ -641,7 +641,7 @@ function SearchTools({ filters, onChange, topics }: ToolsProps) {
             type="button"
             onClick={() => onChange(() => DEFAULT_BROWSER_STATE)}
             className={cn(
-              'rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast',
+              'rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-accent',
               focusRing,
             )}>
             {t('project_list_clear')}
@@ -665,7 +665,7 @@ function TopicOption({
   return (
     <label
       htmlFor={id}
-      className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-1 text-body hover:bg-surface-contrast">
+      className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-1 text-body hover:bg-accent">
       <Checkbox id={id} checked={checked} onCheckedChange={(v) => onToggle(v === true)} />
       <span className="min-w-0 flex-1 break-words">{label}</span>
     </label>

@@ -27,7 +27,7 @@ function LayoutExample() {
       </div>
       <div
         aria-hidden="true"
-        className="relative aspect-[16/9] w-full max-w-md rounded-md border border-input bg-muted">
+        className="relative aspect-[16/9] w-full max-w-md rounded-md border border-border bg-muted">
         <div
           className={cn(
             'absolute rounded-md border border-ring bg-background transition-all',
@@ -70,7 +70,7 @@ export default defineEntry({
     'They are the single-pointer way to place and size a window (WCAG 2.5.7).',
     'Moved or sized by hand, the window is free again: no button pressed.',
   ],
-  tokens: ['border-faded', 'ring (pressed)', 'accent (hover, pressed)'],
+  tokens: ['border', 'ring (pressed)', 'accent (hover, pressed)'],
   decision: {
     choice:
       'Three toggles in every window title bar; pressed again, the window goes back to the place it had before any layout. A laid-out window keeps its half when the screen is resized.',

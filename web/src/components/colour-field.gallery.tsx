@@ -69,7 +69,7 @@ export default defineEntry({
     'Swatches are buttons named by their hex, the chosen one aria-pressed; the hex field is invalid until it reads a colour.',
     'The opacity slider is named; the system picker is an alternative, not the only way.',
   ],
-  tokens: ['input (borders)', 'accent (hover)', 'ring (focus)', 'foreground (chosen swatch)'],
+  tokens: ['border', 'accent (hover)', 'ring (focus)', 'foreground (chosen swatch)'],
   decision: {
     choice: 'Swatches from the cartographic palettes first, then hex and the system picker.',
     why: 'Most map colours come from a palette; one popover replaces the colour, hex and opacity columns of the legacy rule table.',

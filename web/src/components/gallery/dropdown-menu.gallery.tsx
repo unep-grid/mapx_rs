@@ -87,7 +87,7 @@ export default defineEntry({
     'Primary actions: show them as buttons.',
   ],
   a11y: ['Radix menu: role menu, arrow keys, typeahead, Escape closes, submenus with arrow right.'],
-  tokens: ['popover', 'accent (highlighted)', 'destructive'],
+  tokens: ['background', 'accent (highlighted)', 'destructive'],
   decision: {
     choice: 'One menu look; destructive items in the danger colour, last.',
     why: 'Board 04 grammar; dangerous actions apart.',

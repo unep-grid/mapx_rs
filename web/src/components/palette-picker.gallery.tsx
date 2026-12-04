@@ -54,12 +54,7 @@ export default defineEntry({
     'A labelled radio group: arrow keys move and choose; each radio is named by the palette and its group.',
     'The ramp is decorative: the name carries the choice.',
   ],
-  tokens: [
-    'input (border)',
-    'accent (hover, chosen)',
-    'ring (chosen, focus)',
-    'muted-foreground (groups)',
-  ],
+  tokens: ['border', 'accent (hover, chosen)', 'ring (chosen, focus)', 'muted-foreground (groups)'],
   decision: {
     choice: 'The legacy list of ColorBrewer palettes and their ramps, in a scrolling radio group.',
     why: 'Choosing by the look of the ramp is faster than by name.',

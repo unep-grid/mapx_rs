@@ -216,7 +216,7 @@ function Matrix({
         ) : (
           <table className="w-full border-collapse text-small">
             <caption className="sr-only">{t('project_roles_matrix_title')}</caption>
-            <thead className="sticky top-0 z-10 bg-surface-faded">
+            <thead className="sticky top-0 z-10 bg-muted">
               <tr>
                 <th scope="col" className="px-4 py-2 text-start font-normal">
                   {t('email')}
@@ -233,7 +233,7 @@ function Matrix({
                 <tr
                   key={m.id}
                   data-changed={changed.has(m.id) || undefined}
-                  className="border-t border-border data-changed:bg-surface-contrast">
+                  className="border-t border-border data-changed:bg-accent">
                   <th
                     scope="row"
                     className="max-w-0 truncate px-4 py-1.5 text-start font-normal"

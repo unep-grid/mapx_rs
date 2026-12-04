@@ -187,7 +187,7 @@ const out = (url: string, label: string) => (
     target="_blank"
     rel="noopener noreferrer"
     referrerPolicy="no-referrer"
-    className="text-link underline-offset-2 hover:underline">
+    className="text-primary underline-offset-2 hover:underline">
     {label}
   </a>
 );

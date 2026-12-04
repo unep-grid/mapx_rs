@@ -22,7 +22,7 @@ export interface ListButtonProps extends React.ComponentProps<'button'> {
 }
 
 const listButtonClass = cn(
-  'flex h-7 w-full items-center justify-between gap-2 rounded-sm border border-input bg-background px-2 text-start text-small text-foreground transition-colors',
+  'flex h-7 w-full items-center justify-between gap-2 rounded-sm border border-border bg-background px-2 text-start text-small text-foreground transition-colors',
   'hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
   'aria-[current=page]:border-ring aria-[current=page]:bg-accent',
   'aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-background',
@@ -105,7 +105,7 @@ export function ListGroup({
   return (
     <section aria-label={title} className={cn('flex flex-col gap-1', className)}>
       <h3 className="text-body text-foreground">{title}</h3>
-      <div className="flex flex-col gap-1 rounded-sm border border-input bg-surface-faded p-1">
+      <div className="flex flex-col gap-1 rounded-sm border border-border bg-muted p-1">
         {children}
       </div>
     </section>

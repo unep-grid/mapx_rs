@@ -38,7 +38,7 @@ const tabClass =
 
 /** Header button (mx_panel.less): rounded 10, contrast on hover. */
 const rowButton = cn(
-  'inline-flex min-h-9 items-center justify-center gap-2.5 rounded-lg p-[7.5px] text-body text-foreground hover:bg-surface-contrast',
+  'inline-flex min-h-9 items-center justify-center gap-2.5 rounded-lg p-[7.5px] text-body text-foreground hover:bg-accent',
   focusRing,
 );
 
@@ -77,7 +77,7 @@ export function MainPanel({
           sheet ? 'h-full w-full' : 'h-full',
         )}
         style={sheet ? undefined : { width }}>
-        <div className="bg-surface-faded">
+        <div className="bg-muted">
           <header className="grid grid-cols-[40px_1fr_40px] items-center gap-1 px-1 pt-1">
             {/* The panel handle sits over this corner (Shell). */}
             <span aria-hidden="true" />
@@ -85,7 +85,7 @@ export function MainPanel({
             <h1
               id={titleId}
               className="relative flex min-w-0 items-center justify-center gap-2.5 py-[7.5px] text-title uppercase after:absolute after:inset-x-[20%] after:bottom-0 after:border-b after:border-border">
-              <HomeIcon aria-hidden="true" className="size-5 text-link" />
+              <HomeIcon aria-hidden="true" className="size-5 text-primary" />
               <span className="truncate">{project}</span>
             </h1>
             <ProjectBrowser>

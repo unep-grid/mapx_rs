@@ -202,7 +202,7 @@ export default function MapView({ onMap }: MapViewProps) {
       {failed && (
         <p
           role="alert"
-          className="absolute inset-x-0 top-1/2 mx-auto w-fit max-w-sm rounded-lg bg-card p-4 text-body shadow-md">
+          className="absolute inset-x-0 top-1/2 mx-auto w-fit max-w-sm rounded-lg bg-background p-4 text-body shadow-md">
           {t('app_map_unavailable')}
         </p>
       )}

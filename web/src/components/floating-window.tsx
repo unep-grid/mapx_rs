@@ -281,7 +281,7 @@ export function FloatingWindow({
           paint a long composited scroller past overflow: hidden); the shadow
           stays on the outer box. */}
       <div className="flex h-full flex-col overflow-hidden rounded-lg [clip-path:inset(0_round_10px)]">
-        <div className="relative flex min-h-13 shrink-0 items-center gap-1.5 border-b border-input ps-4 pe-2.5">
+        <div className="relative flex min-h-13 shrink-0 items-center gap-1.5 border-b border-border ps-4 pe-2.5">
           {/* The title bar moves the window: a button, for the keyboard too. */}
           <button
             type="button"
@@ -315,7 +315,7 @@ export function FloatingWindow({
           </IconButton>
         </div>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-        <div className="relative flex min-h-13 shrink-0 items-center gap-2 border-t border-input px-4 py-2 pe-9">
+        <div className="relative flex min-h-13 shrink-0 items-center gap-2 border-t border-border px-4 py-2 pe-9">
           {footer}
           {/* The grip resizes the window: a button, for the keyboard too. */}
           <button

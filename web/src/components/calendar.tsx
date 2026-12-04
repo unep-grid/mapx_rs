@@ -202,7 +202,7 @@ export function Calendar({
                         steps
                           ? 'text-foreground hover:bg-accent'
                           : 'cursor-default text-muted-foreground opacity-50',
-                        chosen && 'bg-primary text-primary-foreground hover:bg-primary',
+                        chosen && 'bg-primary text-background hover:bg-primary',
                       )}>
                       {f.day.format(day)}
                     </button>

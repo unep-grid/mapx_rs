@@ -20,7 +20,7 @@ export const VIEW_BADGE_COLOR: Record<ViewBadge, string> = {
   shared: 'text-view-rt',
   temporary: 'text-warning',
   local: 'text-view-gj',
-  metadata: 'text-link',
+  metadata: 'text-primary',
   issue: 'text-destructive',
   editable: 'text-success',
   restricted: 'text-view-cc',

@@ -36,7 +36,7 @@ export default defineEntry({
   a11y: [
     'Each badge has a translated label (`sr-only` + `title`); actionable badges are real buttons.',
   ],
-  tokens: ['success', 'warning', 'link', 'destructive', 'view-rt, view-gj, view-cc, view-sm'],
+  tokens: ['success', 'warning', 'primary', 'destructive', 'view-rt, view-gj, view-cc, view-sm'],
   decision: {
     choice:
       'View badges are standalone entities (`components/view-badge.tsx`), muted at rest in a row and full colour on hover or focus.',

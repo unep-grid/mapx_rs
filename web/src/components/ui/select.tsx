@@ -23,7 +23,7 @@ export function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.V
 }
 
 export const selectTriggerClass = cn(
-  'flex w-fit items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-body whitespace-nowrap shadow-xs transition-[color,box-shadow]',
+  'flex w-fit items-center justify-between gap-2 rounded-md border border-border bg-transparent px-3 py-2 text-body whitespace-nowrap shadow-xs transition-[color,box-shadow]',
   'data-[placeholder]:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8',
   'disabled:cursor-not-allowed disabled:opacity-50',
   'aria-invalid:border-destructive aria-invalid:focus-visible:outline-destructive',
@@ -53,7 +53,7 @@ export function SelectTrigger({
 }
 
 export const selectContentClass = cn(
-  'relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md',
+  'relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-md border bg-background text-foreground shadow-md',
   'origin-(--radix-select-content-transform-origin)',
   floatingMotion,
 );

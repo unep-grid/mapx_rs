@@ -50,7 +50,7 @@ export function SegmentedControl<T extends string>({
         if (option) onValueChange(option.value);
       }}
       className={cn(
-        'inline-flex h-8 items-center gap-0.5 rounded-sm bg-surface-faded p-0.5',
+        'inline-flex h-8 items-center gap-0.5 rounded-sm bg-muted p-0.5',
         stretch && 'flex w-full',
         disabled && 'opacity-50',
         className,

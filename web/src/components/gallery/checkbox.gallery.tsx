@@ -54,7 +54,12 @@ export default defineEntry({
     'Radix checkbox: role checkbox, aria-checked (mixed for indeterminate), Space toggles.',
     'Always labelled.',
   ],
-  tokens: ['border-input', 'primary (checked)', 'ring (focus)', 'destructive (invalid)'],
+  tokens: [
+    'muted-foreground (outline)',
+    'ring (checked, as legacy accent-color)',
+    'ring (focus)',
+    'destructive (invalid)',
+  ],
   decision: {
     choice: 'One checkbox; a border stays in forced colours.',
     why: 'Toggles never rely on fill alone (docs/design.md, accessibility).',

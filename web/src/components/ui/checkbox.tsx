@@ -8,10 +8,10 @@ import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
 
 export const checkboxClass = cn(
-  'peer size-3.5 shrink-0 rounded-[3px] border border-faded bg-background transition-colors',
+  'peer size-3.5 shrink-0 rounded-[3px] border border-muted-foreground bg-background transition-colors',
   'disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive',
-  'data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
-  'data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground',
+  'data-[state=checked]:border-ring data-[state=checked]:bg-ring data-[state=checked]:text-background',
+  'data-[state=indeterminate]:border-ring data-[state=indeterminate]:bg-ring data-[state=indeterminate]:text-background',
   focusRing,
 );
 

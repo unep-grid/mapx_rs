@@ -65,7 +65,7 @@ export default function MapStylePreview() {
 
   if (failed) {
     return (
-      <div className="flex h-72 items-center justify-center rounded-md border border-input bg-muted p-4 text-small text-muted-foreground">
+      <div className="flex h-72 items-center justify-center rounded-md border border-border bg-muted p-4 text-small text-muted-foreground">
         WebGL is unavailable in this environment — open /gallery in a browser to preview the live
         MapX basemap.
       </div>
@@ -76,7 +76,7 @@ export default function MapStylePreview() {
     <div
       ref={container}
       aria-label="Live MapX basemap preview"
-      className="h-72 w-full overflow-hidden rounded-md border border-input bg-muted"
+      className="h-72 w-full overflow-hidden rounded-md border border-border bg-muted"
     />
   );
 }

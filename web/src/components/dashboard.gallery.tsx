@@ -76,7 +76,7 @@ function InteractiveDashboard() {
         </Select>
       </div>
 
-      <div className="flex justify-end rounded-md border border-input bg-muted p-4">
+      <div className="flex justify-end rounded-md border border-border bg-muted p-4">
         <DashboardPanel
           id={id}
           label="Dashboard"

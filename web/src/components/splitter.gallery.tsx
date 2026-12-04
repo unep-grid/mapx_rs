@@ -25,7 +25,7 @@ function SplitterSample({ state }: { state: State }) {
       <div
         id={pane}
         style={{ width }}
-        className="rounded-md border bg-card p-2 text-meta text-muted-foreground">
+        className="rounded-md border bg-background p-2 text-meta text-muted-foreground">
         {state}
       </div>
       <Splitter

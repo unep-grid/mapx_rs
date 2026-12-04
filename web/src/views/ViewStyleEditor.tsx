@@ -375,7 +375,7 @@ export function StyleWindow({
         children: (
           <div className="flex flex-col gap-3">
             {attributeChanged && draft.rules.length > 0 && (
-              <p role="status" className="rounded-[5px] bg-surface-faded px-3 py-2 text-small">
+              <p role="status" className="rounded-[5px] bg-muted px-3 py-2 text-small">
                 {t('app_style_attribute_changed', { attribute: storedAttribute })}
               </p>
             )}
@@ -385,7 +385,7 @@ export function StyleWindow({
               </p>
             )}
             {draft.rules.length === 0 ? (
-              <div className="flex flex-col items-start gap-3 rounded-[10px] bg-surface-faded p-4">
+              <div className="flex flex-col items-start gap-3 rounded-[10px] bg-muted p-4">
                 <p className="text-small text-muted-foreground">{t('app_style_no_rules')}</p>
               </div>
             ) : (
@@ -611,7 +611,7 @@ export function StyleWindow({
                 {t(issues.customJson)}
               </p>
             )}
-            <div className="min-h-[220px] overflow-hidden rounded-[5px] border border-input">
+            <div className="min-h-[220px] overflow-hidden rounded-[5px] border border-border">
               <Suspense
                 fallback={
                   <p className="p-3 text-small text-muted-foreground">

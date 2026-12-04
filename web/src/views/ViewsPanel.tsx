@@ -778,7 +778,7 @@ export function ViewsPanel() {
       <div
         ref={scrollRef}
         data-slot="views-scroll"
-        className="min-h-0 flex-1 overflow-auto border-t border-border bg-surface-faded px-2.5 py-1"
+        className="min-h-0 flex-1 overflow-auto border-t border-border bg-muted px-2.5 py-1"
         // Context menus and long presses from portalled content (menus, a card's
         // dialogs) bubble here through React: never a list menu. On fields
         // and links the browser's own menu stays.
@@ -828,7 +828,7 @@ export function ViewsPanel() {
         <>
           <p
             data-slot="views-error"
-            className="border-t border-border bg-surface-faded px-3 py-2 text-center text-body text-muted-foreground">
+            className="border-t border-border bg-muted px-3 py-2 text-center text-body text-muted-foreground">
             {t('app_views_error')}
           </p>
           {list}
@@ -957,7 +957,7 @@ function EmptyList({ children }: { children: React.ReactNode }) {
   return (
     <p
       data-slot="views-empty"
-      className="flex flex-1 justify-center border-t border-border bg-surface-faded p-12 text-center text-title text-muted-foreground">
+      className="flex flex-1 justify-center border-t border-border bg-muted p-12 text-center text-title text-muted-foreground">
       <span aria-hidden="true">[&nbsp;</span>
       <span>{children}</span>
       <span aria-hidden="true">&nbsp;]</span>

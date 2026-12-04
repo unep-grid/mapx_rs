@@ -65,7 +65,7 @@ export default defineEntry({
           <p className="text-small text-muted-foreground" {...sid('type/faded')}>
             Filter views within current project… — faded text
           </p>
-          <a className="text-small text-link" href="#typography" {...sid('type/link')}>
+          <a className="text-small text-primary" href="#typography" {...sid('type/link')}>
             Version 1.14.3 — link
           </a>
           <p className="flex flex-wrap gap-4 text-body" {...sid('type/scripts')}>

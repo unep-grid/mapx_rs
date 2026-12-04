@@ -338,7 +338,7 @@ export function I18nField({
       {other.length > 0 && (
         <details
           open={otherOpen || undefined}
-          className="rounded-[5px] border border-input px-3 py-2">
+          className="rounded-[5px] border border-border px-3 py-2">
           <summary className="cursor-pointer text-small text-muted-foreground">
             {label}: {t('app_languages_other')}
           </summary>

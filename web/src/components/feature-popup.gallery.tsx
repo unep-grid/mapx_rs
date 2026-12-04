@@ -16,7 +16,7 @@ export default defineEntry({
   use: ['Map clicks on vector views.'],
   dontUse: ['Browsing all features: the attribute table window.'],
   a11y: ['A named region; empty values read as "[ No value ]".'],
-  tokens: ['card', 'muted-foreground (empty)'],
+  tokens: ['background', 'muted-foreground (empty)'],
   decision: { choice: 'One block per view, in the view order.', why: 'Board 04 map popup.' },
   exports: ['PopupBlock', 'FeaturePopupProps', 'FeaturePopup'],
   examples: [

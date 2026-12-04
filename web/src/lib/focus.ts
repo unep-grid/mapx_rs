@@ -17,6 +17,6 @@ export const focusRing =
  */
 export const itemHighlight = [
   'outline-hidden',
-  'data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground',
+  'data-[highlighted]:bg-accent data-[highlighted]:text-foreground',
   'data-[highlighted]:outline-2 data-[highlighted]:-outline-offset-2 data-[highlighted]:outline-ring',
 ].join(' ');

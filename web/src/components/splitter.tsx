@@ -102,7 +102,7 @@ export function Splitter({
       className={cn(
         'flex w-6 shrink-0 cursor-col-resize touch-none items-center justify-center rounded-md select-none',
         // The grip: a thin bar drawn by ::before, so states style one element.
-        "before:h-10 before:w-1.5 before:rounded-full before:border before:border-input before:bg-muted before:transition-colors before:content-['']",
+        "before:h-10 before:w-1.5 before:rounded-full before:border before:border-border before:bg-muted before:transition-colors before:content-['']",
         'hover:before:bg-accent',
         'active:before:border-ring active:before:bg-ring data-[dragging]:before:border-ring data-[dragging]:before:bg-ring',
         'focus-visible:before:border-ring',

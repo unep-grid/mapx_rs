@@ -22,7 +22,7 @@ export default defineEntry({
     'A button named by its label; an unavailable one stays focusable (aria-disabled) and is named by its label then its reason ("Manage users Admins": label in name, WCAG 2.5.3).',
     'aria-current marks the current item of a navigation list.',
   ],
-  tokens: ['border-input', 'background', 'accent (hover)', 'surface-faded (group)'],
+  tokens: ['border-border', 'background', 'accent (hover)', 'muted (group)'],
   decision: {
     choice: 'Unavailable tools are listed with a reason, never hidden.',
     why: 'Everyone learns where a tool lives and who may use it (Toolbox lists every legacy tool).',

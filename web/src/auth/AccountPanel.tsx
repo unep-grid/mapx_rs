@@ -304,7 +304,7 @@ function EmailChange({ onChanged }: { onChanged: () => void }) {
           </div>
           <button
             type="button"
-            className="self-start text-small text-link underline"
+            className="self-start text-small text-primary underline"
             onClick={() => swap(null)}>
             {t('app_account_other_email')}
           </button>

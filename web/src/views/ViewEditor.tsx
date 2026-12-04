@@ -396,7 +396,7 @@ function GeneralForm({
       className="flex flex-col gap-5">
       <div id={issuesId} role="alert" className="empty:hidden">
         {(hasIssues || refusal) && (
-          <p className="rounded-[5px] bg-destructive px-3 py-2 text-small text-background">
+          <p className="rounded-[5px] bg-destructive px-3 py-2 text-small text-destructive-foreground">
             {refusal ? t(refusal) : t('app_view_edit_issues')}
           </p>
         )}

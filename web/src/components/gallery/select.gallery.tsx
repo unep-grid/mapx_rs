@@ -92,7 +92,7 @@ export default defineEntry({
     'Radix Select: combobox trigger, listbox, typeahead, arrow keys.',
     'Open, the rest of the page is aria-hidden and focus stays in the list.',
   ],
-  tokens: ['border-input', 'popover', 'accent (highlighted)', 'ring (focus)'],
+  tokens: ['border-border', 'background', 'accent (highlighted)', 'ring (focus)'],
   decision: {
     choice: 'Kept for styled lists; forms use the native SelectField.',
     why: 'Native selects are the most robust on touch and with assistive technology; the styled one is for lists that need groups or a compact toolbar.',

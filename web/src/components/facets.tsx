@@ -67,7 +67,7 @@ export function FacetOption({
   return (
     <label
       htmlFor={id}
-      className="flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-1 text-small hover:bg-surface-contrast">
+      className="flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-1 text-small hover:bg-accent">
       <Checkbox id={id} checked={checked} onCheckedChange={onToggle} />
       <span className="min-w-0 flex-1 break-words" lang={lang}>
         {label}

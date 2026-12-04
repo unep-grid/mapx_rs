@@ -283,7 +283,7 @@ export function GroupDialog({
               type="color"
               value={color}
               onChange={(e) => setColor(e.target.value)}
-              className="h-8 w-16 rounded-sm border border-input"
+              className="h-8 w-16 rounded-sm border border-border"
             />
             <label className="mt-2 flex items-center gap-2 text-small">
               <input

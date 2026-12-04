@@ -32,7 +32,7 @@ export default defineEntry({
     { name: 'pressed', when: 'A toggle (window layout, theme flag): aria-pressed, ring border.' },
   ],
   a11y: ['aria-label is required (enforced by TypeScript props).', 'Toggles expose aria-pressed.'],
-  tokens: ['border-faded', 'bg-background', 'bg-accent (hover, pressed)', 'ring (focus, pressed)'],
+  tokens: ['border', 'bg-background', 'bg-accent (hover, pressed)', 'ring (focus, pressed)'],
   decision: {
     choice: 'One 32 px round IconButton shared by FloatingWindow, Dialog, and toolbars.',
     why: 'Replaces private titleBarButton and 24 px dialogCloseClass styles with one consistent round control.',

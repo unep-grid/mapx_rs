@@ -87,7 +87,7 @@ export function WmsHelper({
             : t('raster_url_wms_no_layers')
           : t('raster_url_wms_select_layer');
   return (
-    <details className="rounded-[5px] border border-input px-3 py-2" data-slot="wms-helper">
+    <details className="rounded-[5px] border border-border px-3 py-2" data-slot="wms-helper">
       <summary className="cursor-pointer text-small text-muted-foreground">
         {t('app_wms_helper')}
       </summary>

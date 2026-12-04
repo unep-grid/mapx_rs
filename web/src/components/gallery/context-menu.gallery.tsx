@@ -20,7 +20,7 @@ export default defineEntry({
   use: ['The map context menu: a shortcut to actions that also exist elsewhere.'],
   dontUse: ['The only way to an action: every item must be reachable without a right click.'],
   a11y: ['Shift+F10 or the context menu key opens it from the keyboard; arrow keys, Escape.'],
-  tokens: ['popover', 'accent (highlighted)'],
+  tokens: ['background', 'accent (highlighted)'],
   decision: {
     choice: 'Shares the dropdown menu look (menuContentClass, menuItemClass).',
     why: 'Two menus, one grammar.',

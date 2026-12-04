@@ -92,7 +92,7 @@ export function DialogHeader({ className, ...props }: React.ComponentProps<'div'
     <div
       data-slot="dialog-header"
       className={cn(
-        'flex min-h-13 flex-col justify-center gap-1 border-b border-input px-12 py-2.5 text-center',
+        'flex min-h-13 flex-col justify-center gap-1 border-b border-border px-12 py-2.5 text-center',
         className,
       )}
       {...props}
@@ -105,7 +105,7 @@ export function DialogFooter({ className, ...props }: React.ComponentProps<'div'
     <div
       data-slot="dialog-footer"
       className={cn(
-        'flex min-h-13 flex-wrap items-center justify-start gap-2 border-t border-input px-4 py-2',
+        'flex min-h-13 flex-wrap items-center justify-start gap-2 border-t border-border px-4 py-2',
         className,
       )}
       {...props}

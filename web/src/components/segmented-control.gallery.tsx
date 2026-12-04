@@ -75,12 +75,7 @@ export default defineEntry({
     'Always one chosen: pressing the chosen segment keeps it.',
     'In forced colours the chosen segment keeps a border.',
   ],
-  tokens: [
-    'surface-faded (track)',
-    'background (chosen)',
-    'muted-foreground (rest)',
-    'ring (focus)',
-  ],
+  tokens: ['muted (track)', 'background (chosen)', 'muted-foreground (rest)', 'ring (focus)'],
   decision: {
     choice: 'A muted track with the chosen segment raised, not a row of buttons.',
     why: 'Reads as one setting with exclusive values; quieter than bordered buttons in dense editors.',

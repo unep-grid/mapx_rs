@@ -135,7 +135,7 @@ export function GeometryMockDialog({
           </div>
           <textarea
             aria-label="GeoJSON geometry"
-            className="min-h-56 w-full rounded-sm border border-input bg-background p-2 font-mono text-small text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="min-h-56 w-full rounded-sm border border-border bg-background p-2 font-mono text-small text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             value={loading ? 'Loading feature…' : text}
             onChange={(e) => setText(e.target.value)}
             disabled={loading || saving}

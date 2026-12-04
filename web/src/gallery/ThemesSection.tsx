@@ -56,7 +56,9 @@ export function ThemesSection() {
               className={cn(
                 cardClass,
                 'flex cursor-pointer flex-col gap-2.5 border p-3.5 text-start transition-colors',
-                active ? 'border-ring ring-2 ring-ring' : 'border-input hover:border-faded',
+                active
+                  ? 'border-ring ring-2 ring-ring'
+                  : 'border-border hover:border-muted-foreground',
               )}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-body text-foreground">{t.label.en ?? t.id}</span>
@@ -67,11 +69,11 @@ export function ThemesSection() {
               </p>
               <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span className="flex items-center gap-1" aria-hidden="true">
-                  <span className="size-4 rounded-sm border border-input bg-background" />
-                  <span className="size-4 rounded-sm border border-input bg-muted" />
-                  <span className="size-4 rounded-sm border border-input bg-surface-contrast" />
-                  <span className="size-4 rounded-sm border border-input bg-foreground" />
-                  <span className="size-4 rounded-sm border border-input bg-ring" />
+                  <span className="size-4 rounded-sm border border-border bg-background" />
+                  <span className="size-4 rounded-sm border border-border bg-muted" />
+                  <span className="size-4 rounded-sm border border-border bg-accent" />
+                  <span className="size-4 rounded-sm border border-border bg-foreground" />
+                  <span className="size-4 rounded-sm border border-border bg-ring" />
                 </span>
                 <span className="flex flex-wrap gap-1">
                   <Badge variant="outline">{t.dark ? 'dark' : 'light'}</Badge>
@@ -101,7 +103,7 @@ export function ThemesSection() {
         {showMap && (
           <Suspense
             fallback={
-              <div className="flex h-72 items-center justify-center rounded-md border border-input bg-muted text-small text-muted-foreground">
+              <div className="flex h-72 items-center justify-center rounded-md border border-border bg-muted text-small text-muted-foreground">
                 Loading MapX style preview…
               </div>
             }>

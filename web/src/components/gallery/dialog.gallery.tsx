@@ -129,14 +129,14 @@ export default defineEntry({
                 key={state}
                 className={cn(dialogContentClass, staticDialog)}
                 {...sid(`dialog/${state}`)}>
-                <div className="flex flex-col gap-1 border-b border-input px-10 py-2.5 text-center">
+                <div className="flex flex-col gap-1 border-b border-border px-10 py-2.5 text-center">
                   <p className="text-body">Share view</p>
                   <p className="text-small text-muted-foreground">
                     Anyone with the link can open this view.
                   </p>
                 </div>
                 <div className="px-4 py-3 text-small">The link opens the map at this view.</div>
-                <div className="flex justify-start gap-2 border-t border-input px-3 py-2">
+                <div className="flex justify-start gap-2 border-t border-border px-3 py-2">
                   <span className={buttonVariants()}>Cancel</span>
                   <span className={buttonVariants({ variant: 'primary' })}>Copy link</span>
                 </div>

@@ -19,28 +19,37 @@ interface colours (`mx_ui_*`, board 01) and the map colours (`mx_map_*`).
 | `web/src/index.css` | Tailwind names bound to the variables (`@theme inline`), MapX constants |
 | `web/src/theme/controller.ts` | Theme state: preference, persistence, toggles, subscriptions |
 
-Tailwind names keep the shadcn vocabulary, bound to MapX variables:
+### Tokens
 
-| Tailwind | MapX variable |
-|---|---|
-| `background`, `card`, `popover` | `--mx_ui_background` |
-| `foreground` (and `*-foreground` on surfaces) | `--mx_ui_text` |
-| `muted-foreground`, `faded` | `--mx_ui_text_faded` |
-| `muted`, `surface-faded` | `--mx_ui_background_faded` |
-| `accent`, `secondary`, `surface-contrast` | `--mx_ui_background_contrast` |
-| `surface-accent` | `--mx_ui_background_accent` |
-| `surface-transparent` | `--mx_ui_background_transparent` |
-| `border`, `input` | `--mx_ui_border` |
-| `primary`, `link`, `brand` | `--mx_ui_link` |
-| `ring` | `--mx_ui_input_accent` |
-| `highlight` | `--mx_ui_highlighter` |
-| `destructive`, `success`, `warning` | `--mx_ui_message_*` (theme-independent) |
-| `view-vt` … `view-cc` | `--mx_ui_view_*`, view type colours (theme-independent) |
+Each theme key has exactly one Tailwind name (`web/src/theme/tokens.ts`), so
+a theme decides every interface colour and the theme manager can say what each
+key paints. `web/src/theme/tokens.test.ts` checks `index.css` against it and
+fails on a retired synonym (`card`, `popover`, `secondary`, `faded`, `input`,
+`link`, `link-soft`, `brand`, `surface-faded`, `surface-contrast`,
+`primary-foreground`, `*-foreground` on a surface) anywhere in the sources.
 
-Hover and active fills mix the base colour with the text colour
-(`color-mix` in `index.css`), so they follow every theme. Components use
-these utilities only: `web/src/components/tokens-only.test.ts` fails on any
-colour literal in a component.
+| Theme key | Tailwind | Paints |
+|---|---|---|
+| `mx_ui_text` | `foreground` | Text, icons; text on a filled control |
+| `mx_ui_text_faded` | `muted-foreground` | Labels, hints, axes; the outline of an unchecked checkbox |
+| `mx_ui_border` | `border` | Separators, frames, button, badge and field borders (legacy `.btn`) |
+| `mx_ui_background` | `background` | Surfaces: cards, windows, menus, popovers; text on `primary` and `ring` fills |
+| `mx_ui_background_faded` | `muted` | The quiet ground: groups, chips, tracks |
+| `mx_ui_background_contrast` | `accent` | Hover and pressed fills |
+| `mx_ui_background_accent` | `surface-accent` | Not used yet |
+| `mx_ui_background_transparent` | `surface-transparent` | Panels over the map |
+| `mx_ui_link` | `primary` | Links, the main action |
+| `mx_ui_input_accent` | `ring` | Focus, checked checkbox and switch (legacy `accent-color`), pressed tools |
+| `mx_ui_highlighter` | `highlight` | A found or flashed item |
+| `mx_ui_shadow` | — (`--shadow-*` in `index.css`) | Shadows |
+| `mx_ui_hidden` | — | Not used |
+
+Derived (mixes of theme keys, so they follow every theme): `primary-hover`,
+`primary-active`, `primary-soft`, `accent-hover`, `accent-active`,
+`destructive-hover`, `destructive-active`. Fixed (not in the themes yet):
+`destructive`, `destructive-foreground`, `success`, `warning`, `view-*`.
+Components use these utilities only: `web/src/components/tokens-only.test.ts`
+fails on any colour literal in a component.
 
 Theme-independent values (view type colours, message colours, the card
 shadow `0 0 14px var(--mx_ui_shadow)`) come from the MapX design reference

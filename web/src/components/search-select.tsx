@@ -244,7 +244,7 @@ export function SearchSelect(props: SearchSelectProps) {
         className={cn(
           'flex min-h-9 flex-wrap items-center gap-1 rounded-[5px] border bg-background px-1.5 py-1',
           'focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring',
-          error ? 'border-destructive' : 'border-input',
+          error ? 'border-destructive' : 'border-border',
           disabled && 'opacity-50',
         )}>
         {isMulti && multiValues.length > 0 && (
@@ -252,7 +252,7 @@ export function SearchSelect(props: SearchSelectProps) {
             {multiValues.map((v) => (
               <li
                 key={v.value}
-                className="inline-flex max-w-full items-center gap-1 rounded-[5px] border border-input bg-surface-faded ps-2 text-control">
+                className="inline-flex max-w-full items-center gap-1 rounded-[5px] border border-border bg-muted ps-2 text-control">
                 <span dir="auto" className="truncate" title={v.meta ?? v.label}>
                   {v.label}
                 </span>
@@ -262,7 +262,7 @@ export function SearchSelect(props: SearchSelectProps) {
                   aria-label={t('app_picker_remove', { label: v.label })}
                   onClick={() => removeChip(v)}
                   className={cn(
-                    'inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] text-muted-foreground hover:bg-surface-contrast hover:text-foreground',
+                    'inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] text-muted-foreground hover:bg-accent hover:text-foreground',
                     focusRing,
                   )}>
                   <X aria-hidden="true" className="size-3.5" />
@@ -329,7 +329,7 @@ export function SearchSelect(props: SearchSelectProps) {
           id={listId}
           role="listbox"
           aria-label={label}
-          className="flex max-h-56 flex-col overflow-y-auto rounded-[5px] border border-input bg-popover p-1 text-control shadow-sm">
+          className="flex max-h-56 flex-col overflow-y-auto rounded-[5px] border border-border bg-background p-1 text-control shadow-sm">
           {matches.map((o, i) => {
             const isSelected = !isMulti && singleSelected?.value === o.value;
             return (
@@ -344,7 +344,7 @@ export function SearchSelect(props: SearchSelectProps) {
                 className={cn(
                   'flex cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5',
                   i === current && itemHighlight,
-                  isSelected && 'text-link',
+                  isSelected && 'text-primary',
                 )}>
                 <span dir="auto" className="truncate">
                   {o.label}

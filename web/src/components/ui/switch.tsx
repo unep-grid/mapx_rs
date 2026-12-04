@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 export const switchClass = cn(
   'peer inline-flex h-5 w-9 shrink-0 items-center rounded-full border-2 border-transparent shadow-xs transition-all',
-  'data-[state=unchecked]:bg-input data-[state=checked]:bg-primary',
+  'data-[state=unchecked]:bg-border data-[state=checked]:bg-ring',
   // Forced colors drop the fills: the track keeps a system-colour border.
   'forced-colors:border-[ButtonText]',
   'disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive',

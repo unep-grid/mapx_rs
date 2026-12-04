@@ -25,7 +25,7 @@ export default defineEntry({
   a11y: [
     'Radix Popover: role dialog, named (aria-label); Escape closes, focus back to the trigger.',
   ],
-  tokens: ['popover', 'shadow', 'radius 10'],
+  tokens: ['background', 'shadow', 'radius 10'],
   decision: {
     choice: 'Popovers stay small; anything larger is a window.',
     why: 'A popover closes on any outside click: long work would be lost.',

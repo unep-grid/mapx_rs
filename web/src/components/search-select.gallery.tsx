@@ -72,7 +72,7 @@ export default defineEntry({
     'ARIA 1.2 combobox with listbox in the flow (never clipped by a FloatingWindow).',
     'Keyboard: ArrowDown, ArrowUp, Enter, Escape; Backspace removes the last chip in multiple mode.',
   ],
-  tokens: ['border-input', 'bg-background', 'bg-popover', 'surface-faded (chips)', 'ring (focus)'],
+  tokens: ['border-border', 'bg-background (field, menu)', 'muted (chips)', 'ring (focus)'],
   decision: {
     choice: 'One unified SearchSelect combobox replacing ChipPicker and searchable CheckList.',
     why: 'Eliminates overlapping picker components across views, projects, and upload forms.',

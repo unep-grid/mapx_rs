@@ -230,7 +230,7 @@ function LegendFilter({
               data-off={e.off || undefined}
               onClick={() => onClass(i)}
               className={cn(
-                'flex h-[27px] w-full items-center gap-3 rounded-sm px-1 text-start text-body hover:bg-surface-contrast',
+                'flex h-[27px] w-full items-center gap-3 rounded-sm px-1 text-start text-body hover:bg-accent',
                 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                 e.off && 'opacity-40',
               )}>

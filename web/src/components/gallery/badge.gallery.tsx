@@ -25,7 +25,7 @@ export default defineEntry({
     { name: 'outline', when: 'A link tag.' },
   ],
   a11y: ['Text, read as part of its context; a link badge is a real link (asChild).'],
-  tokens: ['border-faded', 'secondary', 'destructive'],
+  tokens: ['border', 'accent', 'destructive'],
   decision: {
     choice: 'Badges carry text, never only a colour.',
     why: 'Colour alone fails in forced colours and for colour-blind users.',

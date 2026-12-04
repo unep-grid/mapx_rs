@@ -160,7 +160,7 @@ export function ViewLegend({ label, rules }: { label: string; rules: readonly Le
       {rules.map((rule) => (
         <li
           key={rule.label}
-          className="flex min-h-[27px] items-center gap-3 rounded-sm px-1 text-body hover:bg-surface-contrast">
+          className="flex min-h-[27px] items-center gap-3 rounded-sm px-1 text-body hover:bg-accent">
           <span
             aria-hidden="true"
             data-slot="legend-swatch"

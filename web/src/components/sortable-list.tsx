@@ -133,7 +133,7 @@ export function SortableList<T>({
               data-dragging={drag?.from === index || undefined}
               className={cn(
                 'group/row relative flex items-center gap-1.5 rounded-[6px] py-1 ps-0.5 pe-1 transition-colors',
-                'hover:bg-surface-faded focus-within:bg-surface-faded',
+                'hover:bg-muted focus-within:bg-muted',
                 drag?.from === index && 'opacity-50',
               )}>
               {lineAt(index) && <DropLine edge="top" />}

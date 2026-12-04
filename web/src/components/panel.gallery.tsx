@@ -18,7 +18,7 @@ export default defineEntry({
   use: ['Groups inside the side panels; a collapsible block (code of an example).'],
   dontUse: ['A floating editor: Floating window.', 'A form group: FormSection.'],
   a11y: ['A named region (aria-labelledby its heading); the collapsible toggle has aria-expanded.'],
-  tokens: ['card', 'border', '--mx-space-gutter'],
+  tokens: ['background', 'border', '--mx-space-gutter'],
   decision: {
     choice: 'One panel card for grouped content in panels.',
     why: 'Board 05 floating panels.',

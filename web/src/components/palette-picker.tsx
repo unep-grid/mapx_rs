@@ -62,7 +62,7 @@ export function PalettePicker({
       value={value}
       onValueChange={onChange}
       className={cn(
-        'flex max-h-44 flex-col gap-0.5 overflow-y-auto rounded-[5px] border border-input p-1',
+        'flex max-h-44 flex-col gap-0.5 overflow-y-auto rounded-[5px] border border-border p-1',
         className,
       )}>
       {palettes.map((p, i) => (

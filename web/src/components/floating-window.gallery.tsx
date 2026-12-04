@@ -89,7 +89,7 @@ export default defineEntry({
     'Single pointer alternative to dragging (WCAG 2.5.7): the layout buttons place and size the window.',
     'Windows are independent: the one used comes to the front; the same item opened again focuses its window.',
   ],
-  tokens: ['card (surface, radius 10, shadow)', 'border-input (bars)', 'z-30…z-49 (stack)'],
+  tokens: ['background (surface, radius 10, shadow)', 'border-border (bars)', 'z-30…z-49 (stack)'],
   decision: {
     choice:
       'One window module for the app. Target: shared parts (frame, header, body, footer) used by two shells, floating and modal, so a dialog and a window cannot look different. The step-arrow bar is removed: the layout buttons are the pointer alternative.',
@@ -109,14 +109,14 @@ export default defineEntry({
       render: () => (
         // #region static
         <Specimen>
-          <div className="flex w-96 flex-col overflow-hidden rounded-lg bg-card shadow-sm">
-            <div className="flex min-h-13 items-center gap-1.5 border-b border-input ps-4 pe-2.5">
+          <div className="flex w-96 flex-col overflow-hidden rounded-lg bg-background shadow-sm">
+            <div className="flex min-h-13 items-center gap-1.5 border-b border-border ps-4 pe-2.5">
               <p className="min-w-0 flex-1 truncate text-body">
                 Edit view : <span className="text-muted-foreground">Forest cover 2020</span>
               </p>
             </div>
             <div className="px-6 py-5 text-small text-muted-foreground">Body: 24 × 20 px.</div>
-            <div className="flex min-h-13 items-center gap-2 border-t border-input px-4 py-2">
+            <div className="flex min-h-13 items-center gap-2 border-t border-border px-4 py-2">
               <Button type="button" tabIndex={-1}>
                 Close
               </Button>

@@ -15,7 +15,7 @@ function Example() {
     ));
   return (
     <div
-      className="flex h-96 max-w-2xl overflow-hidden rounded-lg bg-card shadow-sm"
+      className="flex h-96 max-w-2xl overflow-hidden rounded-lg bg-background shadow-sm"
       {...sid('section-nav/body')}>
       <SectionedBody
         aria-label="Sections of the style"

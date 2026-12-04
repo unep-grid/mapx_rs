@@ -37,7 +37,7 @@ export default defineEntry({
     'role switch, aria-checked; Space toggles.',
     'The thumb stays distinct from the track in forced colours.',
   ],
-  tokens: ['primary (on)', 'input (off)', 'ring (focus)'],
+  tokens: ['ring (on, as legacy accent-color)', 'border (off track)', 'ring (focus)'],
   decision: {
     choice: 'Switch for immediate effect only.',
     why: 'A switch that waits for Save misleads: users expect it to act.',

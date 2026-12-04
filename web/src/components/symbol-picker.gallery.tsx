@@ -68,7 +68,7 @@ export default defineEntry({
     'The trigger is named by its label and the chosen symbol.',
     'The grid is a listbox with one tab stop: arrow keys, Home, End move; Enter or Space chooses; the search field moves into it with Arrow down.',
   ],
-  tokens: ['input (border)', 'accent (hover, chosen)', 'ring (chosen, focus)'],
+  tokens: ['border', 'accent (hover, chosen)', 'ring (chosen, focus)'],
   decision: {
     choice: 'A square trigger that shows the symbol itself, opening a grid with search.',
     why: 'The legacy select listed hundreds of names; a symbol is recognised by its picture.',

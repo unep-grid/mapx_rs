@@ -14,7 +14,7 @@ export const floatingMotion = cn(
 );
 
 export const popoverContentClass = cn(
-  'z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden',
+  'z-50 w-72 rounded-md border bg-background p-4 text-foreground shadow-md outline-hidden',
   'origin-(--radix-popover-content-transform-origin)',
   floatingMotion,
 );

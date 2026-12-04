@@ -55,7 +55,7 @@ function Marked({ text }: { text: string }) {
         hit ? (
           <mark
             key={i}
-            className="bg-transparent text-inherit underline decoration-link decoration-2 underline-offset-4">
+            className="bg-transparent text-inherit underline decoration-primary decoration-2 underline-offset-4">
             {part}
           </mark>
         ) : (
@@ -226,7 +226,7 @@ export function CatalogTab() {
           aria-controls={panelId}
           aria-label={on > 0 ? `${t('search_filters')} (${on})` : t('search_filters')}
           onClick={() => setFiltersOpen((o) => !o)}
-          className={cn('relative shrink-0', on > 0 && 'text-link')}>
+          className={cn('relative shrink-0', on > 0 && 'text-primary')}>
           <FiltersIcon aria-hidden="true" />
           {on > 0 && (
             <span
@@ -498,7 +498,7 @@ function Chip({
       onClick={onClick}
       className={cn(
         'inline-flex min-h-6 max-w-full items-center gap-1 rounded-sm px-0.5 text-start text-small text-muted-foreground hover:text-foreground',
-        'aria-pressed:text-foreground aria-pressed:underline aria-pressed:decoration-link aria-pressed:decoration-2 aria-pressed:underline-offset-4',
+        'aria-pressed:text-foreground aria-pressed:underline aria-pressed:decoration-primary aria-pressed:decoration-2 aria-pressed:underline-offset-4',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       )}>
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -551,7 +551,7 @@ function ResultCard({
   } = catalogIcons;
   const Toggle = activation?.on ? On : Off;
   const action =
-    'inline-flex min-h-6 items-center gap-1 rounded-sm text-small hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+    'inline-flex min-h-6 items-center gap-1 rounded-sm text-small hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   return (
     <article
       aria-label={unmarked(hit.title)}
@@ -589,7 +589,7 @@ function ResultCard({
             aria-disabled={activation.busy || undefined}
             aria-busy={activation.busy || undefined}
             onClick={() => !activation.busy && activation.toggle()}
-            className={cn(action, 'aria-pressed:text-link aria-disabled:opacity-50')}>
+            className={cn(action, 'aria-pressed:text-primary aria-disabled:opacity-50')}>
             <Toggle aria-hidden="true" className="size-3.5" />
             {t('search_view_toggle')}
           </button>
@@ -617,7 +617,7 @@ function ResultCard({
               type="button"
               aria-expanded={allKeywords}
               onClick={() => setAllKeywords((a) => !a)}
-              className={cn(action, 'text-link')}>
+              className={cn(action, 'text-primary')}>
               {allKeywords
                 ? t('app_catalog_less')
                 : t('app_catalog_more_keywords', { count: keywords.length - CARD_KEYWORDS })}

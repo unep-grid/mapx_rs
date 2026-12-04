@@ -69,7 +69,7 @@ export function EpsgPicker({
                 className={cn(
                   'flex w-full gap-2 px-2 py-1 text-start text-small hover:bg-accent',
                   focusRing,
-                  c.srid === value && 'text-link',
+                  c.srid === value && 'text-primary',
                 )}>
                 <span className="shrink-0 tabular-nums">{c.srid}</span>
                 <span className="min-w-0 truncate text-muted-foreground">{c.name}</span>

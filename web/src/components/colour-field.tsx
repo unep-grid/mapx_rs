@@ -47,7 +47,7 @@ function Chip({ color, opacity }: ColourValue) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-5 shrink-0 overflow-hidden rounded-[4px] border border-input forced-color-adjust-none">
+      className="flex size-5 shrink-0 overflow-hidden rounded-[4px] border border-border forced-color-adjust-none">
       <span className="h-full flex-1" style={{ backgroundColor: color }} />
       <span className="h-full flex-1" style={{ backgroundColor: color, opacity: opacity ?? 1 }} />
     </span>
@@ -93,7 +93,7 @@ export function ColourField({
           title={name}
           disabled={disabled}
           className={cn(
-            'inline-flex shrink-0 items-center gap-2 rounded-[5px] border border-input bg-background text-control transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+            'inline-flex shrink-0 items-center gap-2 rounded-[5px] border border-border bg-background text-control transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
             variant === 'swatch' ? 'size-9 justify-center' : 'h-9 px-2.5',
             focusRing,
             className,
@@ -123,7 +123,7 @@ export function ColourField({
                     aria-pressed={c === value.color}
                     onClick={() => set(c)}
                     className={cn(
-                      'size-5 rounded-[3px] border border-input forced-color-adjust-none',
+                      'size-5 rounded-[3px] border border-border forced-color-adjust-none',
                       'aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-foreground',
                       focusRing,
                     )}

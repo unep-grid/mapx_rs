@@ -19,7 +19,7 @@ describe('button tokens', () => {
     expect(c).toEqual(
       expect.arrayContaining([
         'border',
-        'border-faded',
+        'border-border',
         'bg-background',
         'text-foreground',
         'hover:bg-accent',

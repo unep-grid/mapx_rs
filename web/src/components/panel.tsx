@@ -44,7 +44,7 @@ export function Panel({
   const headingId = useId();
   const Heading = `h${headingLevel}` as const;
   const surface = cn(
-    'group flex flex-col rounded-lg border bg-card text-card-foreground shadow-md',
+    'group flex flex-col rounded-lg border bg-background text-foreground shadow-md',
     className,
   );
   const headerClass =

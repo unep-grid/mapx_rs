@@ -93,11 +93,7 @@ export default defineEntry({
     'Every move is announced in a polite live region ("Rule 2, Forest: position 3 of 4").',
     'The menu offers the same moves without dragging (WCAG 2.5.7).',
   ],
-  tokens: [
-    'surface-faded (row hover)',
-    'muted-foreground (handle, menu)',
-    'ring (drop line, focus)',
-  ],
+  tokens: ['muted (row hover)', 'muted-foreground (handle, menu)', 'ring (drop line, focus)'],
   decision: {
     choice: 'Handle and menu, quiet until hovered; no up / down / delete button strip per row.',
     why: 'Fewer buttons and lines: the rows show their content, actions appear on demand.',

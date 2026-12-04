@@ -64,7 +64,7 @@ export function ThemeStudioBar({ query, onQueryChange }: ThemeStudioBarProps) {
                   <span
                     aria-hidden="true"
                     data-mx-theme={t.id}
-                    className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border border-input bg-background">
+                    className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border border-border bg-background">
                     <span className="size-1.5 rounded-full bg-foreground" />
                   </span>
                   <span>{t.label.en ?? t.id}</span>

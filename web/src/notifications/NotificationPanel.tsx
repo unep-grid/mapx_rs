@@ -90,7 +90,7 @@ function Entry({ note, time, revealed }: { note: ShownNote; time: string; reveal
           {note.fresh && (
             <span
               data-slot="note-new"
-              className="shrink-0 rounded-full bg-link-soft px-1.5 text-meta text-link">
+              className="shrink-0 rounded-full bg-primary-soft px-1.5 text-meta text-primary">
               {t('app_nc_new')}
             </span>
           )}

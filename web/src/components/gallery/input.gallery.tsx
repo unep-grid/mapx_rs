@@ -55,7 +55,7 @@ export default defineEntry({
     'Needs a name: a <label>, or aria-label in a toolbar.',
     'Invalid: aria-invalid with the message tied by aria-describedby.',
   ],
-  tokens: ['border-input', 'bg-background', 'ring (focus)', 'destructive (invalid)'],
+  tokens: ['border-border', 'bg-background', 'ring (focus)', 'destructive (invalid)'],
   decision: {
     choice: 'One field look (fieldClass): forms, toolbars and pickers share it.',
     why: 'Board 04: compact bordered inputs; the same box everywhere reads as one form language.',

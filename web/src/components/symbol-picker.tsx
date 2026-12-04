@@ -116,7 +116,7 @@ export function SymbolPicker({
           title={name}
           disabled={disabled}
           className={cn(
-            'inline-flex size-9 shrink-0 items-center justify-center rounded-[5px] border border-input bg-background transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+            'inline-flex size-9 shrink-0 items-center justify-center rounded-[5px] border border-border bg-background transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
             focusRing,
             className,
           )}>

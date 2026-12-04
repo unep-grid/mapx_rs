@@ -56,7 +56,7 @@ export interface ViewsFilterBarProps {
 
 /** Round bar button (mockup): 36 px high, bordered, contrast on hover. */
 const barButton = cn(
-  'relative inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-background text-body text-foreground hover:bg-surface-contrast',
+  'relative inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-background text-body text-foreground hover:bg-accent',
   focusRing,
 );
 
@@ -235,7 +235,7 @@ export function ViewsFilterBar(props: ViewsFilterBarProps) {
                 facetsRef.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
               }}
               className={cn(
-                'rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-surface-contrast disabled:opacity-50',
+                'rounded-lg px-2.5 py-1 text-small text-foreground hover:bg-accent disabled:opacity-50',
                 focusRing,
               )}>
               {t('btn_clear_all')}

@@ -35,7 +35,7 @@ export function DropdownMenuTrigger(
 }
 
 export const menuContentClass = cn(
-  'z-50 min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md',
+  'z-50 min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-md border bg-background p-1 text-foreground shadow-md',
   floatingMotion,
 );
 
@@ -202,7 +202,7 @@ export function DropdownMenuSubTrigger({
       data-inset={inset}
       className={cn(
         menuItemClass,
-        'data-[state=open]:bg-accent data-[state=open]:text-accent-foreground',
+        'data-[state=open]:bg-accent data-[state=open]:text-foreground',
         className,
       )}
       {...props}>

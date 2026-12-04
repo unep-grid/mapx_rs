@@ -208,7 +208,7 @@ function SettingsForm({
   const saving = status === 'saving';
   return (
     <>
-      <DialogBody className="gap-6 bg-surface-faded">
+      <DialogBody className="gap-6 bg-muted">
         <form id={formId} ref={formRef} noValidate onSubmit={(e) => void save(e)}>
           {/* Nothing changes while the save is on its way: the answer replaces the draft. */}
           <fieldset disabled={saving} className="flex min-w-0 flex-col gap-6">

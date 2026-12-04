@@ -14,7 +14,7 @@
 
 .mx-attribute-table .tabulator-header,
 .mx-attribute-table .tabulator-header .tabulator-col {
-  background-color: var(--color-surface-faded);
+  background-color: var(--color-muted);
   color: var(--color-foreground);
   border-color: var(--color-border);
   font-weight: 400;
@@ -24,7 +24,7 @@
 .mx-attribute-table
   .tabulator-header
   .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover {
-  background-color: var(--color-surface-contrast);
+  background-color: var(--color-accent);
 }
 
 .mx-attribute-table .tabulator-col .tabulator-col-sorter .tabulator-arrow {
@@ -52,11 +52,11 @@
 }
 
 .mx-attribute-table .tabulator-row.tabulator-row-even {
-  background-color: var(--color-surface-faded);
+  background-color: var(--color-muted);
 }
 
 .mx-attribute-table .tabulator-row.tabulator-selectable:hover {
-  background-color: var(--color-surface-contrast);
+  background-color: var(--color-accent);
 }
 
 .mx-attribute-table .tabulator-row .tabulator-cell {

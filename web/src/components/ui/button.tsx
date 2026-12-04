@@ -17,9 +17,9 @@ export const buttonVariants = cva(
       variant: {
         // MapX buttons: quiet, bordered, on the panel surface.
         default:
-          'border border-faded bg-background text-foreground hover:bg-accent active:bg-secondary-active',
+          'border border-border bg-background text-foreground hover:bg-accent active:bg-accent-active',
         primary:
-          'border border-ring bg-background text-foreground hover:bg-accent active:bg-secondary-active',
+          'border border-ring bg-background text-foreground hover:bg-accent active:bg-accent-active',
         destructive:
           'border border-destructive bg-background text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive-active',
       },

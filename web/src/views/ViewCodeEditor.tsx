@@ -220,7 +220,7 @@ export function CodeWindow({
           <>
             <div role="alert" className="empty:hidden">
               {refusal && (
-                <div className="flex flex-wrap items-center gap-2 rounded-[5px] bg-destructive px-3 py-2 text-small text-background">
+                <div className="flex flex-wrap items-center gap-2 rounded-[5px] bg-destructive px-3 py-2 text-small text-destructive-foreground">
                   <p>{t(refusal)}</p>
                 </div>
               )}
@@ -258,7 +258,7 @@ export function CodeWindow({
             </fieldset>
             <div className="flex min-h-0 flex-1 flex-col gap-1">
               <span className="text-small text-muted-foreground">{t('view_dashboard_script')}</span>
-              <div className="min-h-0 flex-1 overflow-hidden rounded-[5px] border border-input">
+              <div className="min-h-0 flex-1 overflow-hidden rounded-[5px] border border-border">
                 <Suspense
                   fallback={
                     <p role="status" className="p-2 text-small text-muted-foreground">

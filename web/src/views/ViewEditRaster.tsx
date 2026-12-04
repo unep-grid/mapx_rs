@@ -137,7 +137,7 @@ export function RasterSection({
                 src={test.tile}
                 alt={t('app_view_edit_test_tile')}
                 referrerPolicy="no-referrer"
-                className="size-32 rounded-[5px] border border-input object-contain"
+                className="size-32 rounded-[5px] border border-border object-contain"
                 onLoad={() => setTest((p) => p && { ...p, tileState: 'ok' })}
                 onError={() => setTest((p) => p && { ...p, tileState: 'failed' })}
               />
@@ -151,7 +151,7 @@ export function RasterSection({
                   src={test.legend}
                   alt={t('app_view_edit_test_legend')}
                   referrerPolicy="no-referrer"
-                  className="max-h-32 max-w-48 rounded-[5px] border border-input object-contain"
+                  className="max-h-32 max-w-48 rounded-[5px] border border-border object-contain"
                   onLoad={() => setTest((p) => p && { ...p, legendState: 'ok' })}
                   onError={() => setTest((p) => p && { ...p, legendState: 'failed' })}
                 />

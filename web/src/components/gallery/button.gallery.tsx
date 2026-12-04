@@ -38,13 +38,7 @@ export default defineEntry({
     'Focus: the 2 px ring outline (focusRing).',
     'Disabled: native disabled, 50 % opacity, no pointer events.',
   ],
-  tokens: [
-    'border-faded',
-    'bg-background',
-    'bg-accent (hover)',
-    'ring (primary, focus)',
-    'destructive',
-  ],
+  tokens: ['border', 'bg-background', 'bg-accent (hover)', 'ring (primary, focus)', 'destructive'],
   decision: {
     choice: 'One action button grammar: default, primary and destructive only.',
     why: 'Eliminates competing pill, filled, and ghost button styles across dialogs and windows.',

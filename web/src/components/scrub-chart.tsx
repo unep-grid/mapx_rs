@@ -299,7 +299,7 @@ export function ScrubChart({
                   cy={dot[1]}
                   r={4.5}
                   fill="var(--color-ring)"
-                  stroke="var(--color-card)"
+                  stroke="var(--color-background)"
                   strokeWidth={2}
                 />
               )}
