@@ -23,7 +23,7 @@ import { decodeViews } from './decode';
 import { tileUrl, VIEW_PALETTE, ViewLayers } from './map-layers';
 import { fetchProjectViews, loadFixture, viewsFixture, viewsOpenParam } from './source';
 import { createViewFilters, type ViewFilters } from './filter-store';
-import { createListStore } from './list-store';
+import { createListStore, type ListStore } from './list-store';
 import {
   type ActiveViews,
   createActiveViews,
@@ -321,6 +321,7 @@ export function ViewsProvider({
         views={views}
         active={active}
         filters={filters}
+        list={list}
         project={shownProjectId}
         localData={local.data}
       />
@@ -363,6 +364,7 @@ function ViewLayersSync({
   views,
   active,
   filters,
+  list,
   project,
   localData,
 }: {
@@ -371,11 +373,13 @@ function ViewLayersSync({
   localData: (id: string) => Promise<Blob | null>;
   active: ActiveViews;
   filters: ViewFilters;
+  list: ListStore;
   project: string | null;
 }) {
   const map = useMap();
   const ids = useSyncExternalStore(active.subscribe, active.getSnapshot);
   const filtered = useSyncExternalStore(filters.subscribe, filters.getSnapshot);
+  const listState = useSyncExternalStore(list.subscribe, list.getSnapshot);
   const layers = useRef<ViewLayers | null>(null);
 
   useEffect(() => {
@@ -398,9 +402,24 @@ function ViewLayersSync({
       layers.current?.sync([]);
       return;
     }
+    const activeSet = new Set(ids);
     const byId = new Map(views.map((v) => [v.id, v]));
-    layers.current?.sync(ids.flatMap((id) => byId.get(id) ?? []));
-  }, [map, views, ids]);
+    // Top-to-bottom as shown in ViewsPanel: temporary views first, then listState items,
+    // then any remaining active views; reversed for MapLibre so top of panel draws on top.
+    const topDown: ViewItem[] = [];
+    const seen = new Set<string>();
+    const push = (id: string) => {
+      if (!activeSet.has(id) || seen.has(id)) return;
+      const v = byId.get(id);
+      if (!v) return;
+      seen.add(id);
+      topDown.push(v);
+    };
+    for (const v of views) if (v.temporary) push(v.id);
+    for (const e of listState.state) if (e.type === 'item') push(e.id);
+    for (const id of ids) push(id);
+    layers.current?.sync(topDown.reverse());
+  }, [map, views, ids, listState.state]);
 
   // A view switched off forgets its filters.
   useEffect(() => {

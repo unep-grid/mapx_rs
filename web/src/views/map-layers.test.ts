@@ -703,4 +703,28 @@ describe('ViewLayers with a custom renderer (view-types/contract.ts)', () => {
     expect(() => layers.dispose()).not.toThrow();
     expect(log).toEqual([`add ${a.id}`, `dispose ${a.id} false`]);
   });
+
+  it('reorders already-drawn MapLibre layers when the view order changes', () => {
+    const map = new FakeMap();
+    const { modules } = lifecycle();
+    const layers = new ViewLayers(map, light, undefined, modules);
+    layers.setTiles(tileUrl('P', 'https://app'));
+    const first = view(spec('a'));
+    const second = { ...view(spec('b')), id: 'MX-SECOND' };
+    layers.sync([first, second]);
+    expect(map.ids()).toEqual([
+      'background',
+      `mx-view:${first.id}:custom`,
+      'mx-view:MX-SECOND:custom',
+      'mxlayers',
+    ]);
+    // Reorder: second under first (first on top).
+    layers.sync([second, first]);
+    expect(map.ids()).toEqual([
+      'background',
+      'mx-view:MX-SECOND:custom',
+      `mx-view:${first.id}:custom`,
+      'mxlayers',
+    ]);
+  });
 });

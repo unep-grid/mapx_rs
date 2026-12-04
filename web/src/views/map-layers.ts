@@ -119,6 +119,8 @@ export class ViewLayers {
   private wanted: readonly ViewItem[] = [];
   /** Views on the map, by id. */
   private shown = new Map<string, Shown>();
+  /** Last arranged z-order of shown view ids (bottom to top). */
+  private order: readonly string[] = [];
   private tiles: TileUrl | null = null;
   /** Filters and opacity of the views (filter-store.ts). */
   private filters: ReadonlyMap<string, ViewFilterState> = new Map();
@@ -147,6 +149,7 @@ export class ViewLayers {
 
   private readonly onStyle = () => {
     this.waiting = false;
+    this.order = [];
     this.apply();
   };
 
@@ -176,6 +179,7 @@ export class ViewLayers {
     if (!this.ready()) return;
     // All added again, in order; local views keep their index (not built again).
     for (const id of [...this.shown.keys()]) this.remove(id, true);
+    this.order = [];
     this.apply();
   }
 
@@ -271,10 +275,31 @@ export class ViewLayers {
       )
         this.update(view, shown);
     }
+    this.arrange();
     if (this.missingSprites && !this.retryScheduled) {
       this.retryScheduled = true;
       this.map.once('idle', this.retrySprites);
     }
+  }
+
+  /** Keeps drawn views' MapLibre layer z-order aligned with `this.wanted` (bottom to top). */
+  private arrange(): void {
+    const next = this.wanted.filter((v) => this.shown.has(v.id)).map((v) => v.id);
+    if (next.length === this.order.length && next.every((id, i) => id === this.order[i])) return;
+    if (typeof this.map.moveLayer === 'function') {
+      let before = this.anchor();
+      for (let i = next.length - 1; i >= 0; i--) {
+        const id = next[i];
+        const shown = id ? this.shown.get(id) : undefined;
+        if (!shown) continue;
+        for (const layer of shown.layers) {
+          if (layer !== before && this.map.getLayer(layer)) this.map.moveLayer(layer, before);
+        }
+        const first = shown.layers.find((l) => this.map.getLayer(l));
+        if (first) before = first;
+      }
+    }
+    this.order = next;
   }
 
   private anchor(): string | undefined {
