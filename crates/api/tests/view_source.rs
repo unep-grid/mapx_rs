@@ -432,3 +432,31 @@ async fn a_mixed_layer_keeps_the_kind_drawn(db: PgPool) {
         (StatusCode::BAD_REQUEST, json!("bad_geometry"))
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn source_info_falls_back_to_gid_when_no_user_columns_exist(db: PgPool) {
+    let w = world(&db).await;
+    sqlx::raw_sql(
+        "create table layers.mx_drawn (gid serial primary key, geom geometry(Polygon, 4326));
+         insert into layers.mx_drawn (geom)
+         values (ST_GeomFromText('POLYGON((6 46, 7 46, 7 47, 6 47, 6 46))', 4326));
+         insert into sources (id, type) values ('mx_drawn', 'vector');
+         insert into source_versions (source_id, type, project_id, readers, editor_groups, data)
+         values ('mx_drawn', 'vector', 'P', '{publishers}', '{publishers}', '{}');",
+    )
+    .execute(&db)
+    .await
+    .expect("seed drawn");
+    let app = app(db);
+    let (status, info) = get(
+        &app,
+        "/projects/P/views/V/edit/sources/mx_drawn",
+        Some(&w.publisher),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{info}");
+    assert_eq!(
+        info["attributes"],
+        json!([{ "name": "gid", "type": "number" }])
+    );
+}

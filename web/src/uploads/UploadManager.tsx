@@ -190,9 +190,11 @@ function ItemCard({
                 onChange={(createView) => set({ createView })}
               />
             )}
-            {item.source.spatial && o.createView && (
-              <div className="ps-6">
-                {item.attributes ? (
+            {item.source.spatial &&
+              o.createView &&
+              item.attributes &&
+              item.attributes.length > 0 && (
+                <div className="ps-6">
                   <SearchSelect
                     id={`${id}-attr`}
                     label={t('app_up_attribute')}
@@ -202,25 +204,8 @@ function ItemCard({
                     placeholder={t('app_up_attribute_auto')}
                     hint={t('app_up_attribute_hint')}
                   />
-                ) : (
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor={`${id}-attr`} className="text-small text-muted-foreground">
-                      {t('app_up_attribute')}
-                    </label>
-                    <Input
-                      id={`${id}-attr`}
-                      value={o.attribute ?? ''}
-                      placeholder={t('app_up_attribute_auto')}
-                      onChange={(e) => set({ attribute: e.target.value || null })}
-                      aria-describedby={`${id}-attr-hint`}
-                    />
-                    <p id={`${id}-attr-hint`} className="text-small text-muted-foreground">
-                      {t('app_up_attribute_hint')}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
+                </div>
+              )}
             <OptionRow
               label={t('up_check_enable_wms_label')}
               description={t('up_check_enable_wms_desc')}

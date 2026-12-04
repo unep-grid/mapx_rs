@@ -889,3 +889,50 @@ async fn without_an_object_store_pmtiles_are_refused(db: PgPool) {
     assert_eq!(body["fields"]["filename"], "unsupported_format");
     let _ = std::fs::remove_dir_all(&w.dir);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn spatial_layer_without_user_attributes_falls_back_to_gid(db: PgPool) {
+    // Drawn & exported layers often have only geometries (no properties, or only gid).
+    sqlx::raw_sql(
+        "create table upload_staging.mx_gid01_bbbbb_ccccc_ddddd_eeeee (
+             gid serial primary key,
+             geom geometry(MultiPolygon, 4326)
+         );
+         insert into upload_staging.mx_gid01_bbbbb_ccccc_ddddd_eeeee (geom)
+         values (ST_Multi(ST_GeomFromText('POLYGON((6 46, 7 46, 7 47, 6 47, 6 46))', 4326)));",
+    )
+    .execute(&db)
+    .await
+    .expect("staged spatial");
+    let published: Value = sqlx::query_scalar!(
+        r#"select mapx_upload_publish($1, false, 1000, null) as "v!""#,
+        "mx_gid01_bbbbb_ccccc_ddddd_eeeee"
+    )
+    .fetch_one(&db)
+    .await
+    .expect("publish spatial");
+    assert_eq!(
+        published["attribute"],
+        json!({ "name": "gid", "type": "number" })
+    );
+    assert_eq!(published["geometry"], json!("polygon"));
+
+    // Tabular uploads with no user columns still fail with `no_attribute`.
+    sqlx::raw_sql(
+        "create table upload_staging.mx_gid02_bbbbb_ccccc_ddddd_eeeee (gid serial primary key);
+         insert into upload_staging.mx_gid02_bbbbb_ccccc_ddddd_eeeee default values;",
+    )
+    .execute(&db)
+    .await
+    .expect("staged tabular");
+    let err = sqlx::query_scalar!(
+        r#"select mapx_upload_publish($1, true, 1000, null) as "v!""#,
+        "mx_gid02_bbbbb_ccccc_ddddd_eeeee"
+    )
+    .fetch_one(&db)
+    .await
+    .expect_err("tabular without attributes must fail");
+    let db_err = err.as_database_error().expect("db error");
+    assert_eq!(db_err.code().as_deref(), Some("MX001"));
+    assert_eq!(db_err.message(), "no_attribute");
+}

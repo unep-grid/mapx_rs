@@ -56,9 +56,8 @@ describe('UploadManager', () => {
     fireEvent.click(
       within(rivers).getByRole('checkbox', { name: 'Allow this source to be downloaded' }),
     );
-    fireEvent.change(within(rivers).getByRole('textbox', { name: 'Attribute of the view' }), {
-      target: { value: 'kind' },
-    });
+    // File uploads without client-side attribute inspection hide the attribute picker.
+    expect(within(rivers).queryByRole('textbox', { name: 'Attribute of the view' })).toBeNull();
     fireEvent.change(within(rivers).getByRole('textbox', { name: 'Source title' }), {
       target: { value: 'Rivers 2024' },
     });
@@ -69,7 +68,6 @@ describe('UploadManager', () => {
       title: 'Rivers 2024',
       enableDownload: true,
       createView: true,
-      attribute: 'kind',
     });
     expect(
       screen.getByText('Sent: the server imports it (see the notifications)'),

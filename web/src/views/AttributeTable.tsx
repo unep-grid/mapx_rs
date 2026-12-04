@@ -196,8 +196,8 @@ function TableWindow({
             ...body.columns.map((c) => ({
               title: c.name,
               field: c.name,
-              // Legacy hides gid: it identifies rows, it is not data.
-              visible: c.name !== 'gid',
+              // Legacy hides gid when user columns exist; keep it visible if it is the only column.
+              visible: c.name !== 'gid' || body.columns.length === 1,
               hozAlign: /int|numeric|double|real/.test(c.type)
                 ? ('right' as const)
                 : ('left' as const),

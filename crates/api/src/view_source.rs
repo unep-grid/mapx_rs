@@ -120,7 +120,7 @@ pub(crate) async fn info(db: &PgPool, source: &str) -> sqlx::Result<Option<Value
         r#"select c.column_name as "name!", c.data_type as "kind!"
            from information_schema.columns c
            where c.table_schema = 'layers' and c.table_name = $1
-             and c.column_name <> 'gid' and c.column_name !~ '^_mx' and c.udt_name <> 'geometry'
+             and c.column_name !~ '^_mx' and c.udt_name <> 'geometry'
            order by c.ordinal_position"#,
         source
     )
@@ -129,8 +129,10 @@ pub(crate) async fn info(db: &PgPool, source: &str) -> sqlx::Result<Option<Value
     if geometry.is_none() && columns.is_empty() {
         return Ok(None);
     }
+    let has_user_column = columns.iter().any(|c| c.name != "gid");
     let attributes: Vec<Value> = columns
         .into_iter()
+        .filter(|c| !has_user_column || c.name != "gid")
         .map(|c| json!({ "name": c.name, "type": attribute_type(&c.kind) }))
         .collect();
     Ok(Some(

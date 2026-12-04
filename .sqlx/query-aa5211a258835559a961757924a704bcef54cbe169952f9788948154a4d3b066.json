@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.column_name as \"name!\", c.data_type as \"kind!\"\n           from information_schema.columns c\n           where c.table_schema = 'layers' and c.table_name = $1\n             and c.column_name !~ '^_mx' and c.udt_name <> 'geometry'\n           order by c.ordinal_position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Name"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Name"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "aa5211a258835559a961757924a704bcef54cbe169952f9788948154a4d3b066"
+}
