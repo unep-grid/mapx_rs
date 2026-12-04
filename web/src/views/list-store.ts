@@ -4,7 +4,7 @@
 // once the user reorders (saved at each change, per project, as legacy
 // "Save this state locally"), with undo and a reset to the project's state.
 // Groupless mode shows the views flat, in their order (legacy).
-import { decodeState, type ListState, reconcile, type StateEntry } from './list-state';
+import { decodeState, type ListState, reconcile, ROOT, type StateEntry } from './list-state';
 
 export interface ListSnapshot {
   /** The state shown: the local copy, or the project's. */
@@ -22,6 +22,8 @@ export interface ListStore {
   getSnapshot(): ListSnapshot;
   /** A new list: the project, its state, its views (or none: a fixed list). */
   load(project: string | null, state: unknown, viewIds: readonly string[]): void;
+  /** Syncs browser-local views (`gj`) into the list state so they can be reordered too. */
+  syncLocal(localIds: readonly string[]): void;
   /** Applies a change (list-state.ts); saved locally, undoable. */
   apply(change: (state: ListState) => StateEntry[]): void;
   undo(): void;
@@ -55,7 +57,10 @@ export function createListStore(
   storage: KeyValue | null = typeof localStorage === 'undefined' ? null : localStorage,
 ): ListStore {
   let project: string | null = null;
+  let serverIds: readonly string[] = [];
+  let localIds: readonly string[] = [];
   let ids: readonly string[] = [];
+  let savedCopy: ListState | null = null;
   let snapshot: ListSnapshot = {
     state: [],
     original: [],
@@ -84,16 +89,19 @@ export function createListStore(
     },
     getSnapshot: () => snapshot,
     load(next, state, viewIds) {
+      if (project !== next) localIds = [];
       project = next;
-      ids = viewIds;
+      serverIds = viewIds;
+      ids = [...localIds, ...serverIds];
       history = [];
-      const original = reconcile(decodeState(state), viewIds);
+      const original = reconcile(decodeState(state), ids);
       const saved = next && storage ? safe(() => storage.getItem(key(next)), null) : null;
       const decoded = saved ? decodeState(safe(() => JSON.parse(saved) as unknown, null)) : [];
       // A copy that does not decode (corrupt, emptied): the project's state, the copy dropped.
       if (saved && decoded.length === 0 && next && storage)
         safe(() => storage.removeItem(key(next)), undefined);
-      const local = decoded.length > 0 ? reconcile(decoded, viewIds) : null;
+      savedCopy = decoded.length > 0 ? decoded : null;
+      const local = savedCopy ? reconcile(savedCopy, ids) : null;
       const groupless =
         next && storage ? safe(() => storage.getItem(groupKey(next)), null) === '1' : false;
       emit({
@@ -104,8 +112,42 @@ export function createListStore(
         groupless,
       });
     },
+    syncLocal(nextLocalIds) {
+      if (
+        nextLocalIds.length === localIds.length &&
+        nextLocalIds.every((id, i) => id === localIds[i])
+      )
+        return;
+      const nextSet = new Set(nextLocalIds);
+      const removed = new Set(localIds.filter((id) => !nextSet.has(id)));
+      const dropRemoved = (base: ListState) =>
+        removed.size === 0 ? base : base.filter((e) => e.type !== 'item' || !removed.has(e.id));
+      localIds = [...nextLocalIds];
+      ids = [...localIds, ...serverIds];
+      if (savedCopy && removed.size > 0) {
+        savedCopy = dropRemoved(savedCopy);
+        if (snapshot.local) store(savedCopy);
+      }
+      const sync = (base: ListState) => {
+        const kept = dropRemoved(base);
+        const present = new Set(kept.map((e) => e.id));
+        const added: StateEntry[] = localIds
+          .filter((id) => !present.has(id))
+          .map((id) => ({ id, type: 'item', group: ROOT }));
+        return reconcile([...added, ...kept], ids);
+      };
+      const original = sync(snapshot.original);
+      // Restore saved local order if local views arrived after load().
+      const fromSaved =
+        savedCopy && localIds.some((id) => savedCopy?.some((e) => e.id === id))
+          ? sync(savedCopy)
+          : null;
+      const state = fromSaved ?? sync(snapshot.state);
+      emit({ ...snapshot, state, original });
+    },
     apply(change) {
       const next = reconcile(change(snapshot.state), ids);
+      savedCopy = next;
       history = [...history.slice(-(HISTORY - 1)), snapshot.state];
       store(next);
       emit({ ...snapshot, state: next, local: true, canUndo: true });
@@ -114,17 +156,25 @@ export function createListStore(
       const previous = history.at(-1);
       if (!previous) return;
       history = history.slice(0, -1);
+      savedCopy = previous;
       store(previous);
       emit({ ...snapshot, state: previous, local: true, canUndo: history.length > 0 });
     },
     reset() {
       history = [];
+      savedCopy = null;
       store(null);
       emit({ ...snapshot, state: snapshot.original, local: false, canUndo: false });
     },
     saved(state) {
+      savedCopy = null;
       store(null);
-      emit({ ...snapshot, state, original: state, local: false });
+      const present = new Set(state.map((e) => e.id));
+      const added: StateEntry[] = localIds
+        .filter((id) => !present.has(id))
+        .map((id) => ({ id, type: 'item', group: ROOT }));
+      const next = reconcile([...added, ...state], ids);
+      emit({ ...snapshot, state: next, original: next, local: false });
     },
     setGroupless(on) {
       if (project && storage) {

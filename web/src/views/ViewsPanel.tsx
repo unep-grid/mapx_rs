@@ -165,11 +165,12 @@ export function ViewsPanel() {
   const tree = useMemo(
     // Groupless mode: the views flat, in their order (legacy).
     () => {
-      // Local views (dropped files), then temporary views (from the catalog) first, never in the list state.
+      // Temporary views (from the catalog) first, never in the list state.
+      // Local views (dropped files) live in listState.state so they can be reordered too.
       // A view whose id the state already holds (an item kept hidden) shows there, once.
       const inState = new Set(listState.state.map((e) => e.id));
       const temp: StateEntry[] = (views ?? [])
-        .filter((v) => (v.temporary || v.local) && !inState.has(v.id))
+        .filter((v) => v.temporary && !inState.has(v.id))
         .map((v) => ({ id: v.id, type: 'item', group: ROOT }));
       const state = listState.groupless
         ? listState.state.filter((e) => e.type === 'item').map((e) => ({ ...e, group: ROOT }))
@@ -182,22 +183,21 @@ export function ViewsPanel() {
   const filtering = searching || activeOnly || facets !== NO_FACETS;
   const rows = useMemo(() => {
     const shownIds = new Set(filtered.map((e) => e.view.id));
+    if (error) {
+      // The list failed: show only local and temporary views flat at root, never stale groups.
+      const flat = (views ?? [])
+        .filter((v) => v.local !== undefined || v.temporary === true)
+        .map((v): StateEntry => ({ id: v.id, type: 'item', group: ROOT }));
+      return treeRows(toTree(flat), byId, shownIds, () => false, filtering);
+    }
     // While searching, matching groups start open; otherwise the stored folding, then the user's.
     const isFolded = (id: string, stored: boolean) =>
       searching ? (folded.get(id) ?? false) : (folded.get(id) ?? stored);
-    const all = treeRows(tree, byId, shownIds, isFolded, filtering);
-    // The list failed: only the local and temporary views (the provider adds them for this caller only), no group or view of a list that may be another caller's.
-    return error
-      ? all.filter(
-          (r) =>
-            r.kind === 'view' &&
-            (r.entry.view.local !== undefined || r.entry.view.temporary === true),
-        )
-      : all;
-  }, [tree, byId, filtered, folded, searching, filtering, error]);
+    return treeRows(tree, byId, shownIds, isFolded, filtering);
+  }, [tree, views, byId, filtered, folded, searching, filtering, error]);
   const shown = filtered.length;
-  /** The order can change: not on a filtered or groupless list (positions would be ambiguous). */
-  const canReorder = !filtering && !listState.groupless;
+  /** The order can change: not on a filtered, groupless or failed list (positions would be ambiguous). */
+  const canReorder = !filtering && !listState.groupless && !error;
   /** What changed in the order, said (a live region). */
   const [notice, setNotice] = useState('');
   /** The group whose settings dialog is open (one dialog, outside the virtualised rows). */
@@ -761,7 +761,7 @@ export function ViewsPanel() {
         />
       </div>,
       row.key,
-      view.temporary === true || view.local !== undefined,
+      view.temporary === true,
     );
   };
 
@@ -941,9 +941,8 @@ function stopForeign(e: React.SyntheticEvent) {
     e.stopPropagation();
 }
 
-/** A view added from the catalog for the session, or a local view: not in the list state, not moved. */
-const isTemporary = (row: Row): boolean =>
-  row.kind === 'view' && (row.entry.view.temporary === true || row.entry.view.local !== undefined);
+/** A view added from the catalog for the session: not in the list state, not moved. */
+const isTemporary = (row: Row): boolean => row.kind === 'view' && row.entry.view.temporary === true;
 
 function withOut(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   if (!set.has(id)) return set;

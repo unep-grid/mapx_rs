@@ -196,7 +196,10 @@ export function ViewsProvider({
         setLoaded({ key: wanted, views, error: false });
       },
       () => {
-        if (!abort.signal.aborted) setLoaded({ key: wanted, views: [], error: true });
+        if (!abort.signal.aborted) {
+          list.load(project, null, []);
+          setLoaded({ key: wanted, views: [], error: true });
+        }
       },
     );
     return () => abort.abort();
@@ -248,6 +251,14 @@ export function ViewsProvider({
         ? listProject
         : null
       : project || null;
+  const shownLocalIds = useMemo(
+    () =>
+      ownList ? localViews.filter((v) => v.projectId === shownProjectId).map((v) => v.id) : [],
+    [ownList, localViews, shownProjectId],
+  );
+  useEffect(() => {
+    list.syncLocal(shownLocalIds);
+  }, [list, shownLocalIds]);
   // The list with the local views first, then the temporary ones (those already in the project left out),
   // with any unsaved live vector style previews overlaid so both map and legend update in real time.
   const views = useMemo(() => {

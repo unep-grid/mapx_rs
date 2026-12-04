@@ -92,4 +92,20 @@ describe('createListStore', () => {
     expect(ids(s.getSnapshot().state)).toEqual(['A', 'B']);
     expect(storage.data.has('mapx:views-state:P')).toBe(false);
   });
+
+  it('reorders local views in an empty project and remembers their order across reload', () => {
+    const storage = memory();
+    const s = createListStore(storage);
+    s.load('EMPTY', [], []);
+    s.syncLocal(['L1', 'L2']);
+    expect(ids(s.getSnapshot().state)).toEqual(['L1', 'L2']);
+    s.apply((st) => move(st, 'L1', 'down'));
+    expect(ids(s.getSnapshot().state)).toEqual(['L2', 'L1']);
+
+    // Reload: project loads empty first, then local views arrive from IndexedDB.
+    const again = createListStore(storage);
+    again.load('EMPTY', [], []);
+    again.syncLocal(['L1', 'L2']);
+    expect(ids(again.getSnapshot().state)).toEqual(['L2', 'L1']);
+  });
 });

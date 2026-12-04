@@ -116,6 +116,9 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
   let cursors = new Map<string, Cursor | 'end' | null>();
   /** When each scope shown was last seen. */
   let seen = new Map<string, number>();
+  /** Per-scope timestamp up to which finished server notes were cleared. */
+  let cleared = new Map<string, number>();
+  const clearedKey = (scope: string) => `\0cleared|${scope}`;
   /** Unread notes of the history not loaded yet. */
   let hiddenUnread = 0;
   /** The seen times when the panel opened (null: closed). */
@@ -154,6 +157,7 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
   const shown = (n: Pick<Note, 'owner' | 'project'>) =>
     owner !== null && n.owner === owner && (n.project === null || n.project === project);
   const seenOf = (n: Note) => seen.get(scopeOf(n.owner, n.project)) ?? 0;
+  const clearedOf = (n: Note) => cleared.get(scopeOf(n.owner, n.project)) ?? 0;
 
   const emit = () => {
     if (toSay.length > 0) {
@@ -165,7 +169,9 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
       toSay = [];
     }
     const serverNotes =
-      server && server.owner === owner && server.project === project ? server.notes : [];
+      server && server.owner === owner && server.project === project
+        ? server.notes.filter((n) => n.state === 'running' || n.changedAt > clearedOf(n))
+        : [];
     const notes = [...serverNotes, ...local].sort(newestFirst).map((n) => {
       const scope = scopeOf(n.owner, n.project);
       const since = viewSince ? (viewSince.get(scope) ?? 0) : null;
@@ -345,6 +351,7 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
       local = [...live.values()].filter(shown).sort(newestFirst);
       cursors = new Map(scopes().map((s) => [s, null]));
       seen = new Map();
+      cleared = new Map();
       hiddenUnread = 0;
       viewSince = viewSince ? new Map() : null;
       revealed = null;
@@ -353,9 +360,13 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
       void (async () => {
         // Kept to HISTORY_MAX each time a scope opens.
         await Promise.all(ss.map((s) => db.prune(s).catch(() => {})));
-        const marks = await Promise.all(ss.map((s) => db.seen(s).catch(() => 0)));
+        const [marks, clearedMarks] = await Promise.all([
+          Promise.all(ss.map((s) => db.seen(s).catch(() => 0))),
+          Promise.all(ss.map((s) => db.seen(clearedKey(s)).catch(() => 0))),
+        ]);
         if (mine !== generation) return;
         seen = new Map(ss.map((s, i) => [s, marks[i] ?? 0]));
+        cleared = new Map(ss.map((s, i) => [s, clearedMarks[i] ?? 0]));
         if (viewSince) viewSince = new Map(seen);
         const added = await loadPage(mine);
         if (!added) return;
@@ -448,11 +459,23 @@ export function createCenter({ db, now = Date.now, newId = randomId }: CenterOpt
     async clear() {
       // A pending page read must not bring the cleared notes back.
       generation += 1;
+      const ss = scopes();
+      const at = Math.max(
+        now(),
+        ...ss.map((s) => cleared.get(s) ?? 0),
+        ...snapshot.notes.map((n) => n.changedAt),
+      );
+      for (const s of ss) cleared.set(s, at);
       local = local.filter((n) => live.has(n.id));
-      cursors = new Map(scopes().map((s) => [s, 'end']));
+      cursors = new Map(ss.map((s) => [s, 'end']));
       hiddenUnread = 0;
       emit();
-      await Promise.all(scopes().map((s) => db.clear(s).catch(() => {})));
+      await Promise.all(
+        ss.flatMap((s) => [
+          db.clear(s).catch(() => {}),
+          db.setSeen(clearedKey(s), at).catch(() => {}),
+        ]),
+      );
       for (const n of live.values()) if (shown(n)) write(n);
     },
     viewing(open) {

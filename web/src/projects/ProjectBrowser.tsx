@@ -206,12 +206,18 @@ function BrowserBody({ onOpened }: { onOpened: () => void }) {
                 : undefined
             }
             pending={state.pendingFavorites.has(entry.project.id)}
-            onFavorite={(on) =>
+            onFavorite={(on) => {
+              const by = notificationCenter.owner() ?? undefined;
               void store.setFavorite(entry.project.id, on).then((ok) => {
                 if (!ok && !store.getSnapshot().pendingFavorites.has(entry.project.id))
-                  notify({ title: t('project_favorite_error'), project: null });
-              })
-            }
+                  notify({
+                    title: t('project_favorite_error'),
+                    level: 'error',
+                    project: null,
+                    owner: by,
+                  });
+              });
+            }}
           />
         ))}
       </ul>

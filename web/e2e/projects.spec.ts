@@ -5,6 +5,7 @@
 // the views list follows the project (the views of each caller: API tests).
 import type { Page } from '@playwright/test';
 
+import { signIn } from './lib/signin';
 import { axeBuilder } from './lib/axe';
 import { waitForMap } from './lib/map';
 import { appErrors, expect, test } from './lib/test';
@@ -403,5 +404,33 @@ test('the action bar of a view: zoom moves the map to the view; the keys of the 
       { timeout: 10_000 },
     )
     .toEqual([8, 47]);
+  expect(errors).toEqual([]);
+});
+
+test('a signed-in user can star and unstar a project in the project browser', async ({ page }) => {
+  const errors = appErrors(page);
+  await page.goto(`/?project=${PUBLIC.id}`);
+  await signIn(page, 'e2e-favorite@mapx.test');
+  await page.getByRole('button', { name: 'List of projects' }).click();
+  const dialog = page.getByRole('dialog', { name: 'List of projects' });
+  await dialog.getByRole('searchbox', { name: 'Search projects' }).fill('Dev open');
+  const row = dialog.locator(`[data-project-id="${OPEN.id}"]`);
+  const star = row.getByRole('button', { name: /favorites/i });
+  await expect(star).toBeVisible();
+  const was = (await star.getAttribute('aria-pressed')) === 'true';
+  const req = page.waitForResponse(
+    (r) => r.url().endsWith(`/api/projects/${OPEN.id}/favorite`) && r.status() === 204,
+  );
+  await star.click();
+  await req;
+  await expect(star).toHaveAttribute('aria-pressed', String(!was));
+
+  // Restore original state cleanly.
+  const undo = page.waitForResponse(
+    (r) => r.url().endsWith(`/api/projects/${OPEN.id}/favorite`) && r.status() === 204,
+  );
+  await star.click();
+  await undo;
+  await expect(star).toHaveAttribute('aria-pressed', String(was));
   expect(errors).toEqual([]);
 });

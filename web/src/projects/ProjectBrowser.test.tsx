@@ -222,6 +222,23 @@ describe('ProjectBrowser', () => {
     expect(titles(dialog)[0]).toBe('Fred demo');
   });
 
+  it('notifies with error level when toggling a favourite fails', async () => {
+    const { notificationCenter } = await import('@/notifications');
+    notificationCenter.setScope('1', null);
+    await notificationCenter.clear();
+    const { dialog, store } = await setup();
+    vi.mocked(store.api.setFavorite).mockResolvedValueOnce(false);
+    const star = within(dialog).getByRole('button', { name: 'Add to favorites: World' });
+    fireEvent.click(star);
+    await waitFor(() =>
+      expect(
+        notificationCenter
+          .getSnapshot()
+          .notes.some((n) => n.level === 'error' && /favorite/i.test(n.title)),
+      ).toBe(true),
+    );
+  });
+
   it('hides favourites when signed out', async () => {
     const { dialog } = await setup({ status: 'signed_out' });
     expect(within(dialog).queryByRole('button', { name: /favorites/ })).toBeNull();

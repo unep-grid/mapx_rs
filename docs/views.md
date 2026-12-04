@@ -557,8 +557,10 @@ Code: `web/src/local-views/`.
   Refusals say why, per file; a batch gives one message for the added files
   and one for the refused ones.
 - **A view per file:** `MX-GJ-` and ten characters, titled by the file name,
-  listed first (never in the list state, not moved; when the project's list
-  fails, they alone stay listed), switched on, the map fitted to it. Drawn in its
+  listed first in the browser's list state (can be moved and reordered, even in
+  an empty project, and stripped when saving the project's views state to the
+  server; when the project's list fails, they alone stay listed), switched on,
+  the map fitted to it. Drawn in its
   view colour (a circle, line, or fill and outline layer), read by the
   feature popup; badge "local"; actions zoom, reset (opacity), "Upload to
   the project" (docs/uploads.md, the stored file sent as is) and "Remove

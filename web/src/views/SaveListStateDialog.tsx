@@ -46,8 +46,14 @@ export function SaveListStateDialog({
   );
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const groups = snapshot?.state.filter((e) => e.type === 'group').length ?? 0;
-  const items = (snapshot?.state.length ?? 0) - groups;
+  const localIds = new Set((views?.views ?? []).filter((v) => v.local).map((v) => v.id));
+  const projectState = snapshot
+    ? snapshot.state.filter(
+        (e) => e.type !== 'item' || (!localIds.has(e.id) && !e.id.startsWith('MX-GJ-')),
+      )
+    : [];
+  const groups = projectState.filter((e) => e.type === 'group').length;
+  const items = projectState.length - groups;
 
   const submit = async () => {
     // Who acted: the answer is theirs even if someone else signs in meanwhile.
@@ -55,7 +61,7 @@ export function SaveListStateDialog({
     if (!list || !snapshot || busy) return;
     setBusy(true);
     setFailed(false);
-    const state = snapshot.state;
+    const state = projectState;
     const ok = await save(projectId, state).catch(() => false);
     setBusy(false);
     if (!ok) {

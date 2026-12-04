@@ -251,7 +251,7 @@ export function NotificationPanel({
           className="pointer-events-auto flex max-h-[min(60svh,32rem)] w-[min(22rem,calc(100vw-30px))] flex-col gap-1 rounded-lg rounded-es-none bg-background p-[5px] text-foreground shadow-sm">
           <div className="flex items-center justify-between gap-2 px-2 pt-1">
             <h2 className="text-body">{t('nc_button')}</h2>
-            {snap.notes.length > 0 && (
+            {snap.notes.some((n) => n.state !== 'running') && (
               <Button onClick={() => void center.clear()}>
                 <noteIcons.clear aria-hidden="true" className="size-4" />
                 {t('app_nc_clear')}

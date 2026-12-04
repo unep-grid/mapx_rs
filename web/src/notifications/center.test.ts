@@ -258,4 +258,51 @@ describe('notification center', () => {
     expect(center.getSnapshot().notes).toHaveLength(0);
     expect(center.getSnapshot().reveals).toBe(reveals);
   });
+
+  it('clears finished and failed server notes while keeping running ones, persisted across reload', async () => {
+    const db = memoryNotes();
+    let t = 1000;
+    const center = createCenter({ db, now: () => (t += 10) });
+    center.setScope('1', 'P');
+    await flush();
+    const failed = {
+      id: 'srv-failed',
+      owner: '1',
+      project: 'P',
+      source: 'server' as const,
+      kind: 'job' as const,
+      state: 'failed' as const,
+      level: 'error' as const,
+      title: 'bad.geojson',
+      lines: [],
+      at: 900,
+      changedAt: 950,
+    };
+    const running = {
+      id: 'srv-run',
+      owner: '1',
+      project: 'P',
+      source: 'server' as const,
+      kind: 'job' as const,
+      state: 'running' as const,
+      level: 'info' as const,
+      title: 'big.gpkg',
+      lines: [],
+      at: 960,
+      changedAt: 970,
+    };
+    center.setServerNotes('P', [running, failed]);
+    expect(center.getSnapshot().notes.map((n) => n.id)).toEqual(['srv-run', 'srv-failed']);
+
+    await center.clear();
+    expect(center.getSnapshot().notes.map((n) => n.id)).toEqual(['srv-run']);
+
+    // Reloading on the same DB keeps the cleared cutoff.
+    const reloaded = createCenter({ db, now: () => (t += 10) });
+    reloaded.setScope('1', 'P');
+    await flush();
+    const newer = { ...failed, id: 'srv-new', at: t + 100, changedAt: t + 100 };
+    reloaded.setServerNotes('P', [newer, running, failed]);
+    expect(reloaded.getSnapshot().notes.map((n) => n.id)).toEqual(['srv-new', 'srv-run']);
+  });
 });
