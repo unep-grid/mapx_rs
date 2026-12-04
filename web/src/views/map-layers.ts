@@ -323,7 +323,18 @@ export class ViewLayers {
       color: viewColor(view.id, this.chart),
       sprite: this.sprite,
       before,
-      addLayers: (layers) => this.addLayers(layers, before),
+      addLayers: (layers, under = before) => this.addLayers(layers, under),
+      removeLayer: (id) => {
+        if (this.map.getLayer(id)) this.map.removeLayer(id);
+        this.base.delete(id);
+      },
+      setBaseOpacity: (id, value) => {
+        const base = this.base.get(id);
+        if (!base?.opacity || !this.map.getLayer(id)) return;
+        base.value = value;
+        const factor = this.filters.get(view.id)?.opacity ?? 1;
+        this.map.setPaintProperty(id, base.opacity, factor === 1 ? value : value * factor);
+      },
       placed: () => this.place(view.id),
       onLocalHidden: this.onLocalHidden,
     };

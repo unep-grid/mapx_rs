@@ -385,3 +385,57 @@ export function tileWindow(
     height: y1 - y0,
   };
 }
+
+/** One image level of a COG pyramid (full resolution + overviews). */
+export interface OverviewLevel {
+  index: number;
+  width: number;
+  height: number;
+  /** Metres per pixel along X. */
+  resX: number;
+  /** Metres per pixel along Y. */
+  resY: number;
+}
+
+/**
+ * Picks the coarsest COG overview whose resolution is at least as fine as
+ * `targetRes` (with a small floating-point tolerance so an exact
+ * GoogleMapsCompatible overview is chosen instead of skipped); falls back
+ * to the finest level when overzooming past native resolution.
+ */
+export function pickOverview(
+  levels: readonly OverviewLevel[],
+  targetRes: number,
+): OverviewLevel | null {
+  const first = levels[0];
+  if (!first) return null;
+  let best: OverviewLevel | null = null;
+  let finest = first;
+  for (const level of levels) {
+    if (level.resX < finest.resX) finest = level;
+    if (level.resX <= targetRes * 1.001 && (!best || level.resX > best.resX)) best = level;
+  }
+  return best ?? finest;
+}
+
+/**
+ * Pixel window `[x0, y0, x1, y1]` on an image of size `imgWidth × imgHeight`
+ * covering `fileBbox` for a requested `bbox`. Always non-empty (`x1 > x0`,
+ * `y1 > y0`) so overzoomed requests never collapse to 0×0.
+ */
+export function pixelWindow(
+  bbox: readonly [number, number, number, number],
+  fileBbox: readonly [number, number, number, number],
+  imgWidth: number,
+  imgHeight: number,
+): [number, number, number, number] {
+  const [w, s, e, n] = bbox;
+  const [fw, fs, fe, fn] = fileBbox;
+  const resX = (fe - fw) / imgWidth;
+  const resY = (fn - fs) / imgHeight;
+  const x0 = Math.floor((w - fw) / resX + 1e-3);
+  const y0 = Math.floor((fn - n) / resY + 1e-3);
+  const x1 = Math.max(x0 + 1, Math.ceil((e - fw) / resX - 1e-3));
+  const y1 = Math.max(y0 + 1, Math.ceil((fn - s) / resY - 1e-3));
+  return [x0, y0, x1, y1];
+}

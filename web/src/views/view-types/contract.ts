@@ -37,7 +37,10 @@ export type Capability =
   | 'serverExtent';
 
 /** The payload a stored document decodes to (decode.ts): what the map draws. */
-export type ViewPayload = Pick<ViewItem, 'vector' | 'raster' | 'hosted' | 'cog' | 'zartigl'>;
+export type ViewPayload = Pick<
+  ViewItem,
+  'vector' | 'raster' | 'hosted' | 'cog' | 'cogMaxZoom' | 'zartigl'
+>;
 
 /** A sprite image of the map and its display width, or null when missing. */
 export type SpriteLookup = (name: string) => { image: string; width: number } | null;
@@ -54,8 +57,12 @@ export interface DrawContext {
   readonly sprite: SpriteLookup;
   /** The layer the view sits under (its place in the order); undefined: on top. */
   readonly before: string | undefined;
-  /** Adds the layers MapLibre accepts, at the view's place in the order; their ids. */
-  addLayers(layers: readonly LayerSpecification[]): string[];
+  /** Adds the layers MapLibre accepts, at the view's place in the order (or under `before`); their ids. */
+  addLayers(layers: readonly LayerSpecification[], before?: string): string[];
+  /** Removes a layer from the map and from ViewLayers' base-paint tracking. */
+  removeLayer?(id: string): void;
+  /** Updates a layer's base opacity and re-applies any view-card transparency factor. */
+  setBaseOpacity?(id: string, value: number): void;
   /** Layers it added late (an engine loading): puts them back at its place in the order. */
   readonly placed: () => void;
   /** A local view left the map: its tiles' index may be freed. */

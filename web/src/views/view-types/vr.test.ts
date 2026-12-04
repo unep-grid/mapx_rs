@@ -8,14 +8,17 @@ import type { DrawContext } from './contract';
 import { can, vectorStyled, viewType } from '.';
 import { vr } from './vr';
 
-const view = (style: Record<string, unknown> = {}): ViewItem => {
+const view = (
+  style: Record<string, unknown> = {},
+  sourceExtra: Record<string, unknown> = {},
+): ViewItem => {
   const v = decodeView({
     id: 'V2',
     versionId: '1',
     projectId: 'P',
     type: 'vr',
     data: {
-      source: { type: 'cog', id: 'mx_c' },
+      source: { type: 'cog', id: 'mx_c', ...sourceExtra },
       geometry: { extent: { lng1: 6, lat1: 46, lng2: 7.6, lat2: 47 } },
       style: {
         mode: 'band',
@@ -100,8 +103,78 @@ describe('hosted raster views (vr)', () => {
   });
 
   it('shows a style preview over the stored one', () => {
-    const v = view();
+    const v = view({}, { zoom: 11 });
+    expect(v.cogMaxZoom).toBe(11);
     const next = vr.preview?.(v, { ...DEFAULT_COG_STYLE, ...v.cog, palette: 'magma' });
     expect(next?.cog?.palette).toBe('magma');
+    expect(next?.cogMaxZoom).toBe(11);
+  });
+
+  it('passes native maxzoom to MapLibre and double-buffers colour updates without flashing', () => {
+    const sources = new Map<string, unknown>();
+    const layers = new Map<string, { paint?: Record<string, unknown> }>();
+    const listeners = new Set<(e: { sourceId?: string; isSourceLoaded?: boolean }) => void>();
+    const loaded = new Set<string>();
+    const map = {
+      getSource: (id: string) => sources.get(id),
+      addSource: vi.fn((id: string, spec: unknown) => sources.set(id, spec)),
+      removeSource: vi.fn((id: string) => sources.delete(id)),
+      getLayer: (id: string) => layers.get(id),
+      removeLayer: vi.fn((id: string) => layers.delete(id)),
+      setPaintProperty: vi.fn((id: string, name: string, val: unknown) => {
+        const l = layers.get(id);
+        if (l) l.paint = { ...l.paint, [name]: val };
+      }),
+      getPaintProperty: (id: string, name: string) => layers.get(id)?.paint?.[name],
+      on: vi.fn((_t: string, fn: (e: { sourceId?: string; isSourceLoaded?: boolean }) => void) =>
+        listeners.add(fn),
+      ),
+      off: vi.fn((_t: string, fn: (e: { sourceId?: string; isSourceLoaded?: boolean }) => void) =>
+        listeners.delete(fn),
+      ),
+      isSourceLoaded: (id: string) => loaded.has(id),
+    };
+    const ctx = {
+      map,
+      source: 'mx-view-src:V2',
+      tiles,
+      color: '#123456',
+      sprite: () => null,
+      addLayers: (list: readonly { id: string; paint?: Record<string, unknown> }[]) => {
+        for (const l of list) layers.set(l.id, { paint: { ...l.paint } });
+        return list.map((l) => l.id);
+      },
+      onLocalHidden: () => {},
+    } as unknown as DrawContext;
+
+    const v0 = view({}, { zoom: 9 });
+    const drawn = vr.renderer?.add(v0, ctx);
+    expect(drawn).not.toBeNull();
+    expect(sources.get('mx-view-src:V2')).toMatchObject({ maxzoom: 9 });
+
+    // Opacity change updates paint in place without recreating layers or sources.
+    const vOpacity = view({ opacity: 0.8 }, { zoom: 9 });
+    expect(vr.renderer?.update?.(v0.cog, vOpacity)).toBe('applied');
+    expect(map.getPaintProperty('mx-view:V2:raster', 'raster-opacity')).toBe(0.8);
+
+    // Colour change adds a staged source/layer while keeping the old one visible until loaded.
+    const vMagma = view({ palette: 'magma', opacity: 0.8 }, { zoom: 9 });
+    expect(vr.renderer?.update?.(vOpacity.cog, vMagma)).toBe('applied');
+    expect(sources.has('mx-view-src:V2')).toBe(true);
+    expect(sources.has('mx-view-src:V2:s1')).toBe(true);
+    expect(map.getPaintProperty('mx-view:V2:s1:raster', 'raster-opacity')).toBe(0.001);
+
+    // Once the staged source loads, it swaps in and removes the previous source/layer.
+    loaded.add('mx-view-src:V2:s1');
+    for (const fn of [...listeners]) fn({ sourceId: 'mx-view-src:V2:s1', isSourceLoaded: true });
+    expect(sources.has('mx-view-src:V2')).toBe(false);
+    expect(layers.has('mx-view:V2:raster')).toBe(false);
+    expect(drawn?.layers).toEqual(['mx-view:V2:s1:raster']);
+    expect(map.getPaintProperty('mx-view:V2:s1:raster', 'raster-opacity')).toBe(0.8);
+
+    // Dispose cleans up the swapped source/layer cleanly.
+    drawn?.dispose?.(false);
+    expect(sources.size).toBe(0);
+    expect(layers.size).toBe(0);
   });
 });

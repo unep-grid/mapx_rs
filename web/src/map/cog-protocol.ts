@@ -38,6 +38,23 @@ const aborted = () => new DOMException('aborted', 'AbortError');
 /** Workers at most: tiles decode in parallel, the page keeps its cores. */
 const POOL = 2;
 
+/**
+ * Sticky worker slot for a `cog://` URL: hashed on the tile address before `?`
+ * (`cog://<file>/<z>/<x>/<y>`), so re-colouring the same tile hits the same
+ * worker and its decoded raw-tile cache.
+ */
+export function tileWorkerSlot(url: string, size: number): number {
+  if (size <= 1) return 0;
+  const q = url.indexOf('?');
+  const key = q >= 0 ? url.slice(0, q) : url;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % size;
+}
+
 export function createCogTiles(
   spawn: () => CogWorker = () =>
     new Worker(new URL('./cog.worker.ts', import.meta.url), { type: 'module' }),
@@ -69,7 +86,7 @@ export function createCogTiles(
     if (abort.signal.aborted) throw aborted();
     req += 1;
     const n = req;
-    const at = n % size;
+    const at = tileWorkerSlot(params.url, size);
     const reply = new Promise<CogReply | null>((resolve) =>
       pending.set(n, { at, settle: resolve }),
     );

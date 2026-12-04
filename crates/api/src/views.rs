@@ -72,6 +72,10 @@ pub(crate) async fn readable(
                   to_json(v.modified_at) #>> '{}' as modified_at,
                   v.readers::text[] as "readers!", v.editor_groups::text[] as "editor_groups!",
                   case when $8 then jsonb_build_object('projects', coalesce(v.data -> 'projects', '[]'))
+                       when v.type = 'vr'
+                            and (v.data -> 'source' -> 'zoom') is null
+                            and (s_cog.data -> 'cog' -> 'zoom') is not null
+                       then jsonb_set(v.data #- '{attribute,table}', '{source,zoom}', s_cog.data -> 'cog' -> 'zoom', true)
                        else v.data #- '{attribute,table}' end as "data!",
                   -- a view read outside its projects (a catalog view) is never editable there
                   coalesce(($2::bigint is not null and exists (select 1 from view_version_editors e
@@ -86,6 +90,8 @@ pub(crate) async fn readable(
                   case when $7 and 'public' = any (v.readers) and v.type in ('vt', 'rt', 'cc')
                        then mapx_view_source_metas(v.type, v.data) end as metas
            from views_current v
+           left join sources_current s_cog
+             on v.type = 'vr' and s_cog.source_id = v.data -> 'source' ->> 'id'
            where (v.project_id = $1
                   -- an array holding the id (as legacy; not an object key)
                   or v.data -> 'projects' @> jsonb_build_array($1::text)

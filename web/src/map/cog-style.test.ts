@@ -10,6 +10,8 @@ import {
   drawsRamp,
   encodeCogStyle,
   parseCogTile,
+  pickOverview,
+  pixelWindow,
   shade,
   tileBbox,
   tileWindow,
@@ -219,5 +221,32 @@ describe('tileWindow', () => {
     const far = [0, 0, 2 ** 20, 2 ** 20] as const;
     expect(tileWindow(far, [5, 5, 6, 6], 256)).toMatchObject({ width: 1, height: 1 });
     expect(tileWindow(tile, [300, 0, 400, 10], 256)).toBeNull();
+  });
+});
+
+describe('pickOverview and pixelWindow', () => {
+  const levels = [
+    { index: 0, width: 1024, height: 1024, resX: 10, resY: 10 },
+    { index: 1, width: 512, height: 512, resX: 20, resY: 20 },
+    { index: 2, width: 256, height: 256, resX: 40, resY: 40 },
+  ];
+
+  it('picks an exact-match overview without skipping to the finer level', () => {
+    expect(pickOverview(levels, 20)?.index).toBe(1);
+    expect(pickOverview(levels, 40)?.index).toBe(2);
+    expect(pickOverview(levels, 10)?.index).toBe(0);
+    // Overzooming past native resolution picks the finest level.
+    expect(pickOverview(levels, 2)?.index).toBe(0);
+    expect(pickOverview([], 10)).toBeNull();
+  });
+
+  it('computes an exact 1:1 window and never collapses to 0x0 on extreme overzoom', () => {
+    const file = [0, 0, 10240, 10240] as const;
+    // Exact 256px tile on level 0 (10 m/px): 2560 m wide.
+    expect(pixelWindow([2560, 7680, 5120, 10240], file, 1024, 1024)).toEqual([256, 0, 512, 256]);
+    // Sub-pixel overzoom box (0.1 source pixels wide): still at least 1x1.
+    const [x0, y0, x1, y1] = pixelWindow([101, 101, 102, 102], file, 1024, 1024);
+    expect(x1 - x0).toBeGreaterThanOrEqual(1);
+    expect(y1 - y0).toBeGreaterThanOrEqual(1);
   });
 });

@@ -122,7 +122,10 @@ fn cog_view(
     r: &raster::Raster,
     extent: [f64; 4],
 ) -> Value {
-    let source = json!({ "type": "cog", "id": source_id });
+    let mut source = json!({ "type": "cog", "id": source_id });
+    if let Some(zoom) = r.zoom {
+        source["zoom"] = json!(zoom);
+    }
     let mut v = view_document(language, title, filename, &source, extent);
     v["style"] = raster::default_style(r);
     v
@@ -545,7 +548,10 @@ mod tests {
             zoom: Some(8),
         };
         let v = cog_view("en", "DEM", "dem.tif", "mx_b", &r, r.extent);
-        assert_eq!(v["source"], json!({ "type": "cog", "id": "mx_b" }));
+        assert_eq!(
+            v["source"],
+            json!({ "type": "cog", "id": "mx_b", "zoom": 8 })
+        );
         assert_eq!(v["style"]["band"], 1);
         assert_eq!(v["geometry"]["extent"]["lng2"], 7.0);
         assert_eq!(COG.ext, "tif");

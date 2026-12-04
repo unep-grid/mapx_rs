@@ -110,6 +110,8 @@ export interface ViewItem {
   hosted?: HostedSpec | null;
   /** Hosted raster views: the style of the COG (map/cog-style.ts). */
   cog?: CogStyle | null;
+  /** Hosted raster views: native max zoom of the COG (`source.zoom`), so MapLibre overzooms cleanly. */
+  cogMaxZoom?: number | null;
   /** Zartigl views: the layer and its settings (zartigl/spec.ts); null before a layer is chosen. */
   zartigl?: ZartiglSpec | null;
   /** Its stored dashboard (dashboard/legacy.ts); null without one. */

@@ -9,6 +9,7 @@ import {
   type CogWorker,
   createCogTiles,
   EMPTY_PNG,
+  tileWorkerSlot,
 } from './cog-protocol';
 
 class FakeWorker implements CogWorker {
@@ -81,16 +82,33 @@ describe('cog:// tiles', () => {
       return w;
     }, 2);
     const a = tiles(params('cog://f/0/0/0?'), new AbortController());
-    void tiles(params('cog://f/0/0/1?'), new AbortController());
+    // Find a tile address that hashes to the other worker slot.
+    const other =
+      tileWorkerSlot('cog://f/0/0/1?', 2) !== tileWorkerSlot('cog://f/0/0/0?', 2)
+        ? 'cog://f/0/0/1?'
+        : 'cog://f/0/0/2?';
+    void tiles(params(other), new AbortController());
     expect(workers).toHaveLength(2);
     // The worker of the first tile fails: the tile ends clear, another worker comes next.
     const first = must(workers.find((w) => w.sent.some((m) => m.req === 1)));
     first.onerror?.({} as ErrorEvent);
     expect(first.terminated).toBe(true);
     expect(((await a).data as ArrayBuffer).byteLength).toBeGreaterThan(0);
-    void tiles(params('cog://f/0/0/2?'), new AbortController());
-    void tiles(params('cog://f/0/0/3?'), new AbortController());
+    void tiles(params('cog://f/0/0/0?'), new AbortController());
     expect(workers).toHaveLength(3);
+  });
+
+  it('routes the same tile address to the same worker across style updates', () => {
+    const workers: FakeWorker[] = [];
+    const tiles = createCogTiles(() => {
+      const w = new FakeWorker();
+      workers.push(w);
+      return w;
+    }, 4);
+    void tiles(params('cog://f/5/12/14?palette="viridis"'), new AbortController());
+    void tiles(params('cog://f/5/12/14?palette="magma"'), new AbortController());
+    expect(workers).toHaveLength(1);
+    expect(workers[0]?.sent).toHaveLength(2);
   });
 });
 
