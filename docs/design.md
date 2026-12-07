@@ -141,7 +141,8 @@ Three levels, never a fourth (D-24):
 
 A new entity to pick is a new resolver, not a new component: the browser is
 never copied or restyled in a feature. Sources are picked through the one
-source picker everywhere (toolbox, view editor, joins). Projects keep their
+source picker everywhere (`SourcePicker`: toolbox, view editor, joins); a
+test forbids the source search anywhere else. Projects keep their
 own picker.
 
 The style window (`web/src/views/ViewStyleEditor.tsx`, `views/style/`) is

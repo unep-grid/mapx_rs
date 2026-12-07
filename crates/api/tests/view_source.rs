@@ -97,9 +97,9 @@ async fn world(db: &PgPool) -> World {
 }
 
 fn ids(body: &Value) -> Vec<String> {
-    body["sources"]
+    body["items"]
         .as_array()
-        .expect("sources")
+        .expect("items")
         .iter()
         .filter_map(|s| s["id"].as_str().map(str::to_owned))
         .collect()
@@ -109,12 +109,14 @@ fn ids(body: &Value) -> Vec<String> {
 async fn a_publisher_picks_among_the_sources_they_read(db: PgPool) {
     let w = world(&db).await;
     let app = app(db.clone());
+    // The source search lists them (source_search.rs has the whole of it).
+    let search = "/projects/P/sources/search?type=vector";
     let base = "/projects/P/views/V/edit/sources";
-    let (status, body) = get(&app, base, Some(&w.publisher)).await;
+    let (status, body) = get(&app, search, Some(&w.publisher)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(ids(&body), ["mx_lakes", "mx_rivers"]);
-    assert_eq!(body["sources"][1]["title"], json!({ "en": "Rivers" }));
-    let (_, body) = get(&app, &format!("{base}?q=RIV"), Some(&w.publisher)).await;
+    assert_eq!(body["items"][1]["title"], json!({ "en": "Rivers" }));
+    let (_, body) = get(&app, &format!("{search}&q=RIV"), Some(&w.publisher)).await;
     assert_eq!(ids(&body), ["mx_rivers"]);
     // A source's geometry and attributes (no gid, geometry, nor _mx columns).
     let (status, info) = get(&app, &format!("{base}/mx_rivers"), Some(&w.publisher)).await;

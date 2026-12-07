@@ -6,15 +6,15 @@
 // attributes (popup, table, dashboard), and an optional mask layer. The
 // layer's attributes are read when it is chosen; the API checks it all
 // again and reads the types from the layer.
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { CheckRow, SelectField } from '@/components/form-fields';
 import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
+import { SourcePicker } from '@/sources/SourcePicker';
 import { useI18n } from '@/i18n/context';
 import type { MessageKey } from '@/i18n/translate';
 
 import type { EditSource, SourceDraft, SourceInfo, ViewEditApi } from './edit';
-import { resolveText } from './model';
 
 const KIND_LABEL: Record<string, MessageKey> = {
   point: 'app_geometry_point',
@@ -31,10 +31,13 @@ export function SourceSection({
   draft,
   onChange,
   error,
+  disabled = false,
 }: {
   api: ViewEditApi;
   project: string;
   view: string;
+  /** Nothing may be chosen (a save runs, or the caller only reads). */
+  disabled?: boolean;
   draft: SourceDraft;
   onChange: (next: SourceDraft) => void;
   error: (field: string) => string | undefined;
@@ -54,20 +57,9 @@ export function SourceSection({
   }, [api, project, view, layerId]);
   const info = read && read.id === layerId ? read.info : undefined;
 
-  const option = useCallback(
-    (s: EditSource): SearchSelectOption => {
-      const title = resolveText(s.title, language).text;
-      return { value: s.id, label: title || s.id, meta: title ? s.id : undefined };
-    },
-    [language],
-  );
-  const search = useCallback(
-    async (text: string, signal: AbortSignal) =>
-      (await api.searchSources(project, view, text, signal)).map(option),
-    [api, project, view, option],
-  );
-  const fromOption = (o: SearchSelectOption, known: EditSource | null): EditSource =>
-    known?.id === o.value ? known : { id: o.value, title: o.meta ? { [language]: o.label } : {} };
+  /** What the draft keeps of a chosen source. */
+  const kept = (s: EditSource | null): EditSource | null =>
+    s ? { id: s.id, title: s.title } : null;
 
   const names = info?.attributes.map((a) => a.name) ?? [];
   const kindText = (k: { kind: string; count: number }) =>
@@ -77,24 +69,28 @@ export function SourceSection({
     });
   return (
     <>
-      <SearchSelect
+      <SourcePicker
+        project={project}
+        search={api.sources}
+        accept={['vector']}
         label={t('source_select_layer')}
-        value={draft.layer ? option(draft.layer) : null}
-        onChange={(_, o) => {
-          const layer = o ? fromOption(o, draft.layer) : null;
+        value={draft.layer}
+        onChange={(s) => {
+          const layer = kept(s);
           // Another layer: its attributes are others.
           const same = layer?.id === draft.layer?.id;
           onChange({
             ...draft,
             layer,
+            // A layer is never its own mask.
+            mask: layer && layer.id === draft.mask?.id ? null : draft.mask,
             attribute: same ? draft.attribute : '',
             attributes: same ? draft.attributes : [],
             geometry: same ? draft.geometry : '',
           });
         }}
-        search={search}
-        placeholder={t('app_view_edit_search_sources')}
         error={error('source.layer')}
+        disabled={disabled}
       />
       {draft.layer && (
         <>
@@ -170,15 +166,19 @@ export function SourceSection({
             }}
           />
           {masked && (
-            <SearchSelect
+            <SourcePicker
+              project={project}
+              search={api.sources}
+              accept={['vector']}
+              // `unknown`: a column without a declared kind may hold polygons
+              // (the save checks what the layer holds).
+              geometry={['polygon', 'unknown']}
+              exclude={[draft.layer.id]}
               label={t('source_select_layer_mask')}
-              value={draft.mask ? option(draft.mask) : null}
-              onChange={(_, o) => {
-                onChange({ ...draft, mask: o ? fromOption(o, draft.mask) : null });
-              }}
-              search={search}
-              placeholder={t('app_view_edit_search_sources')}
+              value={draft.mask}
+              onChange={(s) => onChange({ ...draft, mask: kept(s) })}
               error={error('source.mask')}
+              disabled={disabled}
             />
           )}
         </>

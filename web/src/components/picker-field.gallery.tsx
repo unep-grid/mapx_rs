@@ -5,7 +5,7 @@ import { defineEntry } from '@/gallery/entry';
 import { sid } from '@/gallery/parts';
 
 import { WindowBody } from './floating-window';
-import { PickerField, SearchPicker } from './picker-field';
+import { PickerField, SearchPicker, SearchWindow } from './picker-field';
 import { type MockSource, MOCK_SOURCES, mockResolver } from '@/gallery/search-mock';
 import { Button } from './ui/button';
 
@@ -63,6 +63,35 @@ function ErrorSample() {
   // #endregion
 }
 
+function WindowSample() {
+  // #region window
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState('');
+  return (
+    <div className="flex items-center gap-3" {...sid('picker-field/window')}>
+      <Button type="button" onClick={() => setOpen(true)}>
+        Edit the table of…
+      </Button>
+      <span className="text-small text-muted-foreground">{opened}</span>
+      {open && (
+        <SearchWindow
+          title="Edit attributes table"
+          label="Sources"
+          applyLabel="Open table editor"
+          resolver={mockResolver}
+          value={[]}
+          onCancel={() => setOpen(false)}
+          onApply={(items) => {
+            setOpened(items[0] ? `Opened: ${items[0].title}` : '');
+            setOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+  // #endregion
+}
+
 function BareSample() {
   // #region bare
   const [open, setOpen] = useState(false);
@@ -98,6 +127,7 @@ export default defineEntry({
     'A form field whose choice is made in its own window: the chosen as removable chips, a button that opens the window. SearchPicker is the field of a SearchBrowser.',
   use: [
     'SearchPicker: picking sources, users or other items among thousands, in any form (view editor, toolbox, joins).',
+    'SearchWindow: an action that starts by choosing an item (a toolbox tool: "edit the table of…").',
     'PickerField alone: a choice that needs room (a map, a tree) and a field to show it.',
   ],
   dontUse: [
@@ -143,11 +173,25 @@ export default defineEntry({
     choice: 'The choice is made in a window, the field only shows it.',
     why: 'Every large reading opens in its own window (docs/design.md); filters, preview and pages do not fit in a dropdown inside a form.',
   },
-  exports: ['PickerChip', 'PickerFieldProps', 'PickerField', 'SearchPickerProps', 'SearchPicker'],
+  exports: [
+    'PickerChip',
+    'PickerFieldProps',
+    'PickerField',
+    'SearchChoiceProps',
+    'SearchWindowProps',
+    'SearchWindow',
+    'SearchPickerProps',
+    'SearchPicker',
+  ],
   examples: [
     { id: 'single', title: 'One source', render: () => <SingleSample /> },
     { id: 'multiple', title: 'Several sources', render: () => <MultipleSample /> },
     { id: 'error', title: 'Required and empty', render: () => <ErrorSample /> },
+    {
+      id: 'window',
+      title: 'SearchWindow: a tool that starts by a choice, without a field',
+      render: () => <WindowSample />,
+    },
     {
       id: 'bare',
       title: 'PickerField with any window content',

@@ -20,11 +20,9 @@ async function openLakesEditor(page: import('@playwright/test').Page, email: str
   await page.getByRole('tab', { name: 'Toolbox' }).click();
   await page.getByRole('button', { name: 'Edit vector source' }).click();
 
-  const picker = page.getByRole('dialog');
-  const combobox = picker.getByRole('combobox');
-  await combobox.click();
-  await combobox.fill('Dev ponds');
-  await page.getByRole('option', { name: /Dev ponds/i }).click();
+  const picker = page.getByRole('dialog', { name: 'Edit vector source' });
+  await picker.getByRole('combobox').fill('Dev ponds');
+  await picker.getByRole('option', { name: /Dev ponds/i }).click();
   await picker.getByRole('button', { name: 'Open table editor' }).click();
 
   const editorWin = page.getByRole('dialog', { name: 'Dev ponds' });

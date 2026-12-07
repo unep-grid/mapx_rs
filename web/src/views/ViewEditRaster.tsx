@@ -6,15 +6,14 @@
 // external metadata source. "Test" loads the zoom 0 tile and the legend as
 // images in the browser (no request through MapX: the server never fetches
 // these URLs), only when asked.
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
-import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
+import { SourcePicker } from '@/sources/SourcePicker';
 import { CheckRow, I18nField, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/context';
 
-import { type EditSource, type RasterDraft, sampleTile, urlOk, type ViewEditApi } from './edit';
-import { resolveText } from './model';
+import { type RasterDraft, sampleTile, urlOk, type ViewEditApi } from './edit';
 import { WmsHelper } from './ViewEditWms';
 
 type Probe = 'loading' | 'ok' | 'failed';
@@ -23,7 +22,6 @@ export function RasterSection({
   pickMetadata = true,
   api,
   project,
-  view,
   draft,
   onChange,
   error,
@@ -32,12 +30,11 @@ export function RasterSection({
   pickMetadata?: boolean;
   api: ViewEditApi;
   project: string;
-  view: string;
   draft: RasterDraft;
   onChange: (next: RasterDraft) => void;
   error: (field: string) => string | undefined;
 }) {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   /** The URLs tested last, and how each loaded. */
   const [test, setTest] = useState<{
     /** A new run each click: fresh images, fresh load events. */
@@ -48,18 +45,6 @@ export function RasterSection({
     legendState: Probe;
   } | null>(null);
 
-  const option = useCallback(
-    (s: EditSource): SearchSelectOption => {
-      const title = resolveText(s.title, language).text;
-      return { value: s.id, label: title || s.id, meta: title ? s.id : undefined };
-    },
-    [language],
-  );
-  const search = useCallback(
-    async (text: string, signal: AbortSignal) =>
-      (await api.searchSources(project, view, text, signal, 'external')).map(option),
-    [api, project, view, option],
-  );
   const set = (patch: Partial<RasterDraft>) => {
     onChange({ ...draft, ...patch });
     // A changed URL is not the one tested.
@@ -171,21 +156,15 @@ export function RasterSection({
         error={error}
       />
       <fieldset disabled={!pickMetadata} className="flex min-w-0 flex-col">
-        <SearchSelect
+        <SourcePicker
+          project={project}
+          search={api.sources}
+          accept={['external']}
           label={t('app_view_edit_metadata')}
           hint={t('app_view_edit_metadata_hint')}
-          value={draft.metadata ? option(draft.metadata) : null}
-          onChange={(_, o) => {
-            set({
-              metadata: o
-                ? draft.metadata?.id === o.value
-                  ? draft.metadata
-                  : { id: o.value, title: o.meta ? { [language]: o.label } : {} }
-                : null,
-            });
-          }}
-          search={search}
-          placeholder={t('app_view_edit_search_metadata')}
+          disabled={!pickMetadata}
+          value={draft.metadata}
+          onChange={(s) => set({ metadata: s ? { id: s.id, title: s.title } : null })}
           error={error('raster.metadata')}
         />
       </fieldset>

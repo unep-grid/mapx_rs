@@ -12,6 +12,9 @@ use common::{DEVELOPER_ID, app, get, member, project, session, user, user_with_i
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
+/// The tables a caller edits (the source search, `source_search.rs`).
+const LIST: &str = "/projects/P/sources/search?capability=edit";
+
 async fn register_source(
     db: &PgPool,
     id: &str,
@@ -96,17 +99,17 @@ async fn editable_sources_and_acl_enforce_source_and_geometry_permissions(db: Pg
     let app = app(db);
 
     // Anonymous -> 401 on public project.
-    let (st, _) = get(&app, "/projects/P/sources", None).await;
+    let (st, _) = get(&app, LIST, None).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
 
     // Signed-in non-member (guest) -> 403.
-    let (st, _) = get(&app, "/projects/P/sources", Some(&guest_c)).await;
+    let (st, _) = get(&app, LIST, Some(&guest_c)).await;
     assert_eq!(st, StatusCode::FORBIDDEN);
 
     // Project member without source edit ACL -> empty list and 403 on table.
-    let (st, body) = get(&app, "/projects/P/sources", Some(&member_c)).await;
+    let (st, body) = get(&app, LIST, Some(&member_c)).await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(body["sources"].as_array().expect("sources").len(), 0);
+    assert_eq!(body["items"].as_array().expect("items").len(), 0);
     let (st, _) = get(
         &app,
         "/projects/P/sources/mx_edit_cities/table",
@@ -116,12 +119,12 @@ async fn editable_sources_and_acl_enforce_source_and_geometry_permissions(db: Pg
     assert_eq!(st, StatusCode::FORBIDDEN);
 
     // Source owner (non-developer) -> can edit attributes, not geometry.
-    let (st, body) = get(&app, "/projects/P/sources?q=swiss", Some(&editor_c)).await;
+    let (st, body) = get(&app, &format!("{LIST}&q=swiss"), Some(&editor_c)).await;
     assert_eq!(st, StatusCode::OK);
-    let sources = body["sources"].as_array().expect("sources");
+    let sources = body["items"].as_array().expect("items");
     assert_eq!(sources.len(), 1);
     assert_eq!(sources[0]["id"], "mx_edit_cities");
-    assert_eq!(sources[0]["geometryEditAllowed"], false);
+    assert_eq!(sources[0]["editable"], true);
 
     let (st, body) = get(
         &app,

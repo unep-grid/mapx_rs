@@ -152,8 +152,7 @@ export function PickerField({
             data-slot="picker-window"
             title={windowTitle}
             initial={centred()}
-            minWidth={360}
-            minHeight={320}
+            {...searchWindow}
             focusRequest={request}
             onClose={() => onOpenChange(false)}
             footer={footer}>
@@ -162,6 +161,131 @@ export function PickerField({
           document.body,
         )}
     </div>
+  );
+}
+
+/** The window of a search: where it opens, and its minimum. */
+const searchWindow = { minWidth: 360, minHeight: 320 } as const;
+
+export interface SearchChoiceProps<T, F = unknown> {
+  resolver: SearchResolver<T, F>;
+  /** Names the search box and the list. */
+  label: string;
+  searchPlaceholder?: string;
+  /** What is chosen when the window opens. */
+  value: readonly T[];
+  /** Select, or a double click on a row: the choice, applied. */
+  onApply: (value: T[]) => void;
+  onCancel: () => void;
+  multiple?: boolean;
+  /** The apply button (default "Select"; several: with their count). */
+  applyLabel?: string;
+  /** Nothing may be applied (the field became disabled). */
+  disabled?: boolean;
+}
+
+/**
+ * The choice made in a search window: the browser and its Cancel / Select
+ * footer, as two parts for a `FloatingWindow` (`body`, `footer`). The choice
+ * is a draft until applied.
+ */
+function useSearchChoice<T, F>({
+  resolver,
+  label,
+  searchPlaceholder,
+  value,
+  onApply,
+  onCancel,
+  multiple = false,
+  applyLabel,
+  disabled = false,
+}: SearchChoiceProps<T, F>) {
+  const { t } = useI18n();
+  // A draft belongs to the search it was made in: another scope (another
+  // project, another source left out) starts again from the value.
+  const scope = resolver.search;
+  const [made, setMade] = useState<{ in: unknown; items: readonly T[] }>({
+    in: scope,
+    items: value,
+  });
+  const draft = made.in === scope ? made.items : value;
+  const setDraft = (items: readonly T[]) => setMade({ in: scope, items });
+  const idOf = (item: T) => resolver.row(item).id;
+  const apply = (items: readonly T[]) => {
+    if (!disabled) onApply([...items]);
+  };
+  const pick = (item: T) => {
+    const id = idOf(item);
+    if (!multiple) setDraft([item]);
+    else if (draft.some((d) => idOf(d) === id)) setDraft(draft.filter((d) => idOf(d) !== id));
+    else setDraft([...draft, item]);
+  };
+  return {
+    /** Starts again from a value (the window opens). */
+    reset: (items: readonly T[]) => setDraft(items),
+    /** Leaves the draft too (a chip removed from the field meanwhile). */
+    forget: (id: string) => setDraft(draft.filter((v) => idOf(v) !== id)),
+    body: (
+      <SearchBrowser
+        resolver={resolver}
+        label={label}
+        placeholder={searchPlaceholder}
+        selected={draft.map(idOf)}
+        onPick={pick}
+        onConfirm={(item) => apply([item])}
+        multiple={multiple}
+        autoFocus
+      />
+    ),
+    footer: (
+      <>
+        <Button type="button" onClick={onCancel}>
+          {t('btn_cancel')}
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={disabled || (!multiple && draft.length === 0)}
+          onClick={() => apply(draft)}>
+          {applyLabel ??
+            (multiple
+              ? t('app_browser_select_count', { count: draft.length })
+              : t('app_browser_select'))}
+        </Button>
+      </>
+    ),
+  };
+}
+
+export interface SearchWindowProps<T, F = unknown> extends SearchChoiceProps<T, F> {
+  title: string;
+  /** Changed by the opener to bring the window to the front. */
+  focusRequest?: number;
+}
+
+/**
+ * SearchWindow: the search browser in its own window, without a field: for
+ * an action that starts by a choice (a tool: "edit the table of…"). Mounted
+ * while open; drawn on the page.
+ */
+export function SearchWindow<T, F = unknown>({
+  title,
+  focusRequest,
+  ...choice
+}: SearchWindowProps<T, F>) {
+  const { body, footer } = useSearchChoice(choice);
+  return createPortal(
+    <FloatingWindow
+      data-slot="picker-window"
+      title={title}
+      initial={centred()}
+      {...searchWindow}
+      focusRequest={focusRequest}
+      onClose={choice.onCancel}
+      footer={footer}>
+      {body}
+    </FloatingWindow>,
+    document.body,
   );
 }
 
@@ -197,29 +321,21 @@ export function SearchPicker<T, F = unknown>({
   disabled,
   className,
 }: SearchPickerProps<T, F>) {
-  const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  // The choice in the window, applied by Select only. A chip removed from
-  // the field while the window is open leaves it too.
-  const [draft, setDraft] = useState<readonly T[]>([]);
   const idOf = (item: T) => resolver.row(item).id;
-
-  const show = (next: boolean) => {
-    if (next) setDraft(value);
-    setOpen(next);
-  };
-  const apply = (items: readonly T[]) => {
-    if (disabled) return;
-    onChange([...items]);
-    setOpen(false);
-  };
-  const pick = (item: T) => {
-    const id = idOf(item);
-    if (!multiple) setDraft([item]);
-    else if (draft.some((d) => idOf(d) === id)) setDraft(draft.filter((d) => idOf(d) !== id));
-    else setDraft([...draft, item]);
-  };
-
+  const parts = useSearchChoice({
+    resolver,
+    label,
+    searchPlaceholder,
+    value,
+    multiple,
+    disabled,
+    onCancel: () => setOpen(false),
+    onApply: (items) => {
+      onChange(items);
+      setOpen(false);
+    },
+  });
   return (
     <PickerField
       label={label}
@@ -229,7 +345,7 @@ export function SearchPicker<T, F = unknown>({
       })}
       onRemove={(id) => {
         onChange(value.filter((v) => idOf(v) !== id));
-        setDraft((d) => d.filter((v) => idOf(v) !== id));
+        parts.forget(id);
       }}
       placeholder={placeholder}
       hint={hint}
@@ -238,33 +354,13 @@ export function SearchPicker<T, F = unknown>({
       className={className}
       windowTitle={windowTitle ?? label}
       open={open}
-      onOpenChange={show}
-      footer={
-        <>
-          <Button type="button" onClick={() => setOpen(false)}>
-            {t('btn_cancel')}
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            disabled={disabled || (!multiple && draft.length === 0)}
-            onClick={() => apply(draft)}>
-            {multiple
-              ? t('app_browser_select_count', { count: draft.length })
-              : t('app_browser_select')}
-          </Button>
-        </>
-      }>
-      <SearchBrowser
-        resolver={resolver}
-        label={label}
-        placeholder={searchPlaceholder}
-        selected={draft.map(idOf)}
-        onPick={pick}
-        onConfirm={(item) => apply([item])}
-        multiple={multiple}
-        autoFocus
-      />
+      onOpenChange={(next) => {
+        // Each opening starts from what is chosen.
+        if (next) parts.reset(value);
+        setOpen(next);
+      }}
+      footer={parts.footer}>
+      {parts.body}
     </PickerField>
   );
 }

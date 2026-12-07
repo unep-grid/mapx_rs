@@ -9,6 +9,7 @@ import {
   panelIcons,
   playbackIcons,
   projectIcons,
+  sourceIcons,
   toolIcons,
   uploadIcons,
   viewActionIcons,
@@ -26,6 +27,7 @@ const SETS = {
   uploadIcons,
   noteIcons,
   playbackIcons,
+  sourceIcons,
 };
 
 export default defineEntry({
@@ -62,6 +64,7 @@ export default defineEntry({
     'toolIcons',
     'catalogIcons',
     'viewActionIcons',
+    'sourceIcons',
   ],
   examples: [
     {

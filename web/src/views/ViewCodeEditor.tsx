@@ -7,9 +7,9 @@
 // view was saved meanwhile: said, read again on request), and stays open
 // ("Saved at"). Custom code runs on the map in a later version (M6): no
 // preview yet.
-import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 
-import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
+import { SourcePicker } from '@/sources/SourcePicker';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow, WindowBody } from '@/components/floating-window';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,6 @@ import {
   codeBody,
   createViewEditApi,
   type EditForm,
-  type EditSource,
   type ViewEditApi,
 } from './edit';
 import { resolveText } from './model';
@@ -82,7 +81,7 @@ export function CodeWindow({
   onClose: () => void;
   api?: ViewEditApi;
 }) {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const { reload } = useViews();
   const [load, setLoad] = useState<Loading>({ state: 'loading' });
   const [reads, setReads] = useState(0);
@@ -111,19 +110,6 @@ export function CodeWindow({
     });
     return () => abort.abort();
   }, [api, project, viewId, reads]);
-
-  const option = useCallback(
-    (s: EditSource): SearchSelectOption => {
-      const text = resolveText(s.title, language).text;
-      return { value: s.id, label: text || s.id, meta: text ? s.id : undefined };
-    },
-    [language],
-  );
-  const search = useCallback(
-    async (text: string, signal: AbortSignal) =>
-      (await api.searchSources(project, viewId, text, signal, 'external')).map(option),
-    [api, project, viewId, option],
-  );
 
   const form = load.state === 'ready' ? load.form : null;
   const canWrite = Boolean(form?.writeCode);
@@ -237,23 +223,18 @@ export function CodeWindow({
             <fieldset
               disabled={!canWrite || !form.pickSources || saving}
               className="flex min-w-0 flex-col">
-              <SearchSelect
+              <SourcePicker
+                project={project}
+                search={api.sources}
+                accept={['external']}
                 label={t('app_view_edit_metadata')}
                 hint={t('app_view_edit_metadata_hint')}
-                value={draft.metadata ? option(draft.metadata) : null}
-                onChange={(_, o) => {
-                  setDraft({
-                    ...draft,
-                    metadata: o
-                      ? draft.metadata?.id === o.value
-                        ? draft.metadata
-                        : { id: o.value, title: o.meta ? { [language]: o.label } : {} }
-                      : null,
-                  });
+                disabled={!canWrite || !form.pickSources || saving}
+                value={draft.metadata}
+                onChange={(s) => {
+                  setDraft({ ...draft, metadata: s ? { id: s.id, title: s.title } : null });
                   setRefusal(null);
                 }}
-                search={search}
-                placeholder={t('app_view_edit_search_metadata')}
               />
             </fieldset>
             <div className="flex min-h-0 flex-1 flex-col gap-1">

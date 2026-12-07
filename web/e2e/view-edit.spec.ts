@@ -27,6 +27,22 @@ test.beforeAll(async () => {
 
 const card = (page: Page) => page.locator(`[data-slot="view-item"][data-view-id="${VIEW}"]`);
 
+/** Picks a source in the window of its field: searched, chosen, applied. */
+async function pickSource(
+  page: Page,
+  editor: import('@playwright/test').Locator,
+  field: string,
+  text: string,
+  option: RegExp,
+) {
+  await editor.getByRole('group', { name: field }).getByRole('button', { name: 'Choose…' }).click();
+  const picker = page.getByRole('dialog', { name: 'Select source' });
+  await picker.getByRole('combobox').fill(text);
+  await picker.getByRole('option', { name: option }).click();
+  await picker.getByRole('button', { name: 'Select', exact: true }).click();
+  await expect(picker).toBeHidden();
+}
+
 async function openEditor(page: Page) {
   const toggle = card(page).locator('[aria-pressed]').first();
   if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
@@ -64,15 +80,16 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   // The source: another layer, searched; its geometry and attributes are read from it.
   const src = await openEditor(page);
   await expect(src.getByText('Polygon (n = 1)')).toBeVisible();
-  await src.getByRole('combobox', { name: 'Source layer' }).fill('river');
-  await src.getByRole('option', { name: /Dev rivers/ }).click();
+  await pickSource(page, src, 'Source layer', 'river', /Dev rivers/);
   await expect(src.getByText('Line (n = 2)')).toBeVisible();
   await src.getByRole('combobox', { name: 'Source attribute' }).click();
   await src.getByRole('option', { name: /^name\b/ }).click();
   await src.getByRole('button', { name: 'Save' }).click();
   await expect(src.getByText(/^Saved at /)).toBeVisible();
   // Read again after the save: the layer by its title.
-  await expect(src.getByRole('combobox', { name: 'Source layer' })).toHaveValue('Dev rivers');
+  await expect(src.getByRole('group', { name: 'Source layer' }).getByRole('listitem')).toHaveText(
+    /Dev rivers/,
+  );
 
   // Someone saves meanwhile (another tab: the API, with the version read).
   const again = await openEditor(page);
@@ -177,12 +194,11 @@ test('a raster view: tiles tested as images, WMS layers read by the browser, met
   await rt.getByRole('button', { name: 'Test', exact: true }).click();
   await expect(rt.getByText('Sample tile (zoom 0): Loaded')).toBeVisible();
   await expect(rt.getByText('Legend: Loaded')).toBeVisible();
-  await rt.getByRole('combobox', { name: 'Metadata source' }).fill('raster');
-  await rt.getByRole('option', { name: /Dev raster metadata/ }).click();
+  await pickSource(page, rt, 'Metadata source', 'raster', /Dev raster metadata/);
   await rt.getByRole('button', { name: 'Save' }).click();
   await expect(rt.getByText(/^Saved at /)).toBeVisible();
-  await expect(rt.getByRole('combobox', { name: 'Metadata source' })).toHaveValue(
-    'Dev raster metadata',
+  await expect(rt.getByRole('group', { name: 'Metadata source' }).getByRole('listitem')).toHaveText(
+    /Dev raster metadata/,
   );
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });

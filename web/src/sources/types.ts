@@ -70,13 +70,6 @@ export interface SourceFeatureResponse {
   bbox: [number, number, number, number] | null;
 }
 
-export interface EditableSourceItem {
-  id: string;
-  type: string;
-  title: Record<string, string>;
-  geometryEditAllowed: boolean;
-}
-
 export interface RoomMember {
   sessionId: string;
   userId: number;

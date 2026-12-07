@@ -26,7 +26,7 @@ function setup(writeCode: boolean, save: (b: Record<string, unknown>) => Promise
   const api = {
     load: vi.fn(async () => decodeForm(FORM(writeCode))),
     save: vi.fn(async (_p: string, _v: string, b: Record<string, unknown>) => save(b)),
-    searchSources: vi.fn(async () => []),
+    sources: vi.fn(async () => ({ items: [], total: 0, next: null })),
   } as unknown as ViewEditApi;
   const views = {
     views: [],
@@ -59,7 +59,9 @@ describe('CodeWindow', () => {
     const api = setup(true, save);
     const view = await editor();
     expect(view.state.doc.toString()).toBe('return {};');
-    expect(within(win()).getByRole('combobox', { name: 'Metadata source' })).toHaveValue('Meta');
+    expect(
+      within(within(win()).getByRole('group', { name: 'Metadata source' })).getByRole('listitem'),
+    ).toHaveTextContent('Meta');
     act(() => view.dispatch({ changes: { from: 0, insert: '// v2\n' } }));
     fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(save).toHaveBeenCalled());
@@ -81,7 +83,7 @@ describe('CodeWindow', () => {
     const api = {
       load: vi.fn(async () => decodeForm(FORM(true))),
       save: vi.fn(),
-      searchSources: vi.fn(async () => []),
+      sources: vi.fn(async () => ({ items: [], total: 0, next: null })),
     } as unknown as ViewEditApi;
     const views = {
       views: [],

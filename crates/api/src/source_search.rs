@@ -11,7 +11,9 @@
 //! planner's estimates and the geometry is the declared one of the column,
 //! so nothing scans a layer.
 //!
-//! Query: `q` (id, titles, tags), `type`* , `geometry`*, `editor` (user id),
+//! Query: `accept`* / `accept_geometry`* (the scope of the picker: types and
+//! geometry kinds it lists; facets stay inside it), `q` (id, titles, tags),
+//! `type`*, `geometry`* (filters of the user), `editor` (user id),
 //! `tag`, `from` / `to` (modification days, UTC), `rows_min` / `rows_max`,
 //! `capability` (`read` | `edit`), `exclude`* (ids), `sort` (`title` |
 //! `modified` | `rows`), `desc=1`, `lang` (titles), `offset`, `limit`
@@ -44,6 +46,9 @@ const SORTS: [&str; 3] = ["title", "modified", "rows"];
 /// What a search asks (see the module).
 #[derive(Debug, PartialEq)]
 struct SearchQuery {
+    /// The scope of the picker: nothing else is listed or counted.
+    accept: Vec<String>,
+    accept_geometry: Vec<String>,
     text: String,
     types: Vec<String>,
     geometries: Vec<String>,
@@ -65,6 +70,8 @@ struct SearchQuery {
 impl Default for SearchQuery {
     fn default() -> Self {
         Self {
+            accept: Vec::new(),
+            accept_geometry: Vec::new(),
             text: String::new(),
             types: Vec::new(),
             geometries: Vec::new(),
@@ -127,6 +134,10 @@ fn parse(raw: Option<&str>) -> Option<SearchQuery> {
                     return None;
                 }
                 q.text = v.to_lowercase();
+            }
+            "accept" => push(&mut q.accept, v, |x| TYPES.contains(&x))?,
+            "accept_geometry" => {
+                push(&mut q.accept_geometry, v, |x| GEOMETRIES.contains(&x))?;
             }
             "type" => push(&mut q.types, v, |x| TYPES.contains(&x))?,
             "geometry" => push(&mut q.geometries, v, |x| GEOMETRIES.contains(&x))?,
@@ -210,7 +221,9 @@ async fn page(db: &PgPool, project: &str, c: &Caller, q: &SearchQuery) -> sqlx::
     sqlx::query_scalar!(
         r#"with filtered as (
                select * from mapx_sources_matched($1, $2, $3, $4, $5, $6, $7, $8, $9) m
-               where (cardinality($10::text[]) = 0 or m.type = any($10))
+               where (cardinality($22::text[]) = 0 or m.type = any($22))
+                 and (cardinality($23::text[]) = 0 or m.geometry && $23)
+                 and (cardinality($10::text[]) = 0 or m.type = any($10))
                  and (cardinality($11::text[]) = 0 or m.geometry && $11)
                  and ($12::bigint is null or m.editor_id = $12)
                  and ($13 = '' or m.tags ? $13)
@@ -280,18 +293,22 @@ async fn page(db: &PgPool, project: &str, c: &Caller, q: &SearchQuery) -> sqlx::
         q.desc,
         q.offset,
         q.limit,
+        &q.accept,
+        &q.accept_geometry,
     )
     .fetch_one(db)
     .await
 }
 
-/// `{type, geometry, tag, editor}`: what the matches of the text hold,
-/// whatever the other filters (the choice stays open); the 50 most frequent
+/// `{type, geometry, tag, editor}`: what the matches of the text hold in the
+/// scope of the picker, whatever the filters of the user (the choice stays open); the 50 most frequent
 /// tags and editors (but hidden users).
 async fn facets(db: &PgPool, project: &str, c: &Caller, q: &SearchQuery) -> sqlx::Result<Value> {
     sqlx::query_scalar!(
         r#"with matched as (
-               select * from mapx_sources_matched($1, $2, $3, $4, $5, $6, $7, $8, $9)
+               select * from mapx_sources_matched($1, $2, $3, $4, $5, $6, $7, $8, $9) m
+               where (cardinality($10::text[]) = 0 or m.type = any($10))
+                 and (cardinality($11::text[]) = 0 or m.geometry && $11)
            )
            select jsonb_build_object(
                'type', coalesce((
@@ -329,6 +346,8 @@ async fn facets(db: &PgPool, project: &str, c: &Caller, q: &SearchQuery) -> sqlx
         &q.exclude,
         q.text,
         q.lang,
+        &q.accept,
+        &q.accept_geometry,
     )
     .fetch_one(db)
     .await
@@ -350,7 +369,8 @@ async fn search(db: &PgPool, project: &str, c: &Caller, q: &SearchQuery) -> sqlx
 /// geometry, tag, editor}}`. `next`: the offset of the next page, or null.
 /// Callers are members at least, so addresses show (never to the public);
 /// the address of a hidden user is null.
-/// Facets count what the text matches, whatever the other filters.
+/// Facets count what the text matches in the scope (`accept`,
+/// `accept_geometry`), whatever the filters of the user.
 pub(crate) async fn handler(
     State(state): State<ProjectsState>,
     Path(project): Path<String>,
@@ -406,12 +426,14 @@ mod tests {
     fn parses_defaults_and_repeated_filters() {
         assert_eq!(parse(None), Some(SearchQuery::default()));
         let q = parse(Some(
-            "q=%20To%20Remove&type=vector&type=cog&type=vector&geometry=polygon&editor=7\
+            "accept=vector&accept_geometry=unknown&q=%20To%20Remove&type=vector&type=cog&type=vector&geometry=polygon&editor=7\
              &from=2026-03-01&to=2026-03-31&rows_min=1&capability=edit&exclude=mx_a&sort=rows\
              &desc=1&lang=fr&offset=30&limit=10&tag=&other=1",
         ))
         .expect("query");
         assert_eq!(q.text, "to remove");
+        assert_eq!(q.accept, ["vector"]);
+        assert_eq!(q.accept_geometry, ["unknown"]);
         assert_eq!(q.types, ["vector", "cog"]);
         assert_eq!(q.geometries, ["polygon"]);
         assert_eq!(q.editor, Some(7));

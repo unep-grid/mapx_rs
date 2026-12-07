@@ -489,6 +489,7 @@ function GeneralForm({
               api={api}
               project={project}
               view={form.id}
+              disabled={saving || !form.pickSources}
               draft={source}
               onChange={(next) => {
                 setSource(next);
@@ -511,10 +512,9 @@ function GeneralForm({
         )}
         {raster && (
           <RasterSection
-            pickMetadata={form.pickSources}
+            pickMetadata={form.pickSources && !saving}
             api={api}
             project={project}
-            view={form.id}
             draft={raster}
             onChange={(next) => {
               setRaster(next);

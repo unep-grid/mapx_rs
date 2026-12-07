@@ -118,6 +118,12 @@ type Found<T, F> = {
   moreFailed: boolean;
 };
 
+/** A select filter as it was when its option was chosen. */
+interface Kept {
+  label: string;
+  option: { value: string; label: string };
+}
+
 const clean = (filters: Readonly<Record<string, string>>) =>
   Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ''));
 
@@ -140,6 +146,9 @@ export function SearchBrowser<T, F = unknown>({
   const moreAbort = useRef<AbortController | null>(null);
   const [text, setText] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({});
+  // The chosen option of each select filter: it stays offered when the
+  // matches no longer hold it (another text), so it can be seen and left.
+  const [kept, setKept] = useState<Record<string, Kept>>({});
   const [sort, setSort] = useState(resolver.sorts?.[0]?.id ?? '');
   const [active, setActive] = useState(0);
   const [found, setFound] = useState<Found<T, F> | null>(null);
@@ -231,7 +240,8 @@ export function SearchBrowser<T, F = unknown>({
     return () => clearTimeout(timer);
   }, [autoFocus]);
 
-  const items = useMemo(() => found?.items ?? [], [found]);
+  // Never the rows of another scope, even while its answer is awaited.
+  const items = useMemo(() => (found?.by === search ? found.items : []), [found, search]);
   const { row } = resolver;
   const rows = useMemo(() => items.map((i) => row(i)), [items, row]);
   const current = Math.min(active, Math.max(rows.length - 1, 0));
@@ -244,7 +254,24 @@ export function SearchBrowser<T, F = unknown>({
   }, [current]);
 
   const facets = found?.by === search ? found.facets : undefined;
-  const shownFilters = resolver.filters?.(facets) ?? [];
+  const offered = resolver.filters?.(facets) ?? [];
+  const held = Object.entries(kept).filter(([name, k]) => filters[name] === k.option.value);
+  const shownFilters: SearchFilter[] = [
+    ...offered.map((f) => {
+      const k = held.find(([name]) => name === f.id)?.[1];
+      return f.kind === 'select' && k && !f.options.some((o) => o.value === k.option.value)
+        ? { ...f, options: [...f.options, { ...k.option, count: 0 }] }
+        : f;
+    }),
+    ...held
+      .filter(([name]) => !offered.some((f) => f.id === name))
+      .map(([name, k]) => ({
+        kind: 'select' as const,
+        id: name,
+        label: k.label,
+        options: [{ ...k.option, count: 0 }],
+      })),
+  ];
   const filtersOn = Object.keys(asked.filters).length;
   const setFilter = useCallback(
     (name: string, value: string) => setFilters((f) => ({ ...f, [name]: value })),
@@ -311,14 +338,27 @@ export function SearchBrowser<T, F = unknown>({
                 <FiltersIcon aria-hidden="true" />
               </IconButton>
             </PopoverTrigger>
-            <PopoverContent align="end" className="flex w-72 flex-col gap-3">
+            <PopoverContent
+              align="end"
+              aria-label={t('app_filters')}
+              className="flex w-72 flex-col gap-3">
               {shownFilters.map((f) =>
                 f.kind === 'select' ? (
                   <SelectField
                     key={f.id}
                     label={f.label}
                     value={filters[f.id] ?? ''}
-                    onChange={(v) => setFilter(f.id, v)}
+                    onChange={(v) => {
+                      setFilter(f.id, v);
+                      const option = f.options.find((o) => o.value === v);
+                      if (option) {
+                        const { value, label: name } = option;
+                        setKept((k) => ({
+                          ...k,
+                          [f.id]: { label: f.label, option: { value, label: name } },
+                        }));
+                      }
+                    }}
                     options={[
                       { value: '', label: t('app_browser_any') },
                       ...f.options.map((o) => ({

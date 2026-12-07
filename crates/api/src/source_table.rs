@@ -30,8 +30,6 @@ use crate::view_source::source_id_ok;
 
 const DEFAULT_LIMIT: i32 = 100;
 const MAX_LIMIT: i32 = 500;
-const DEFAULT_SOURCES_LIMIT: i64 = 50;
-const MAX_SOURCES_LIMIT: i64 = 200;
 
 /// Groups that a role matches for `editor_groups` checks.
 fn editor_groups_for(role: Role) -> Vec<String> {
@@ -151,35 +149,6 @@ pub(crate) async fn active_locks(db: &PgPool, source: &str) -> sqlx::Result<Valu
 }
 
 #[derive(Debug, Default, PartialEq)]
-struct SourceListQuery {
-    text: String,
-    limit: i64,
-}
-
-fn parse_list_query(raw: Option<&str>) -> Result<SourceListQuery, ()> {
-    let mut q = SourceListQuery {
-        text: String::new(),
-        limit: DEFAULT_SOURCES_LIMIT,
-    };
-    let url =
-        reqwest::Url::parse(&format!("http://q/?{}", raw.unwrap_or_default())).map_err(|_| ())?;
-    for (k, v) in url.query_pairs() {
-        match k.as_ref() {
-            "q" => q.text = v.trim().to_lowercase(),
-            "limit" => {
-                q.limit = v
-                    .parse()
-                    .ok()
-                    .filter(|n| (1..=MAX_SOURCES_LIMIT).contains(n))
-                    .ok_or(())?;
-            }
-            _ => {}
-        }
-    }
-    Ok(q)
-}
-
-#[derive(Debug, Default, PartialEq)]
 struct TablePageQuery {
     search: Option<String>,
     sort: Option<String>,
@@ -226,92 +195,6 @@ fn parse_table_query(raw: Option<&str>) -> Result<TablePageQuery, ()> {
         }
     }
     Ok(q)
-}
-
-/// `GET /projects/{id}/sources`: editable vector and tabular sources in `project`.
-pub(crate) async fn list_editable(
-    State(state): State<ProjectsState>,
-    Path(project): Path<String>,
-    RawQuery(raw): RawQuery,
-    headers: HeaderMap,
-) -> Response {
-    let Some(auth) = state.auth() else {
-        return unavailable();
-    };
-    let Ok(q) = parse_list_query(raw.as_deref()) else {
-        return personal(
-            (
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "bad_query" })),
-            )
-                .into_response(),
-        );
-    };
-    let user = match auth.user(&headers).await {
-        Ok(u) => u,
-        Err(e) => return internal(&e),
-    };
-    let role = match authz::project_role(auth.db(), user.as_ref(), &project).await {
-        Ok(r) => r,
-        Err(e) => return internal(&e),
-    };
-    let role = match authz::require(user.as_ref(), role, Role::Member) {
-        Ok(r) => r,
-        Err(r) => return personal(r.into_response()),
-    };
-    let Some(user) = user else {
-        return personal(Refusal::SignInRequired.into_response());
-    };
-    let groups = editor_groups_for(role);
-    let is_admin = user.is_root || role >= Role::Admin;
-    let geometry_edit_allowed = user.is_developer || user.is_root;
-
-    let rows = sqlx::query!(
-        r#"select s.source_id as "source_id!",
-                  s.type as "kind!",
-                  coalesce(s.data #> '{meta,text,title}', '{}'::jsonb) as "title!"
-           from sources_current s
-           where s.project_id = $1
-             and s.type in ('vector', 'tabular')
-             and to_regclass(format('layers.%I', s.source_id)) is not null
-             and ($4::boolean
-                  or s.editor_id = $2
-                  or s.editor_groups::text[] && $3::text[]
-                  or exists (select 1 from source_version_editors e
-                             where e.version_id = s.id and e.user_id = $2))
-             and ($5 = ''
-                  or strpos(lower(s.source_id), $5) > 0
-                  or exists (select 1 from jsonb_each_text(s.data #> '{meta,text,title}') t
-                             where strpos(lower(t.value), $5) > 0))
-           order by coalesce(nullif(s.data #>> '{meta,text,title,en}', ''), s.source_id), s.source_id
-           limit $6"#,
-        project,
-        user.id,
-        &groups,
-        is_admin,
-        q.text,
-        q.limit,
-    )
-    .fetch_all(auth.db())
-    .await;
-
-    match rows {
-        Ok(list) => {
-            let sources: Vec<Value> = list
-                .into_iter()
-                .map(|r| {
-                    json!({
-                        "id": r.source_id,
-                        "type": r.kind,
-                        "title": r.title,
-                        "geometryEditAllowed": geometry_edit_allowed,
-                    })
-                })
-                .collect();
-            personal(Json(json!({ "sources": sources })).into_response())
-        }
-        Err(e) => internal(&e),
-    }
 }
 
 /// `GET /projects/{id}/sources/{source}/table`: keyset-paginated attribute table.
@@ -445,7 +328,7 @@ pub(crate) async fn feature(
 
 #[cfg(test)]
 mod tests {
-    use super::{TablePageQuery, parse_list_query, parse_table_query};
+    use super::{TablePageQuery, parse_table_query};
 
     #[test]
     fn table_query_parses_keyset_and_search() {
@@ -473,14 +356,5 @@ mod tests {
         assert!(parse_table_query(Some("limit=501")).is_err());
         assert!(parse_table_query(Some("offset=-1")).is_err());
         assert!(parse_table_query(Some("after_gid=abc")).is_err());
-    }
-
-    #[test]
-    fn list_query_normalises_text_and_checks_limit() {
-        let q = parse_list_query(Some("q=%20Water%20&limit=25")).expect("list query");
-        assert_eq!(q.text, "water");
-        assert_eq!(q.limit, 25);
-        assert!(parse_list_query(Some("limit=0")).is_err());
-        assert!(parse_list_query(Some("limit=201")).is_err());
     }
 }

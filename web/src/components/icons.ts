@@ -26,10 +26,12 @@ import {
   CloudUpload,
   CodeXml,
   Crop,
+  Database,
   Crosshair,
   Ellipsis,
   Expand,
   ExternalLink,
+  Grid3x3,
   Eye,
   File,
   FileCode,
@@ -90,6 +92,7 @@ import {
   SquareTerminal,
   Star,
   Table,
+  TableProperties,
   Tag,
   ToggleLeft,
   ToggleRight,
@@ -235,6 +238,16 @@ export const toolIcons = {
   upload: Upload,
   rebuild: RefreshCw,
   restyle: Paintbrush,
+} satisfies Record<string, LucideIcon>;
+
+/** Source types, in the source picker (D-24). */
+export const sourceIcons = {
+  vector: Database,
+  tabular: Table,
+  join: TableProperties,
+  external: ExternalLink,
+  pmtiles: Layers,
+  cog: Grid3x3,
 } satisfies Record<string, LucideIcon>;
 
 /** View action bar (board 03, from the docs). */

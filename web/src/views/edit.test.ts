@@ -254,13 +254,22 @@ describe('the source section', () => {
     const fetchFn = vi.fn(async (url: string) =>
       url.includes('/edit/sources/')
         ? new Response(JSON.stringify({ geometry: null, attributes: [] }))
-        : new Response(JSON.stringify({ sources: [{ id: 'mx_a', title: { en: 'A' } }] })),
+        : new Response(
+            JSON.stringify({ items: [{ id: 'mx_a', title: { en: 'A' } }], total: 1, next: null }),
+          ),
     );
     const api = createViewEditApi(fetchFn as unknown as typeof fetch);
     const signal = new AbortController().signal;
-    expect(await api.searchSources('P', 'V', 'a', signal)).toEqual([
-      { id: 'mx_a', title: { en: 'A' } },
-    ]);
+    const found = await api.sources(
+      { project: 'P' },
+      { text: 'a', filters: {}, sort: 'title', offset: 0 },
+      signal,
+    );
+    expect(found.items.map((s) => s.id)).toEqual(['mx_a']);
+    expect(fetchFn).toHaveBeenLastCalledWith(
+      '/api/projects/P/sources/search?q=a',
+      expect.anything(),
+    );
     expect(await api.sourceInfo('P', 'V', 'mx_a', signal)).toEqual({
       geometry: null,
       attributes: [],

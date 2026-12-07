@@ -471,6 +471,21 @@ async fn facets_count_the_text_matches(db: PgPool) {
 
     let (_, body) = get(&app, &format!("{URL}?q=to%20remove"), Some(&w.publisher)).await;
     assert_eq!(body["facets"]["type"], json!({ "vector": 2, "tabular": 1 }));
+
+    // The scope of a picker bounds the list and the facets; a filter of the
+    // user never widens it.
+    let scoped = format!("{URL}?accept=vector&accept=tabular");
+    let (_, body) = get(&app, &scoped, Some(&w.publisher)).await;
+    assert_eq!(body["total"], 4);
+    assert_eq!(body["facets"]["type"], json!({ "vector": 3, "tabular": 1 }));
+    let (_, body) = get(&app, &format!("{scoped}&type=cog"), Some(&w.publisher)).await;
+    assert_eq!(body["total"], 0);
+    assert_eq!(body["facets"]["type"], json!({ "vector": 3, "tabular": 1 }));
+    let masks = format!("{URL}?accept_geometry=polygon");
+    let (_, body) = get(&app, &masks, Some(&w.publisher)).await;
+    assert_eq!(ids(&body), ["mx_polygons"]);
+    assert_eq!(body["facets"]["type"], json!({ "vector": 1 }));
+    assert_eq!(body["facets"]["geometry"], json!({ "polygon": 1 }));
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -479,6 +494,8 @@ async fn bad_queries_are_refused(db: PgPool) {
     let app = app(db);
     for query in [
         "type=shapefile",
+        "accept=shapefile",
+        "accept_geometry=cube",
         "geometry=cube",
         "capability=own",
         "sort=colour",

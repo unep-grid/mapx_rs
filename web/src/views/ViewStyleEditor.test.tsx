@@ -67,7 +67,7 @@ function setup(
   const api = {
     load: vi.fn(async () => decodeForm(form)),
     save: vi.fn(async (_p: string, _v: string, b: Record<string, unknown>) => save(b)),
-    searchSources: vi.fn(async () => []),
+    sources: vi.fn(async () => ({ items: [], total: 0, next: null })),
     sourceInfo: vi.fn(async () => ({
       geometry: null,
       attributes: [

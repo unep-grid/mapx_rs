@@ -93,25 +93,14 @@ async fn a_raster_source_is_saved_with_its_metadata_source(db: PgPool) {
     // External sources the publisher reads, for the metadata picker.
     let (status, found) = get(
         &app,
-        "/projects/P/views/R/edit/sources?type=external",
+        "/projects/P/sources/search?type=external",
         Some(&w.publisher),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{found}");
-    assert_eq!(
-        found["sources"],
-        json!([{ "id": "mx_meta", "title": { "en": "Land cover" } }])
-    );
-    assert_eq!(
-        get(
-            &app,
-            "/projects/P/views/R/edit/sources?type=raster",
-            Some(&w.publisher)
-        )
-        .await
-        .0,
-        StatusCode::BAD_REQUEST
-    );
+    assert_eq!(found["total"], 1);
+    assert_eq!(found["items"][0]["id"], "mx_meta");
+    assert_eq!(found["items"][0]["title"], json!({ "en": "Land cover" }));
     let tiles = "https://maps.example.org/wms?service=WMS&request=GetMap&bbox={bbox-epsg-3857}";
     let raster = json!({
         "tiles": tiles,
@@ -260,7 +249,7 @@ async fn a_metadata_link_is_kept_and_set_by_publishers_only(db: PgPool) {
     assert_eq!(
         get(
             &app,
-            "/projects/P/views/R/edit/sources?type=external",
+            "/projects/P/sources/search?type=external",
             Some(&cookie)
         )
         .await

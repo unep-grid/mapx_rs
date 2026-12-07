@@ -32,7 +32,8 @@ import { SaveListStateDialog } from '@/views/SaveListStateDialog';
 import { metaKey, ViewsContext } from '@/views/store';
 import { NewViewDialog } from '@/views/ViewLifecycleDialogs';
 import { AddLocalFilesButton } from '@/local-views/AddLocalFilesButton';
-import { SourcePickerDialog } from '@/sources/SourcePickerDialog';
+import { SourcePickerWindow } from '@/sources/SourcePicker';
+import { sourceEditorStore } from '@/sources/store';
 import { uploadManager } from '@/uploads/manager';
 
 export interface ToolboxTabProps {
@@ -83,6 +84,7 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
   const [apiOpen, setApiOpen] = useState(false);
   const [usersOpen, setUsersOpen] = useState(false);
   const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
+  const [sourcePickerFocus, setSourcePickerFocus] = useState(0);
   /**
    * The reason a tool is unavailable, or undefined: first the access it
    * needs, then whether it is built (`ready`).
@@ -148,14 +150,26 @@ export function ToolboxTab({ onResetLayout }: ToolboxTabProps) {
         <ListButton
           icon={I.table}
           reason={reason('publisher', true)}
-          onClick={() => setSourcePickerOpen(true)}>
+          onClick={() => {
+            // Open already: it comes to the front.
+            setSourcePickerOpen(true);
+            setSourcePickerFocus((n) => n + 1);
+          }}>
           {t('btn_edit_source_attributes_table')}
         </ListButton>
-        {currentProject && (
-          <SourcePickerDialog
-            open={sourcePickerOpen}
-            onOpenChange={setSourcePickerOpen}
-            projectId={currentProject.id}
+        {currentProject && sourcePickerOpen && (
+          <SourcePickerWindow
+            project={currentProject.id}
+            title={t('btn_edit_source_attributes_table')}
+            applyLabel={t('app_source_open_table')}
+            capability="edit"
+            accept={['vector', 'tabular']}
+            focusRequest={sourcePickerFocus}
+            onClose={() => setSourcePickerOpen(false)}
+            onPick={(source, title) => {
+              sourceEditorStore.open(currentProject.id, source.id, title);
+              setSourcePickerOpen(false);
+            }}
           />
         )}
         <ListButton

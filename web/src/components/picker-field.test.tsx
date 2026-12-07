@@ -11,7 +11,9 @@ function Harness({
   multiple = false,
   initial = [],
   error,
+  resolver = mockResolver,
 }: {
+  resolver?: typeof mockResolver;
   multiple?: boolean;
   initial?: MockSource[];
   error?: string;
@@ -20,7 +22,7 @@ function Harness({
   return (
     <SearchPicker
       label="Source layer"
-      resolver={mockResolver}
+      resolver={resolver}
       value={value}
       onChange={setValue}
       multiple={multiple}
@@ -106,5 +108,17 @@ describe('SearchPicker', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['Layer 02', 'Layer 06']);
+  });
+
+  it('drops a choice made in another scope: it may not be in the new one', async () => {
+    const view = render(<Harness />);
+    const win = await open();
+    fireEvent.click(within(win).getAllByRole('option')[0] as HTMLElement);
+    expect(within(win).getByRole('button', { name: 'Select' })).toBeEnabled();
+    // Another search (another project, a source left out): the draft is void.
+    const other = { ...mockResolver, search: mockResolver.search.bind(mockResolver) };
+    view.rerender(<Harness resolver={other} />);
+    await settle();
+    expect(within(win).getByRole('button', { name: 'Select' })).toBeDisabled();
   });
 });

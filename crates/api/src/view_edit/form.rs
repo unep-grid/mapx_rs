@@ -206,9 +206,6 @@ const QUERY_MAX: usize = 100;
 pub(crate) struct Search {
     #[serde(default)]
     q: String,
-    /// Sources only: `vector` (default) or `external` (metadata of raster and custom code views).
-    #[serde(default, rename = "type")]
-    kind: Option<String>,
 }
 
 fn query_text(s: &Search) -> Option<String> {
@@ -303,53 +300,6 @@ pub(crate) async fn search_members(
     .await;
     match found {
         Ok(m) => personal(Json(json!({ "members": m })).into_response()),
-        Err(err) => internal(&err),
-    }
-}
-
-/// `GET /projects/{project}/views/{view}/edit/sources?q=&type=`: `{sources: [{id,
-/// title}]}`, at most 20 sources the caller may pick for the view (module
-/// `view_source`), whose id or a title holds `q`.
-pub(crate) async fn search_sources(
-    State(st): State<ProjectsState>,
-    Path((project, view)): Path<(String, String)>,
-    Query(search): Query<Search>,
-    headers: HeaderMap,
-) -> Response {
-    let Some(auth) = st.auth() else {
-        return unavailable();
-    };
-    let e = match editing(auth, &headers, &project, &view, true).await {
-        Ok(e) => e,
-        Err(refusal) => return refusal,
-    };
-    // Sources are for publishers to choose (legacy source picker).
-    if e.role < Role::Publisher {
-        return personal(Refusal::Forbidden.into_response());
-    }
-    let Some(q) = query_text(&search) else {
-        return refuse(StatusCode::BAD_REQUEST, "too_long");
-    };
-    let kind = match search.kind.as_deref() {
-        None | Some("vector") => SourceKind::Vector,
-        Some("external") => SourceKind::External,
-        Some(_) => return refuse(StatusCode::BAD_REQUEST, "bad_type"),
-    };
-    match crate::view_source::readable(
-        auth.db(),
-        &project,
-        e.user.id,
-        e.role,
-        SourceQuery {
-            text: &q,
-            ids: None,
-            limit: SEARCH_LIMIT,
-            kind,
-        },
-    )
-    .await
-    {
-        Ok(s) => personal(Json(json!({ "sources": s })).into_response()),
         Err(err) => internal(&err),
     }
 }

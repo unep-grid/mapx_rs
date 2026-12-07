@@ -30,7 +30,7 @@ mod sections;
 mod write;
 mod zartigl;
 
-pub(crate) use form::{form, search_members, search_projects, search_sources, source_info};
+pub(crate) use form::{form, search_members, search_projects, source_info};
 
 use general::{EDITOR_GROUPS, General, READER_GROUPS, id, validate};
 use sections::{Checked, code_choice, raster_choice, style_choice, vector_set};

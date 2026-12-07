@@ -466,10 +466,6 @@ fn view_routes() -> Router<ProjectsState> {
             get(crate::view_edit::search_members),
         )
         .route(
-            "/projects/{id}/views/{view}/edit/sources",
-            get(crate::view_edit::search_sources),
-        )
-        .route(
             "/projects/{id}/views/{view}/edit/sources/{source}",
             get(crate::view_edit::source_info),
         )
@@ -501,10 +497,6 @@ fn source_routes() -> Router<ProjectsState> {
         .route(
             "/projects/{id}/sources/search",
             get(crate::source_search::handler),
-        )
-        .route(
-            "/projects/{id}/sources",
-            get(crate::source_table::list_editable),
         )
         .route(
             "/projects/{id}/sources/{source}/table",

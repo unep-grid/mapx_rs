@@ -6,6 +6,7 @@
 // with the version it was read at. Answers are decoded defensively; the
 // API is the authority.
 import type { MessageKey } from '@/i18n/translate';
+import { createSourceSearch, type SourceSearch } from '@/sources/search';
 
 import { decodeZartigl, encodeZartigl, type ZartiglSpec } from '../zartigl/spec';
 import { type ItemType, VIEW_TYPES } from './types';
@@ -438,14 +439,8 @@ export interface ViewEditApi {
     text: string,
     signal: AbortSignal,
   ): Promise<EditUser[]>;
-  /** Sources the caller may pick for the view, matching `text` (a few): vector layers, or external metadata. */
-  searchSources(
-    project: string,
-    view: string,
-    text: string,
-    signal: AbortSignal,
-    kind?: 'vector' | 'external',
-  ): Promise<EditSource[]>;
+  /** The source search of the project (the source picker, D-24). */
+  sources: SourceSearch;
   /** A source's geometry and attributes; null when it cannot be read. */
   sourceInfo(
     project: string,
@@ -481,11 +476,7 @@ export function createViewEditApi(fetchFn: typeof fetch = (...a) => fetch(...a))
       const body = await read(`${path(project, view)}/edit/members${q(text)}`, signal);
       return decodeUsers(field(body, 'members'));
     },
-    async searchSources(project, view, text, signal, kind = 'vector') {
-      const type = kind === 'external' ? '&type=external' : '';
-      const body = await read(`${path(project, view)}/edit/sources${q(text)}${type}`, signal);
-      return decodeSources(field(body, 'sources'));
-    },
+    sources: createSourceSearch(fetchFn),
     async sourceInfo(project, view, source, signal) {
       const url = `${path(project, view)}/edit/sources/${encodeURIComponent(source)}`;
       return decodeSourceInfo(await read(url, signal));

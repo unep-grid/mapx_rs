@@ -148,6 +148,28 @@ describe('SearchBrowser', () => {
     expect(screen.getByRole('status')).toHaveTextContent('10 of 43');
   });
 
+  it('keeps a chosen filter offered when the matches no longer hold it', async () => {
+    render(<Harness />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    const type = () => within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Type' });
+    fireEvent.click(type());
+    fireEvent.click(screen.getByRole('option', { name: /^cog \(/ }));
+    // No match of this text is a COG: the filter is still seen, and can be left.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sources' }), {
+      target: { value: 'to remove' },
+    });
+    await settle();
+    expect(screen.getByRole('status')).toHaveTextContent('No match');
+    expect(type()).toHaveTextContent('cog (0)');
+    fireEvent.click(type());
+    fireEvent.click(screen.getByRole('option', { name: 'Any' }));
+    await settle();
+    expect(screen.getByRole('status')).toHaveTextContent('3 of 3');
+    fireEvent.click(type());
+    expect(screen.queryByRole('option', { name: /^cog/ })).toBeNull();
+  });
+
   it('shows the preview of the row in hand', async () => {
     render(<Harness resolver={{ ...mockResolver, preview: (s) => <p>Edited by {s.editor}</p> }} />);
     await settle();
@@ -225,6 +247,8 @@ describe('SearchBrowser', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     rerender(<Harness resolver={{ ...mockResolver, search: other }} />);
+    // Nothing of the former scope is shown meanwhile.
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
     await settle();
     late(mockSearch({ text: '', filters: {}, sort: 'title', offset: 20 }));
     await settle();

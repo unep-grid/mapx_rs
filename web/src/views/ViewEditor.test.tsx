@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import type { SourceSearch } from '@/sources/search';
 import { axeViolations } from '@/test/axe';
 
 import { searchLayers } from '../zartigl/catalog';
@@ -29,7 +30,14 @@ function fakeApi(save: (body: Record<string, unknown>) => Promise<SaveResult>): 
     save: vi.fn(async (_p, _v, body) => save(body)),
     searchProjects: vi.fn(async () => [{ id: 'R', title: { en: 'Rivers' } }]),
     searchMembers: vi.fn(async () => [{ id: '7', email: 'ann@mapx.test' }]),
-    searchSources: vi.fn(async () => [{ id: 'mx_rivers', title: { en: 'Rivers' } }]),
+    // Masks (a geometry asked) are others than layers.
+    sources: vi.fn<SourceSearch>(async (scope) => {
+      const items = [
+        { id: 'mx_rivers', title: { en: 'Rivers' }, type: 'vector' as const },
+        { id: 'mx_zones', title: { en: 'Zones' }, type: 'vector' as const },
+      ].filter((s) => (s.id === 'mx_zones') === Boolean(scope.geometry) || !scope.geometry);
+      return { items, total: items.length, next: null };
+    }),
     sourceInfo: vi.fn(async (_p: string, _v: string, id: string) =>
       id === 'mx_rivers'
         ? {
@@ -225,10 +233,20 @@ describe('ViewEditor source', () => {
     expect(attribute).toHaveValue('depth');
     expect(chips('Secondary attributes')).toEqual(['name']);
     // Another layer, found by searching: its attributes are to choose.
-    const layer = screen.getByRole('combobox', { name: 'Source layer' });
-    fireEvent.change(layer, { target: { value: 'riv' } });
-    fireEvent.click(await screen.findByRole('option', { name: /Rivers/ }));
-    expect(layer).toHaveValue('Rivers');
+    const layer = screen.getByRole('group', { name: 'Source layer' });
+    fireEvent.click(within(layer).getByRole('button', { name: 'Choose…' }));
+    const browser = screen.getByRole('dialog', { name: 'Select source' });
+    fireEvent.change(within(browser).getByRole('combobox', { name: 'Source layer' }), {
+      target: { value: 'riv' },
+    });
+    fireEvent.click(await within(browser).findByRole('option', { name: /Rivers/ }));
+    fireEvent.click(within(browser).getByRole('button', { name: 'Select' }));
+    expect(within(layer).getByRole('listitem')).toHaveTextContent('Rivers');
+    expect(api.sources).toHaveBeenLastCalledWith(
+      { project: 'P', accept: ['vector'], lang: 'en' },
+      expect.objectContaining({ text: 'riv' }),
+      expect.anything(),
+    );
     expect(await screen.findByText('Line (n = 2)')).toBeInTheDocument();
     expect(attribute).toHaveValue('');
     // Saving without an attribute is refused here.
@@ -239,7 +257,23 @@ describe('ViewEditor source', () => {
     fireEvent.click(screen.getByRole('option', { name: /name/ }));
     // A mask, then save.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Add a mask' }));
-    expect(screen.getByRole('combobox', { name: 'Source layer mask' })).toBeInTheDocument();
+    const mask = screen.getByRole('group', { name: 'Source layer mask' });
+    fireEvent.click(within(mask).getByRole('button', { name: 'Choose…' }));
+    const masks = screen.getByRole('dialog', { name: 'Select source' });
+    fireEvent.doubleClick(await within(masks).findByRole('option', { name: /Zones/ }));
+    expect(within(mask).getByRole('listitem')).toHaveTextContent('Zones');
+    // Polygons (or a kind not declared), the layer itself left out.
+    expect(api.sources).toHaveBeenLastCalledWith(
+      {
+        project: 'P',
+        accept: ['vector'],
+        geometry: ['polygon', 'unknown'],
+        exclude: ['mx_rivers'],
+        lang: 'en',
+      },
+      expect.anything(),
+      expect.anything(),
+    );
     fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(save).toHaveBeenCalledWith(
@@ -248,11 +282,49 @@ describe('ViewEditor source', () => {
           layer: 'mx_rivers',
           attribute: 'name',
           attributes: [],
-          mask: null,
+          mask: 'mx_zones',
           geometry: null,
         },
       }),
     );
+  });
+
+  it('drops the mask taken as the layer: a layer is never its own mask', async () => {
+    const api = fakeApi(async () => ({ ok: true as const, versionId: '13' }));
+    api.load = vi.fn(async () =>
+      decodeForm({
+        ...FORM,
+        view: {
+          ...FORM.view,
+          data: {
+            ...FORM.view.data,
+            source: { layerInfo: { name: 'mx_lakes', maskName: 'mx_zones' } },
+            attribute: { name: 'depth', names: [] },
+          },
+        },
+      }),
+    );
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      editors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
+      </ViewsContext>,
+    );
+    const layer = await screen.findByRole('group', { name: 'Source layer' });
+    const mask = screen.getByRole('group', { name: 'Source layer mask' });
+    expect(within(mask).getByRole('listitem')).toHaveTextContent('mx_zones');
+    fireEvent.click(within(layer).getByRole('button', { name: 'Choose…' }));
+    fireEvent.doubleClick(
+      await within(screen.getByRole('dialog', { name: 'Select source' })).findByRole('option', {
+        name: /Zones/,
+      }),
+    );
+    expect(within(layer).getByRole('listitem')).toHaveTextContent('Zones');
+    expect(within(mask).queryByRole('listitem')).toBeNull();
   });
 
   it('has no source section for other view types', async () => {
@@ -269,7 +341,7 @@ describe('ViewEditor source', () => {
       </ViewsContext>,
     );
     await screen.findByLabelText('View title (English)');
-    expect(screen.queryByRole('combobox', { name: 'Source layer' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Source layer' })).toBeNull();
   });
 });
 
@@ -359,7 +431,8 @@ describe('ViewEditor for a member who edits', () => {
         <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
       </ViewsContext>,
     );
-    expect(await screen.findByRole('combobox', { name: 'Source layer' })).toBeDisabled();
+    const layer = await screen.findByRole('group', { name: 'Source layer' });
+    expect(within(layer).getByRole('button', { name: 'Choose…' })).toBeDisabled();
     expect(screen.getByLabelText('Source attribute')).toBeDisabled();
     // The other fields stay open.
     expect(screen.getByLabelText('View title (English)')).toBeEnabled();

@@ -321,13 +321,16 @@ lists as `{id, title}` (no title for one the caller does not see).
 
 Sources are found by the source search (D-24), the one list behind every
 source picker: `GET /projects/{id}/sources/search` (module `source_search`:
-`q`, `type`, `geometry`, `editor`, `tag`, `from` / `to`, `rows_min` /
+`accept`, `accept_geometry` (the scope of the picker, which bounds the list
+and the facets), `q`, `type`, `geometry`, `editor`, `tag`, `from` / `to`, `rows_min` /
 `rows_max`, `capability=read|edit`, `exclude`, `sort`, `desc`, `lang`,
 `offset`, `limit`) gives `{items, total, next, facets}`; an item holds its
 type, declared geometry, editor, modification date, estimated rows, fields,
 file size, the views using it, its tags and whether the caller edits it.
 Reading is for publishers; `capability=edit` lists the tables a member
-edits. The `edit/sources?q=` routes below stay until their callers move.
+edits. `SourcePicker` (`web/src/sources/SourcePicker.tsx`) is its only
+caller: a field of a form, or a window alone for a tool; the caller fixes
+the scope (`accept`, `geometry`, `capability`, `exclude`).
 
 Other choices are searched as one types (`ChipPicker`; there are hundreds
 of projects and thousands of users), 20 at most, case-insensitive:
@@ -336,13 +339,8 @@ of projects and thousands of users), 20 at most, case-insensitive:
   (root: any), the view's own left out, by id or a title in any language;
 - `GET .../edit/members?q=`: members of the view's project by address,
   for its publishers and admins (403 otherwise);
-- `GET ./edit/sources?q=&type=external`: external (metadata) sources
-  of the view's project the caller may pick, same rule, for raster views;
-- `GET ./edit/sources?q=`: sources a vector view may use (legacy source
-  picker, "readable"): vector sources of the view's project whose layer
-  exists, that the caller edited or reads by a group of their role or by id,
-  by id or title; `GET ./edit/sources/{source}`: `{id, geometry: {kind,
-  count, kinds}, attributes: [{name, type}]}` of one of them (the layer or
+- `GET ./edit/sources/{source}`: `{id, geometry: {kind,
+  count, kinds}, attributes: [{name, type}]}` of a vector source the caller may pick (the layer or
   mask in use too only while the caller may pick it: its columns are not
   shown otherwise); `mapx_source_geometry`: point, line or polygon, the
   most frequent first, empty geometries left out; attributes without
