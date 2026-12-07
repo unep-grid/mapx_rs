@@ -319,6 +319,16 @@ granted edit as `{id, email}` (`email` null unless the caller publishes in
 the view's project: a member made editor sees ids), and the projects it
 lists as `{id, title}` (no title for one the caller does not see).
 
+Sources are found by the source search (D-24), the one list behind every
+source picker: `GET /projects/{id}/sources/search` (module `source_search`:
+`q`, `type`, `geometry`, `editor`, `tag`, `from` / `to`, `rows_min` /
+`rows_max`, `capability=read|edit`, `exclude`, `sort`, `desc`, `lang`,
+`offset`, `limit`) gives `{items, total, next, facets}`; an item holds its
+type, declared geometry, editor, modification date, estimated rows, fields,
+file size, the views using it, its tags and whether the caller edits it.
+Reading is for publishers; `capability=edit` lists the tables a member
+edits. The `edit/sources?q=` routes below stay until their callers move.
+
 Other choices are searched as one types (`ChipPicker`; there are hundreds
 of projects and thousands of users), 20 at most, case-insensitive:
 

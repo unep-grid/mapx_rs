@@ -32,6 +32,12 @@ History is in `git log`; summary of what is already live on `main`:
    7d. [ ] **Adaptive dashboard** (next, before 7a) — the panel sized to its content and never hiding it (legacy-like): auto, vertical and horizontal layouts, size buttons, flex placement of cards of predictable sizes; several cube cards side by side.
    7e. [ ] **Zartigl explorer** — the layer name in the vz widgets opens the catalog picker of the vz editor in a window: a temporary switch ("exploring" badge, back to the view), "Create a view with this config" for publishers; zartigl catalog only (WMTS/WMS later, as rt).
    7f. [ ] **User-code sandbox spike** — docs/user-code.md: `web/src/sdk/` protocol and resolver registry (one RPC layer for both SDK directions), `SandboxFrame` (separate widget origin, CSP from the hosts a widget declares) in `WidgetCard` and the cc legend, guest kit `mapx` v2 plus a legacy shim (`mx.helpers` subset: el, elAuto, svg, objToParams, modal, getViewLegend, getApiUrl, moduleLoad; a view-scoped `map` proxy with sync reads from a mirror and async writes; vendored ECharts/d3/chroma/csv); three legacy widgets (Highcharts→ECharts, a setFilter select, a map-interacting cc); dry-run over the local dump: share running unchanged on the shim, then converted (counts only).
+   7g. [ ] **Source picker (D-24)** — one search browser and one source picker everywhere a source is chosen (toolbox, view editor source and mask, raster, code; joins and overlap later), in `/gallery` and docs/design.md. Steps, one branch each:
+       1. [ ] Server: `GET /projects/{id}/sources/search` (read or edit, type, geometry, editor, tag, dates, rows, sort, pages, facets).
+       2. [ ] `SearchBrowser` + `PickerField` in the library, gallery entries, tests (mock resolver).
+       3. [ ] `SourcePicker` + the four callers moved; `SourcePickerDialog` and the two former routes removed; en/fr strings.
+       4. [ ] Preview route (coverage bins of a vector source, extent of a hosted file) and its thumbnail.
+       5. [ ] `users` and `attributes` resolvers (server pickers of the view editor), zartigl catalog picker.
 8. [ ] **Go/no-go review** — measured note in `docs/` + decisions (D-22 view types, D-23 user code): vp styled end to end; ~1 GB COG uploaded, converted, shown and restyled without main-thread blocking; vz GeoVideo continuous playback with widget, no leak after 20 open/close (memory, WebGL contexts); sandbox isolation (no session, cookie, app DOM or storage, undeclared host), RPC p95 < 5 ms, no iframe/listener leak after 20 open/close, ≥ 50 % of shapes unchanged on the shim and ≥ 80 % converted or for review; gate green; 8 themes consistent. No-go on user code: built-in widgets plus a declarative ECharts widget only.
 
 ### Then
@@ -71,3 +77,4 @@ History is in `git log`; summary of what is already live on `main`:
 - **Root "Disable" account** uses legacy `hidden` flag (no sign-in, sessions ended, memberships kept). *Default: keep as-is.*
 - **Project deletion**: currently blocks when other projects reference a source (instead of legacy cascade delete). *Default: keep safe block.*
 - **Archiving a project**: no UI switch yet. *Default: root-only toggle in project settings, alongside featured curation.*
+- **Public contact with a publisher**: addresses show to project members only, never to the public; a guest has no way to report a problem on a view or a source. *Default: a "Report a problem" form on the view metadata, relayed by the server to the editor (address never sent to the browser), rate-limited.*

@@ -499,6 +499,10 @@ fn view_routes() -> Router<ProjectsState> {
 fn source_routes() -> Router<ProjectsState> {
     Router::new()
         .route(
+            "/projects/{id}/sources/search",
+            get(crate::source_search::handler),
+        )
+        .route(
             "/projects/{id}/sources",
             get(crate::source_table::list_editable),
         )

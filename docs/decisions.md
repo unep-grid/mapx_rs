@@ -387,3 +387,41 @@ are coloured on the CPU of the workers: fine at 256 px; a GPU colouring
 **Alternatives.** Server tiles (TiTiler-like: a service to run, CPU per
 restyle); keeping the uploaded file as is (no overview of the map's zooms,
 many small reads, any projection); GDAL in the browser (WASM, heavy).
+
+## D-24 — One search browser, one source picker
+
+Accepted 2026-12-07.
+
+**Context.** Sources were picked through two components and two routes that
+did almost the same: the toolbox dialog (`GET /projects/{id}/sources`) and a
+`SearchSelect` wired by hand in each section of the view editor (`GET
+.../edit/sources`). Both returned `{id, title}` only: homonyms could not be
+told apart, and nothing filtered the thousands of sources of a production
+project. Legacy was converting its selects to one source browser (search,
+filters, preview). PMTiles and COG sources add types to choose among.
+
+**Decision.** Three levels, each one component of the library, shown in
+`/gallery`:
+
+- `SearchSelect`: a short local list (attributes of a source, countries);
+- `SearchBrowser`: the generic search engine (text, filters, sort, preview,
+  rich rows, pages), opened in its own window by `PickerField`, which shows
+  the choice as chips. It knows no entity: a resolver gives it the search,
+  the filters and the rows (sources first; users and attributes follow);
+- `SourcePicker`: the only way to pick a source, configured by its caller
+  (accepted types, geometry, read or edit, excluded ids), never restyled.
+
+One route feeds it: `GET /projects/{id}/sources/search` (module
+`source_search`; `mapx_sources_matched` holds the rule of what a caller may
+pick). It describes a source from the catalogue (declared geometry, planner
+estimates), never by reading its layer. Projects keep their own picker.
+
+**Consequences.** A change of the source picker shows wherever a source is
+picked. The two former routes go once their callers have moved. A geometry
+column without a declared kind is `unknown`: the precise kinds still come
+from `.../edit/sources/{source}` once the source is chosen. Row counts are
+estimates, null before a first analyze.
+
+**Alternatives.** Enriching the dropdown of `SearchSelect` (no room for
+filters, preview or pages); one browser per entity (the duplication this
+decision removes).

@@ -115,6 +115,14 @@ through the importer as stored. The app decodes every row before use
 | `source`      | unchecked, by view type; `allowDownload` boolean         |
 | `_legacy`     | unexpected values by path (importer)                     |
 
+## Source search
+
+The view `sources_described` describes the current sources from the
+catalogue (titles, tags, file size, declared geometry kind, estimated rows,
+fields), `source_uses` counts the views of a project using a source, and
+`mapx_sources_matched` returns the sources of a project a caller may read or
+edit that a text matches (D-24, docs/views.md).
+
 ## Not imported (reported with counts)
 
 `mx_patches` (legacy migration bookkeeping), `mx_views_tiles_check` (cache),

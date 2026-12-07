@@ -19,6 +19,7 @@ pub mod projects;
 pub mod s3;
 pub mod search;
 pub mod source_edit_ws;
+mod source_search;
 mod source_table;
 mod tiles;
 pub mod upload;

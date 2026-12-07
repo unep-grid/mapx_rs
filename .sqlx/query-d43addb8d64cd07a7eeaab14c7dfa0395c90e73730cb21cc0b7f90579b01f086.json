@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into source_versions\n           (source_id, type, project_id, editor_id, readers, editor_groups, modified_at, data)\n         values ($1, $2, $3, $4, $5::text[], $6::text[], $7::text::timestamptz, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d43addb8d64cd07a7eeaab14c7dfa0395c90e73730cb21cc0b7f90579b01f086"
+}
