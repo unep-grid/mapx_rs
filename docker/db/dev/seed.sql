@@ -262,6 +262,7 @@ values ('MX-DEV-V-EDIT', 'vt', 'MX-DEV-EDIT', 910006, now(), '{self,members}', '
 create table if not exists layers.mx_dev_edit_lakes (
     gid serial primary key, depth numeric, name text, geom geometry(Polygon, 4326)
 );
+alter table layers.mx_dev_edit_lakes drop column if exists notes_e2e;
 truncate layers.mx_dev_edit_lakes restart identity;
 insert into layers.mx_dev_edit_lakes (depth, name, geom) values
     (310, 'Leman', ST_GeomFromText('POLYGON((6.1 46.2,6.9 46.4,6.8 46.5,6.1 46.2))', 4326));
@@ -286,6 +287,8 @@ insert into source_versions (source_id, type, project_id, readers, editor_groups
 create table if not exists layers.mx_dev_edit_ponds (
     gid serial primary key, depth numeric, name text, geom geometry(Polygon, 4326)
 );
+-- A column an interrupted e2e run left (source-edit.spec.ts adds and drops it).
+alter table layers.mx_dev_edit_ponds drop column if exists notes_e2e;
 truncate layers.mx_dev_edit_ponds restart identity;
 insert into layers.mx_dev_edit_ponds (depth, name, geom) values
     (310, 'Leman', ST_GeomFromText('POLYGON((6.1 46.2,6.9 46.4,6.8 46.5,6.1 46.2))', 4326));
