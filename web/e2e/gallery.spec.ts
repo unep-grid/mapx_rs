@@ -259,7 +259,8 @@ for (const theme of THEMES) {
       expect(inside, `focus stays in the select after ${key}`).toBe(true);
     }
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('listbox')).toBeHidden();
+    // Its own list: the search browser keeps a listbox on the page.
+    await expect(selectContent).toBeHidden();
 
     // Popover.
     await col.getByRole('button', { name: 'Open popover' }).click();

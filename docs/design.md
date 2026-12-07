@@ -117,6 +117,8 @@ UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
 | Feature popup | `web/src/components/feature-popup.tsx` | 04, 05: one block per view, `[ No value ]` |
 | Theme toggles | `web/src/theme/ThemeToggle.tsx` | 06: dark / vegetation / water as map controls |
 | Chip picker | `web/src/components/chip-picker.tsx` | legacy selectize with remove buttons: a multiple choice that scales; the chosen as removable chips in the field, then a search box; fixed options (groups) and server results (projects, users: never a full list), ARIA 1.2 combobox, the list in the flow (a window never clips it), Backspace removes the last chip, Escape closes the list only |
+| Search browser | `web/src/components/search-browser.tsx` | legacy source browser (D-24): the one search engine of pickers; search box (combobox owning the list, 200 ms debounce, stale answers aborted), filters and sort in a popover (choices with counts from the facets, ranges of dates or numbers, Clear filters), preview of the row in hand, count as a live status, rows of an icon, a title and one line of facts, pages added by Show more. Knows no entity: a resolver gives the search, the filters and the rows |
+| Picker field, search picker | `web/src/components/picker-field.tsx` | a field whose choice is made in its own window: the chosen as removable chips, a Choose… button, a `FloatingWindow` drawn on the page (640 × 520, centred); `SearchPicker`: its window is a search browser, Cancel keeps the choice, Select or a double click applies it |
 | Form fields | `web/src/components/form-fields.tsx` | 08: long forms as one column of labelled fields: `FormSection`, `TextField`, `SelectField`, `CheckRow`, `SwitchRow` (a setting applied at once: live preview, map option), `I18nField` (English and the interface language, the others folded), `CheckList` (a short fixed list of checkboxes, checked first; for long lists use the chip picker); hints and errors tied by `aria-describedby`. Used by the project settings and the view editor |
 | Segmented control | `web/src/components/segmented-control.tsx` | one choice among two to five, all shown (mode, method): muted track, chosen segment raised; Radix toggle group, always one chosen |
 | Colour field | `web/src/components/colour-field.tsx` | a map data colour and its opacity: swatch (half at the opacity) → popover with palette swatches, hex, system picker, opacity slider; `swatch` for dense rows, `field` for forms |
@@ -124,6 +126,23 @@ UI fonts are self-hosted (`@fontsource/noto-sans`, `-arabic`, `-bengali`,
 | Palette picker | `web/src/components/palette-picker.tsx` | ColorBrewer and Viridis ramps (`web/src/map/palettes.ts`, d3-scale-chromatic) as a scrolling radio group |
 | Sortable list | `web/src/components/sortable-list.tsx` | ordered editable rows: grip handle (drag, Arrow up / down), row menu (Move up / down, then the row's actions), moves announced; no button strip |
 | Sectioned body | `web/src/components/section-nav.tsx` | a long editor as one scroll of titled sections with a rail (scroll spy, jump); links above in narrow windows. Separation by space and titles, not boxes. Side panel keeps its soft Tabs |
+
+#### Search and pickers
+
+Three levels, never a fourth (D-24):
+
+- a short fixed list (ten options at most): `Select`;
+- a local list of dozens (attributes of one source, countries, EPSG):
+  `SearchSelect`, its list in the flow;
+- anything searched on the server among hundreds or thousands, or that
+  needs facts, filters or a preview to be told apart (sources, users,
+  attributes with statistics): `SearchPicker`, whose window is the
+  `SearchBrowser`, fed by a resolver.
+
+A new entity to pick is a new resolver, not a new component: the browser is
+never copied or restyled in a feature. Sources are picked through the one
+source picker everywhere (toolbox, view editor, joins). Projects keep their
+own picker.
 
 The style window (`web/src/views/ViewStyleEditor.tsx`, `views/style/`) is
 built from these: header (attribute styled, geometry, range, Live preview

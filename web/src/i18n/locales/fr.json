@@ -580,5 +580,20 @@
   "view_type_select": "Type de la vue",
   "vt": "Vecteur",
   "vz": "Cube 4D",
-  "yes": "Oui"
+  "yes": "Oui",
+  "app_browser_any": "Tous",
+  "app_browser_choose": "Choisir…",
+  "app_browser_clear": "Effacer les filtres",
+  "app_browser_count": "{{shown}} sur {{total}}",
+  "app_browser_failed": "La recherche a échoué",
+  "app_browser_filters_on": "Filtres ({{count}} actifs)",
+  "app_browser_from": "Du",
+  "app_browser_more": "Afficher plus",
+  "app_browser_nothing": "Aucun choix",
+  "app_browser_preview": "Aperçu",
+  "app_browser_retry": "Réessayer",
+  "app_browser_select": "Sélectionner",
+  "app_browser_select_count": "Sélectionner ({{count}})",
+  "app_browser_sort": "Trier par",
+  "app_browser_to": "Au"
 }

@@ -1062,5 +1062,20 @@
   "view_type_select": "Type of the view",
   "vt": "Vector",
   "vz": "4D Cube",
-  "yes": "Yes"
+  "yes": "Yes",
+  "app_browser_any": "Any",
+  "app_browser_choose": "Choose…",
+  "app_browser_clear": "Clear filters",
+  "app_browser_count": "{{shown}} of {{total}}",
+  "app_browser_failed": "The search failed",
+  "app_browser_filters_on": "Filters ({{count}} on)",
+  "app_browser_from": "From",
+  "app_browser_more": "Show more",
+  "app_browser_nothing": "Nothing chosen",
+  "app_browser_preview": "Preview",
+  "app_browser_retry": "Try again",
+  "app_browser_select": "Select",
+  "app_browser_select_count": "Select ({{count}})",
+  "app_browser_sort": "Sort by",
+  "app_browser_to": "To"
 }
