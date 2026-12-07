@@ -483,8 +483,30 @@ async fn the_pickers_search_the_server(db: PgPool) {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(
         body["members"],
-        json!([{ "id": w.member_id.to_string(), "email": "member@mapx.test" }])
+        json!([{ "id": w.member_id.to_string(), "email": "member@mapx.test", "role": "member" }])
     );
+    assert_eq!((&body["total"], &body["next"]), (&json!(1), &Value::Null));
+    // Roles count what the text matches, whatever the role asked; pages follow.
+    let (_, body) = get(&app, &format!("{base}?role=publisher"), Some(&w.publisher)).await;
+    let total = body["total"].as_i64().expect("total");
+    assert!(total >= 1, "{body}");
+    assert_eq!(body["roles"]["publisher"], total);
+    assert_eq!(body["roles"]["member"], 1);
+    assert!(
+        body["members"]
+            .as_array()
+            .expect("members")
+            .iter()
+            .all(|m| m["role"] == "publisher")
+    );
+    let (_, body) = get(&app, &format!("{base}?offset=1"), Some(&w.publisher)).await;
+    let all = body["total"].as_i64().expect("total");
+    let listed = i64::try_from(body["members"].as_array().expect("members").len());
+    assert_eq!(listed, Ok((all - 1).min(20)));
+    for bad in ["role=owner", "offset=-1", "offset=many"] {
+        let (status, _) = get(&app, &format!("{base}?{bad}"), Some(&w.publisher)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
+    }
     let mut body = general(w.version);
     body["editors"] = json!([w.member_id.to_string()]);
     assert_eq!(
@@ -552,4 +574,32 @@ async fn the_form_names_the_author(db: PgPool) {
     let app = app(db.clone());
     let (_, form) = get(&app, "/projects/P/views/V/edit", Some(&w.publisher)).await;
     assert_eq!(form["author"], json!("publisher@mapx.test"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn members_follow_pages(db: PgPool) {
+    let w = world(&db).await;
+    for i in 0..25 {
+        let id = user(&db, &format!("page{i:02}@mapx.test")).await;
+        member(&db, "P", id, "member").await;
+    }
+    let app = app(db.clone());
+    let base = "/projects/P/views/V/edit/members?q=page";
+    let (_, first) = get(&app, base, Some(&w.publisher)).await;
+    assert_eq!((&first["total"], &first["next"]), (&json!(25), &json!(20)));
+    let next = first["next"].as_i64().expect("next");
+    let (_, second) = get(&app, &format!("{base}&offset={next}"), Some(&w.publisher)).await;
+    assert_eq!(second["next"], Value::Null);
+    let emails = |page: &Value| -> Vec<String> {
+        page["members"]
+            .as_array()
+            .expect("members")
+            .iter()
+            .map(|m| m["email"].as_str().expect("email").to_owned())
+            .collect()
+    };
+    let mut all = emails(&first);
+    all.extend(emails(&second));
+    let expected: Vec<String> = (0..25).map(|i| format!("page{i:02}@mapx.test")).collect();
+    assert_eq!(all, expected);
 }

@@ -8,16 +8,9 @@
 // refused (409) and said, with a way to read it again. Saved, the list
 // reads the new version and the window stays open on it ("Saved at").
 // Choices that can be many (projects, members) are searched as one types.
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
+import type { SearchRequest } from '@/components/search-browser';
 import { SearchSelect, type SearchSelectOption } from '@/components/search-select';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow, WindowBody } from '@/components/floating-window';
@@ -33,7 +26,6 @@ import {
   EDITOR_GROUPS,
   type EditForm,
   type EditProject,
-  type EditUser,
   type GeneralDraft,
   changedGeneral,
   generalErrors,
@@ -48,6 +40,7 @@ import {
   type ViewEditApi,
 } from './edit';
 import { resolveText } from './model';
+import { UserPicker } from '@/users/UserPicker';
 import { RasterSection } from './ViewEditRaster';
 import { SourceSection } from './ViewEditSource';
 import { ZartiglSection } from './ViewEditZartigl';
@@ -303,13 +296,6 @@ function GeneralForm({
     },
     [language],
   );
-  const userOption = useCallback(
-    (u: EditUser): SearchSelectOption => ({
-      value: `user:${u.id}`,
-      label: u.email ?? t('app_view_edit_user', { id: u.id }),
-    }),
-    [t],
-  );
   const group = useCallback(
     (g: string): SearchSelectOption => ({
       value: g,
@@ -327,15 +313,10 @@ function GeneralForm({
       (await api.searchProjects(project, form.id, text, signal)).map(projectOption),
     [api, project, form.id, projectOption],
   );
+  // The members of the project: the same search while the view is the same.
   const searchMembers = useCallback(
-    async (text: string, signal: AbortSignal) =>
-      (await api.searchMembers(project, form.id, text, signal)).map(userOption),
-    [api, project, form.id, userOption],
-  );
-  // Edit access, as legacy: groups and members in one field.
-  const editAccess = useMemo(
-    () => [...draft.editorGroups.map(group), ...draft.editors.map(userOption)],
-    [draft.editorGroups, draft.editors, group, userOption],
+    (request: SearchRequest, signal: AbortSignal) => api.members(project, form.id, request, signal),
+    [api, project, form.id],
   );
 
   const save = async (e: React.FormEvent) => {
@@ -462,25 +443,29 @@ function GeneralForm({
         <SearchSelect
           multiple
           label={t('view_target_editors')}
-          value={editAccess}
+          value={draft.editorGroups.map(group)}
           onChange={(next) => {
-            const users = new Map(draft.editors.map((u) => [`user:${u.id}`, u]));
-            setDraft((d) => ({
-              ...d,
-              editorGroups: next
-                .map((o) => o.value)
-                .filter((g) => (EDITOR_GROUPS as readonly string[]).includes(g)),
-              editors: next.flatMap((o) =>
-                o.value.startsWith('user:')
-                  ? [users.get(o.value) ?? { id: o.value.slice('user:'.length), email: o.label }]
-                  : [],
-              ),
-            }));
+            setDraft((d) => ({ ...d, editorGroups: next.map((o) => o.value) }));
             setRefusal(null);
+            setNothing(false);
           }}
           options={EDITOR_GROUPS.map(group)}
+        />
+        <UserPicker
+          label={t('app_view_edit_editors')}
+          value={draft.editors}
+          onChange={(editors) => {
+            setDraft((d) => ({
+              ...d,
+              editors: editors.map((u) => ({ id: u.id, email: u.email })),
+            }));
+            setRefusal(null);
+            setNothing(false);
+          }}
           search={searchMembers}
-          placeholder={t('app_view_edit_search_members')}
+          disabled={saving}
+          // Members are searched by publishers; others see and remove.
+          removeOnly={!form.pickSources}
         />
         {source && (
           // Members who edit see the source; publishers choose it.

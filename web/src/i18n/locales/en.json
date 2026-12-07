@@ -1101,5 +1101,8 @@
   "app_source_open_table": "Open table editor",
   "app_source_coverage": "Where the features of {{title}} are: {{place}}",
   "app_source_extent": "Extent of {{title}}: {{place}}",
-  "app_source_place": "longitude {{west}} to {{east}}, latitude {{south}} to {{north}}"
+  "app_source_place": "longitude {{west}} to {{east}}, latitude {{south}} to {{north}}",
+  "app_user_select": "Select members",
+  "app_user_filter_role": "Role",
+  "app_view_edit_editors": "Members with edit access"
 }

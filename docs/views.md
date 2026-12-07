@@ -347,8 +347,12 @@ of projects and thousands of users), 20 at most, case-insensitive:
 
 - `GET .../edit/projects?q=`: active projects where the caller publishes
   (root: any), the view's own left out, by id or a title in any language;
-- `GET .../edit/members?q=`: members of the view's project by address,
-  for its publishers and admins (403 otherwise);
+- `GET .../edit/members?q=&role=&offset=`: members of the view's project
+  by address, for its publishers and admins (403 otherwise): `{members:
+  [{id, email, role}], total, next, roles}`, 20 a page, `roles` counting
+  what the text matches. Its only caller is `UserPicker`
+  (`web/src/users/UserPicker.tsx`), a resolver of the search browser
+  (D-24); the groups of roles stay a field of their own;
 - `GET ./edit/sources/{source}`: `{id, geometry: {kind,
   count, kinds}, attributes: [{name, type}]}` of a vector source the caller may pick (the layer or
   mask in use too only while the caller may pick it: its columns are not
@@ -363,7 +367,8 @@ of projects and thousands of users), 20 at most, case-insensitive:
 | Title, abstract | by language (English and the interface language shown, others folded; legacy tags kept) | English title required, 1–300 characters; abstracts up to 5000 (legacy `validation.json`, counted in characters); no English abstract required, so legacy views save back |
 | Other projects where the view is visible | projects, searched | a new project needs the caller to publish there |
 | Read access groups | myself, public, members, publishers, admins | |
-| Edit access groups | groups (myself, publishers, admins) and members, searched, in one field (legacy) | a new member is a member of the view's project |
+| Edit access groups | groups (myself, publishers, admins) | |
+| Members with edit access | members of the view's project, searched in their own window by publishers (`UserPicker`: by role, by pages); others see and remove the chosen ones | a new member is a member of the view's project |
 | Source layer (vector) | sources, searched, one; its geometry as read ("Polygon (n = 1,234)"), a choice when the layer holds several kinds | the layer and mask are ones the caller may pick now, checked at every save that sends them; the kind asked, else the stored one, else the most frequent; a layer in use cannot be cleared |
 | Source attribute, secondary attributes | the layer's attributes | columns of the layer; the type is read from it |
 | Add a mask, source layer mask | sources, searched, one | another readable layer with a geometry |

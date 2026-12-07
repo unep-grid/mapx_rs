@@ -37,7 +37,7 @@ History is in `git log`; summary of what is already live on `main`:
        2. [x] `SearchBrowser` + `PickerField` in the library, gallery entries, tests (mock resolver); a chosen filter stays offered, rows of another scope never shown (5a831b3).
        3. [x] `SourcePicker` + the four callers moved; `SourcePickerDialog` and the two former routes removed; en/fr strings; scope sent apart (`accept`, `accept_geometry`) so facets stay inside it; a test forbids any other source search (a5dd62a).
        4. [ ] Preview route (coverage bins of a vector source, extent of a hosted file) and its thumbnail. Later: a real tile thumbnail of hosted files.
-       5. [ ] `users` and `attributes` resolvers (server pickers of the view editor), zartigl catalog picker.
+       5. [ ] `users` resolver (`UserPicker`: members of a view, by role, by pages); attributes stay `SearchSelect` (local lists, D-24). Zartigl catalog picker: see Questions.
 8. [ ] **Go/no-go review** — measured note in `docs/` + decisions (D-22 view types, D-23 user code): vp styled end to end; ~1 GB COG uploaded, converted, shown and restyled without main-thread blocking; vz GeoVideo continuous playback with widget, no leak after 20 open/close (memory, WebGL contexts); sandbox isolation (no session, cookie, app DOM or storage, undeclared host), RPC p95 < 5 ms, no iframe/listener leak after 20 open/close, ≥ 50 % of shapes unchanged on the shim and ≥ 80 % converted or for review; gate green; 8 themes consistent. No-go on user code: built-in widgets plus a declarative ECharts widget only.
 
 ### Then
@@ -77,4 +77,6 @@ History is in `git log`; summary of what is already live on `main`:
 - **Root "Disable" account** uses legacy `hidden` flag (no sign-in, sessions ended, memberships kept). *Default: keep as-is.*
 - **Project deletion**: currently blocks when other projects reference a source (instead of legacy cascade delete). *Default: keep safe block.*
 - **Archiving a project**: no UI switch yet. *Default: root-only toggle in project settings, alongside featured curation.*
+- **Zartigl catalog picker**: `ViewEditZartigl.tsx` still wires its own `SearchSelect` to the layer catalog; the file is part of the uncommitted `feat/zartigl-configurator` work, so it was left alone. *Default: after that branch is merged, move it to a `SearchPicker` with a catalog resolver (D-24).*
+- **Edit access of a view**: groups and members were one field (as legacy); members now have their own field (`UserPicker`, searched by pages, filtered by role), groups keep theirs. *Default: keep the two fields.*
 - **Public contact with a publisher**: addresses show to project members only, never to the public; a guest has no way to report a problem on a view or a source. *Default: a "Report a problem" form on the view metadata, relayed by the server to the editor (address never sent to the browser), rate-limited.*

@@ -7,6 +7,7 @@
 // API is the authority.
 import type { MessageKey } from '@/i18n/translate';
 import { createSourceSearch, type SourceSearch } from '@/sources/search';
+import { createMemberSearch, type MemberSearch } from '@/users/search';
 
 import { decodeZartigl, encodeZartigl, type ZartiglSpec } from '../zartigl/spec';
 import { type ItemType, VIEW_TYPES } from './types';
@@ -432,13 +433,8 @@ export interface ViewEditApi {
     text: string,
     signal: AbortSignal,
   ): Promise<EditProject[]>;
-  /** Members of the view's project, matching `text` (a few; none when not allowed). */
-  searchMembers(
-    project: string,
-    view: string,
-    text: string,
-    signal: AbortSignal,
-  ): Promise<EditUser[]>;
+  /** The member search of the view's project (the user picker, D-24). */
+  members: MemberSearch;
   /** The source search of the project (the source picker, D-24). */
   sources: SourceSearch;
   /** A source's geometry and attributes; null when it cannot be read. */
@@ -472,10 +468,7 @@ export function createViewEditApi(fetchFn: typeof fetch = (...a) => fetch(...a))
       const body = await read(`${path(project, view)}/edit/projects${q(text)}`, signal);
       return decodeProjects(field(body, 'projects'));
     },
-    async searchMembers(project, view, text, signal) {
-      const body = await read(`${path(project, view)}/edit/members${q(text)}`, signal);
-      return decodeUsers(field(body, 'members'));
-    },
+    members: createMemberSearch(fetchFn),
     sources: createSourceSearch(fetchFn),
     async sourceInfo(project, view, source, signal) {
       const url = `${path(project, view)}/edit/sources/${encodeURIComponent(source)}`;

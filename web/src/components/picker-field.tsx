@@ -41,6 +41,8 @@ export interface PickerFieldProps {
   hint?: string;
   error?: string;
   disabled?: boolean;
+  /** Nothing may be added (the caller may not browse the list): chips are only removed. */
+  removeOnly?: boolean;
   windowTitle: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -71,6 +73,7 @@ export function PickerField({
   hint,
   error,
   disabled = false,
+  removeOnly = false,
   windowTitle,
   open,
   onOpenChange,
@@ -125,20 +128,22 @@ export function PickerField({
             {placeholder ?? t('app_browser_nothing')}
           </span>
         )}
-        <Button
-          type="button"
-          className="ms-auto h-7"
-          disabled={disabled}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-invalid={error ? true : undefined}
-          onClick={() => {
-            // Open already: its window comes to the front.
-            if (open) setRequest((n) => n + 1);
-            else onOpenChange(true);
-          }}>
-          {action ?? t('app_browser_choose')}
-        </Button>
+        {!removeOnly && (
+          <Button
+            type="button"
+            className="ms-auto h-7"
+            disabled={disabled}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-invalid={error ? true : undefined}
+            onClick={() => {
+              // Open already: its window comes to the front.
+              if (open) setRequest((n) => n + 1);
+              else onOpenChange(true);
+            }}>
+            {action ?? t('app_browser_choose')}
+          </Button>
+        )}
       </div>
       {hint && (
         <p id={`${id}-hint`} className="text-meta text-muted-foreground">
@@ -304,6 +309,8 @@ export interface SearchPickerProps<T, F = unknown> {
   hint?: string;
   error?: string;
   disabled?: boolean;
+  /** Nothing may be added (the caller may not search): chips are only removed. */
+  removeOnly?: boolean;
   className?: string;
 }
 
@@ -319,6 +326,7 @@ export function SearchPicker<T, F = unknown>({
   hint,
   error,
   disabled,
+  removeOnly,
   className,
 }: SearchPickerProps<T, F>) {
   const [open, setOpen] = useState(false);
@@ -351,6 +359,7 @@ export function SearchPicker<T, F = unknown>({
       hint={hint}
       error={error}
       disabled={disabled}
+      removeOnly={removeOnly}
       className={className}
       windowTitle={windowTitle ?? label}
       open={open}

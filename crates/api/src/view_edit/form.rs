@@ -200,6 +200,8 @@ async fn form_lists(db: &sqlx::PgPool, e: &Editing) -> sqlx::Result<(Value, Valu
 
 /// Results of a picker search.
 const SEARCH_LIMIT: i64 = 20;
+/// Far past any project.
+const MAX_OFFSET: i64 = 1_000_000;
 const QUERY_MAX: usize = 100;
 
 #[derive(serde::Deserialize)]
@@ -260,13 +262,27 @@ pub(crate) async fn search_projects(
     }
 }
 
-/// `GET /projects/{project}/views/{view}/edit/members?q=`: `{members: [{id,
-/// email}]}`, at most 20 members of the view's project whose address holds
-/// `q`, for publishers and admins there (403 otherwise).
+/// What the member search asks: an address, a role, a page.
+#[derive(serde::Deserialize)]
+pub(crate) struct MemberSearch {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    offset: String,
+}
+
+/// `GET /projects/{project}/views/{view}/edit/members?q=&role=&offset=`:
+/// `{members: [{id, email, role}], total, next, roles}`: the members of the
+/// view's project whose address holds `q`, of `role` when asked, 20 a page
+/// from `offset` (`next`: the offset of the next page, or null), for
+/// publishers and admins there (403 otherwise). `roles` counts what `q`
+/// matches by role, whatever the role asked. Hidden users are left out.
 pub(crate) async fn search_members(
     State(st): State<ProjectsState>,
     Path((project, view)): Path<(String, String)>,
-    Query(search): Query<Search>,
+    Query(search): Query<MemberSearch>,
     headers: HeaderMap,
 ) -> Response {
     let Some(auth) = st.auth() else {
@@ -276,8 +292,21 @@ pub(crate) async fn search_members(
         Ok(e) => e,
         Err(refusal) => return refusal,
     };
-    let Some(q) = query_text(&search) else {
+    let Some(q) = query_text(&Search { q: search.q }) else {
         return refuse(StatusCode::BAD_REQUEST, "too_long");
+    };
+    let offset = match search.offset.as_str() {
+        "" => Some(0),
+        v => v
+            .parse::<i64>()
+            .ok()
+            .filter(|n| (0..=1_000_000).contains(n)),
+    };
+    let (Some(offset), true) = (
+        offset,
+        matches!(search.role.as_str(), "" | "member" | "publisher" | "admin"),
+    ) else {
+        return refuse(StatusCode::BAD_REQUEST, "bad_query");
     };
     match sees_members(auth.db(), &e).await {
         Ok(true) => {}
@@ -285,21 +314,43 @@ pub(crate) async fn search_members(
         Err(err) => return internal(&err),
     }
     let found = sqlx::query_scalar!(
-        r#"select coalesce(jsonb_agg(jsonb_build_object('id', x.id::text, 'email', x.email)), '[]') as "m!"
-           from (select u.id, u.email::text as email
-                 from project_members m join users u on u.id = m.user_id
-                 where m.project_id = $1 and not u.is_hidden
-                   and ($2 = '' or strpos(lower(u.email::text), $2) > 0)
-                 order by u.email
-                 limit $3) x"#,
+        r#"with matched as (
+               select u.id, u.email::text as email, m.role::text as role
+               from project_members m join users u on u.id = m.user_id
+               where m.project_id = $1 and not u.is_hidden
+                 and ($2 = '' or strpos(lower(u.email::text), $2) > 0)
+           ),
+           asked as (select * from matched x where $3 = '' or x.role = $3)
+           select jsonb_build_object(
+               'members', coalesce((
+                   select jsonb_agg(jsonb_build_object(
+                       'id', p.id::text, 'email', p.email, 'role', p.role) order by p.email)
+                   from (select * from asked order by email offset $4 limit $5) p), '[]'),
+               'total', (select count(*) from asked),
+               'roles', coalesce((
+                   select jsonb_object_agg(r.role, r.n)
+                   from (select role, count(*) as n from matched group by role) r), '{}')
+           ) as "found!""#,
         e.view.project_id.as_deref().unwrap_or(""),
         q,
+        search.role,
+        offset,
         SEARCH_LIMIT,
     )
     .fetch_one(auth.db())
     .await;
     match found {
-        Ok(m) => personal(Json(json!({ "members": m })).into_response()),
+        Ok(mut m) => {
+            // Never an offset the route would refuse.
+            let end = offset + SEARCH_LIMIT;
+            let more = m["total"].as_i64().unwrap_or(0) > end && end <= MAX_OFFSET;
+            m["next"] = if more {
+                json!(end)
+            } else {
+                serde_json::Value::Null
+            };
+            personal(Json(m).into_response())
+        }
         Err(err) => internal(&err),
     }
 }

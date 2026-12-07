@@ -29,7 +29,12 @@ function fakeApi(save: (body: Record<string, unknown>) => Promise<SaveResult>): 
     load: vi.fn(async () => decodeForm(FORM)),
     save: vi.fn(async (_p, _v, body) => save(body)),
     searchProjects: vi.fn(async () => [{ id: 'R', title: { en: 'Rivers' } }]),
-    searchMembers: vi.fn(async () => [{ id: '7', email: 'ann@mapx.test' }]),
+    members: vi.fn(async () => ({
+      items: [{ id: '7', email: 'ann@mapx.test', role: 'member' as const }],
+      total: 1,
+      next: null,
+      facets: { roles: { member: 1 } },
+    })),
     // Masks (a geometry asked) are others than layers.
     sources: vi.fn<SourceSearch>(async (scope) => {
       const items = [
@@ -93,7 +98,12 @@ describe('ViewEditor', () => {
     expect(screen.getByLabelText('View abstract (English)')).toHaveValue('About');
     expect(chips('Other projects where the view is visible')).toEqual(['Quiet']);
     expect(chips('Read access groups')).toEqual(['Author', 'Public']);
-    expect(chips('Edit access groups')).toEqual(['Author', 'bob@mapx.test']);
+    expect(chips('Edit access groups')).toEqual(['Author']);
+    expect(
+      within(screen.getByRole('group', { name: 'Members with edit access' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['bob@mapx.test']);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
@@ -110,10 +120,19 @@ describe('ViewEditor', () => {
     fireEvent.change(projects, { target: { value: 'riv' } });
     fireEvent.click(await screen.findByRole('option', { name: /Rivers/ }));
     expect(api.searchProjects).toHaveBeenCalledWith('P', 'V', 'riv', expect.any(AbortSignal));
-    // A member found on the server, in the edit access field.
-    const editors = screen.getByRole('combobox', { name: 'Edit access groups' });
-    fireEvent.change(editors, { target: { value: 'ann' } });
-    fireEvent.click(await screen.findByRole('option', { name: 'ann@mapx.test' }));
+    // A member found on the server, in the window of the members field.
+    const editors = screen.getByRole('group', { name: 'Members with edit access' });
+    fireEvent.click(within(editors).getByRole('button', { name: 'Choose…' }));
+    const members = screen.getByRole('dialog', { name: 'Select members' });
+    fireEvent.change(within(members).getByRole('combobox'), { target: { value: 'ann' } });
+    fireEvent.click(await within(members).findByRole('option', { name: /ann@mapx.test/ }));
+    expect(api.members).toHaveBeenLastCalledWith(
+      'P',
+      'V',
+      expect.objectContaining({ text: 'ann' }),
+      expect.any(AbortSignal),
+    );
+    fireEvent.click(within(members).getByRole('button', { name: 'Select (2)' }));
     // A group removed by its chip.
     fireEvent.click(screen.getByRole('button', { name: 'Remove Public' }));
     fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
@@ -453,7 +472,7 @@ describe('ViewEditor for a member who edits', () => {
     );
     await screen.findByLabelText('View title (English)');
     expect(chips('Read access groups')).toEqual(['Author: ann@mapx.test', 'Public']);
-    expect(chips('Edit access groups')).toEqual(['Author: ann@mapx.test', 'bob@mapx.test']);
+    expect(chips('Edit access groups')).toEqual(['Author: ann@mapx.test']);
   });
 });
 

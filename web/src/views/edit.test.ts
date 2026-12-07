@@ -132,7 +132,7 @@ describe('createViewEditApi', () => {
     );
   });
 
-  it('searches projects and members, empty on a refusal', async () => {
+  it('searches projects and members', async () => {
     const fetchFn = vi.fn((url: string) =>
       url.includes('/edit/projects')
         ? json(200, { projects: [{ id: 'Q', title: { en: 'Quiet' } }, 3] })
@@ -147,7 +147,19 @@ describe('createViewEditApi', () => {
       '/api/projects/P/views/V/edit/projects?q=qu%20%C3%A9t',
       expect.anything(),
     );
-    expect(await api.searchMembers('P', 'V', 'ann', signal)).toEqual([]);
+    // A refusal of the member search is said by the picker, not hidden.
+    await expect(
+      api.members(
+        'P',
+        'V',
+        { text: 'ann', filters: { role: 'publisher' }, sort: '', offset: 20 },
+        signal,
+      ),
+    ).rejects.toThrow('member search: 403');
+    expect(fetchFn).toHaveBeenLastCalledWith(
+      '/api/projects/P/views/V/edit/members?q=ann&role=publisher&offset=20',
+      expect.anything(),
+    );
   });
 
   it('says why a save failed', async () => {

@@ -123,16 +123,16 @@ test('an editor saves a view and a stale save is refused', async ({ page }) => {
   await expect(again.getByRole('alert')).toContainText('Someone saved this view');
   await again.getByRole('button', { name: 'Reload the view' }).click();
   await expect(again.getByLabel('View title (English)')).toHaveValue(other);
-  // Members are searched on the server as one types; the chosen ones are not
-  // offered again (the editor, the project's only member, was added by the save).
-  const access = again.getByRole('combobox', { name: 'Edit access groups' });
-  await access.fill('e2e-ed');
-  await expect(again.getByText('No match')).toBeVisible();
-  await again.getByRole('button', { name: `Remove ${EDITOR}` }).click();
-  await access.fill('e2e-ed');
-  await expect(again.getByRole('option', { name: EDITOR })).toBeVisible();
-  await access.press('Escape');
-  await expect(access).toHaveAttribute('aria-expanded', 'false');
+  // Members are searched on the server, in the window of their field (the
+  // editor, the project's only member, was added by the save).
+  const editors = again.getByRole('group', { name: 'Members with edit access' });
+  await editors.getByRole('button', { name: `Remove ${EDITOR}` }).click();
+  await editors.getByRole('button', { name: 'Choose…' }).click();
+  const members = page.getByRole('dialog', { name: 'Select members' });
+  await members.getByRole('combobox').fill('e2e-ed');
+  await expect(members.getByRole('option', { name: new RegExp(EDITOR) })).toBeVisible();
+  await members.getByRole('button', { name: 'Cancel' }).click();
+  await expect(members).toBeHidden();
   // The footer's Close (the title bar has its own): the removed chip is not
   // saved, so the window asks first.
   await again.getByRole('button', { name: 'Close' }).last().click();

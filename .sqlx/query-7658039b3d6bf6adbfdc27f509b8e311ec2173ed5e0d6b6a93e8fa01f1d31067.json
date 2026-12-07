@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with matched as (\n               select u.id, u.email::text as email, m.role::text as role\n               from project_members m join users u on u.id = m.user_id\n               where m.project_id = $1 and not u.is_hidden\n                 and ($2 = '' or strpos(lower(u.email::text), $2) > 0)\n           ),\n           asked as (select * from matched x where $3 = '' or x.role = $3)\n           select jsonb_build_object(\n               'members', coalesce((\n                   select jsonb_agg(jsonb_build_object(\n                       'id', p.id::text, 'email', p.email, 'role', p.role) order by p.email)\n                   from (select * from asked order by email offset $4 limit $5) p), '[]'),\n               'total', (select count(*) from asked),\n               'roles', coalesce((\n                   select jsonb_object_agg(r.role, r.n)\n                   from (select role, count(*) as n from matched group by role) r), '{}')\n           ) as \"found!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "found!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7658039b3d6bf6adbfdc27f509b8e311ec2173ed5e0d6b6a93e8fa01f1d31067"
+}

@@ -621,5 +621,8 @@
   "app_source_open_table": "Ouvrir l’éditeur de table",
   "app_source_coverage": "Où se trouvent les entités de {{title}} : {{place}}",
   "app_source_extent": "Étendue de {{title}} : {{place}}",
-  "app_source_place": "longitude {{west}} à {{east}}, latitude {{south}} à {{north}}"
+  "app_source_place": "longitude {{west}} à {{east}}, latitude {{south}} à {{north}}",
+  "app_user_select": "Choisir des membres",
+  "app_user_filter_role": "Rôle",
+  "app_view_edit_editors": "Membres avec accès en édition"
 }
