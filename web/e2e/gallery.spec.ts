@@ -221,6 +221,8 @@ for (const theme of THEMES) {
   test(`no axe violations with floating components open, ${theme.toLowerCase()} page`, async ({
     page,
   }) => {
+    // Eight scans of the whole gallery, which grows with the library.
+    test.setTimeout(90_000);
     await openGallery(page);
     await pageTheme(page, theme);
     const col = content(page);
