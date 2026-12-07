@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.type as \"type!\",\n                  case when m.type in ('vector', 'join')\n                       then mapx_source_coverage(m.source_id, $7) end as coverage,\n                  (select s.data #> '{meta,spatial,bbox}' from sources_current s\n                   where s.source_id = m.source_id and s.project_id = $1) as bbox\n           from (\n               select r.source_id, r.type\n               from mapx_sources_matched($1, $2, $3, $4, $5, false, '{}', '', 'en') r\n               where r.source_id = $6\n               union\n               select e.source_id, e.type\n               from mapx_sources_matched($1, $2, $3, $4, $5, true, '{}', '', 'en') e\n               where e.source_id = $6\n           ) m",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "type!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "coverage",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "bbox",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "TextArray",
+        "TextArray",
+        "Bool",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a5fe847a4312b08807737a3b4c9f6a1aee5a5441c7250d27861144bc1f7515fa"
+}

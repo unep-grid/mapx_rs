@@ -121,7 +121,8 @@ The view `sources_described` describes the current sources from the
 catalogue (titles, tags, file size, declared geometry kind, estimated rows,
 fields), `source_uses` counts the views of a project using a source, and
 `mapx_sources_matched` returns the sources of a project a caller may read or
-edit that a text matches (D-24, docs/views.md).
+edit that a text matches (D-24, docs/views.md). `mapx_source_coverage` counts
+the features of a layer on a grid over its box (WGS 84; at most 20 000 rows read, a sample of the pages of a larger layer), for the thumbnail of the picker.
 
 ## Not imported (reported with counts)
 

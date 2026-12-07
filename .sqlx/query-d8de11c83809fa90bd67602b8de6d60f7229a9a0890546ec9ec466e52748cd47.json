@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select mapx_source_coverage('mx_many', 8, $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mapx_source_coverage",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d8de11c83809fa90bd67602b8de6d60f7229a9a0890546ec9ec466e52748cd47"
+}

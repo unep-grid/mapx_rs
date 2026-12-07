@@ -1098,5 +1098,8 @@
   "app_source_sort_title": "Title",
   "app_source_sort_recent": "Last modified",
   "app_source_sort_largest": "Largest",
-  "app_source_open_table": "Open table editor"
+  "app_source_open_table": "Open table editor",
+  "app_source_coverage": "Where the features of {{title}} are: {{place}}",
+  "app_source_extent": "Extent of {{title}}: {{place}}",
+  "app_source_place": "longitude {{west}} to {{east}}, latitude {{south}} to {{north}}"
 }

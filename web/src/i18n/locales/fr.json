@@ -618,5 +618,8 @@
   "app_source_sort_title": "Titre",
   "app_source_sort_recent": "Dernière modification",
   "app_source_sort_largest": "Taille",
-  "app_source_open_table": "Ouvrir l’éditeur de table"
+  "app_source_open_table": "Ouvrir l’éditeur de table",
+  "app_source_coverage": "Où se trouvent les entités de {{title}} : {{place}}",
+  "app_source_extent": "Étendue de {{title}} : {{place}}",
+  "app_source_place": "longitude {{west}} à {{east}}, latitude {{south}} à {{north}}"
 }

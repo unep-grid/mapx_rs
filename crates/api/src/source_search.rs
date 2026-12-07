@@ -182,18 +182,18 @@ fn parse(raw: Option<&str>) -> Option<SearchQuery> {
 }
 
 /// Who searches.
-struct Caller {
-    user: i64,
+pub(crate) struct Caller {
+    pub(crate) user: i64,
     /// Edits every source of the project (admin, root).
-    admin: bool,
+    pub(crate) admin: bool,
     /// Groups of readers the role is in.
-    read_groups: Vec<String>,
+    pub(crate) read_groups: Vec<String>,
     /// Groups of editors the role is in.
-    edit_groups: Vec<String>,
+    pub(crate) edit_groups: Vec<String>,
 }
 
 impl Caller {
-    fn new(user: i64, is_root: bool, role: Role) -> Self {
+    pub(crate) fn new(user: i64, is_root: bool, role: Role) -> Self {
         let mut groups = Vec::new();
         for (needed, name) in [
             (Role::Member, "members"),

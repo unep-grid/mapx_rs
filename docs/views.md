@@ -332,6 +332,16 @@ edits. `SourcePicker` (`web/src/sources/SourcePicker.tsx`) is its only
 caller: a field of a form, or a window alone for a tool; the caller fixes
 the scope (`accept`, `geometry`, `capability`, `exclude`).
 
+The row in hand is located by `GET /projects/{id}/sources/{source}/preview`
+(module `source_preview`), for who reads or edits the source (404
+otherwise): `{type, extent, cols, rows, cells, sampled}`. A layer: counts
+of its features on a grid of 16 cells on the longer side of its box
+(`cells`: `[col, row, count]`, row 0 the north), in WGS 84 whatever the
+reference system of the layer, read on at most 20 000 rows (a sample of
+the pages of a larger layer); a hosted file: the box of its header; a table or an external
+source: `extent` null. The picker draws it as a `CoverageThumbnail`, asked
+once a row is held 200 ms.
+
 Other choices are searched as one types (`ChipPicker`; there are hundreds
 of projects and thousands of users), 20 at most, case-insensitive:
 

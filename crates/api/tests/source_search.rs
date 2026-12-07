@@ -169,7 +169,12 @@ async fn sources(db: &PgPool, owner: i64, publisher: i64) {
             id: "mx_cog",
             kind: "cog",
             title: "Elevation",
-            data: json!({ "file": { "key": "sources/mx_cog/x.tif", "size": 2048 } }),
+            data: json!({
+                "file": { "key": "sources/mx_cog/x.tif", "size": 2048 },
+                "meta": { "spatial": { "bbox": {
+                    "lng_min": -10, "lat_min": -5, "lng_max": 10, "lat_max": 5,
+                } } },
+            }),
             ..mine()
         },
         // No table: never listed.
@@ -608,4 +613,184 @@ async fn addresses_uses_and_odd_metadata(db: PgPool) {
     assert_eq!(body["next"], Value::Null);
     let (st, _) = get(&app, &format!("{URL}?offset=2000000"), Some(&w.publisher)).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
+}
+
+fn preview(id: &str) -> String {
+    format!("/projects/P/sources/{id}/preview")
+}
+
+fn features(body: &Value) -> i64 {
+    body["cells"]
+        .as_array()
+        .expect("cells")
+        .iter()
+        .map(|c| c[2].as_i64().expect("count"))
+        .sum()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn previews_say_where_the_features_are(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db);
+
+    // Forty points on a diagonal: a square grid, every point counted once.
+    let (st, body) = get(&app, &preview("mx_points"), Some(&w.publisher)).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(body["type"], "vector");
+    assert_eq!(body["extent"], json!([1, 1, 40, 40]));
+    assert_eq!((&body["cols"], &body["rows"]), (&json!(16), &json!(16)));
+    assert_eq!(features(&body), 40);
+    assert_eq!(body["sampled"], false);
+    // Row 0 is the north: the point (40, 40) is in the last column of it.
+    assert_eq!(body["cells"][0][0], 15);
+    assert_eq!(body["cells"][0][1], 0);
+
+    let (_, body) = get(&app, &preview("mx_polygons"), Some(&w.publisher)).await;
+    assert_eq!(features(&body), 5);
+
+    // No feature, no geometry: nothing to draw.
+    for id in ["mx_lines", "mx_table", "mx_external"] {
+        let (st, body) = get(&app, &preview(id), Some(&w.publisher)).await;
+        assert_eq!(st, StatusCode::OK, "{id}");
+        assert_eq!(body["extent"], Value::Null, "{id}");
+        assert_eq!(body["cells"], json!([]), "{id}");
+    }
+
+    // A hosted file: the box read from its header at upload.
+    let (_, body) = get(&app, &preview("mx_cog"), Some(&w.publisher)).await;
+    assert_eq!(body["type"], "cog");
+    assert_eq!(body["extent"], json!([-10.0, -5.0, 10.0, 5.0]));
+    assert_eq!(body["cells"], json!([]));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn previews_are_for_who_may_pick_the_source(db: PgPool) {
+    let w = world(&db).await;
+    let app = app(db);
+
+    let (st, _) = get(&app, &preview("mx_points"), None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    let (st, _) = get(&app, &preview("mx_points"), Some(&w.guest)).await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    // A member neither reads nor edits it; a source of another project, one
+    // without table, one nobody else reads, a name that is no id: not found.
+    let (st, _) = get(&app, &preview("mx_points"), Some(&w.member)).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    for id in [
+        "mx_other",
+        "mx_ghost",
+        "mx_private",
+        "mx_nothing",
+        "Not%20An%20Id",
+    ] {
+        let (st, _) = get(&app, &preview(id), Some(&w.publisher)).await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{id}");
+    }
+    let (st, _) = get(&app, &preview("mx_private"), Some(&w.owner)).await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn coverage_of_a_large_layer_is_sampled(db: PgPool) {
+    sqlx::raw_sql(
+        "create table layers.mx_many (gid serial primary key, geom geometry(Point, 3857));
+         insert into layers.mx_many (geom)
+           select ST_SetSRID(ST_MakePoint(i * 100, (i % 500) * 100), 3857)
+           from generate_series(1, 50000) i;
+         analyze layers.mx_many;",
+    )
+    .execute(&db)
+    .await
+    .expect("layer");
+    let coverage = |sample: i32| {
+        sqlx::query_scalar!("select mapx_source_coverage('mx_many', 8, $1)", sample).fetch_one(&db)
+    };
+    // All of it: every row counted, the box in degrees, wider than high.
+    let all = coverage(100_000).await.expect("all").expect("coverage");
+    assert_eq!(all["sampled"], false);
+    assert_eq!(features(&all), 50_000);
+    assert_eq!((&all["cols"], &all["rows"]), (&json!(8), &json!(1)));
+    let east = all["extent"][2].as_f64().expect("east");
+    assert!((44.0..46.0).contains(&east), "{east}");
+    // A sample: about the rows asked, never all of them.
+    let part = coverage(5_000).await.expect("part").expect("coverage");
+    assert_eq!(part["sampled"], true);
+    let counted = features(&part);
+    assert!((500..25_000).contains(&counted), "{counted}");
+    // Not a layer, not an id.
+    let none = sqlx::query_scalar!("select mapx_source_coverage('mx_nothing', 8)")
+        .fetch_one(&db)
+        .await
+        .expect("none");
+    assert_eq!(none, None);
+    assert!(
+        sqlx::query_scalar!("select mapx_source_coverage('a b', 8)")
+            .fetch_one(&db)
+            .await
+            .is_err()
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn coverage_of_odd_layers(db: PgPool) {
+    sqlx::raw_sql(
+        "create table layers.mx_one (gid serial primary key, geom geometry(Polygon, 4326));
+         insert into layers.mx_one (geom) values (ST_MakeEnvelope(10, 20, 30, 25, 4326));
+         create table layers.mx_same (gid serial primary key, geom geometry(Point, 4326));
+         insert into layers.mx_same (geom)
+           select ST_SetSRID(ST_MakePoint(5, 5), 4326) from generate_series(1, 2);
+         create table layers.mx_metres (gid serial primary key, geom geometry);
+         insert into layers.mx_metres (geom) values (ST_MakePoint(500000, 4000000));
+         create table layers.mx_degrees (gid serial primary key, geom geometry);
+         insert into layers.mx_degrees (geom) values (ST_MakePoint(1, 2)), (null);
+         create table layers.mx_tagged (gid serial primary key, geom geometry);
+         insert into layers.mx_tagged (geom)
+           values (ST_SetSRID(ST_MakePoint(1113194.9, 0), 3857));
+         create table layers.mx_unknown (gid serial primary key, geom geometry);
+         insert into layers.mx_unknown (geom) values (ST_SetSRID(ST_MakePoint(1, 2), 990001));
+         create table layers.mx_raw (gid serial primary key, geom geometry(Point, 4326));
+         insert into layers.mx_raw (geom)
+           select ST_SetSRID(ST_MakePoint(i % 90, i % 45), 4326)
+           from generate_series(1, 30000) i;",
+    )
+    .execute(&db)
+    .await
+    .expect("layers");
+    let coverage = |id: &'static str, sample: i32| {
+        sqlx::query_scalar!("select mapx_source_coverage($1, 16, $2)", id, sample).fetch_one(&db)
+    };
+    // One polygon: its own box (not its centre), the grid by its shape.
+    let one = coverage("mx_one", 20_000)
+        .await
+        .expect("one")
+        .expect("coverage");
+    assert_eq!(one["extent"], json!([10, 20, 30, 25]));
+    assert_eq!((&one["cols"], &one["rows"]), (&json!(16), &json!(4)));
+    assert_eq!(one["cells"], json!([[8, 2, 1]]));
+    // Features at one place: one cell.
+    let same = coverage("mx_same", 20_000)
+        .await
+        .expect("same")
+        .expect("coverage");
+    assert_eq!((&same["cols"], &same["rows"]), (&json!(1), &json!(1)));
+    assert_eq!(same["cells"], json!([[0, 0, 2]]));
+    // No reference system: drawn when in degrees only.
+    assert_eq!(coverage("mx_metres", 20_000).await.expect("metres"), None);
+    let degrees = coverage("mx_degrees", 20_000).await.expect("degrees");
+    assert_eq!(degrees.expect("coverage")["extent"], json!([1, 2, 1, 2]));
+    // Never analyzed: no statistics, the cost bounded all the same.
+    let raw = coverage("mx_raw", 1_000)
+        .await
+        .expect("raw")
+        .expect("coverage");
+    assert_eq!(raw["sampled"], true);
+    assert!(features(&raw) <= 1_001, "{}", features(&raw));
+    // A column without reference system: that of its geometries.
+    let tagged = coverage("mx_tagged", 20_000).await.expect("tagged");
+    let east = tagged.expect("coverage")["extent"][0]
+        .as_f64()
+        .expect("east");
+    assert!((9.99..10.01).contains(&east), "{east}");
+    // One PostGIS does not know: nothing to draw, not a failure.
+    assert_eq!(coverage("mx_unknown", 20_000).await.expect("unknown"), None);
 }

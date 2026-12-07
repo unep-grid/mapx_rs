@@ -3,8 +3,9 @@
 // editor source and mask, raster and code metadata, joins), it is this field
 // or this window, on the library search browser. A caller only says what it
 // accepts (types, geometry, read or edit, excluded ids); it never restyles.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { CoverageThumbnail } from '@/components/coverage-thumbnail';
 import { sourceIcons } from '@/components/icons';
 import { SearchPicker, SearchWindow } from '@/components/picker-field';
 import type { SearchFilter, SearchResolver, SearchRow } from '@/components/search-browser';
@@ -13,6 +14,7 @@ import type { MessageKey } from '@/i18n/translate';
 import { formatBytes } from '@/uploads/format';
 import { resolveText } from '@/views/model';
 
+import { previewSource, type SourceCoverage, type SourcePreview } from './preview';
 import {
   searchSources,
   SOURCE_GEOMETRIES,
@@ -42,6 +44,73 @@ const GEOMETRY_LABEL: Record<SourceGeometry, MessageKey> = {
 /** Types that hold rows: the geometry and size filters are theirs. */
 const WITH_ROWS: readonly SourceType[] = ['vector', 'tabular', 'join'];
 
+/** Types that may have a place on Earth: the others have no thumbnail. */
+const LOCATED: readonly SourceType[] = ['vector', 'join', 'pmtiles', 'cog'];
+/** A row passed over with the arrows asks nothing. */
+const PREVIEW_DELAY_MS = 200;
+
+/**
+ * Where the source in hand is: asked once the row is held a moment, the
+ * place kept while it loads (no jump); nothing when it cannot be read.
+ */
+function SourceLocation({
+  project,
+  source,
+  title,
+  load,
+}: {
+  project: string;
+  source: SourceItem;
+  title: string;
+  load: SourcePreview;
+}) {
+  const { t, language } = useI18n();
+  const [read, setRead] = useState<{ of: string; coverage: SourceCoverage } | null>(null);
+  const of = `${project}/${source.id}`;
+  useEffect(() => {
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      load(project, source.id, abort.signal).then(
+        (coverage) => {
+          if (!abort.signal.aborted) setRead({ of, coverage });
+        },
+        () => undefined,
+      );
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [load, project, source.id, of]);
+  const coverage = read?.of === of ? read.coverage : null;
+  if (!coverage?.extent) {
+    return (
+      <span aria-hidden="true" data-slot="source-location" className="aspect-[2/1] w-24 shrink-0" />
+    );
+  }
+  // Said too: the figure is an image.
+  const said = (v: number) => v.toLocaleString(language, { maximumFractionDigits: 2 });
+  const [west, south, east, north] = coverage.extent;
+  const place = t('app_source_place', {
+    west: said(west),
+    south: said(south),
+    east: said(east),
+    north: said(north),
+  });
+  return (
+    <CoverageThumbnail
+      extent={coverage.extent}
+      cols={coverage.cols}
+      rows={coverage.rows}
+      cells={coverage.cells}
+      label={t(coverage.cells.length ? 'app_source_coverage' : 'app_source_extent', {
+        title,
+        place,
+      })}
+    />
+  );
+}
+
 /** What a caller accepts; the project comes with it. */
 export type SourceAccept = Omit<SourceScope, 'lang'>;
 
@@ -53,6 +122,7 @@ export type SourceAccept = Omit<SourceScope, 'lang'>;
 export function useSourceResolver(
   scope: SourceAccept,
   search: SourceSearch = searchSources,
+  load: SourcePreview = previewSource,
 ): SearchResolver<SourceItem, SourceFacets> {
   const { t, language } = useI18n();
   const key = JSON.stringify([
@@ -185,18 +255,23 @@ export function useSourceResolver(
           : null,
       ].filter((x): x is string => Boolean(x));
       return (
-        <div data-slot="source-preview" className="flex min-w-0 flex-col gap-0.5">
-          <span dir="auto" className="truncate text-control text-foreground">
-            {row(s).title}
-          </span>
-          <span className="truncate font-mono text-meta text-muted-foreground">{s.id}</span>
-          <span className="truncate text-meta text-muted-foreground">{facts(s).join(' · ')}</span>
-          {about.length > 0 && (
-            <span className="truncate text-meta text-muted-foreground">{about.join(' · ')}</span>
+        <div data-slot="source-preview" className="flex min-w-0 items-start gap-3">
+          {s.type && LOCATED.includes(s.type) && (
+            <SourceLocation project={scope.project} source={s} title={row(s).title} load={load} />
           )}
-          {s.tags && s.tags.length > 0 && (
-            <span className="truncate text-meta text-muted-foreground">{s.tags.join(', ')}</span>
-          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span dir="auto" className="truncate text-control text-foreground">
+              {row(s).title}
+            </span>
+            <span className="truncate font-mono text-meta text-muted-foreground">{s.id}</span>
+            <span className="truncate text-meta text-muted-foreground">{facts(s).join(' · ')}</span>
+            {about.length > 0 && (
+              <span className="truncate text-meta text-muted-foreground">{about.join(' · ')}</span>
+            )}
+            {s.tags && s.tags.length > 0 && (
+              <span className="truncate text-meta text-muted-foreground">{s.tags.join(', ')}</span>
+            )}
+          </div>
         </div>
       );
     };
@@ -213,7 +288,7 @@ export function useSourceResolver(
     };
     // `key` stands for `accept` and `geometry`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run, key, t, language]);
+  }, [run, key, t, language, load]);
 }
 
 export interface SourcePickerProps extends SourceAccept {
@@ -226,6 +301,8 @@ export interface SourcePickerProps extends SourceAccept {
   disabled?: boolean;
   /** The search (tests, another API); default: the project route. */
   search?: SourceSearch;
+  /** The preview of the row in hand; default: the project route. */
+  preview?: SourcePreview;
 }
 
 /** A form field that picks one source in the source browser. */
@@ -237,10 +314,11 @@ export function SourcePicker({
   error,
   disabled,
   search,
+  preview,
   ...scope
 }: SourcePickerProps) {
   const { t } = useI18n();
-  const resolver = useSourceResolver(scope, search);
+  const resolver = useSourceResolver(scope, search, preview);
   return (
     <SearchPicker
       label={label}
@@ -265,6 +343,7 @@ export interface SourcePickerWindowProps extends SourceAccept {
   onClose: () => void;
   focusRequest?: number;
   search?: SourceSearch;
+  preview?: SourcePreview;
 }
 
 /** The source browser alone, for a tool that starts by a source (mounted while open). */
@@ -275,10 +354,11 @@ export function SourcePickerWindow({
   onClose,
   focusRequest,
   search,
+  preview,
   ...scope
 }: SourcePickerWindowProps) {
   const { t } = useI18n();
-  const resolver = useSourceResolver(scope, search);
+  const resolver = useSourceResolver(scope, search, preview);
   return (
     <SearchWindow
       title={title}

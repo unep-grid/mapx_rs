@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { defineEntry } from '@/gallery/entry';
 import { sid } from '@/gallery/parts';
 
+import type { SourcePreview } from './preview';
 import {
   SOURCE_SORTS,
   type SourceFacets,
@@ -117,6 +118,24 @@ const mockSearch: SourceSearch = async (scope, request) => {
   };
 };
 
+/** Each source somewhere else on Earth, denser on one side. */
+const mockPreview: SourcePreview = async (_project, id) => {
+  await new Promise((r) => setTimeout(r, 150));
+  const i = Math.max(
+    0,
+    SOURCES.findIndex((s) => s.id === id),
+  );
+  const west = -170 + ((i * 47) % 300);
+  const south = -55 + ((i * 29) % 100);
+  const extent: [number, number, number, number] = [west, south, west + 40, south + 25];
+  const hosted = SOURCES[i]?.type === 'cog' || SOURCES[i]?.type === 'pmtiles';
+  const cells = Array.from({ length: 16 * 10 }, (_, k) => {
+    const [col, row] = [k % 16, Math.floor(k / 16)];
+    return [col, row, Math.round(300 * Math.exp(-(((col - row - (i % 5)) / 3) ** 2)))] as const;
+  }).filter((c) => c[2] > 2);
+  return { extent, cols: 16, rows: 10, cells: hosted ? [] : cells, sampled: false };
+};
+
 function LayerSample() {
   // #region layer
   const [value, setValue] = useState<SourceItem | null>(null);
@@ -129,6 +148,7 @@ function LayerSample() {
         value={value}
         onChange={setValue}
         search={mockSearch}
+        preview={mockPreview}
       />
     </div>
   );
@@ -149,6 +169,7 @@ function MaskSample() {
         onChange={setValue}
         hint="Polygons only; the layer of the view is left out."
         search={mockSearch}
+        preview={mockPreview}
       />
     </div>
   );
@@ -166,6 +187,7 @@ function AnySample() {
         value={value}
         onChange={setValue}
         search={mockSearch}
+        preview={mockPreview}
       />
     </div>
   );
@@ -195,6 +217,7 @@ function ToolSample() {
             setOpen(false);
           }}
           search={mockSearch}
+          preview={mockPreview}
         />
       )}
     </div>
@@ -230,7 +253,7 @@ export default defineEntry({
     },
     {
       part: 'Preview',
-      role: 'The row in hand: id, publisher (members only), date, number of views that use it, tags.',
+      role: 'The row in hand: where it is (Coverage thumbnail: features counted on a grid, or the extent of a hosted file; asked once the row is held a moment), id, publisher (members only), date, number of views that use it, tags.',
     },
   ],
   variants: [

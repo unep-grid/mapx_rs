@@ -8,6 +8,7 @@ import { useState } from 'react';
 
 import { axeViolations } from '@/test/axe';
 
+import type { SourcePreview } from './preview';
 import { decodeSourcePage, type SourceItem, type SourceSearch } from './search';
 import { SourcePicker, SourcePickerWindow } from './SourcePicker';
 
@@ -51,7 +52,15 @@ const PAGE = decodeSourcePage({
 
 const settle = () => act(() => vi.advanceTimersByTimeAsync(250));
 
-function Field({ search, initial = null }: { search: SourceSearch; initial?: SourceItem | null }) {
+function Field({
+  search,
+  preview,
+  initial = null,
+}: {
+  search: SourceSearch;
+  preview?: SourcePreview;
+  initial?: SourceItem | null;
+}) {
   const [value, setValue] = useState<SourceItem | null>(initial);
   return (
     <SourcePicker
@@ -62,6 +71,7 @@ function Field({ search, initial = null }: { search: SourceSearch; initial?: Sou
       value={value}
       onChange={setValue}
       search={search}
+      preview={preview}
     />
   );
 }
@@ -159,6 +169,62 @@ describe('SourcePicker', () => {
 
 // D-24: one source picker. Nothing else asks the source search or lists
 // sources to choose among.
+describe('SourcePicker preview', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('locates the row held a moment, not those passed over nor those without a place', async () => {
+    const search = vi.fn<SourceSearch>(async () => PAGE);
+    const preview = vi.fn<SourcePreview>(async (_project, id) =>
+      id === 'mx_cog'
+        ? { extent: [-10, -5, 10, 5], cols: 1, rows: 1, cells: [], sampled: false }
+        : { extent: [1, 1, 40, 40], cols: 2, rows: 2, cells: [[1, 0, 9]], sampled: false },
+    );
+    render(<Field search={search} preview={preview} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose…' }));
+    await settle();
+    // The row is held a moment before its place is asked.
+    await settle();
+    const win = screen.getByRole('dialog', { name: 'Select source' });
+    const region = within(win).getByRole('region', { name: 'Preview' });
+    expect(preview).toHaveBeenCalledWith('P', 'mx_points', expect.anything());
+    expect(
+      within(region).getByRole('img', {
+        name: 'Where the features of to remove are: longitude 1 to 40, latitude 1 to 40',
+      }),
+    ).toBeInTheDocument();
+
+    // Passed over with the arrows: only the row where one stops is asked.
+    const box = within(win).getByRole('combobox');
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    expect(within(region).queryByRole('img')).toBeNull();
+    await settle();
+    expect(preview.mock.calls.map((c) => c[1])).toEqual(['mx_points', 'mx_cog']);
+    expect(
+      within(region).getByRole('img', {
+        name: 'Extent of mx_cog: longitude -10 to 10, latitude -5 to 5',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the facts alone when the place cannot be read', async () => {
+    const search = vi.fn<SourceSearch>(async () => PAGE);
+    const preview = vi.fn<SourcePreview>(async () => {
+      throw new Error('source preview: 404');
+    });
+    render(<Field search={search} preview={preview} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose…' }));
+    await settle();
+    // The row is held a moment before its place is asked.
+    await settle();
+    const region = screen.getByRole('region', { name: 'Preview' });
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(within(region).queryByRole('img')).toBeNull();
+    expect(region).toHaveTextContent('mx_points');
+  });
+});
+
 describe('the one source picker', () => {
   const src = path.resolve(import.meta.dirname, '..');
   const files = (dir: string): string[] =>
@@ -169,14 +235,19 @@ describe('the one source picker', () => {
           ? [path.join(dir, e.name)]
           : [],
     );
-  const allowed = new Set(['sources/search.ts', 'sources/SourcePicker.tsx', 'views/edit.ts']);
+  const allowed = new Set([
+    'sources/search.ts',
+    'sources/preview.ts',
+    'sources/SourcePicker.tsx',
+    'views/edit.ts',
+  ]);
 
   it('is the only code that searches sources', () => {
     const others = files(src)
       .map((f) => path.relative(src, f))
       .filter((f) => !allowed.has(f))
       .filter((f) =>
-        /sources\/search['`"?]|createSourceSearch|searchSources|useSourceResolver/.test(
+        /sources\/search['`"?]|createSourceSearch|searchSources|useSourceResolver|createSourcePreview|previewSource/.test(
           readFileSync(path.join(src, f), 'utf8'),
         ),
       );

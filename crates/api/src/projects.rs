@@ -499,6 +499,10 @@ fn source_routes() -> Router<ProjectsState> {
             get(crate::source_search::handler),
         )
         .route(
+            "/projects/{id}/sources/{source}/preview",
+            get(crate::source_preview::handler),
+        )
+        .route(
             "/projects/{id}/sources/{source}/table",
             get(crate::source_table::table_page),
         )

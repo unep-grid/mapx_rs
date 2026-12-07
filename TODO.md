@@ -36,7 +36,7 @@ History is in `git log`; summary of what is already live on `main`:
        1. [x] Server: `GET /projects/{id}/sources/search` (read or edit, type, geometry, editor, tag, dates, rows, sort, pages, facets); addresses to members only (53cfea4).
        2. [x] `SearchBrowser` + `PickerField` in the library, gallery entries, tests (mock resolver); a chosen filter stays offered, rows of another scope never shown (5a831b3).
        3. [x] `SourcePicker` + the four callers moved; `SourcePickerDialog` and the two former routes removed; en/fr strings; scope sent apart (`accept`, `accept_geometry`) so facets stay inside it; a test forbids any other source search (a5dd62a).
-       4. [ ] Preview route (coverage bins of a vector source, extent of a hosted file) and its thumbnail.
+       4. [ ] Preview route (coverage bins of a vector source, extent of a hosted file) and its thumbnail. Later: a real tile thumbnail of hosted files.
        5. [ ] `users` and `attributes` resolvers (server pickers of the view editor), zartigl catalog picker.
 8. [ ] **Go/no-go review** — measured note in `docs/` + decisions (D-22 view types, D-23 user code): vp styled end to end; ~1 GB COG uploaded, converted, shown and restyled without main-thread blocking; vz GeoVideo continuous playback with widget, no leak after 20 open/close (memory, WebGL contexts); sandbox isolation (no session, cookie, app DOM or storage, undeclared host), RPC p95 < 5 ms, no iframe/listener leak after 20 open/close, ≥ 50 % of shapes unchanged on the shim and ≥ 80 % converted or for review; gate green; 8 themes consistent. No-go on user code: built-in widgets plus a declarative ECharts widget only.
 
