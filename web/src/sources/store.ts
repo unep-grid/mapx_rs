@@ -7,6 +7,8 @@ export interface OpenSourceEditor {
   projectId: string;
   sourceId: string;
   title?: string;
+  /** Optional feature gid to filter/focus on open (e.g. from map right-click). */
+  focusGid?: number;
   request: number;
 }
 
@@ -24,16 +26,21 @@ class SourceEditorStore {
 
   getSnapshot = (): OpenSourceEditor[] => this.openWindows;
 
-  open(projectId: string, sourceId: string, title?: string): void {
+  open(projectId: string, sourceId: string, title?: string, focusGid?: number): void {
     const key = `${projectId}:${sourceId}`;
     const request = ++this.seq;
     const existing = this.openWindows.find((w) => w.key === key);
     if (existing) {
       this.openWindows = this.openWindows.map((w) =>
-        w.key === key ? { ...w, title: title ?? w.title, request } : w,
+        w.key === key
+          ? { ...w, title: title ?? w.title, focusGid: focusGid ?? w.focusGid, request }
+          : w,
       );
     } else {
-      this.openWindows = [...this.openWindows, { key, projectId, sourceId, title, request }];
+      this.openWindows = [
+        ...this.openWindows,
+        { key, projectId, sourceId, title, focusGid, request },
+      ];
     }
     this.emit();
   }

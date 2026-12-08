@@ -218,10 +218,7 @@ export default defineEntry({
   use: [
     'View dashboards hosting charts (ECharts, D3), tables, KPI cards, and inline parameter controls.',
   ],
-  dontUse: [
-    'Editors or full attribute tables: use FloatingWindow.',
-    'Single-click feature inspection: use FeaturePopup.',
-  ],
+  dontUse: ['Editors or full attribute tables: use FloatingWindow.'],
   a11y: [
     'Attached PanelHandle exposes aria-expanded, aria-controls, and the active widget count when closed.',
     'Each WidgetCard is a semantic article with optional heading; an error is an alert, a notice (why it shows nothing) a note.',

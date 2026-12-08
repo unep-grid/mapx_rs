@@ -56,6 +56,50 @@ pub(crate) struct EditableSource {
     pub geometry_edit_allowed: bool,
 }
 
+/// `GET /projects/{id}/sources/{source}/can-edit` — lightweight edit-permission
+/// check for UI affordances (e.g. map right-click context menu). Always returns
+/// 200 with booleans so private source existence is never leaked.
+pub(crate) async fn can_edit(
+    State(state): State<ProjectsState>,
+    headers: HeaderMap,
+    Path((project, source)): Path<(String, String)>,
+) -> Response {
+    let Some(auth) = state.auth() else {
+        return personal(
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "canEdit": false,
+                    "canEditGeometry": false,
+                })),
+            )
+                .into_response(),
+        );
+    };
+    match editable_source(auth, &headers, &project, &source).await {
+        Ok(src) => personal(
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "canEdit": true,
+                    "canEditGeometry": src.geometry_edit_allowed,
+                })),
+            )
+                .into_response(),
+        ),
+        Err(_) => personal(
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "canEdit": false,
+                    "canEditGeometry": false,
+                })),
+            )
+                .into_response(),
+        ),
+    }
+}
+
 /// Verifies that the caller is signed in, has at least `Role::Member` in
 /// `project`, and holds edit permission on `source` (vector or tabular, with
 /// an existing layer table).

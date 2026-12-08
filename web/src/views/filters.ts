@@ -22,6 +22,8 @@ export interface ViewFilterState {
   numeric: readonly [number, number] | null;
   /** Range of `mx_t0` / `mx_t1`, as stored (seconds); null: all. */
   time: readonly [number, number] | null;
+  /** Feature ids selected from map click inspection; empty: all. */
+  featureIds: readonly (string | number)[];
   /** 0 (hidden) to 1. */
   opacity: number;
 }
@@ -31,11 +33,22 @@ export const NO_FILTER: ViewFilterState = {
   values: [],
   numeric: null,
   time: null,
+  featureIds: [],
   opacity: 1,
 };
 
 export const isFiltered = (s: ViewFilterState): boolean =>
-  s.legend.length > 0 || s.values.length > 0 || s.numeric !== null || s.time !== null;
+  s.legend.length > 0 ||
+  s.values.length > 0 ||
+  s.numeric !== null ||
+  s.time !== null ||
+  s.featureIds.length > 0;
+
+/** MapLibre filter matching a set of clicked feature ids, or null when empty. */
+export function featureIdFilter(ids: readonly (string | number)[]): FilterSpecification | null {
+  if (ids.length === 0) return null;
+  return ['in', ['id'], ['literal', [...ids]]] as FilterSpecification;
+}
 
 /** Legacy types offering a search by values, and a numeric range. */
 const SEARCH_TYPES = new Set(['string', 'array', 'ARRAY', 'character varying', 'boolean']);
@@ -96,6 +109,8 @@ export function filterExpressions(spec: VectorSpec, state: ViewFilterState): Fil
   if (state.time) {
     out.push(timeFilter(spec, state.time));
   }
+  const byId = featureIdFilter(state.featureIds);
+  if (byId) out.push(byId);
   return out;
 }
 

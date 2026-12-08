@@ -47,6 +47,7 @@ async function build(blob: Blob, libs: TileLibs): Promise<Index | null> {
       extent: EXTENT,
       buffer: 256,
       tolerance: 3,
+      generateId: true,
     });
   } catch {
     return null;

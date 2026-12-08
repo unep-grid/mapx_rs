@@ -201,10 +201,19 @@ function SourceTableEditorWindow({ win, onClose }: { win: OpenSourceEditor; onCl
   const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [searchInput, setSearchInput] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const initialQuery = win.focusGid !== undefined ? String(win.focusGid) : '';
+  const [searchInput, setSearchInput] = useState(initialQuery);
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [sortColumn, setSortColumn] = useState<string>('gid');
   const [sortDesc, setSortDesc] = useState(false);
+
+  // When re-opened from map right-click with a specific gid, focus that row.
+  useEffect(() => {
+    if (win.focusGid === undefined) return;
+    const q = String(win.focusGid);
+    setSearchInput(q);
+    setSearchQuery(q);
+  }, [win.focusGid, win.request]);
 
   const [wsStatus, setWsStatus] = useState<WsConnectionStatus>('connecting');
   const [sessionId, setSessionId] = useState<string | null>(null);

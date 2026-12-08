@@ -7,6 +7,7 @@ import type { LayerSpecification } from 'maplibre-gl';
 
 import { LOCAL_TILE_LAYER, LOCAL_TILE_MAXZOOM, localTileUrl } from '../../local-views/tiles';
 import type { GeometryFamily } from '../../local-views/types';
+import { featureIdFilter } from '../filters';
 import type { ViewRenderer, ViewTypeModule } from './contract';
 
 /** Layer ids a local view may draw (the feature popup reads them). */
@@ -87,6 +88,10 @@ const renderer: ViewRenderer = {
         if (!keep) ctx.onLocalHidden(view.id);
       },
     };
+  },
+  filters: (_view, state) => {
+    const byId = featureIdFilter(state.featureIds);
+    return byId ? [byId] : [];
   },
 };
 

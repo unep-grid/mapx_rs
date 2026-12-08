@@ -14,11 +14,13 @@ import {
 
 import { DashboardPanel, WidgetCard } from '@/components/dashboard';
 import { useI18n } from '@/i18n/context';
+import { inspectStore } from '@/shell/inspect-store';
 import { resolveText } from '@/views/model';
 import { useViews } from '@/views/store';
 import type { ViewItem } from '@/views/types';
 import { viewType } from '@/views/view-types';
 
+import { FeatureInspectWidgetCard } from './FeatureInspectWidget';
 import { WIDGETS } from './registry';
 import { LEGACY_WIDGET, type WidgetRegistry, type WidgetSpec } from './widgets';
 
@@ -87,6 +89,7 @@ export function Dashboard({ id, registry = WIDGETS, className }: DashboardProps)
   const { t } = useI18n();
   const { views, active } = useViews();
   const ids = useSyncExternalStore(active.subscribe, active.getSnapshot);
+  const inspect = useSyncExternalStore(inspectStore.subscribe, inspectStore.getSnapshot);
   const [open, setOpen] = useState(false);
 
   const entries = useMemo<Entry[]>(() => {
@@ -98,6 +101,17 @@ export function Dashboard({ id, registry = WIDGETS, className }: DashboardProps)
     });
   }, [views, ids]);
 
+  const totalCount = entries.length + (inspect ? 1 : 0);
+
+  // Open the dashboard when a new map click produces inspected features.
+  const inspectSeq = inspect?.seq ?? 0;
+  const [prevInspectSeq, setPrevInspectSeq] = useState(0);
+  if (inspectSeq !== prevInspectSeq) {
+    setPrevInspectSeq(inspectSeq);
+    if (inspectSeq > 0) setOpen(true);
+    else if (entries.length === 0) setOpen(false);
+  }
+
   // When the views with widgets change (adjusted while rendering, not in an
   // effect): a view switched on whose widgets ask for it opens the dashboard,
   // unless its dashboard says closed; the last widget gone, it starts closed again.
@@ -106,7 +120,7 @@ export function Dashboard({ id, registry = WIDGETS, className }: DashboardProps)
   if (shownKey !== prevKey) {
     setPrevKey(shownKey);
     const before = new Set(prevKey.split('\n'));
-    if (entries.length === 0) setOpen(false);
+    if (totalCount === 0) setOpen(false);
     else if (
       entries.some((e) => !before.has(e.view.id) && e.spec.opens && !e.view.dashboard?.closed)
     )
@@ -122,9 +136,10 @@ export function Dashboard({ id, registry = WIDGETS, className }: DashboardProps)
       label={t('app_dashboard')}
       open={open}
       onOpenChange={setOpen}
-      count={entries.length}
+      count={totalCount}
       layout={layout}
       className={className}>
+      {inspect && <FeatureInspectWidgetCard snapshot={inspect} />}
       {entries.map((e) => (
         <WidgetHost key={`${e.view.id}:${e.spec.key}`} {...e} registry={registry} />
       ))}

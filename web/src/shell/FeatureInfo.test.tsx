@@ -1,164 +1,171 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { Dashboard } from '@/dashboard/Dashboard';
 import { MapContext, type MaplibreMap } from '@/map/context';
-import { createActiveViews, ViewsContext } from '@/views/store';
 import { createViewFilters } from '@/views/filter-store';
-import { createOpenWindows, createStylePreviews, createTemporaryViews } from '@/views/store';
-import { createLocalViews } from '@/local-views/store';
-import { createListStore } from '@/views/list-store';
+import { createActiveViews, createOpenWindows, ViewsContext, type ViewsState } from '@/views/store';
 import type { ViewItem } from '@/views/types';
 
 import { FeatureInfo } from './FeatureInfo';
-import { attributes } from './inspect';
+import { CLICK_PIXEL_MARGIN } from './inspect';
+import { inspectStore } from './inspect-store';
 
-const VIEWS: ViewItem[] = [
-  {
-    id: 'A',
-    versionId: '1',
-    type: 'vt',
-    title: { en: 'Mangroves', fr: 'Mangroves FR' },
-    collections: [],
-    extent: null,
-    isPublic: true,
-    vector: null,
-    raster: null,
-    projectId: null,
-    modifiedAt: null,
-    editable: false,
-    metadataCheck: null,
-  },
-  {
-    id: 'B',
-    versionId: '1',
-    type: 'rt',
-    title: { en: 'Rivers' },
-    collections: [],
-    extent: null,
-    isPublic: true,
-    vector: null,
-    raster: null,
-    projectId: null,
-    modifiedAt: null,
-    editable: false,
-    metadataCheck: null,
-  },
-];
-
-function fakeMap() {
-  const handlers = new Map<string, (e: { point: { x: number; y: number } }) => void>();
+function makeMap(hits: unknown[]) {
+  const handlers = new Map<string, (e: unknown) => void>();
   const canvas = document.createElement('canvas');
   Object.defineProperty(canvas, 'clientWidth', { value: 200 });
   Object.defineProperty(canvas, 'clientHeight', { value: 100 });
   const map = {
-    on: (type: string, fn: (e: { point: { x: number; y: number } }) => void) =>
-      void handlers.set(type, fn),
-    off: (type: string) => void handlers.delete(type),
+    on: vi.fn((ev: string, fn: (e: unknown) => void) => handlers.set(ev, fn)),
+    off: vi.fn((ev: string) => handlers.delete(ev)),
     getCanvas: () => canvas,
-    getLayer: (id: string) => (id.startsWith('mx-view-fill:') ? { id } : undefined),
-    queryRenderedFeatures: vi.fn((point: [number, number], opts: { layers: string[] }) =>
-      opts.layers[0] === 'mx-view-fill:A' && point[0] === 10
-        ? [{ properties: { id: 'A', area: '12 km²' } }]
-        : [],
-    ),
+    getStyle: () => ({ layers: [{ id: 'mx-view:v1:fill', type: 'fill' }] }),
+    getLayer: (id: string) => (id === 'mx-view:v1:fill' ? { id } : undefined),
+    queryRenderedFeatures: vi.fn(() => hits),
+    unproject: vi.fn(([x, y]: [number, number]) => ({ lng: x / 10, lat: y / 10 })),
   };
   return {
-    map,
+    map: map as unknown as MaplibreMap,
     canvas,
     click: (x: number, y: number) => handlers.get('click')?.({ point: { x, y } }),
-    handlers,
   };
 }
 
-function setup() {
-  const f = fakeMap();
-  const active = createActiveViews();
-  const wrap = (children: ReactNode) => (
-    <MapContext value={f.map as unknown as MaplibreMap}>
-      <ViewsContext
-        value={{
-          views: VIEWS,
-          error: false,
-          project: null,
-          filters: createViewFilters(),
-          table: createOpenWindows(),
-          metadata: createOpenWindows(),
-          list: createListStore(null),
-          temporary: createTemporaryViews(),
-          local: createLocalViews(null),
-          active,
-          reload: () => {},
-          editors: createOpenWindows(),
-          codeEditors: createOpenWindows(),
-          styleEditors: createOpenWindows(),
-          stylePreviews: createStylePreviews(),
-        }}>
-        {children}
-      </ViewsContext>
-    </MapContext>
-  );
-  const view = render(wrap(<FeatureInfo />));
-  return { ...f, active, view };
-}
+const VIEW_VT = {
+  id: 'v1',
+  type: 'vt',
+  title: { en: 'Mining payments' },
+  abstract: {},
+  collections: [],
+  extent: null,
+  vector: {
+    source: 'src_1',
+    attribute: 'code',
+    attributeType: 'string',
+    geometry: 'polygon',
+    geometryKnown: true,
+    names: ['code', 'parties'],
+    rules: [],
+    nulls: null,
+    custom: null,
+    hideNulls: false,
+    titleLegend: {},
+  },
+  raster: null,
+} as unknown as ViewItem;
 
-describe('FeatureInfo', () => {
-  it('drops the internal id from attributes', () => {
-    expect(attributes({ id: 'x', a: 'b', n: 2 })).toEqual([
-      ['a', 'b'],
-      ['n', '2'],
+afterEach(() => {
+  inspectStore.clear();
+});
+
+describe('FeatureInfo + Dashboard inspection widget', () => {
+  it('opens the dashboard with a DataTable on click and filters features via checkboxes', () => {
+    const f = makeMap([
+      {
+        id: 10,
+        layer: { id: 'mx-view:v1:fill' },
+        properties: { code: 'ZEA-298', parties: 'Alpha' },
+      },
+      {
+        id: 20,
+        layer: { id: 'mx-view:v1:fill' },
+        properties: { code: '12433', parties: 'Beta' },
+      },
     ]);
-  });
+    const filters = createViewFilters();
+    const active = createActiveViews(['v1']);
+    const viewsCtx = {
+      views: [VIEW_VT],
+      status: 'ready',
+      active,
+      filters,
+      tables: createOpenWindows(),
+      meta: createOpenWindows(),
+      editors: createOpenWindows(),
+      codeEditors: createOpenWindows(),
+      styleEditors: createOpenWindows(),
+      preview: {
+        subscribe: () => () => {},
+        getSnapshot: () => new Map(),
+        set: () => {},
+        clear: () => {},
+      },
+      order: {
+        subscribe: () => () => {},
+        getSnapshot: () => [],
+        move: () => {},
+        reset: () => {},
+      },
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => ({
+          query: '',
+          types: [],
+          collections: [],
+          features: [],
+          rights: [],
+          sort: 'title',
+          desc: false,
+        }),
+        setQuery: () => {},
+        toggleType: () => {},
+        toggleCollection: () => {},
+        toggleFeature: () => {},
+        toggleRight: () => {},
+        setSort: () => {},
+        reset: () => {},
+      },
+      refresh: () => {},
+      addTemporary: () => false,
+      removeTemporary: () => {},
+      temporaryIds: new Set(),
+      local: {
+        subscribe: () => () => {},
+        getSnapshot: () => [],
+        add: () => '',
+        remove: () => {},
+        dataOf: async () => null,
+      },
+    };
 
-  it('opens on a map click with one block per active view: values or no value', () => {
-    const f = setup();
-    act(() => f.click(10, 5));
-    expect(screen.queryByRole('region')).toBeNull(); // no active view: nothing to show
+    render(
+      <TooltipProvider>
+        <MapContext value={f.map}>
+          <ViewsContext value={viewsCtx as unknown as ViewsState}>
+            <FeatureInfo />
+            <Dashboard id="dash" />
+          </ViewsContext>
+        </MapContext>
+      </TooltipProvider>,
+    );
+
     act(() => {
-      f.active.toggle('A');
-      f.active.toggle('B');
+      f.click(50, 40);
     });
-    act(() => f.click(10, 5));
-    expect(f.map.queryRenderedFeatures).toHaveBeenCalledWith([10, 5], {
-      layers: ['mx-view-fill:A'],
-    });
-    const popup = screen.getByRole('region', { name: 'Feature information' });
-    expect(popup).toHaveTextContent('Mangroves');
-    expect(popup).toHaveTextContent('12 km²');
-    expect(popup).toHaveTextContent('Rivers');
-    expect(popup).toHaveTextContent('[ No value ]');
-  });
 
-  it('inspects the map centre with Enter on the focused map', () => {
-    const f = setup();
-    act(() => f.active.toggle('B'));
-    fireEvent.keyDown(f.canvas, { key: 'Enter' });
-    expect(f.map.queryRenderedFeatures).toHaveBeenCalledWith([100, 50], {
-      layers: ['mx-view-fill:B'],
-    });
-    expect(screen.getByRole('region', { name: 'Feature information' })).toHaveTextContent('Rivers');
-  });
+    expect(f.map.queryRenderedFeatures).toHaveBeenCalledWith(
+      [
+        [50 - CLICK_PIXEL_MARGIN, 40 - CLICK_PIXEL_MARGIN],
+        [50 + CLICK_PIXEL_MARGIN, 40 + CLICK_PIXEL_MARGIN],
+      ],
+      { layers: ['mx-view:v1:fill'] },
+    );
 
-  it('follows the active views live, closes when none is left, and on Escape', () => {
-    const f = setup();
-    act(() => {
-      f.active.toggle('A');
-      f.active.toggle('B');
-    });
-    act(() => f.click(10, 5));
-    act(() => f.active.toggle('B'));
-    expect(screen.getByRole('region')).not.toHaveTextContent('Rivers');
-    act(() => f.active.toggle('A'));
-    expect(screen.queryByRole('region')).toBeNull();
-    act(() => f.active.toggle('A'));
-    act(() => f.click(10, 5));
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('region')).toBeNull();
-  });
+    expect(screen.getByText('Mining payments')).toBeInTheDocument();
+    expect(screen.getByText('ZEA-298')).toBeInTheDocument();
+    expect(screen.getByText('Beta')).toBeInTheDocument();
 
-  it('removes its listeners on unmount', () => {
-    const f = setup();
-    f.view.unmount();
-    expect(f.handlers.size).toBe(0);
+    // Checking the first row filters the map to feature id 10.
+    const row1 = screen.getByRole('checkbox', { name: 'Select row 1' });
+    fireEvent.click(row1);
+    expect(filters.get('v1').featureIds).toEqual([10]);
+
+    // Closing the inspection widget clears the feature filter and closes the widget.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(filters.get('v1').featureIds).toEqual([]);
+    expect(screen.queryByText('ZEA-298')).not.toBeInTheDocument();
   });
 });

@@ -1,42 +1,72 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { inspect } from './inspect';
+import {
+  CLICK_PIXEL_MARGIN,
+  featureColumnNames,
+  inspectViewVectorAtPoint,
+  type InspectMap,
+} from './inspect';
 
-describe('inspect', () => {
-  it('reads the layers of a local view, a polygon once (its fill, not again its outline)', () => {
-    const layers = new Set([
-      'mx-view:MX-GJ-A:fill',
-      'mx-view:MX-GJ-A:outline',
-      'mx-view:MX-GJ-B:point',
-    ]);
-    const hit = { properties: { name: 'Leman', id: 7 } };
-    const map = {
-      getLayer: (id: string) => (layers.has(id) ? { id } : undefined),
-      queryRenderedFeatures: (_: unknown, o: { layers: string[] }) =>
-        o.layers[0]?.startsWith('mx-view:MX-GJ-A') || o.layers[0] === 'mx-view:MX-GJ-B:point'
-          ? [hit]
-          : [],
-    } as never;
-    const blocks = inspect(map, [1, 1], ['MX-GJ-A', 'MX-GJ-B'], new Map([['MX-GJ-A', 'Lakes']]));
-    expect(blocks).toEqual([
-      // A local view's own `id` attribute is shown (only the placeholders' is internal).
+describe('inspectViewVectorAtPoint', () => {
+  it('queries all vector layers of a view with ±5px bbox and deduplicates by feature id', () => {
+    const queryRenderedFeatures = vi.fn(() => [
       {
-        id: 'MX-GJ-A',
-        title: 'Lakes',
-        attributes: [
-          ['name', 'Leman'],
-          ['id', '7'],
-        ],
+        id: 42,
+        layer: { id: 'mx-view:v1:fill' },
+        properties: { code: 'ZEA-298', parties: 'Mining Corp' },
       },
       {
-        id: 'MX-GJ-B',
-        title: 'MX-GJ-B',
-        attributes: [
-          ['name', 'Leman'],
-          ['id', '7'],
-        ],
+        id: 42,
+        layer: { id: 'mx-view:v1:outline' },
+        properties: { code: 'ZEA-298', parties: 'Mining Corp' },
+      },
+      {
+        id: 99,
+        layer: { id: 'mx-view:v1:fill' },
+        properties: { code: '12433', parties: 'Mineral Sarl' },
       },
     ]);
+
+    const map: InspectMap = {
+      getStyle: () => ({
+        layers: [
+          { id: 'mx-view:v1:fill', type: 'fill' },
+          { id: 'mx-view:v1:outline', type: 'line' },
+          { id: 'mx-view:v2:raster', type: 'raster' },
+        ],
+      }),
+      getLayer: ((id: string) => ({ id })) as unknown as InspectMap['getLayer'],
+      queryRenderedFeatures:
+        queryRenderedFeatures as unknown as InspectMap['queryRenderedFeatures'],
+    };
+
+    const hits = inspectViewVectorAtPoint(map, [100, 50], 'v1');
+    expect(queryRenderedFeatures).toHaveBeenCalledWith(
+      [
+        [100 - CLICK_PIXEL_MARGIN, 50 - CLICK_PIXEL_MARGIN],
+        [100 + CLICK_PIXEL_MARGIN, 50 + CLICK_PIXEL_MARGIN],
+      ],
+      { layers: ['mx-view:v1:fill', 'mx-view:v1:outline'] },
+    );
+    expect(hits).toHaveLength(2);
+    expect(hits[0]).toEqual({
+      key: '42',
+      featureId: 42,
+      properties: { code: 'ZEA-298', parties: 'Mining Corp' },
+    });
+    expect(featureColumnNames(hits)).toEqual(['code', 'parties']);
+  });
+
+  it('ignores raster layers', () => {
+    const queryRenderedFeatures = vi.fn(() => []);
+    const map: InspectMap = {
+      getStyle: () => ({ layers: [{ id: 'mx-view:r1:raster', type: 'raster' }] }),
+      getLayer: ((id: string) => ({ id })) as unknown as InspectMap['getLayer'],
+      queryRenderedFeatures:
+        queryRenderedFeatures as unknown as InspectMap['queryRenderedFeatures'],
+    };
+    expect(inspectViewVectorAtPoint(map, [10, 10], 'r1')).toEqual([]);
+    expect(queryRenderedFeatures).not.toHaveBeenCalled();
   });
 });

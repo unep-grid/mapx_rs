@@ -5,7 +5,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { axeViolations } from '@/test/axe';
 
-import { FeaturePopup } from './feature-popup';
 import { controlIcons, panelIcons, viewActionIcons } from './icons';
 import { ListButton, ListGroup } from './list-button';
 import { ControlGroup, MapControlButton } from './map-control';
@@ -225,24 +224,5 @@ describe('open view item parts (mx_view_toggle.css)', () => {
     expect(b.className).toContain('opacity-50');
     expect(b.className).toContain('hover:opacity-100');
     expect(b.className).toContain('focus-visible:opacity-100');
-  });
-});
-
-describe('feature popup', () => {
-  it('lists attributes per view, or the no-value text', async () => {
-    const { container } = render(
-      <FeaturePopup
-        label="Feature information"
-        noValue="[ No value ]"
-        blocks={[
-          { id: 'a', title: 'Mangroves', attributes: [['area', '12 km²']] },
-          { id: 'b', title: 'Rivers', attributes: [] },
-        ]}
-      />,
-    );
-    expect(screen.getByRole('region', { name: 'Feature information' })).toBeInTheDocument();
-    expect(screen.getByText('12 km²')).toBeInTheDocument();
-    expect(screen.getByText('[ No value ]')).toBeInTheDocument();
-    expect(await axeViolations(container)).toEqual([]);
   });
 });

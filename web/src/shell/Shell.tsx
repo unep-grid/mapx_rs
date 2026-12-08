@@ -38,6 +38,7 @@ import { NotificationAnnouncer, NotificationPanel } from '@/notifications/Notifi
 import { NotificationSync } from '@/notifications/NotificationSync';
 
 import { FeatureInfo } from './FeatureInfo';
+import { MapContextMenu } from './MapContextMenu';
 
 const AttributeTable = lazy(() => import('@/views/AttributeTable'));
 const ViewMetadataWindow = lazy(() =>
@@ -260,11 +261,12 @@ export function Shell() {
               <UploadManagerHost />
             </Suspense>
 
-            {/* 5 · feature popup, then the dashboard in the corner (on narrow screens, the popup above it), above the attribution line */}
+            {/* 5 · map click inspector, right-click context menu, and dashboard in the corner, above the attribution line */}
+            <FeatureInfo />
+            <MapContextMenu />
             <div
               className="pointer-events-none absolute end-[15px] bottom-[30px] flex max-w-[calc(100%-30px)] flex-col items-end gap-2.5 sm:flex-row"
               inert={covered}>
-              <FeatureInfo />
               <Dashboard id={IDS.dashboard} className="pointer-events-auto" />
             </div>
           </div>

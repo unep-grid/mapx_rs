@@ -503,6 +503,10 @@ fn source_routes() -> Router<ProjectsState> {
             get(crate::source_preview::handler),
         )
         .route(
+            "/projects/{id}/sources/{source}/can-edit",
+            get(crate::source_table::can_edit),
+        )
+        .route(
             "/projects/{id}/sources/{source}/table",
             get(crate::source_table::table_page),
         )

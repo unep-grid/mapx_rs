@@ -20,6 +20,7 @@ const isDefault = (s: ViewFilterState): boolean =>
   s.values.length === 0 &&
   s.numeric === null &&
   s.time === null &&
+  s.featureIds.length === 0 &&
   s.opacity === 1;
 
 export function createViewFilters(): ViewFilters {
