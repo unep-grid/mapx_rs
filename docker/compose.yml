@@ -57,6 +57,8 @@ services:
       MEILI_MASTER_KEY: ${MAPX_MEILI_MASTER_KEY:-mapx_dev_only_master_key}
     volumes:
       - search:/meili_data
+    ports:
+      - "127.0.0.1:${MAPX_MEILI_PORT:-7700}:7700"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--noproxy", "*", "http://127.0.0.1:7700/health"]
       interval: 5s

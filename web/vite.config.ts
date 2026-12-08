@@ -35,6 +35,11 @@ export default defineConfig({
   // it reaches (default: the stack API).
   server: {
     proxy: {
+      // Map assets proxy (/s3) for local Vite dev without Docker nginx.
+      '^/s3([/?]|$)': {
+        target: process.env.MAPX_API_PROXY ?? 'http://api.mapx.rs',
+        changeOrigin: true,
+      },
       // A key starting with ^ is a regular expression (Vite).
       '^/api/(auth|projects|search|users|epsg)([/?]|$)': {
         target: process.env.MAPX_API_PROXY ?? 'http://api.mapx.rs',
