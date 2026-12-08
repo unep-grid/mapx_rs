@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The layers of the built-in zartigl catalog, for the pickers (view editor,
 // later the explorer): loaded on first use, searched as one types.
-import type { CatalogEntry } from '@fxi/zartigl/catalog';
+import type { CatalogEntry, LayerStyle } from '@fxi/zartigl/catalog';
 
 export interface CatalogLayer {
   id: string;
@@ -12,28 +12,31 @@ export interface CatalogLayer {
   kind: 'scalar' | 'vector';
   /** Source types it offers (`geovideo`, `zarr`, `wmts`), in catalog order, once each. */
   sources: readonly string[];
+  /** Layer's own resolved style (engine defaults + catalog defaults). */
+  baseStyle: LayerStyle;
 }
 
-const toLayer = (e: CatalogEntry): CatalogLayer => ({
+const load = () => import('@fxi/zartigl/catalog');
+
+const toLayer = (e: CatalogEntry, baseStyle: LayerStyle): CatalogLayer => ({
   id: e.id,
   title: e.title,
   category: e.category,
   kind: e.kind,
   sources: [...new Set(e.sources.map((s) => s.type))],
+  baseStyle,
 });
-
-const load = () => import('@fxi/zartigl/catalog');
 
 /** Layers matching `text` (title, tags, category), at most `max`. */
 export async function searchLayers(text: string, max = 30): Promise<CatalogLayer[]> {
-  const { catalog, searchCatalog } = await load();
+  const { catalog, resolveEntryStyle, searchCatalog } = await load();
   const found = text.trim() ? searchCatalog(text.trim()) : catalog.layers;
-  return found.slice(0, max).map(toLayer);
+  return found.slice(0, max).map((e) => toLayer(e, resolveEntryStyle(e)));
 }
 
 /** A layer by id or alias; null when the catalog has none. */
 export async function catalogLayer(id: string): Promise<CatalogLayer | null> {
-  const { getCatalogEntry } = await load();
+  const { getCatalogEntry, resolveEntryStyle } = await load();
   const e = getCatalogEntry(id);
-  return e ? toLayer(e) : null;
+  return e ? toLayer(e, resolveEntryStyle(e)) : null;
 }

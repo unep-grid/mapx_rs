@@ -9,10 +9,16 @@ import type { ZartiglStyle } from './runtime';
 /** The override saved with the view (`data.zartigl.style`). */
 export type StyleOverride = NonNullable<ZartiglUpdate['style']>;
 export type RenderMode = ZartiglStyle['renderMode'];
+export type AlphaFadeCurve = ZartiglStyle['raster']['alphaFadeCurve'];
+export type BackdropStyle = ZartiglStyle['particles']['backdrop'];
+export type BackdropSource = BackdropStyle['source'];
+export type ParticleGrade = ZartiglStyle['particles']['grade'];
 type Raster = NonNullable<StyleOverride['raster']>;
 type Particles = NonNullable<StyleOverride['particles']>;
 
 export const RENDER_MODES: readonly RenderMode[] = ['particles', 'raster', 'raster+particles'];
+export const ALPHA_FADE_CURVES: readonly AlphaFadeCurve[] = ['linear', 'log', 'exp'];
+export const BACKDROP_SOURCES: readonly BackdropSource[] = ['color', 'field'];
 
 /** The override with some raster keys set. */
 export const withRaster = (s: StyleOverride, patch: Raster): StyleOverride => ({
@@ -25,6 +31,20 @@ export const withParticles = (s: StyleOverride, patch: Particles): StyleOverride
   ...s,
   particles: { ...s.particles, ...patch },
 });
+
+/** Backdrop is replaced as a whole by the engine: merge the patch over the current backdrop. */
+export const withBackdrop = (
+  s: StyleOverride,
+  current: BackdropStyle,
+  patch: Partial<BackdropStyle>,
+): StyleOverride => withParticles(s, { backdrop: { ...current, ...patch } });
+
+/** Vibrant particle grade: a tuned grade object shows as on. */
+export const isVibrantGrade = (grade: ParticleGrade): boolean => grade !== 'off';
+
+/** Toggle particle colour grade between vibrant and off. */
+export const withGrade = (s: StyleOverride, vibrant: boolean): StyleOverride =>
+  withParticles(s, { grade: vibrant ? 'vibrant' : 'off' });
 
 /** What the fields show: the override over the style drawn. */
 export function shownStyle(over: StyleOverride, drawn: ZartiglStyle): ZartiglStyle {

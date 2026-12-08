@@ -6,13 +6,23 @@ import { sid } from '@/gallery/parts';
 
 import { ControlBar, ControlDivider, ControlGroup } from './control-bar';
 import { IconButton } from './icon-button';
-import { playbackIcons as I } from './icons';
+import { playbackIcons as I, viewActionIcons } from './icons';
 import { SegmentedControl } from './segmented-control';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 
 function Example() {
   // #region bar
   const [mode, setMode] = useState('time');
   const [loop, setLoop] = useState(true);
+  const [speed, setSpeed] = useState('4');
+  const Style = viewActionIcons.style;
   return (
     <div className="w-full max-w-lg" {...sid('control-bar/player')}>
       <ControlBar>
@@ -37,20 +47,37 @@ function Example() {
           </IconButton>
         </ControlGroup>
         <ControlDivider />
-        <SegmentedControl
-          aria-label="Values"
-          value={mode}
-          onValueChange={setMode}
-          options={[
-            { value: 'time', label: 'Over time' },
-            { value: 'depth', label: 'By depth' },
-          ]}
-        />
-        <ControlGroup label="More" end>
-          <IconButton aria-label="More settings">
-            <I.more aria-hidden="true" />
+        <ControlGroup label="More">
+          <IconButton aria-label="Set the style of this view">
+            <Style aria-hidden="true" />
           </IconButton>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton aria-label="More settings">
+                <I.more aria-hidden="true" />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Speed</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={speed} onValueChange={setSpeed}>
+                <DropdownMenuRadioItem value="1">1 per second</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="4">4 per second</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="8">8 per second</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </ControlGroup>
+        <div className="ms-auto">
+          <SegmentedControl
+            aria-label="Values"
+            value={mode}
+            onValueChange={setMode}
+            options={[
+              { value: 'time', label: 'Over time' },
+              { value: 'depth', label: 'By depth' },
+            ]}
+          />
+        </div>
       </ControlBar>
     </div>
   );

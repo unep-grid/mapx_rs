@@ -111,7 +111,7 @@ describe('vz (zartigl views)', () => {
 
   it('has one widget, opening the dashboard, once a layer is set', () => {
     expect(vz.widgets?.(view({ layer: 'sst' }))).toEqual([
-      { key: 'cube', kind: ZARTIGL_WIDGETS.cube, width: 'lg', height: 'auto', opens: true },
+      { key: 'cube', kind: ZARTIGL_WIDGETS.cube, width: 'full', height: 'auto', opens: true },
     ]);
     expect(vz.widgets?.(view(undefined))).toEqual([]);
   });

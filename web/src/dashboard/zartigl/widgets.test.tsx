@@ -208,11 +208,13 @@ describe('4D cube widget', () => {
     fireEvent.keyDown(depth, { key: 'ArrowDown' });
     await flush();
     expect(engine.update).toHaveBeenCalledWith({ depth: -15.8 });
-    // The speed, in the menu.
-    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
-    expect(await screen.findByRole('combobox', { name: 'Speed' })).toHaveTextContent(
-      '4 per second',
-    );
+    // The speed, in the dropdown menu.
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More settings' }));
+    const currentSpeed = await screen.findByRole('menuitemradio', { name: '4 per second' });
+    expect(currentSpeed).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '2 per second' }));
+    await flush();
+    expect(engine.update).toHaveBeenCalledWith({ geoVideo: { stepsPerSecond: 2 } });
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
@@ -234,7 +236,7 @@ describe('4D cube widget', () => {
     expect(within(playback).getByRole('button', { name: 'Play' })).toBeDisabled();
     expect(within(playback).getByRole('button', { name: 'Next step' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Loop' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More settings' }));
     expect(await screen.findByText(/Playing needs a video source/)).toBeInTheDocument();
   });
 
@@ -265,23 +267,20 @@ describe('4D cube widget', () => {
       'vertical',
     );
     expect(await axeViolations(document.body)).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Close the chart' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More settings' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Close the chart' }));
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('opens the style window for the editors of the view only', async () => {
+  it('opens the style window directly from the control bar for editors only', () => {
     const styleEditors = createOpenWindows();
     const views = { project: 'P', styleEditors } as unknown as ViewsState;
     const mine = { ...VIEW, projectId: 'P', editable: true, zartigl: {} } as unknown as ViewItem;
     const { unmount } = show(mine, views);
-    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Set the style of this view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set the style of this view' }));
     expect(styleEditors.getSnapshot().map((w) => w.key)).toEqual(['P\nZ1']);
     unmount();
     show({ ...mine, editable: false } as ViewItem, views);
-    fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
-    await screen.findByRole('dialog');
     expect(
       screen.queryByRole('button', { name: 'Set the style of this view' }),
     ).not.toBeInTheDocument();

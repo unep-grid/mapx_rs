@@ -69,7 +69,7 @@ const DRAWN: ZartiglStyle = {
   },
 };
 
-function fakeEngine() {
+function fakeEngine(sourceType: 'zarr' | 'geovideo' | 'wmts' = 'zarr') {
   return {
     init: vi.fn(async () => undefined),
     update: vi.fn(async () => undefined),
@@ -97,7 +97,7 @@ function fakeEngine() {
       speeds: [4],
     }),
     getStyle: () => DRAWN,
-    getSource: () => ({ id: 'cube', type: 'zarr' as const }),
+    getSource: () => ({ id: 'cube', type: sourceType }),
     getCapabilities: () => ({ time: true, depth: false, playback: false, pointQuery: true }),
     queryTimeSeries: vi.fn(),
     queryDepthProfile: vi.fn(),
@@ -119,10 +119,11 @@ async function setup(
     ok: true,
     versionId: '5',
   })),
+  sourceType: 'zarr' | 'geovideo' | 'wmts' = 'zarr',
 ) {
   if (drawn) {
     setEngineFactory(async () => ({
-      engine: fakeEngine() as unknown as ZartiglEngine,
+      engine: fakeEngine(sourceType) as unknown as ZartiglEngine,
       title: null,
     }));
     handle = openZartigl('Z1', {
@@ -212,5 +213,49 @@ describe('ZartiglStyleWindow', () => {
     const show = await within(win()).findByRole('button', { name: 'Show on the map' });
     fireEvent.click(show);
     expect(active.getSnapshot()).toContain('Z1');
+  });
+
+  it('keeps display controls in particles mode and edits grade, backdrop and reset', async () => {
+    const { stylePreviews } = await setup(true);
+    // Particles mode still shows Field/Display controls (opacity, vibrance, log scale, colour range).
+    await within(win()).findByRole('slider', { name: 'Density' });
+    expect(within(win()).getByRole('slider', { name: 'Vibrance' })).toBeInTheDocument();
+    expect(within(win()).getByRole('switch', { name: 'Log scale' })).toBeInTheDocument();
+
+    // Toggle vibrant trails and backdrop (flat colour -> field fill).
+    fireEvent.click(within(win()).getByRole('switch', { name: 'Vibrant trails' }));
+    fireEvent.click(within(win()).getByRole('switch', { name: 'Backdrop' }));
+    expect(within(win()).getByRole('button', { name: /Backdrop colour/ })).toBeInTheDocument();
+    const backdropGroup = within(win()).getByRole('radiogroup', { name: 'Backdrop fill' });
+    fireEvent.click(within(backdropGroup).getByRole('radio', { name: 'Field' }));
+    await waitFor(() =>
+      expect(stylePreviews.getSnapshot().get('Z1')).toMatchObject({
+        style: {
+          particles: {
+            grade: 'vibrant',
+            backdrop: { enabled: true, source: 'field' },
+          },
+        },
+      }),
+    );
+    expect(within(win()).getByRole('slider', { name: 'Backdrop opacity' })).toBeInTheDocument();
+
+    // Resetting restores the layer's true defaults cleanly.
+    fireEvent.click(within(win()).getByRole('button', { name: 'Layer defaults' }));
+    await waitFor(() =>
+      expect(stylePreviews.getSnapshot().get('Z1')).toEqual({ ...SPEC, style: {} }),
+    );
+    expect(within(win()).getByRole('switch', { name: 'Vibrant trails' })).not.toBeChecked();
+    expect(within(win()).getByRole('switch', { name: 'Backdrop' })).not.toBeChecked();
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it('notes that WMTS server tiles ignore client styles', async () => {
+    await setup(true, undefined, 'wmts');
+    expect(
+      await within(win()).findByText(
+        'Server tiles (WMTS) are styled by the server: these settings have no effect.',
+      ),
+    ).toBeInTheDocument();
   });
 });

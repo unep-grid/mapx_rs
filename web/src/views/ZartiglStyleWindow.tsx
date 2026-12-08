@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The style window of a 4D cube view (`vz`, docs/views.md, "Zartigl
-// views"): the palette, how a flow is drawn (particles, the field, both),
-// the field (opacity, scale, colour range) and the particles (density,
-// speed, trails, glow). Only the settings changed here are saved, over the
-// layer's own style; the fields read the style drawn, so the view must be on
-// the map. Edits show on the map as they are made (style previews → the
-// engine drawn); Save writes a new version with the view's settings.
+// views"): palette & alpha fade, flow render mode (particles, field, both),
+// field/display settings (opacity, vibrance, log scale, colour range) and
+// particle settings (density, speed, trails, glow, vibrant grade, backdrop).
+// Only edited keys are saved over the layer's own defaults; edits preview
+// live on the map and Save writes a new view version.
 import { useEffect, useId, useMemo, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FloatingWindow, WindowBody } from '@/components/floating-window';
-import { SliderField, SwitchRow, TextField } from '@/components/form-fields';
-import { PalettePicker } from '@/components/palette-picker';
 import { type Section, SectionedBody } from '@/components/section-nav';
 import { SegmentedControl } from '@/components/segmented-control';
 import { Button } from '@/components/ui/button';
@@ -21,23 +18,23 @@ import { rasterPaletteOptions, useZartigl as useZartiglEngine } from '@/map/rast
 import { notify } from '@/notifications';
 
 import { useZartigl } from '../dashboard/zartigl/use-zartigl';
-import { catalogLayer } from '../zartigl/catalog';
+import { type CatalogLayer, catalogLayer } from '../zartigl/catalog';
 import { encodeZartigl, type ZartiglSpec } from '../zartigl/spec';
 import {
   drawsParticles,
-  drawsRaster,
   RENDER_MODES,
   type RenderMode,
   readRange,
   sameStyle,
   shownStyle,
   type StyleOverride,
-  withParticles,
   withRaster,
 } from '../zartigl/style';
 import { createViewEditApi, type EditForm, type ViewEditApi } from './edit';
 import { useViews } from './store';
-import { OpacityRow } from './style/OpacityRow';
+import { ColoursSection } from './zartigl-style/ColoursSection';
+import { DisplaySection } from './zartigl-style/DisplaySection';
+import { ParticlesSection } from './zartigl-style/ParticlesSection';
 
 const defaultApi = createViewEditApi();
 
@@ -51,11 +48,6 @@ const MODE_LABEL: Record<RenderMode, MessageKey> = {
   particles: 'app_zartigl_mode_particles',
   raster: 'app_zartigl_mode_raster',
   'raster+particles': 'app_zartigl_mode_both',
-};
-
-const RANGE_ISSUE: Record<'number' | 'order', MessageKey> = {
-  number: 'app_raster_issue_number',
-  order: 'app_raster_issue_order',
 };
 
 export interface ZartiglStyleWindowProps {
@@ -94,7 +86,7 @@ export function ZartiglStyleWindow({
   const [draft, setDraft] = useState<StyleOverride>({});
   const [baseline, setBaseline] = useState<StyleOverride>({});
   const [version, setVersion] = useState<string | null>(null);
-  const [vector, setVector] = useState(false);
+  const [layer, setLayer] = useState<CatalogLayer | null>(null);
   // The colour range as typed (null: shown from the style).
   const [range, setRange] = useState<{ min: string; max: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -120,7 +112,7 @@ export function ZartiglStyleWindow({
       setVersion(form.versionId);
       setRefusal(null);
       void catalogLayer(spec.layer).then((l) => {
-        if (!abort.signal.aborted) setVector(l?.kind === 'vector');
+        if (!abort.signal.aborted) setLayer(l);
       });
     });
     return () => abort.abort();
@@ -130,7 +122,6 @@ export function ZartiglStyleWindow({
   const typed = useMemo(() => (range ? readRange(range.min, range.max) : null), [range]);
   const rangeIssues = typed && !('range' in typed) ? typed : null;
   const badRange = rangeIssues !== null;
-  // The override with the range as typed, when it reads.
   const style = useMemo(
     () => (typed && 'range' in typed ? withRaster(draft, { colorDomain: typed.range }) : draft),
     [draft, typed],
@@ -191,7 +182,15 @@ export function ZartiglStyleWindow({
     [t],
   );
   const drawn = handle?.style() ?? null;
-  const shown = drawn ? shownStyle(style, drawn) : null;
+  // Overlay edits on the layer's true defaults (never stale previewed state), falling back to drawn.
+  const base = drawn
+    ? layer?.baseStyle
+      ? { ...layer.baseStyle, palette: layer.baseStyle.palette ?? drawn.palette }
+      : drawn
+    : null;
+  const shown = base ? shownStyle(style, base) : null;
+  const vector = layer?.kind === 'vector';
+  const wmts = snapshot?.sourceType === 'wmts';
   const palettes = useMemo(
     () => (engine ? rasterPaletteOptions(engine, groups, shown?.palette) : []),
     [engine, groups, shown?.palette],
@@ -199,7 +198,11 @@ export function ZartiglStyleWindow({
   const legend = snapshot?.legend?.type === 'gradient' ? snapshot.legend : null;
   const unit = legend?.unit ? ` (${legend.unit})` : '';
   const n = new Intl.NumberFormat(language, { maximumSignificantDigits: 6 });
-  const numberText = (v: number) => n.format(v).replace(/\s/g, '');
+  const editable = new Intl.NumberFormat(language, {
+    maximumSignificantDigits: 6,
+    useGrouping: false,
+  });
+  const numberText = (v: number) => editable.format(v);
 
   const sections: Section[] = [];
   if (shown) {
@@ -208,21 +211,7 @@ export function ZartiglStyleWindow({
       id: `${liveId}-colours`,
       label: t('app_raster_colours'),
       children: (
-        <div className="flex flex-col gap-3">
-          {palettes.length > 0 && (
-            <PalettePicker
-              aria-label={t('app_raster_colours')}
-              value={shown.palette ?? ''}
-              onChange={(palette) => setDraft({ ...draft, palette })}
-              palettes={palettes}
-            />
-          )}
-          <SwitchRow
-            label={t('app_style_auto_reverse')}
-            checked={shown.reversePalette}
-            onChange={(reversePalette) => setDraft({ ...draft, reversePalette })}
-          />
-        </div>
+        <ColoursSection shown={shown} draft={draft} palettes={palettes} onChange={setDraft} />
       ),
     });
     if (vector)
@@ -239,110 +228,34 @@ export function ZartiglStyleWindow({
           />
         ),
       });
-    if (drawsRaster(mode)) {
-      const domain = shown.raster.colorDomain;
-      const fixed = range !== null || domain !== null;
-      sections.push({
-        id: `${liveId}-field`,
-        label: t('app_zartigl_field'),
-        children: (
-          <div className="flex flex-col gap-3">
-            <OpacityRow
-              value={shown.raster.opacity}
-              onChange={(opacity) => setDraft(withRaster(draft, { opacity }))}
-            />
-            <SwitchRow
-              label={t('app_raster_log')}
-              hint={t('app_raster_log_hint')}
-              checked={shown.raster.logScale}
-              onChange={(logScale) => setDraft(withRaster(draft, { logScale }))}
-            />
-            <SwitchRow
-              label={t('app_zartigl_range_fixed')}
-              hint={t('app_zartigl_range_hint')}
-              checked={fixed}
-              onChange={(on) => {
-                if (on) {
-                  const [lo, hi] = domain ?? [legend?.min ?? 0, legend?.max ?? 1];
-                  setRange({ min: numberText(lo), max: numberText(hi) });
-                } else {
-                  setRange(null);
-                  setDraft(withRaster(draft, { colorDomain: null }));
-                }
-              }}
-            />
-            {fixed && (
-              <div className="grid grid-cols-2 gap-3">
-                <TextField
-                  label={`${t('app_raster_min')}${unit}`}
-                  inputMode="decimal"
-                  value={range?.min ?? numberText(domain?.[0] ?? 0)}
-                  onChange={(min) =>
-                    setRange({ min, max: range?.max ?? numberText(domain?.[1] ?? 1) })
-                  }
-                  error={rangeIssues?.min ? t(RANGE_ISSUE[rangeIssues.min]) : undefined}
-                />
-                <TextField
-                  label={`${t('app_raster_max')}${unit}`}
-                  inputMode="decimal"
-                  value={range?.max ?? numberText(domain?.[1] ?? 1)}
-                  onChange={(max) =>
-                    setRange({ min: range?.min ?? numberText(domain?.[0] ?? 0), max })
-                  }
-                  error={rangeIssues?.max ? t(RANGE_ISSUE[rangeIssues.max]) : undefined}
-                />
-              </div>
-            )}
-          </div>
-        ),
-      });
-    }
+    sections.push({
+      id: `${liveId}-field`,
+      label: t('app_zartigl_field'),
+      children: (
+        <DisplaySection
+          shown={shown}
+          draft={draft}
+          range={range}
+          rangeIssues={rangeIssues}
+          legendRange={[legend?.min ?? 0, legend?.max ?? 1]}
+          unit={unit}
+          formatNumber={numberText}
+          onChange={setDraft}
+          onRangeChange={setRange}
+        />
+      ),
+    });
     if (vector && drawsParticles(mode)) {
-      const p = shown.particles;
-      const set = (patch: Parameters<typeof withParticles>[1]) =>
-        setDraft(withParticles(draft, patch));
       sections.push({
         id: `${liveId}-particles`,
         label: t('app_zartigl_particles'),
         children: (
-          <div className="flex flex-col gap-3">
-            <SliderField
-              label={t('app_zartigl_density')}
-              value={p.density}
-              min={0.005}
-              max={0.2}
-              step={0.005}
-              format={(v) => n.format(v)}
-              onChange={(density) => set({ density })}
-            />
-            <SliderField
-              label={t('app_zartigl_particle_speed')}
-              value={p.speed}
-              min={0.1}
-              max={10}
-              step={0.1}
-              format={(v) => n.format(v)}
-              onChange={(speed) => set({ speed })}
-            />
-            <SliderField
-              label={t('app_zartigl_trails')}
-              value={Math.round(p.fade * 100)}
-              min={0}
-              max={100}
-              step={1}
-              format={(v) => `${v} %`}
-              onChange={(v) => set({ fade: v / 100 })}
-            />
-            <SliderField
-              label={t('app_zartigl_glow')}
-              value={Math.round(p.glow * 100)}
-              min={0}
-              max={100}
-              step={5}
-              format={(v) => `${v} %`}
-              onChange={(v) => set({ glow: v / 100 })}
-            />
-          </div>
+          <ParticlesSection
+            shown={shown}
+            draft={draft}
+            formatNumber={(v) => n.format(v)}
+            onChange={setDraft}
+          />
         ),
       });
     }
@@ -446,6 +359,11 @@ export function ZartiglStyleWindow({
             {refusal && (
               <p role="alert" className="px-6 pt-4 text-small text-destructive">
                 {t(refusal)}
+              </p>
+            )}
+            {wmts && (
+              <p role="note" className="px-6 pt-4 text-small text-muted-foreground">
+                {t('app_zartigl_style_wmts')}
               </p>
             )}
             <SectionedBody aria-label={t('app_style_sections')} sections={sections} />

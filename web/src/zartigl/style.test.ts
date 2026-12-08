@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { ZartiglStyle } from './runtime';
 import {
+  ALPHA_FADE_CURVES,
+  BACKDROP_SOURCES,
   drawsParticles,
   drawsRaster,
+  isVibrantGrade,
   readRange,
   sameStyle,
   shownStyle,
+  withBackdrop,
+  withGrade,
   withParticles,
   withRaster,
 } from './style';
@@ -67,5 +72,59 @@ describe('zartigl style override', () => {
     ).toBe(true);
     expect(sameStyle({ palette: 'a' }, { palette: 'a', reversePalette: undefined })).toBe(true);
     expect(sameStyle({}, { palette: 'a' })).toBe(false);
+  });
+
+  it('replaces backdrop as a whole over the current backdrop', () => {
+    const base = { enabled: false, source: 'color' as const, color: '#000000', opacity: 0.5 };
+    const next = withBackdrop({}, base, { enabled: true, color: '#112233' });
+    expect(next).toEqual({
+      particles: {
+        backdrop: { enabled: true, source: 'color', color: '#112233', opacity: 0.5 },
+      },
+    });
+    const field = withBackdrop(
+      next,
+      { ...base, enabled: true, color: '#112233' },
+      {
+        source: 'field',
+      },
+    );
+    expect(field.particles?.backdrop).toEqual({
+      enabled: true,
+      source: 'field',
+      color: '#112233',
+      opacity: 0.5,
+    });
+    expect(BACKDROP_SOURCES).toEqual(['color', 'field']);
+    expect(ALPHA_FADE_CURVES).toEqual(['linear', 'log', 'exp']);
+  });
+
+  it('toggles particle vibrant grade and recognises tuned grades as on', () => {
+    expect(isVibrantGrade('off')).toBe(false);
+    expect(isVibrantGrade('vibrant')).toBe(true);
+    expect(isVibrantGrade({ exposure: 1 })).toBe(true);
+    expect(withGrade({}, true)).toEqual({ particles: { grade: 'vibrant' } });
+    expect(withGrade({ particles: { speed: 2 } }, false)).toEqual({
+      particles: { speed: 2, grade: 'off' },
+    });
+  });
+
+  it('overlays alpha fade, vibrance, grade and backdrop onto the base style', () => {
+    const over = withBackdrop(
+      withGrade(withRaster({}, { vibrance: 0.5, alphaFadeLow: 0.2, alphaFadeCurve: 'exp' }), true),
+      DRAWN.particles.backdrop,
+      { enabled: true, opacity: 0.4 },
+    );
+    const shown = shownStyle(over, DRAWN);
+    expect(shown.raster.vibrance).toBe(0.5);
+    expect(shown.raster.alphaFadeLow).toBe(0.2);
+    expect(shown.raster.alphaFadeCurve).toBe('exp');
+    expect(shown.particles.grade).toBe('vibrant');
+    expect(shown.particles.backdrop).toEqual({
+      enabled: true,
+      source: 'color',
+      color: '#000000',
+      opacity: 0.4,
+    });
   });
 });

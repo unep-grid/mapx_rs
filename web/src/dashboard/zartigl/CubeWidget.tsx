@@ -20,14 +20,17 @@ import { ScrubChart } from '@/components/scrub-chart';
 import { SegmentedControl } from '@/components/segmented-control';
 import { nearestIndex } from '@/components/timeline';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useI18n } from '@/i18n/context';
 import { useMap } from '@/map/context';
 import { mapPick, type PickedPoint, startPick, stopPick } from '@/map/pick';
@@ -122,6 +125,7 @@ export default function CubeWidget({ view }: WidgetProps) {
 
   const playback = s?.playback ?? null;
   const I = playbackIcons;
+  const Style = viewActionIcons.style;
   const PlayIcon = playback?.playing ? I.pause : I.play;
   const canStep = dates.length > 1;
   const chartLabel = place
@@ -129,7 +133,7 @@ export default function CubeWidget({ view }: WidgetProps) {
     : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex min-h-0 min-w-[min(31rem,100%)] flex-1 flex-col gap-2">
       {date !== null && (
         <WidgetHeaderActions>
           <DatePicker dates={dates} value={date} text={format(date)} onChange={time.set} />
@@ -249,9 +253,29 @@ export default function CubeWidget({ view }: WidgetProps) {
             </IconButton>
           )}
         </ControlGroup>
-        {depth && (
+        {(styleOpen || !(playback && (playback.speeds?.length ?? 0) <= 1 && !place)) && (
           <>
             <ControlDivider />
+            <ControlGroup label={t('app_zartigl_more')}>
+              {styleOpen && (
+                <IconButton aria-label={t('btn_opt_edit_style')} onClick={styleOpen}>
+                  <Style aria-hidden="true" />
+                </IconButton>
+              )}
+              <SpeedMenu
+                handle={handle}
+                snapshot={s}
+                place={place}
+                onClosePoint={() => {
+                  stopPick(owner);
+                  setPoint(null);
+                }}
+              />
+            </ControlGroup>
+          </>
+        )}
+        {depth && (
+          <div className="ms-auto">
             <SegmentedControl
               aria-label={t('app_zartigl_axis')}
               value={along}
@@ -261,20 +285,8 @@ export default function CubeWidget({ view }: WidgetProps) {
                 { value: 'depth', label: t('app_zartigl_depth') },
               ]}
             />
-          </>
+          </div>
         )}
-        <ControlGroup label={t('app_zartigl_more')} end>
-          <MoreMenu
-            handle={handle}
-            snapshot={s}
-            place={place}
-            onClosePoint={() => {
-              stopPick(owner);
-              setPoint(null);
-            }}
-            onStyle={styleOpen}
-          />
-        </ControlGroup>
       </ControlBar>
     </div>
   );
@@ -328,85 +340,68 @@ function DatePicker({
   );
 }
 
-/** The rest: speed of playback (or why it does not play), the style, the point. */
-function MoreMenu({
+/** Playback speed menu (and closing a picked point), built on the gallery DropdownMenu. */
+function SpeedMenu({
   handle,
   snapshot: s,
   place,
   onClosePoint,
-  onStyle,
 }: {
   handle: ZartiglHandle | null;
   snapshot: ZartiglSnapshot | null;
   place: string | null;
   onClosePoint: () => void;
-  onStyle: (() => void) | null;
 }) {
   const { t, language } = useI18n();
-  const [open, setOpen] = useState(false);
   const playback = s?.playback ?? null;
   const speeds = playback?.speeds ?? [];
+  if (playback && speeds.length <= 1 && !place) return null;
   const speed = numberFormat(language);
-  const Style = viewActionIcons.style;
   const I = playbackIcons;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <IconButton aria-label={t('app_zartigl_more')}>
           <I.more aria-hidden="true" />
         </IconButton>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-64 flex-col gap-3">
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
         {playback ? (
           speeds.length > 1 && (
-            <label className="flex items-center justify-between gap-3 text-small">
-              <span>{t('app_zartigl_speed')}</span>
-              <Select
+            <>
+              <DropdownMenuLabel>{t('app_zartigl_speed')}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
                 value={String(playback.stepsPerSecond)}
                 onValueChange={(v) =>
                   void handle?.update({ geoVideo: { stepsPerSecond: Number(v) } })
                 }>
-                <SelectTrigger size="sm" aria-label={t('app_zartigl_speed')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {speeds.map((sp) => (
-                    <SelectItem key={sp} value={String(sp)}>
-                      {t('app_zartigl_speed_value', { speed: speed(sp) })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
+                {speeds.map((sp) => (
+                  <DropdownMenuRadioItem key={sp} value={String(sp)}>
+                    {t('app_zartigl_speed_value', { speed: speed(sp) })}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </>
           )
         ) : (
-          <p className="text-small text-muted-foreground">{t('app_zartigl_play_video_only')}</p>
+          <DropdownMenuItem disabled className="max-w-56 whitespace-normal text-small">
+            {t('app_zartigl_play_video_only')}
+          </DropdownMenuItem>
         )}
         {place && (
-          <div className="flex items-center gap-2">
-            <p className="min-w-0 flex-1 truncate text-small">{t('app_zartigl_at', { place })}</p>
-            <IconButton
-              aria-label={t('app_zartigl_close_chart')}
-              onClick={() => {
-                onClosePoint();
-                setOpen(false);
-              }}>
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="max-w-56 truncate text-muted-foreground">
+              {t('app_zartigl_at', { place })}
+            </DropdownMenuLabel>
+            <DropdownMenuItem onSelect={onClosePoint}>
               <I.close aria-hidden="true" />
-            </IconButton>
-          </div>
+              {t('app_zartigl_close_chart')}
+            </DropdownMenuItem>
+          </>
         )}
-        {onStyle && (
-          <Button
-            onClick={() => {
-              setOpen(false);
-              onStyle();
-            }}>
-            <Style aria-hidden="true" />
-            {t('btn_opt_edit_style')}
-          </Button>
-        )}
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

@@ -87,6 +87,8 @@ export interface ZartiglSnapshot {
   legend: Legend | null;
   /** Point queries (time series, depth profile). */
   pointQuery: boolean;
+  /** Active source type (`geovideo`, `zarr`, `wmts`), or null before load. */
+  sourceType: string | null;
 }
 
 const LOADING: ZartiglSnapshot = {
@@ -99,6 +101,7 @@ const LOADING: ZartiglSnapshot = {
   playback: null,
   legend: null,
   pointQuery: false,
+  sourceType: null,
 };
 
 /** The engine and the built-in catalog, loaded on first use. */
@@ -171,6 +174,7 @@ export class ZartiglHandle {
       playback: playback.available && e.getSource()?.type === 'geovideo' ? playback : null,
       legend: e.getLegend(),
       pointQuery: caps.pointQuery,
+      sourceType: e.getSource()?.type ?? null,
     });
   }
 

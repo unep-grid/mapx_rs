@@ -543,4 +543,63 @@ describe('ViewEditor for a 4D cube view', () => {
       },
     });
   });
+
+  it('edits custom date window, initial time/depth and playback speed on a vz view', async () => {
+    const [layer] = await searchLayers('', 1);
+    if (!layer) throw new Error('empty catalog');
+    const save = vi.fn(async () => ({ ok: true as const, versionId: '14' }));
+    const api = fakeApi(save);
+    api.load = vi.fn(async () =>
+      decodeForm({
+        ...FORM,
+        view: {
+          ...FORM.view,
+          type: 'vz',
+          data: {
+            title: { en: 'Currents' },
+            zartigl: {
+              layer: layer.id,
+              source: 'auto',
+              timeRange: { start: '2025-01-01', end: '2025-06-01' },
+              geoVideo: {},
+              style: {},
+            },
+          },
+        },
+      }),
+    );
+    const views = {
+      views: [],
+      reload: vi.fn(),
+      editors: createOpenWindows(),
+    } as unknown as ViewsState;
+    render(
+      <ViewsContext value={views}>
+        <ViewEditor project="P" viewId="V" title="Lakes" onClose={vi.fn()} api={api} />
+      </ViewsContext>,
+    );
+    const start = await screen.findByLabelText('Start date');
+    expect(start).toHaveValue('2025-01-01');
+    fireEvent.change(start, { target: { value: '2025-02-01' } });
+    fireEvent.change(screen.getByLabelText('Initial date'), { target: { value: '2025-03-15' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Initial depth (m)' }), {
+      target: { value: '-50' },
+    });
+    fireEvent.click(within(win()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0]).toEqual([
+      {
+        versionId: '12',
+        zartigl: {
+          layer: layer.id,
+          source: 'auto',
+          timeRange: { start: '2025-02-01', end: '2025-06-01' },
+          time: '2025-03-15',
+          depth: -50,
+          geoVideo: {},
+          style: {},
+        },
+      },
+    ]);
+  });
 });

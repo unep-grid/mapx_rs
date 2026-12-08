@@ -61,6 +61,6 @@ export const vz: ViewTypeModule = {
   preview: (view, preview) => ({ ...view, zartigl: preview as ZartiglSpec }),
   widgets: (view) =>
     view.zartigl
-      ? [{ key: 'cube', kind: ZARTIGL_WIDGETS.cube, width: 'lg', height: 'auto', opens: true }]
+      ? [{ key: 'cube', kind: ZARTIGL_WIDGETS.cube, width: 'full', height: 'auto', opens: true }]
       : [],
 };
