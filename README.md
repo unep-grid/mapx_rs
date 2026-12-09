@@ -37,15 +37,16 @@ For the Docker stack (`*.mapx.rs`), add this line to `/etc/hosts`:
 ### Local dev outside Docker (recommended for coding)
 
 Runs `db`, `search`, `mail` and `s3` in Docker, while the Rust API (`watchexec`)
-and Vite run natively with live `[api]` / `[web]` logs and automatic reload:
+and Vite run natively with live logs and automatic reload in three terminals:
 
 ```sh
-npm run dev:server     # ensures Docker infra is up, then starts API + Vite
+npm run dev:infra      # Docker infra (db, search, mail, s3) with foreground logs
+npm run dev:api        # local mapx-api on 127.0.0.1:3000 with auto-reload
+npm run dev:web        # Vite on http://localhost:5173 proxying to local API
 ```
 
 Open http://localhost:5173 (app) and http://localhost:5173/gallery (UI gallery).
 Overrides in `docker/.env` (see `docker/.env.example`) are loaded automatically.
-To run parts separately: `npm run dev:infra`, `npm run dev:api`, `npm run dev:web`.
 
 ### Full Docker stack
 
@@ -75,8 +76,7 @@ Details: [docs/auth.md](docs/auth.md) ("Roles").
 
 | Script                   | What it does                                                               |
 | ------------------------ | -------------------------------------------------------------------------- |
-| `npm run dev:server`     | Start Docker infra (`db`, `search`, `mail`, `s3`) + local API & Vite logs  |
-| `npm run dev:infra`      | Start only the Docker infra services (`db`, `search`, `mail`, `s3`)        |
+| `npm run dev:infra`      | Start Docker infra (`db`, `search`, `mail`, `s3`) with foreground logs     |
 | `npm run dev:api`        | Run `mapx-api` locally on `127.0.0.1:3000` with `watchexec` / `cargo-watch`|
 | `npm run dev:web`        | Run Vite on `http://localhost:5173` proxying `/api` and `/s3` to local API |
 | `npm run dev`            | Run Vite only (defaults to proxying `http://api.mapx.rs`)                  |

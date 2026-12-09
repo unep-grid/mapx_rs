@@ -13,7 +13,6 @@
     "dev:infra": "sh scripts/dev.sh infra",
     "dev:api": "sh scripts/dev.sh api",
     "dev:web": "sh scripts/dev.sh web",
-    "dev:server": "sh scripts/dev.sh all",
     "build": "cargo build --workspace --release && npm run build -w web",
     "check": "sh scripts/check.sh",
     "format": "prettier --write --log-level warn .",

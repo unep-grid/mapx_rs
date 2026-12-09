@@ -4,10 +4,9 @@
 # reusing the Docker infrastructure services (db, search, mail, s3).
 #
 # Usage:
-#   sh scripts/dev.sh infra   Start only db, search, mail, s3 in Docker
+#   sh scripts/dev.sh infra   Start db, search, mail, s3 in Docker (foreground logs)
 #   sh scripts/dev.sh api     Run mapx-api locally with watcher (watchexec / cargo-watch)
 #   sh scripts/dev.sh web     Run Vite dev server proxying to the local API
-#   sh scripts/dev.sh all     Start infra (if needed), then api + web with prefixed logs
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -60,7 +59,7 @@ export_api_env() {
 }
 
 run_infra() {
-  docker compose -p mapx-rs -f "$ROOT/docker/compose.yml" up -d --wait db search mail s3
+  exec docker compose -p mapx-rs -f "$ROOT/docker/compose.yml" up db search mail s3
 }
 
 run_api() {
@@ -81,45 +80,13 @@ run_web() {
   exec npm run dev -w web
 }
 
-prefix_lines() {
-  label=$1
-  while IFS= read -r line; do
-    printf '%s %s\n' "$label" "$line"
-  done
-}
-
-run_all() {
-  if command -v docker >/dev/null 2>&1; then
-    echo "[dev] ensuring Docker infra (db, search, mail, s3) is up..."
-    run_infra
-  fi
-  echo "[dev] starting local API (http://${MAPX_API_ADDR}) and Vite (http://localhost:5173)..."
-  api_pid=
-  web_pid=
-  cleanup() {
-    trap - INT TERM EXIT
-    [ -n "$api_pid" ] && kill "$api_pid" 2>/dev/null || true
-    [ -n "$web_pid" ] && kill "$web_pid" 2>/dev/null || true
-    wait 2>/dev/null || true
-  }
-  trap cleanup INT TERM EXIT
-
-  ( sh "$0" api 2>&1 | prefix_lines "[api]" ) &
-  api_pid=$!
-  ( sh "$0" web 2>&1 | prefix_lines "[web]" ) &
-  web_pid=$!
-
-  wait "$api_pid" "$web_pid"
-}
-
-cmd=${1:-all}
+cmd=${1:-}
 case "$cmd" in
   infra) run_infra ;;
   api)   run_api ;;
   web)   run_web ;;
-  all)   run_all ;;
   *)
-    echo "Usage: $0 [infra|api|web|all]" >&2
+    echo "Usage: $0 <infra|api|web>" >&2
     exit 2
     ;;
 esac
