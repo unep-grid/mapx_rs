@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+{{- if and .Values.search.enabled .Values.search.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mapx.fullname" . }}-search
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: search
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.search.persistence.storageClassName }}
+  storageClassName: {{ .Values.search.persistence.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.search.persistence.size }}
+{{- end }}

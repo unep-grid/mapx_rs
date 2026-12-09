@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Images & Helm Chart
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  docker:
+    name: Build & Push ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: api
+            dockerfile: docker/api/Dockerfile
+            build_args: ""
+          - component: app
+            dockerfile: docker/app/Dockerfile
+            # Leave empty so the image defaults to https://api.mapx.org/s3 across clusters.
+            build_args: "VITE_MAPX_ASSET_BASE_URL="
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/mapx-${{ matrix.component }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=mapx-${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=mapx-${{ matrix.component }}
+
+  helm:
+    name: Package & Push Helm Chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint & package chart
+        run: |
+          helm lint --strict charts/mapx
+          mkdir -p dist-charts
+          helm package charts/mapx --destination dist-charts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapx-helm-chart
+          path: dist-charts/*.tgz
+      - name: Push OCI chart to GHCR (tags & manual dispatch)
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          HELM_REGISTRY_OWNER: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OWNER_LOWER=$(printf '%s' "$HELM_REGISTRY_OWNER" | tr '[:upper:]' '[:lower:]')
+          printf '%s' "$GITHUB_TOKEN" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
+          helm push dist-charts/*.tgz "oci://ghcr.io/${OWNER_LOWER}/charts"

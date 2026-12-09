@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+{{- if .Values.mail.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mapx.fullname" . }}-mail
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mail
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "mapx.selectorLabels" (merge (dict "component" "mail") .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mapx.selectorLabels" (merge (dict "component" "mail") .) | nindent 8 }}
+    spec:
+      containers:
+        - name: mail
+          image: "{{ .Values.mail.image.repository }}:{{ .Values.mail.image.tag }}"
+          imagePullPolicy: {{ .Values.mail.image.pullPolicy }}
+          ports:
+            - name: smtp
+              containerPort: {{ .Values.mail.service.smtpPort }}
+              protocol: TCP
+            - name: http
+              containerPort: {{ .Values.mail.service.httpPort }}
+              protocol: TCP
+          env:
+            - name: MP_SMTP_AUTH_ACCEPT_ANY
+              value: "1"
+            - name: MP_SMTP_AUTH_ALLOW_INSECURE
+              value: "1"
+            - name: MP_MAX_MESSAGES
+              value: "5000"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.mail.resources | nindent 12 }}
+{{- end }}

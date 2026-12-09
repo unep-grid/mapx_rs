@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mapx.fullname" . }}-api
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+data:
+  MAPX_API_ADDR: "0.0.0.0:{{ .Values.api.service.port }}"
+  RUST_LOG: {{ .Values.api.env.rustLog | quote }}
+  MAPX_COOKIE_SECURE: {{ .Values.api.env.cookieSecure | quote }}
+  MAPX_MAIL_FROM: {{ .Values.api.env.mailFrom | quote }}
+  MAPX_ROOT_IDS: {{ .Values.api.env.rootIds | quote }}
+  MAPX_PROJECT_CREATOR_IDS: {{ .Values.api.env.projectCreatorIds | quote }}
+  MAPX_DEVELOPER_IDS: {{ .Values.api.env.developerIds | quote }}
+  MAPX_AUTH_CODES_PER_EMAIL: {{ .Values.api.env.authCodesPerEmail | quote }}
+  MAPX_SEARCH_EVERY_MIN: {{ .Values.api.env.searchEveryMin | quote }}
+  MAPX_UPLOAD_DIR: "/data/uploads"
+  MAPX_S3_BUCKET: {{ .Values.s3.bucket | quote }}
+  MAPX_S3_REGION: {{ .Values.s3.region | quote }}
+  {{- if .Values.api.env.s3ProxyBaseUrl }}
+  MAPX_S3_PROXY_BASE_URL: {{ .Values.api.env.s3ProxyBaseUrl | quote }}
+  {{- end }}
+  {{- if .Values.api.env.projectDefault }}
+  MAPX_PROJECT_DEFAULT: {{ .Values.api.env.projectDefault | quote }}
+  {{- end }}
+  {{- $appUrl := include "mapx.appUrl" . }}
+  {{- if $appUrl }}
+  MAPX_APP_URL: {{ $appUrl | quote }}
+  {{- end }}
+  {{- $searchUrl := include "mapx.searchUrl" . }}
+  {{- if $searchUrl }}
+  MAPX_SEARCH_URL: {{ $searchUrl | quote }}
+  {{- end }}
+  {{- if .Values.api.env.searchPublicUrl }}
+  MAPX_SEARCH_PUBLIC_URL: {{ .Values.api.env.searchPublicUrl | quote }}
+  {{- end }}
+  {{- $s3Endpoint := include "mapx.s3Endpoint" . }}
+  {{- if $s3Endpoint }}
+  MAPX_S3_ENDPOINT: {{ $s3Endpoint | quote }}
+  {{- end }}
+  {{- $smtpUrl := include "mapx.smtpUrl" . }}
+  {{- if $smtpUrl }}
+  MAPX_SMTP_URL: {{ $smtpUrl | quote }}
+  {{- end }}
+  {{- range $k, $v := .Values.api.env.extra }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}

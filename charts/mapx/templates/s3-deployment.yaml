@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+{{- if .Values.s3.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mapx.fullname" . }}-s3
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: s3
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "mapx.selectorLabels" (merge (dict "component" "s3") .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mapx.selectorLabels" (merge (dict "component" "s3") .) | nindent 8 }}
+    spec:
+      containers:
+        - name: s3
+          image: "{{ .Values.s3.image.repository }}:{{ .Values.s3.image.tag }}"
+          imagePullPolicy: {{ .Values.s3.image.pullPolicy }}
+          args:
+            - server
+            - -dir=/data
+            - -ip.bind=0.0.0.0
+            - -s3
+            - -s3.port={{ .Values.s3.service.port }}
+          ports:
+            - name: s3
+              containerPort: {{ .Values.s3.service.port }}
+              protocol: TCP
+          env:
+            {{- if or .Values.s3.existingSecret .Values.s3.accessKey }}
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.s3.existingSecret | default (include "mapx.secretName" .) }}
+                  key: {{ ternary .Values.s3.existingSecretAccessKeyKey "s3-access-key" (ne .Values.s3.existingSecret "") }}
+            {{- end }}
+            {{- if or .Values.s3.existingSecret .Values.s3.secretKey }}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.s3.existingSecret | default (include "mapx.secretName" .) }}
+                  key: {{ ternary .Values.s3.existingSecretSecretKeyKey "s3-secret-key" (ne .Values.s3.existingSecret "") }}
+            {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: s3
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: s3
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.s3.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.s3.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "mapx.fullname" . }}-s3
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- end }}

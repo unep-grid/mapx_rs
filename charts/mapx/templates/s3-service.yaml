@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+{{- if .Values.s3.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mapx.fullname" . }}-s3
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: s3
+spec:
+  type: ClusterIP
+  ports:
+    - name: s3
+      port: {{ .Values.s3.service.port }}
+      targetPort: s3
+      protocol: TCP
+  selector:
+    {{- include "mapx.selectorLabels" (merge (dict "component" "s3") .) | nindent 4 }}
+{{- end }}

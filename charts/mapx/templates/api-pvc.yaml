@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+{{- if .Values.api.uploads.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mapx.fullname" . }}-uploads
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.api.uploads.persistence.storageClassName }}
+  storageClassName: {{ .Values.api.uploads.persistence.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.api.uploads.persistence.size }}
+{{- end }}

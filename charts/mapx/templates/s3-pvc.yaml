@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+{{- if and .Values.s3.enabled .Values.s3.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mapx.fullname" . }}-s3
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: s3
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.s3.persistence.storageClassName }}
+  storageClassName: {{ .Values.s3.persistence.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.s3.persistence.size }}
+{{- end }}

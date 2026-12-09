@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+{{- if .Values.mail.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mapx.fullname" . }}-mail
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mail
+spec:
+  type: ClusterIP
+  ports:
+    - name: smtp
+      port: {{ .Values.mail.service.smtpPort }}
+      targetPort: smtp
+      protocol: TCP
+    - name: http
+      port: {{ .Values.mail.service.httpPort }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "mapx.selectorLabels" (merge (dict "component" "mail") .) | nindent 4 }}
+{{- end }}

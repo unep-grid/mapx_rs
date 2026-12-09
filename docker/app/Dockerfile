@@ -10,6 +10,10 @@ ARG VITE_MAPX_ASSET_BASE_URL=
 RUN VITE_MAPX_ASSET_BASE_URL="$VITE_MAPX_ASSET_BASE_URL" npm run build -w web
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine-slim
-COPY docker/app/nginx.conf /etc/nginx/conf.d/default.conf
+# Defaults match Docker Compose; Kubernetes overrides them via Deployment env.
+ENV MAPX_API_UPSTREAM=http://api:3000 \
+    MAPX_NGINX_RESOLVER=127.0.0.11 \
+    NGINX_ENVSUBST_FILTER=^MAPX_
+COPY docker/app/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /src/web/dist /usr/share/nginx/html
 EXPOSE 8080

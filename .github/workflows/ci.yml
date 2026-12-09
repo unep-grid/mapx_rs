@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint, Compose & Helm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: azure/setup-helm@v4
+      - name: SPDX headers
+        run: sh scripts/spdx.sh
+      - name: Install root tooling
+        run: npm ci --no-audit --no-fund
+      - name: Prettier
+        run: npm run format:check
+      - name: Docker Compose config
+        run: docker compose -p mapx-rs -f docker/compose.yml config -q
+      - name: Helm lint & template
+        run: |
+          helm lint --strict charts/mapx
+          helm template demo charts/mapx \
+            --set database.url=postgres://mapx:pass@pg:5432/mapx_v2_staging \
+            --set auth.secret=0123456789abcdef0123456789abcdef \
+            --set ingress.enabled=true \
+            --set ingress.hosts.app=app.demo.mapx.rs \
+            >/dev/null
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Scripts typecheck & tests
+        run: |
+          npx --no-install tsc -p scripts
+          node --test 'scripts/*.test.mts'
+      - name: npm licences
+        run: node scripts/npm-licenses.mts
+      - name: Web lint, typecheck, test, build
+        run: |
+          npm run lint -w web
+          npm run typecheck -w web
+          npm test -w web
+          npm run build -w web
+          node scripts/web-build-check.mts
+          node scripts/i18n-chunks.mts
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: always
+      MAPX_SKIP_FIXTURE: "1"
+      SQLX_OFFLINE: "true"
+      DATABASE_URL: postgres://mapx:mapx_dev_only@127.0.0.1:5460/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Install GDAL (for upload tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdal-bin
+      - name: Start PostGIS database
+        run: docker compose -p mapx-rs -f docker/compose.yml up -d --wait db
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: cargo test
+        run: cargo test --workspace --locked

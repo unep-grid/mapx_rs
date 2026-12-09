@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Default values for MapX 2.0 (demo / staging).
+# PostgreSQL + PostGIS is external (e.g. mapx_v2_staging on the staging DB).
+# Search (Meilisearch), S3 (SeaweedFS) and Mail (Mailpit) run in-cluster by
+# default and can each be disabled to point at an external service instead.
+
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+api:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/unep-grid/mapx-api
+    pullPolicy: IfNotPresent
+    # Defaults to Chart.appVersion when empty; override with "main" or a sha tag.
+    tag: "main"
+  service:
+    type: ClusterIP
+    port: 3000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
+  uploads:
+    # Mounts /data/uploads for resumable upload chunks before DB/S3 import.
+    # When persistence.enabled is false, an emptyDir is used (fine for single-replica demo).
+    persistence:
+      enabled: false
+      storageClassName: ""
+      size: 10Gi
+  env:
+    rustLog: "info"
+    # Public URL of the app used in email links. Auto-derived from ingress.hosts.app if empty.
+    appUrl: ""
+    # "1" behind HTTPS/TLS Ingress (__Host- Secure session cookie); "0" for plain HTTP only.
+    cookieSecure: "1"
+    # Project opened when the URL names none (empty = no default project).
+    projectDefault: ""
+    # JSON arrays of integer user IDs (e.g. "[1]" or "[910001]").
+    rootIds: "[]"
+    projectCreatorIds: "[]"
+    developerIds: "[]"
+    authCodesPerEmail: "10"
+    mailFrom: "MapX <noreply@mapx.org>"
+    # Read-only asset proxy /s3; leave empty to disable.
+    s3ProxyBaseUrl: "https://mapx.unepgrid.s3.unige.ch/mapx"
+    searchEveryMin: "15"
+    # Public search URL advertised by /search/config (optional).
+    searchPublicUrl: ""
+    # Extra arbitrary environment variables for mapx-api.
+    extra: {}
+
+app:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/unep-grid/mapx-app
+    pullPolicy: IfNotPresent
+    tag: "main"
+  service:
+    type: ClusterIP
+    port: 8080
+  # Cluster DNS service used by nginx dynamic upstream resolution.
+  nginxResolver: "kube-dns.kube-system.svc.cluster.local"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# External PostgreSQL + PostGIS 3 database (mapx-api runs migrations on startup).
+database:
+  # Direct connection string (for demo overrides only; prefer existingSecret).
+  url: ""
+  # Name of an existing Secret containing the database URL.
+  existingSecret: ""
+  existingSecretKey: "database-url"
+
+# Login OTP MAC secret (at least 32 random bytes).
+auth:
+  secret: ""
+  existingSecret: ""
+  existingSecretKey: "auth-secret"
+
+# Meilisearch (in-cluster by default; disable to use an external instance).
+search:
+  enabled: true
+  externalUrl: ""
+  image:
+    repository: getmeili/meilisearch
+    tag: "v1.56.2"
+    pullPolicy: IfNotPresent
+  service:
+    port: 7700
+  masterKey: ""
+  existingSecret: ""
+  existingSecretKey: "search-key"
+  persistence:
+    enabled: true
+    storageClassName: ""
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# Object store for hosted PMTiles / COG files (in-cluster SeaweedFS by default).
+s3:
+  enabled: true
+  externalEndpoint: ""
+  bucket: "mapx"
+  region: "us-east-1"
+  image:
+    repository: chrislusf/seaweedfs
+    tag: "4.53"
+    pullPolicy: IfNotPresent
+  service:
+    port: 8333
+  accessKey: ""
+  secretKey: ""
+  existingSecret: ""
+  existingSecretAccessKeyKey: "s3-access-key"
+  existingSecretSecretKeyKey: "s3-secret-key"
+  persistence:
+    enabled: true
+    storageClassName: ""
+    size: 20Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# Mailpit SMTP + web UI (in-cluster by default for demo OTP codes; disable for real SMTP).
+mail:
+  enabled: true
+  externalSmtpUrl: ""
+  image:
+    repository: axllent/mailpit
+    tag: "v1.33.0"
+    pullPolicy: IfNotPresent
+  service:
+    smtpPort: 1025
+    httpPort: 8025
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# Ingress (Traefik by default; Traefik handles WebSockets and chunked uploads natively).
+ingress:
+  enabled: false
+  className: "traefik"
+  annotations: {}
+  hosts:
+    # Main app host (serves React SPA + proxies /api/*, WebSockets and uploads to api).
+    app: ""
+    # Optional direct API host (for /health or /s3 asset proxy).
+    api: ""
+    # Optional Mailpit UI host (only active when mail.enabled is true).
+    mail: ""
+  tls: []
+  # Example:
+  # tls:
+  #   - secretName: mapx-demo-tls
+  #     hosts:
+  #       - app.demo.mapx.rs

@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+{{- if .Values.search.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mapx.fullname" . }}-search
+  labels:
+    {{- include "mapx.labels" . | nindent 4 }}
+    app.kubernetes.io/component: search
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "mapx.selectorLabels" (merge (dict "component" "search") .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mapx.selectorLabels" (merge (dict "component" "search") .) | nindent 8 }}
+    spec:
+      containers:
+        - name: search
+          image: "{{ .Values.search.image.repository }}:{{ .Values.search.image.tag }}"
+          imagePullPolicy: {{ .Values.search.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.search.service.port }}
+              protocol: TCP
+          env:
+            - name: MEILI_ENV
+              value: "production"
+            - name: MEILI_NO_ANALYTICS
+              value: "true"
+            {{- if or .Values.search.existingSecret .Values.search.masterKey }}
+            - name: MEILI_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.existingSecret | default (include "mapx.secretName" .) }}
+                  key: {{ ternary .Values.search.existingSecretKey "search-key" (ne .Values.search.existingSecret "") }}
+            {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /meili_data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.search.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.search.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "mapx.fullname" . }}-search
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- end }}
