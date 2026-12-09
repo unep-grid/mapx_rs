@@ -7,4 +7,4 @@ version: 0.1.0
 appVersion: "2.0.0-alpha.1"
 home: https://mapx.org
 sources:
-  - https://github.com/unep-grid/mapx-rs
+  - https://github.com/unep-grid/mapx_rs
