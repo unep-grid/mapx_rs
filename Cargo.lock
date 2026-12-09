@@ -1156,7 +1156,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "mapx-api"
-version = "0.1.0"
+version = "2.0.0-alpha.1"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -1184,14 +1184,14 @@ dependencies = [
 
 [[package]]
 name = "mapx-core"
-version = "0.1.0"
+version = "2.0.0-alpha.1"
 dependencies = [
  "sqlx",
 ]
 
 [[package]]
 name = "mapx-files"
-version = "0.1.0"
+version = "2.0.0-alpha.1"
 dependencies = [
  "clap",
  "futures-util",
@@ -1205,7 +1205,7 @@ dependencies = [
 
 [[package]]
 name = "mapx-importer"
-version = "0.1.0"
+version = "2.0.0-alpha.1"
 dependencies = [
  "clap",
  "mapx-core",

@@ -3,7 +3,7 @@ apiVersion: v2
 name: mapx
 description: MapX 2.0 (Rust API + React UI) for Kubernetes demo and staging deployments
 type: application
-version: 0.1.0
+version: 2.0.0-alpha.1
 appVersion: "2.0.0-alpha.1"
 home: https://mapx.org
 sources:
