@@ -3,7 +3,7 @@
 Read `PLAN.md` first. Open work is in `TODO.md`; choices are in
 `docs/decisions.md`.
 
-## Work loop (on "continue")
+## Work loop
 
 1. Take the first open item of `TODO.md`.
 2. Create a branch for it.
@@ -12,7 +12,7 @@ Read `PLAN.md` first. Open work is in `TODO.md`; choices are in
 4. UI work: check `/gallery` (`web/src/gallery/` and `web/src/components/`)
    before coding; when done, rebuild/verify http://app.mapx.rs and
    http://app.mapx.rs/gallery to confirm visual consistency across themes.
-5. Review by Codex or a reviewer agent; fix findings.
+5. Review by Codex or a reviewer agent; fix pertinent findings.
 6. Run `npm run check`; read the line `gate exit=<code>` itself and continue
    only on `gate exit=0`.
 7. `git merge --ff-only` into `main`, delete the branch.
@@ -45,13 +45,13 @@ move to the next item.
 - Legacy (`_mapx/`, `_mapx_doc/`) is reference only: never copy, wrap or run legacy code in the product.
 - The interface follows `/gallery` and the 8 MapX themes; the map follows the MapX style in `web/src/mapx-style/` (D-14). Never invent a palette, style or asset hosting.
 - SQL only through typed `sqlx` queries; never build SQL from strings.
-- Nothing long or blocking on the browser main thread (the reason MapX left R): large data is parsed, cloned and stringified in workers, kept as Blobs, read lazily (light records first, the payload when needed).
-- Read legacy code only from the local copy `_mapx/` (and docs from `_mapx_doc/`), never from `../mapx`; never modify or run either. The running legacy app (`*.mapx.localhost:8880`) may be looked at in a browser (screenshots, no changes); never touch its containers, secrets or env files; ask the user.
+- Nothing long or blocking on the browser main thread: large data is parsed, cloned and stringified in workers, kept as Blobs, read lazily (light records first, the payload when needed).
+- Read legacy code only from the local copy `_mapx/` (and docs from `_mapx_doc/`); never modify or run either there or on legacy mapx. The running legacy app (`*.mapx.localhost:8880`) may be looked at in a browser (screenshots, no changes); never touch its containers, secrets or env files; ask the user.
 - Ask before anything irreversible or outward: prod data, deleting data.
 - Context hygiene: never print dumps or large outputs; scripts output summaries; large data stays out of git.
 - Formatting: prettier is pinned (exact version, `.prettierrc.json`, `.prettierignore`) and the
   gate checks it; format only with `npm run format` from the repo root (prettier reads
   `.prettierignore` from the folder it runs in; Rust: `cargo fmt`). Never run an unpinned
   `npx prettier`, another formatter, or other options.
-- Shell: use absolute paths in commands (the shell resets to the repo root); never `cd` into or
-  run anything in parent folders.
+- Shell: use absolute paths in commands (the shell resets to the repo root); never `cd` into or run anything in parent folders.
+- Prefer `trash` cli command instead of `rm` to prevent data loss.
