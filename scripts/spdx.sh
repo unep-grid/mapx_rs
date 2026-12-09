@@ -27,9 +27,11 @@ while IFS= read -r f; do
     (*.html) want="<!-- SPDX-License-Identifier: $id -->"; prologue='<!doctype' ;;
     (*) want="# SPDX-License-Identifier: $id" ;;
   esac
-  line=$(sed -n '1p' "$f")
+  IFS= read -r line <"$f" || line=''
   if [ -n "$prologue" ]; then
-    case "$line" in ("$prologue"*) line=$(sed -n '2p' "$f") ;; esac
+    case "$line" in
+      ("$prologue"*) { IFS= read -r _; IFS= read -r line; } <"$f" || line='' ;;
+    esac
   fi
   [ "$line" = "$want" ] || { echo "$f"; bad=1; }
 done <<LIST
