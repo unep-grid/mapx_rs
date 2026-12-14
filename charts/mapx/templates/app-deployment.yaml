@@ -32,8 +32,10 @@ spec:
               containerPort: {{ .Values.app.service.port }}
               protocol: TCP
           env:
+            # FQDN required: nginx resolver does not apply kube DNS search domains,
+            # so a short name like mapx-api returns NXDOMAIN (502 on /api/*).
             - name: MAPX_API_UPSTREAM
-              value: "http://{{ include "mapx.fullname" . }}-api:{{ .Values.api.service.port }}"
+              value: "http://{{ include "mapx.fullname" . }}-api.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.api.service.port }}"
             - name: MAPX_NGINX_RESOLVER
               value: {{ .Values.app.nginxResolver | quote }}
           readinessProbe:
